@@ -109,7 +109,7 @@ public sealed partial class GrandMaster
                 // Breaking a horse is for the brave: the animal throws its rider, and the fall hurts.
                 jobs.Add(new Job { Label = "Break a mount", Priority = 2.7, PracticeKey = "riding", Where = a.Pos,
                     Affinity = t => 0.2 + t.Courage * 1.2,
-                    CanDo = k => k.HealthFraction > 0.8 && state.Knights.TryGetValue(k.EntityId, out var p) && p.Estate >= Estate.Squire,
+                    CanDo = k => k.HealthFraction > 0.8 && state.Knights.TryGetValue(k.EntityId, out var p) && p.Estate.Rank() >= Estate.ManAtArms.Rank(),
                     Make = _ => new Order { Kind = OrderKind.Tend, Animal = AnimalTask.SaddleBreak, TargetEntityId = animal.EntityId, Target = animal.Pos, Reason = "break the beast to the saddle" } });
             }
         }
@@ -133,9 +133,9 @@ public sealed partial class GrandMaster
         var aliveIds = new HashSet<long>(alive.Select(k => k.EntityId));
         foreach (var kept in state.Herd.Values)
             if (kept.RiderId is long r && !aliveIds.Contains(r)) kept.RiderId = null;
-        var riders = state.Knights.Values.Where(p => aliveIds.Contains(p.EntityId) && p.Estate >= Estate.Squire
+        var riders = state.Knights.Values.Where(p => aliveIds.Contains(p.EntityId) && p.Estate.Rank() >= Estate.ManAtArms.Rank()
                                                      && !state.Herd.Values.Any(h => h.RiderId == p.EntityId))
-            .OrderByDescending(p => p.Estate).ThenBy(p => p.JoinedTotalDays).ToList();
+            .OrderByDescending(p => p.Estate.Rank()).ThenBy(p => p.JoinedTotalDays).ToList();
         foreach (var a in ready.Where(a => state.Herd[a.EntityId].RiderId == null))
         {
             if (riders.Count == 0) break;

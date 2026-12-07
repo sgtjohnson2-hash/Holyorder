@@ -116,6 +116,7 @@ public sealed partial class GrandMaster
         bool armoury = Have(snap.ChestStock, equipment.Preferences[GearSlot.Weapon]) > 0 || alive.Any(k => k.Sidearm != null && k.Weapon.Class != WeaponClass.None);
         Society.Update(state.Knights, state.GrandMasterId, threatLevel, armoury, HoldingsWithoutLord(), snap.TotalDays, D);
         Society.AssignOffices(state.Knights, state.GrandMasterId, D);
+        foreach (var k in alive) state.Knights[k.EntityId].Arm = ArmName(k);
         int day = (int)Math.Floor(snap.TotalDays);
         guardRoster = GarrisonRoster(alive, day, threatLevel);
 
@@ -124,10 +125,11 @@ public sealed partial class GrandMaster
         bool haveKeep = state.CompletedStage >= 3;
         var fighterIds = new HashSet<long>(state.Knights.Values.Where(p => p.IsFighter).Select(p => p.EntityId));
         bool levy = fighterIds.Count == 0; // no fighters at all: every man takes up arms
+        var levied = RaiseLevy(snap, alive, fighterIds);
         var warSnap = new WorldSnapshot
         {
             TotalDays = snap.TotalDays, HourOfDay = snap.HourOfDay, RealSeconds = snap.RealSeconds,
-            Knights = snap.Knights.Where(k => levy || fighterIds.Contains(k.EntityId)).ToList(),
+            Knights = snap.Knights.Where(k => levy || fighterIds.Contains(k.EntityId) || levied.Contains(k.EntityId)).ToList(),
             Sightings = snap.Sightings, Deaths = snap.Deaths, Kills = snap.Kills,
             DamageDealt = snap.DamageDealt, DamageTaken = snap.DamageTaken
         };
@@ -137,7 +139,7 @@ public sealed partial class GrandMaster
         if (marshal.Current is Battle battle && !levy)
         {
             V3 refuge = HomeV ?? battle.Anchor - battle.Facing * 30;
-            foreach (var serf in alive.Where(k => !fighterIds.Contains(k.EntityId) && k.Pos.HorizontalDistanceTo(battle.Anchor) < 60))
+            foreach (var serf in alive.Where(k => !fighterIds.Contains(k.EntityId) && !levied.Contains(k.EntityId) && k.Pos.HorizontalDistanceTo(battle.Anchor) < 60))
                 Assign(result, serf.EntityId, new Order { Kind = OrderKind.Fight, Reason = "serfs to the keep",
                     Combat = new CombatOrder { BattleId = battle.Id, Stance = CombatStance.FallBack, FallBackTo = refuge, Anchor = refuge, Facing = battle.Facing } }, force: true);
         }
@@ -772,6 +774,39 @@ public sealed partial class GrandMaster
         state.Fields = CastlePlanner.Fields(site.Center, terrain.GroundY, gate, Math.Max(population, 6));
         state.VillageName = rng.Pick(new[] { "Ashford", "Saint Odo's Rest", "Candlemere", "Holyhollow", "Greywater", "Bellchurch", "Penance Field" });
         D.Note($"The Order plants its banner at {site.Center}. Here we build.");
+    }
+
+    private static string? ArmName(KnightState k) => k.Weapon.Class switch
+    {
+        WeaponClass.Firearm => "gunner",
+        WeaponClass.Ranged => k.Weapon.ItemCode.Contains("crossbow") ? "crossbowman" : "archer",
+        WeaponClass.Polearm => "pikeman",
+        _ => null
+    };
+
+    private bool levyRaised;
+
+    /// <summary>
+    /// The levy: when enemies are at the walls and they outnumber the fighting men at home, every armed serf near
+    /// home is called out to stand with them. Unarmed serfs still run for the keep. Serfs are never levied for a
+    /// crusade; they owe defence of their home, not service abroad.
+    /// </summary>
+    private HashSet<long> RaiseLevy(WorldSnapshot snap, List<KnightState> alive, HashSet<long> fighterIds)
+    {
+        var raised = new HashSet<long>();
+        if (HomeV is not V3 home) return raised;
+        int foes = snap.Sightings.Count(s => s.Stance == Stance.Unclean && s.Pos.HorizontalDistanceTo(home) < 40);
+        int defenders = alive.Count(k => fighterIds.Contains(k.EntityId) && k.Pos.HorizontalDistanceTo(home) < 60);
+        if (foes == 0 || foes < defenders) { levyRaised = false; return raised; }
+        foreach (var k in alive.Where(k => !fighterIds.Contains(k.EntityId) && k.Weapon.Class != WeaponClass.None && k.HealthFraction > 0.5
+                                           && k.Pos.HorizontalDistanceTo(home) < 60 && state.Knights[k.EntityId].IsAdult))
+            raised.Add(k.EntityId);
+        if (raised.Count > 0 && !levyRaised)
+        {
+            levyRaised = true;
+            D.Note($"The enemy is at the walls and outnumbers the garrison. The levy is raised: {raised.Count} serfs take up arms.");
+        }
+        return raised;
     }
 
     private Order PatrolOrder(string why, bool mounted = false)

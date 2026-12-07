@@ -43,11 +43,20 @@ Stages, each built block by block from gathered materials:
 After winning a battle far from home they throw up a counter-castle (ringwork outpost), like the Normans did in contested ground.
 
 ### Society
-- Estates: Serf, Squire, Knight, Noble. Serfs are promoted to squire when the fighting share is too low;
-  squires get the accolade after battles/kills and time served, if the armoury can arm them; long-serving knights
-  become lords of holdings (outposts). The founder is Grand Master.
+- Estates, lowest to highest: Serf, Man-at-arms, Sergeant, Squire, Knight, Noble. The founder is Grand Master.
+  - When the fighting share is too low, the boldest serf leaves the plough as a **man-at-arms**, sworn to a knight.
+    He is styled by what he carries: archer, crossbowman, gunner, pikeman, or man-at-arms.
+  - Every knight takes one **squire**, usually a disciplined man-at-arms. Squires get the accolade after battles or kills
+    and time served, if the armoury can arm them. A man-at-arms or sergeant with double the deeds can be knighted on the field.
+  - One **sergeant** for every four men-at-arms (a veteran). Sergeants pass on orders like knights do.
+  - A **lance** is a knight, his squire and up to 4 men-at-arms or sergeants. When a lord dies, his men swear to the lord
+    with the most room. Long-serving knights become lords of holdings (outposts, the village).
+  - The **levy**: when enemies at the walls outnumber the fighting men at home, every armed adult serf within 60 blocks
+    stands with them. Unarmed serfs still run for the keep. Serfs are never levied for a crusade.
 - Offices: Steward (runs stores, always stays home), Marshal (leads crusades), Chaplain (Prime at dawn once a chapel exists), Reeve (runs the fields).
 - Castle-guard rotation from the ringwork on. Serfs fall back home when fighting starts unless levied.
+- In battle, each lance stands together in the line beside its knight. A man hears his own lord's banner from 40 blocks
+  (twice a shout). If he's cut off, he rallies on his lord before the commander.
 - Manor calendar: week-work on the demesne 3 days a week, own strips the rest, boon work at harvest, Sabbath rest,
   three-field rotation (one field fallow each year). Village cottages + strips grow with population.
 

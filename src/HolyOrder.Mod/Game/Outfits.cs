@@ -16,6 +16,8 @@ public static class Outfits
     public static readonly string[] ClothingSlots =
         { "head", "shoulder", "upperbody", "upperbodyover", "lowerbody", "waist", "foot", "hand", "arm", "neck" };
 
+    private static readonly Dictionary<string, Dictionary<string, string[]>> BuiltIn = Defaults();
+
     public static Dictionary<string, Dictionary<string, string[]>> Defaults() => new()
     {
         ["Serf"] = new()
@@ -57,6 +59,33 @@ public static class Outfits
             ["arm"] = new[] { "arm-guard-bracers" },
             ["neck"] = new[] { "" },
         },
+        // Men-at-arms wear the guard's kit without the knight's bracers; sergeants add the short coat.
+        ["ManAtArms"] = new()
+        {
+            ["head"] = new[] { "head-guard", "head-hunter" },
+            ["shoulder"] = new[] { "shoulder-{sex}-shortsleeve-guard" },
+            ["upperbody"] = new[] { "upperbody-{sex}-shortsleeve-guard" },
+            ["upperbodyover"] = new[] { "" },
+            ["lowerbody"] = new[] { "lowerbody-pants-guard" },
+            ["waist"] = new[] { "waist-guard" },
+            ["foot"] = new[] { "foot-guard" },
+            ["hand"] = new[] { "", "hand-gloves" },
+            ["arm"] = new[] { "" },
+            ["neck"] = new[] { "" },
+        },
+        ["Sergeant"] = new()
+        {
+            ["head"] = new[] { "head-guard" },
+            ["shoulder"] = new[] { "shoulder-{sex}-shortsleeve-guard" },
+            ["upperbody"] = new[] { "upperbody-{sex}-shortsleeve-guard" },
+            ["upperbodyover"] = new[] { "upperbodyover-{sex}-shortsleeve-coat-short" },
+            ["lowerbody"] = new[] { "lowerbody-pants-guard" },
+            ["waist"] = new[] { "waist-guard" },
+            ["foot"] = new[] { "foot-guard" },
+            ["hand"] = new[] { "hand-gloves" },
+            ["arm"] = new[] { "" },
+            ["neck"] = new[] { "" },
+        },
         ["Noble"] = new()
         {
             ["head"] = new[] { "head-guard" },
@@ -96,7 +125,8 @@ public static class Outfits
         var chosen = new Dictionary<string, string>();
         void Layer(string key)
         {
-            if (!table.TryGetValue(key, out var parts)) return;
+            // A config written before a rank existed has no entry for it: use the built-in look.
+            if (!table.TryGetValue(key, out var parts) && !BuiltIn.TryGetValue(key, out parts)) return;
             foreach (var kv in parts)
                 if (kv.Value.Length > 0) chosen[kv.Key] = kv.Value[rnd.Next(kv.Value.Length)].Replace("{sex}", sex);
         }

@@ -4,10 +4,24 @@ using System.Collections.Generic;
 namespace HolyOrder.Core.Knights;
 
 /// <summary>
-/// The estates of the Order. Serfs work the land and flee from battle, squires labour and train in the rear rank,
-/// knights fight and lead, nobles hold land (the castle, an outpost or a village) and command.
+/// The estates of the Order. Serfs work the land, flee from battle and are raised as a levy only when home is in danger.
+/// Men-at-arms are the professional soldiers, sworn to a knight's lance; sergeants lead them and pass on orders.
+/// Squires serve one knight, train at his side and are the usual road to knighthood. Knights fight and lead a lance;
+/// nobles hold land (the castle, a fief, an outpost or the village) and command.
+/// The numbers are stored in saves, so new estates go at the end. Use <see cref="EstateRank.Rank"/> to compare.
 /// </summary>
-public enum Estate { Serf, Squire, Knight, Noble }
+public enum Estate { Serf, Squire, Knight, Noble, ManAtArms, Sergeant }
+
+public static class EstateRank
+{
+    /// <summary>Standing in the Order: serf 0, man-at-arms 1, sergeant 2, squire 3, knight 4, noble 5.</summary>
+    public static int Rank(this Estate e) => e switch
+    {
+        Estate.Serf => 0, Estate.ManAtArms => 1, Estate.Sergeant => 2, Estate.Squire => 3, Estate.Knight => 4, Estate.Noble => 5, _ => 0
+    };
+    public static bool IsLord(this Estate e) => e is Estate.Knight or Estate.Noble;
+    public static bool IsRetainer(this Estate e) => e is Estate.ManAtArms or Estate.Sergeant or Estate.Squire;
+}
 
 /// <summary>
 /// Household and manor offices (after the English castle household: steward, marshal, chaplain; and the manor's reeve).
@@ -45,7 +59,7 @@ public sealed class KnightProfile
     /// <summary>Noble title, e.g. "Grand Master", "Lord of the Eastern March". Null for commoners.</summary>
     public string? Title { get; set; }
     public Office Office { get; set; }
-    /// <summary>The knight this squire serves (follows to battle, learns from).</summary>
+    /// <summary>The knight this squire, man-at-arms or sergeant is sworn to: together they are his lance.</summary>
     public long? ServesKnightId { get; set; }
     public double EstateSinceDays { get; set; }
     public Traits Traits { get; set; } = new();
@@ -59,11 +73,19 @@ public sealed class KnightProfile
     public void AddPractice(string key, int n = 1) => Practice[key] = PracticeIn(key) + n;
 
     public bool IsFighter => Estate != Estate.Serf;
+    /// <summary>Children don't fight or take service. (Everyone is an adult until families arrive.)</summary>
+    public bool IsAdult => true;
+    public string FirstName => Given1;
 
-    /// <summary>Name as others call him: "Serf Odo", "Squire Odo", "Sir Odo the Stern", "Lord Odo the Stern, Grand Master".</summary>
+    /// <summary>What he fights with, set each think from his gear: "archer", "crossbowman", "gunner", "pikeman" or null (sword and shield).</summary>
+    public string? Arm { get; set; }
+
+    /// <summary>Name as others call him: "Serf Odo", "Archer Odo", "Sergeant Odo", "Squire Odo", "Sir Odo the Stern", "Lord Odo the Stern, Grand Master".</summary>
     public string Styled => Estate switch
     {
         Estate.Serf => $"Serf {Given1}",
+        Estate.ManAtArms => Arm switch { "archer" => "Archer", "crossbowman" => "Crossbowman", "gunner" => "Gunner", "pikeman" => "Pikeman", _ => "Man-at-arms" } + " " + Given1,
+        Estate.Sergeant => $"Sergeant {Given1}",
         Estate.Squire => $"Squire {Given1}",
         Estate.Knight => $"Sir {Name}",
         _ => $"Lord {Name}{(Title != null ? ", " + Title : "")}"
