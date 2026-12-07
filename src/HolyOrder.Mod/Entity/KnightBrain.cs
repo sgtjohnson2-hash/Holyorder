@@ -190,12 +190,31 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         moveTarget = target;
         moving = true;
         bool ok = path.NavigateTo(target, speed, targetDist,
-            () => { moving = false; },
+            () => { moving = false; trappedSince = -1; },
             () => { moving = false; stuckCount++; if (stuckCount > 4) { stuckCount = 0; if (!SkipUnreachableWork()) Fail("stuck"); } },
-            onNoPath: () => { moving = false; if (!SkipUnreachableWork()) Fail("no path"); },
+            onNoPath: () => { moving = false; NoteNoPath(); if (!SkipUnreachableWork()) Fail("no path"); },
             giveUpWhenNoPath: true);
         if (!ok) { moving = false; path.WalkTowards(target, speed, targetDist, () => moving = false, () => moving = false); moving = true; }        if (Cfg.DebugChat) entity.World.Logger.Notification("[HolyOrder] knight {0} ({1}) at {2} navigate to {3} speed {4} dist {5}: NavigateTo={6} active={7}",
             entity.EntityId, Order?.Kind, K.Pos.XYZ.ToString(), target, speed, targetDist, ok, path.Active);
+    }
+
+    private double trappedSince = -1;
+
+    /// <summary>Every route out failing while well below the surface: he's in a pit. See RescueTrappedAfterSeconds.</summary>
+    private void NoteNoPath()
+    {
+        if (Cfg.RescueTrappedAfterSeconds <= 0 || Riding || InBoat) return;
+        double now = entity.World.ElapsedMilliseconds / 1000.0;
+        int surface = Sys.Sense.GroundY((int)Math.Floor(K.Pos.X), (int)Math.Floor(K.Pos.Z));
+        if (K.Pos.Y > surface - 4) { trappedSince = -1; return; }
+        if (trappedSince < 0) { trappedSince = now; return; }
+        if (now - trappedSince < Cfg.RescueTrappedAfterSeconds) return;
+        var to = Sys.HomeCenter ?? new Vec3d(K.Pos.X, surface, K.Pos.Z);
+        entity.World.Logger.Notification("[HolyOrder] knight {0} was trapped at {1} ({2:0} blocks under the surface) for {3:0}s; brought back to {4}",
+            entity.EntityId, K.Pos.XYZ, surface - K.Pos.Y, now - trappedSince, to);
+        Sys.Say(K, "Brothers! A rope, here! ... Deo gratias.");
+        K.TeleportTo(to);
+        trappedSince = -1;
     }
 
     /// <summary>

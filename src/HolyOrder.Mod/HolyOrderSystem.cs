@@ -34,6 +34,7 @@ public class HolyOrderSystem : ModSystem
     public VsMaterialCatalog Materials { get; private set; }
     public GrandMaster Master { get; private set; }
     public BlockPos HomeChest { get; private set; }
+    public Vec3d HomeCenter => state.Home is BlockPos3 h ? new Vec3d(h.X + 0.5, Sense.GroundY(h.X, h.Z), h.Z + 0.5) : null;
 
     private ICoreServerAPI sapi;
     private FactionState state;
