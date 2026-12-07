@@ -27,6 +27,11 @@ public class HolyOrderConfig
     public int PopulationBase = 4;
     public int PopulationPerStage = 2;
     public int PopulationHardCap = 30;
+    /// <summary>
+    /// Chunk columns (radius, in chunks) kept loaded around every knight, so the Order keeps living with no player
+    /// nearby. 0 = off (vanilla behaviour: knights freeze when nobody is around). Costs server memory/CPU.
+    /// </summary>
+    public int KeepLoadedRadius = 0;
 
     // ---------------- body (player-equivalent, never higher)
     /// <summary>Vanilla player max health is 15. Knights get exactly the same.</summary>

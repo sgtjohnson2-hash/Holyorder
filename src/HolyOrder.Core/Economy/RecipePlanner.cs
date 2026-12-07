@@ -48,6 +48,12 @@ public sealed class RecipePlanner
     private readonly IRecipeBook book;
     private readonly ISet<string> supportedMethods;
     public int MaxDepth { get; set; } = 8;
+    /// <summary>
+    /// Most recipe nodes one Plan() may expand. With the full vanilla + modded registry (15,000 recipes, wildcard
+    /// ingredients) an unbounded search froze the server for minutes; past the budget the best plan so far wins.
+    /// </summary>
+    public int MaxExpansions { get; set; } = 4000;
+    private int budget;
     /// <summary>Stations already standing at home. A recipe at a missing station needs the station item made first.</summary>
     public ISet<string> StationsAvailable { get; set; } = new HashSet<string>();
 
@@ -62,6 +68,7 @@ public sealed class RecipePlanner
     {
         var virtualStock = new Dictionary<string, int>(stockpile);
         var steps = new List<PlanStep>();
+        budget = MaxExpansions;
         return Expand(matchKey, quantity, virtualStock, steps, 0, new HashSet<string>()) ? Merge(steps) : null;
     }
 
@@ -79,6 +86,7 @@ public sealed class RecipePlanner
         int need = qty - have;
         if (need <= 0) return true;
         if (depth > MaxDepth || visiting.Contains(key)) return false;
+        if (--budget < 0) return false;
 
         // Option A: gather directly.
         string? kind = book.GatherKindFor(key);
@@ -103,15 +111,12 @@ public sealed class RecipePlanner
                 int ingQty = ing.IsTool ? 1 : ing.Quantity * times;
                 if (!Expand(ing.MatchKey, ingQty, trialStock, trialSteps, depth + 1, visiting)) { ok = false; break; }
                 if (ing.IsTool) Return(ing.MatchKey, trialStock); // tools are not consumed
+                // Branch and bound: already dearer than the best option or plain gathering, stop exploring it.
+                if (StepsCost(trialSteps) >= Math.Min(bestCost, gatherCost)) { ok = false; break; }
             }
             if (!ok) continue;
             trialSteps.Add(new CraftStep(r, times));
-            double c = trialSteps.Sum(s => s switch
-            {
-                GatherStep g => g.Quantity,
-                CraftStep cs => 0.5 + cs.Recipe.LabourSeconds * cs.Times / 60.0 + cs.Recipe.WaitHours / 6.0,
-                _ => 0
-            });
+            double c = StepsCost(trialSteps);
             if (c < bestCost) { bestCost = c; bestSteps = trialSteps; bestStock = trialStock; }
         }
         visiting.Remove(key);
@@ -130,6 +135,13 @@ public sealed class RecipePlanner
         }
         return false;
     }
+
+    private static double StepsCost(List<PlanStep> steps) => steps.Sum(s => s switch
+    {
+        GatherStep g => g.Quantity,
+        CraftStep cs => 0.5 + cs.Recipe.LabourSeconds * cs.Times / 60.0 + cs.Recipe.WaitHours / 6.0,
+        _ => 0
+    });
 
     private int TakeFromStock(string key, int qty, Dictionary<string, int> stock)
     {

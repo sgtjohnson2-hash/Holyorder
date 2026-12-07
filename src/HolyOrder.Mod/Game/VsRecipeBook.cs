@@ -309,8 +309,15 @@ public class VsRecipeBook : IRecipeBook
     public string StationItem(string station) => cfg.Stations.TryGetValue(station, out var item) ? item.Item : null;
     public IEnumerable<RecipeOption> ByMethod(string method) => options.Where(o => o.Method == method);
 
-    public IEnumerable<RecipeOption> WaysToMake(string matchKey) =>
-        options.Where(o => Glob.Match(matchKey, o.OutputKey));
+    // The planner asks the same keys thousands of times a second; scanning all ~15,000 options per call was the
+    // other half of the startup freeze. The registry doesn't change after load, so cache per key.
+    private readonly Dictionary<string, List<RecipeOption>> waysCache = new();
+    public IEnumerable<RecipeOption> WaysToMake(string matchKey)
+    {
+        if (!waysCache.TryGetValue(matchKey, out var list))
+            waysCache[matchKey] = list = options.Where(o => Glob.Match(matchKey, o.OutputKey)).ToList();
+        return list;
+    }
 
     public string GatherKindFor(string matchKey)
     {

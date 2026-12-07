@@ -117,6 +117,35 @@ public class PlannerTests
         Assert.Contains(plan!, s => s is GatherStep { Kind: "wood", Quantity: 2 });
         Assert.DoesNotContain(plan!, s => s is GatherStep { Kind: "flint" });
     }
+
+    [Fact]
+    public void WideRecipeGraphDoesNotHang()
+    {
+        // Every item can be made 6 ways from 3 others, and everything is also gatherable at a high price:
+        // the shape of a big modded registry. The unbounded search froze a live server; with the budget it must answer quickly.
+        var book = new WideBook();
+        var p = new RecipePlanner(book, Methods);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var plan = p.Plan("game:thing-0", 1, new Dictionary<string, int>());
+        Assert.NotNull(plan);
+        Assert.True(sw.ElapsedMilliseconds < 2000, $"planner took {sw.ElapsedMilliseconds} ms");
+    }
+
+    private sealed class WideBook : IRecipeBook
+    {
+        private readonly List<RecipeOption> recipes = new();
+        public WideBook()
+        {
+            var rng = new System.Random(1);
+            for (int i = 0; i < 60; i++)
+                for (int w = 0; w < 6; w++)
+                    recipes.Add(new($"r{i}-{w}", $"game:thing-{i}", 1, "grid",
+                        Enumerable.Range(0, 3).Select(_ => new Ingredient($"game:thing-{rng.Next(60)}", 1)).ToList()));
+        }
+        public IEnumerable<RecipeOption> WaysToMake(string matchKey) => recipes.Where(r => r.OutputKey == matchKey);
+        public string? GatherKindFor(string matchKey) => "stuff";
+        public bool Matches(string matchKey, string itemKey) => matchKey == itemKey;
+    }
 }
 
 public class CastleTests

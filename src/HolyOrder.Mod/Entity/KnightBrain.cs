@@ -98,16 +98,20 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (scanTimer <= 0)
         {
             scanTimer = 6 + (float)entity.World.Rand.NextDouble() * 3;
+            Watchdog.Enter($"knight {entity.EntityId} scanning resources");
             Sys.NoteResources(Sys.Sense.ScanResources(K, entity.World.Calendar.TotalDays));
+            Watchdog.Exit();
         }
 
         if (Order == null || Finished) { Animate(null); return; }
+        Watchdog.Enter($"knight {entity.EntityId} executing {Order}");
         try { Execute(dt); }
         catch (Exception e)
         {
             entity.World.Logger.Warning("[HolyOrder] {0} failed executing {1}: {2}", entity.EntityId, Order, e);
             Fail("exception");
         }
+        finally { Watchdog.Exit(); }
         Animate(Riding || InBoat ? null : moving ? (Order.Kind == OrderKind.Fight || Order.Kind == OrderKind.Hunt ? "run" : "walk") : null);
     }
 

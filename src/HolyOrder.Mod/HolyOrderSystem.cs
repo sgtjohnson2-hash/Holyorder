@@ -109,6 +109,7 @@ public class HolyOrderSystem : ModSystem
         {
             Recipes = new VsRecipeBook(api, Config);
             Master = new GrandMaster(state, Config.Relations, Config.Equipment, Recipes, Config.CraftMethods, Materials, rng);
+            Watchdog.Start(api.Logger);
             api.Event.RegisterGameTickListener(Think, 1000, 2000);
         });
         RegisterCommands(api);
@@ -135,6 +136,13 @@ public class HolyOrderSystem : ModSystem
         }
         state ??= new FactionState();
         if (state.Home is BlockPos3 h) FindHomeChest();
+
+        // Re-force the columns kept loaded last session, otherwise knights out of player range never load again.
+        var forced = sapi.WorldManager.SaveGame.GetData(SaveKey + "-forced");
+        if (forced != null && Config.KeepLoadedRadius > 0)
+            foreach (var key in JsonConvert.DeserializeObject<long[]>(System.Text.Encoding.UTF8.GetString(forced)) ?? Array.Empty<long>())
+                if (forcedColumns.Add(key))
+                    sapi.WorldManager.LoadChunkColumnPriority((int)(key >> 32), (int)(uint)key, new ChunkLoadOptions { KeepLoaded = true });
     }
 
     private static readonly JsonSerializerSettings JsonSettings = new() { TypeNameHandling = TypeNameHandling.None, ObjectCreationHandling = ObjectCreationHandling.Replace };
@@ -143,6 +151,7 @@ public class HolyOrderSystem : ModSystem
     {
         if (state == null) return;
         sapi.WorldManager.SaveGame.StoreData(SaveKey, System.Text.Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(state, JsonSettings)));
+        sapi.WorldManager.SaveGame.StoreData(SaveKey + "-forced", System.Text.Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(forcedColumns.ToArray())));
     }
 
     // ------------------------------------------------------------------ the think loop
@@ -152,9 +161,21 @@ public class HolyOrderSystem : ModSystem
 
     private void Think(float dt)
     {
+        Watchdog.Enter("Think (snapshot)");
+        try { ThinkInner(); }
+        finally { Watchdog.Exit(); }
+    }
+
+    private void ThinkInner()
+    {
         if (Master == null || state == null) return;
         var knights = LoadedKnights().ToList();
         if (knights.Count == 0 && state.Knights.Count == 0) return;
+        if (Config.KeepLoadedRadius > 0)
+        {
+            foreach (var k in knights) KeepLoaded(k.Pos.XYZ);
+            if (state.Home is BlockPos3 hk) KeepLoaded(new Vec3d(hk.X, hk.Y, hk.Z));
+        }
 
         // Knights whose chunk is unloaded keep their profile; we only command loaded ones.
         foreach (var k in knights) if (!state.Knights.ContainsKey(k.EntityId)) Master.RegisterKnight(k.EntityId, sapi.World.Calendar.TotalDays);
@@ -203,7 +224,9 @@ public class HolyOrderSystem : ModSystem
         };
         newResources.Clear(); deaths.Clear(); kills.Clear(); damageDealt = damageTaken = 0;
 
+        Watchdog.Enter("GrandMaster.Think");
         var result = Master.Think(snap, Sense);
+        Watchdog.Enter("Think (applying orders)");
 
         if (result.RequestSiteSurveyAround is V3 around)
             siteCandidates = Sense.SurveySites(around, state.Doctrine, snap.TotalDays);
@@ -277,6 +300,23 @@ public class HolyOrderSystem : ModSystem
         else HomeChest = null;
         stock[EquipmentPolicy.FoodKey] = (int)satiety;
         return stock;
+    }
+
+    private readonly HashSet<long> forcedColumns = new();
+
+    /// <summary>Config KeepLoadedRadius: force-load the chunk columns around a point so the Order lives with nobody around.</summary>
+    private void KeepLoaded(Vec3d at)
+    {
+        int r = Config.KeepLoadedRadius;
+        if (r <= 0 || at == null) return;
+        int cs = GlobalConstants.ChunkSize, cx = (int)at.X / cs, cz = (int)at.Z / cs;
+        for (int dx = -r; dx <= r; dx++)
+            for (int dz = -r; dz <= r; dz++)
+            {
+                long key = ((long)(cx + dx) << 32) | (uint)(cz + dz);
+                if (!forcedColumns.Add(key)) continue;
+                sapi.WorldManager.LoadChunkColumnPriority(cx + dx, cz + dz, new ChunkLoadOptions { KeepLoaded = true });
+            }
     }
 
     private void FindHomeChest()
@@ -422,11 +462,20 @@ public class HolyOrderSystem : ModSystem
             .WithDescription("The Holy Order AI faction")
             .RequiresPrivilege(Privilege.controlserver)
             .BeginSubCommand("found")
-                .WithDescription("Found the Order at your position with the configured number of knights (empty-handed).")
+                .WithDescription("Found the Order at your position (or at x y z, needed from the server console) with the configured number of knights (empty-handed).")
+                .WithArgs(p.OptionalWorldPosition("pos"))
                 .HandleWith(args =>
                 {
                     if (state.Knights.Count > 0) return TextCommandResult.Error("The Order already exists. Use /holyorder reset first.");
-                    var at = args.Caller.Entity.Pos.XYZ;
+                    var at = args.Parsers[0].IsMissing ? args.Caller.Entity?.Pos.XYZ : args[0] as Vec3d;
+                    if (at == null) return TextCommandResult.Error("No position. From the console give one: /holyorder found x y z");
+                    KeepLoaded(at);
+                    if (api.World.BlockAccessor.GetChunkAtBlockPos(at.AsBlockPos) == null)
+                    {
+                        api.WorldManager.LoadChunkColumnPriority((int)at.X / GlobalConstants.ChunkSize, (int)at.Z / GlobalConstants.ChunkSize);
+                        return TextCommandResult.Error("That area isn't loaded yet; loading it now. Run the command again in a few seconds.");
+                    }
+                    at = new Vec3d(at.X, Sense.GroundY((int)at.X, (int)at.Z), at.Z);
                     for (int i = 0; i < Config.FoundingKnights; i++)
                     {
                         var k = Spawn(at.AddCopy(rng.NextDouble() * 3 - 1.5, 0, rng.NextDouble() * 3 - 1.5));
