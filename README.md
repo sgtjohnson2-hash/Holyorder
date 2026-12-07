@@ -188,6 +188,22 @@ and crusades prefer them. Adjust the patterns once McFizz's entity codes are kno
   - Knights won't ride to their aid. That's the cost of not paying.
   - A subject whose tithe runs out becomes a non-payer again.
 
+## Roads, waystations, porters and trade
+- **Roads.** Once a fief's ringwork stands, a road is surveyed from the motherhouse gate to the fief. It is built in stretches
+  of 24 blocks: a man cuts the turf with a shovel and lays gravel or cobblestone (`Materials["Road"]`), paid from the chest.
+  One road is built at a time to spare the server. See `/holyorder roads`.
+- **Waystations.** When a road is finished, a small post is raised beside it every 40 blocks (2 at most per road).
+- **Garrisons.** A man-at-arms or sergeant of the motherhouse holds each finished waystation and is relieved every 3 days.
+  If nobody can relieve him, he stays at his post.
+- **Road patrols.** Riders go out along each finished road and back. They get higher priority when enemies were seen in the last 2 days.
+- **Porters.** Once a fief has its own chest, men carry food to it when it holds less than 3 days for its people,
+  and carry the stone and timber for its current works when the motherhouse has spare. Goods travel in their packs.
+- **Trade.** With a vanilla trader within 150 blocks of home, the Order sells surplus at the trader's own prices.
+  It keeps at least 48 of anything, and 6 days of food. It sells only what the trader is buying, and only as much as he can pay.
+  With the gears it has (earned from sales or paid in tithe), it buys weapons for unarmed men, and armour for the unarmoured.
+  Gears and goods move between the two inventories. Nothing is created. Turn it off with `TradeWithTraders`.
+- `/holyorder jobs` lists the work the Grand Master planned on his last think, by priority, so you can see why someone isn't doing something.
+
 ## New in v0.2
 - **Workshops.** Hearths, anvil, forge, barrels, quern, trough, pit kiln, charcoal pit, bloomery and a dock, laid out
   inside and outside the bailey. The planner chains backwards through the game's own clayforming, kiln, cooking,
@@ -254,11 +270,15 @@ If the Murmur mod is installed, the Order treats it as an abomination:
 ## Guesses and known gaps (honest list)
 - Tithe: payments are detected through the chest's open/close events (InventoryBase.OnInventoryOpened/Closed). This is
   untested in game. A player whose items are taken out by someone else while the chest is open could be under- or over-credited.
-- Fiefs draw materials and food from the motherhouse chest, so their people walk home to eat, deposit and fetch.
-  A fief chest of its own is a later step. Damage to a fief's works isn't tracked yet, so they won't be rebuilt.
+- Fiefs draw on the motherhouse chest until their camp chest stands, then on their own chest (porters keep it supplied).
+  Damage to a fief's works isn't tracked yet, so they won't be rebuilt.
 - Families: gestation 9 days, childhood 27 days, conception 20%/day and the birth food cost are GUESSES picked so growth
   is visible within a few play sessions. Children are full-size models (the entity has no child shape yet).
   The throttle adds up skipped time; a throttled walker may overshoot a waypoint slightly (untested in game).
+- Roads/trade (GUESSES, untested in game): road blocks are laid one below ground level, replacing the turf.
+  Trading works directly on the trader's inventory (DeductFromTrader / GiveToTrader, stock counted down). The client may not
+  see the trader's stock change until the trade window is reopened. Porters carry goods in their packs. Pack animals and carts aren't used yet.
+  Waystation guards hold their post but don't sleep there.
 - Untested in game. Animation names, move speeds (0.02 walk / 0.032 run), projectile arc compensation are guesses.
 - Chest recipe may need a saw (metal) for planks. If they can't make a chest the camp stalls; fall back is pack-only work.
 - v0.2 guesses: horse steering sign (left = yaw up), gait choice by distance, boat sail settings, fishing cast strength,

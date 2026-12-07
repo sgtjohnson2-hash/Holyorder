@@ -56,7 +56,8 @@ public sealed partial class GrandMaster
     private int fiefCursor;
 
     private Fief? FiefOf(KnightProfile p) => p.FiefName == null ? null : state.Fiefs.FirstOrDefault(f => f.Name == p.FiefName);
-    private V3 SeatOf(KnightProfile p) => FiefOf(p)?.Center.Center ?? HomeV ?? V3.Zero;
+    private V3 SeatOf(KnightProfile p) =>
+        (p.PostedAt != null ? state.Waystations.FirstOrDefault(w => w.Name == p.PostedAt)?.Center.Center : null) ?? FiefOf(p)?.Center.Center ?? HomeV ?? V3.Zero;
 
     /// <summary>Raises (or finds) the house of a newly made noble.</summary>
     private NobleHouse HouseFor(KnightProfile noble, double now)
@@ -126,7 +127,8 @@ public sealed partial class GrandMaster
         var fief = new Fief
         {
             Name = name, LordId = knight.EntityId, House = knight.Surname, Center = site, Gate = gate, FoundedDays = snap.TotalDays, LastCourtDays = snap.TotalDays,
-            Layout = CastlePlanner.Layout(site, lastTerrain.GroundY, gate, 4).Skip(1).Take(3).ToList()
+            // Camp (its own chest and fire), ringwork, motte, hall.
+            Layout = CastlePlanner.Layout(site, lastTerrain.GroundY, gate, 4).Take(4).ToList()
         };
         state.Fiefs.Add(fief);
         lastGrantDays = snap.TotalDays;
@@ -182,6 +184,14 @@ public sealed partial class GrandMaster
                 jobs.Add(new Job { Label = $"Court at the motherhouse ({f.Name})", Priority = 5, Fief = f.Name, CanDo = k => k.EntityId == lord,
                     Make = _ => { fief.LastCourtDays = currentDayExact; D.Note($"{state.Knights[lord].Styled} attends the Grand Master's court and renews his fealty."); return new Order { Kind = OrderKind.MoveTo, Target = home, Mounted = true, Reason = "attend the Grand Master's court" }; } });
             }
+            // Its people find food near it once they have a chest to bring it to.
+            if (FiefChest(f) != null)
+            {
+                var fc = f.Center.Center; var fname = f.Name;
+                jobs.Add(new Job { Label = $"Forage at {f.Name}", Priority = 2.6, Slots = 2, Fief = f.Name, PracticeKey = "gather:food", Where = fc,
+                    Affinity = t => 0.5 + t.Diligence * 0.5,
+                    Make = _ => { gatherOrigin = fc; var o = new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 8, Target = NearestKnown("food") ?? fc, Reason = $"food for {fname}" }; gatherOrigin = null; return o; } });
+            }
             // A man of the fief guards it.
             var fiefName = f.Name; var c = f.Center.Center;
             jobs.Add(new Job { Label = $"Guard {f.Name}", Priority = 2.5, Slots = 1, Fief = f.Name, PracticeKey = "patrol", Where = c,
@@ -197,7 +207,9 @@ public sealed partial class GrandMaster
         int before = jobs.Count;
         gatherOrigin = fw.Center.Center;
         bool more;
-        try { more = PlanPlacements(stage.Placements, $"{stage.Name} at {fw.Name}", 3.2, snap, jobs, $"Build {stage.Name} at {fw.Name}"); }
+        // Once the fief has its own chest, its works are paid from it (porters and its own gatherers fill it).
+        var fiefStock = FiefChest(fw) != null && snap.FiefStock.TryGetValue(fw.Name, out var fs) ? fs : null;
+        try { more = PlanPlacements(stage.Placements, $"{stage.Name} at {fw.Name}", 3.2, snap, jobs, $"Build {stage.Name} at {fw.Name}", fiefStock); }
         finally { gatherOrigin = null; }
         for (int i = before; i < jobs.Count; i++) jobs[i].Fief = fw.Name;
         if (!more)

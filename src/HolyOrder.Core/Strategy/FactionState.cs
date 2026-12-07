@@ -39,6 +39,8 @@ public sealed class FactionState
     /// <summary>Month and day of the founding (its anniversary is a feast). 0 = not yet known.</summary>
     public int FoundedMonth { get; set; }
     public int FoundedDayOfMonth { get; set; }
+    public List<RoadWork> Roads { get; set; } = new();
+    public List<Waystation> Waystations { get; set; } = new();
     /// <summary>Noble houses by family name.</summary>
     public Dictionary<string, NobleHouse> Houses { get; set; } = new();
     /// <summary>Soil cells the Order farms (the block that becomes farmland).</summary>
@@ -107,6 +109,26 @@ public sealed class Subject
     public double LastWarnedSeconds { get; set; } = -1000;
     public bool WasInside { get; set; }
     public bool IsProtected(double now) => now < PaidUntilDays;
+}
+
+/// <summary>A road from the motherhouse to a fief.</summary>
+public sealed class RoadWork
+{
+    public string To { get; set; } = "";
+    public List<Placement> Cells { get; set; } = new();
+    public bool Done { get; set; }
+}
+
+/// <summary>A small fort on a road, held by one man in rotation.</summary>
+public sealed class Waystation
+{
+    public string Name { get; set; } = "";
+    public string Road { get; set; } = "";
+    public BlockPos3 Center { get; set; }
+    public CastleStage Layout { get; set; } = new(51, "Waystation", new());
+    public bool Done { get; set; }
+    public long? GarrisonId { get; set; }
+    public double PostedSinceDays { get; set; }
 }
 
 public sealed class FieldPlot

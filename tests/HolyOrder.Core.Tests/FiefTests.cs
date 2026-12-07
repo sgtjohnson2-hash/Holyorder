@@ -48,7 +48,7 @@ public class FiefTests
         Assert.Equal("Lord of " + fief.Name, lord.Title);
         Assert.True(s.Houses.ContainsKey(lord.Surname));
         Assert.False(string.IsNullOrEmpty(s.Houses[lord.Surname].Arms));
-        Assert.Equal("Ringwork", fief.Layout[0].Name);
+        Assert.Equal(new[] { "Camp", "Ringwork", "Motte", "Hall" }, fief.Layout.Select(l => l.Name));
         double dist = fief.Center.Center.HorizontalDistanceTo(new V3(0, 100, 0));
         Assert.InRange(dist, 60, 120);
 

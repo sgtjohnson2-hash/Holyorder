@@ -52,6 +52,7 @@ public class HolyOrderSystem : ModSystem
     private int surveyTick;
     private HashSet<string> stationsBuilt = new();
     private List<AnimalSighting> animals = new();
+    private List<TraderSighting> traders = new();
     private List<BoatSighting> boats = new();
     private List<StructureSighting> structures = new();
     private List<V3> waterSeen = new();
@@ -219,6 +220,7 @@ public class HolyOrderSystem : ModSystem
         {
             if (surveyTick % 5 == 0) stationsBuilt = survey.StationsBuilt(state);
             if (surveyTick % 5 == 1) animals = survey.Animals(knights, state.Home);
+            if (surveyTick % 30 == 7 && Config.TradeWithTraders) traders = survey.Traders(state.Home);
             if (surveyTick % 5 == 2) boats = survey.Boats(knights, state.Home);
             if (surveyTick % 20 == 3) (waterSeen, shore) = survey.Water(knights, state.Home);
             if (surveyTick % 30 == 4) structures = survey.Structures(knights, state);
@@ -256,6 +258,8 @@ public class HolyOrderSystem : ModSystem
             ShoreNearHome = shore,
             Blight = blight,
             TitheChestItems = tithe.Watch(state),
+            FiefStock = FiefStock(knights),
+            Traders = traders,
             PlayerCamps = PlayerCamps()
         };
         newResources.Clear(); deaths.Clear(); kills.Clear(); damageDealt = damageTaken = 0;
@@ -344,6 +348,36 @@ public class HolyOrderSystem : ModSystem
         return stock;
     }
 
+    /// <summary>The chest a member fetches from and stores into: his fief's own chest once it stands, else the motherhouse's.</summary>
+    public BlockPos ChestFor(EntityKnight k)
+    {
+        if (state != null && state.Knights.TryGetValue(k.EntityId, out var p) && p.FiefName != null
+            && state.Fiefs.FirstOrDefault(f => f.Name == p.FiefName) is Fief f
+            && f.Layout.FirstOrDefault()?.Placements.FirstOrDefault(x => x.Material == Material.Chest) is Placement c
+            && state.Placed.Contains(FactionState.Key(c.Pos)))
+        {
+            var bp = new BlockPos(c.Pos.X, c.Pos.Y, c.Pos.Z, 0);
+            if (Items.ContainerAt(sapi.World, bp) != null) return bp;
+        }
+        return HomeChest;
+    }
+
+    private Dictionary<string, Dictionary<string, int>> FiefStock(List<EntityKnight> knights)
+    {
+        var all = new Dictionary<string, Dictionary<string, int>>();
+        foreach (var f in state.Fiefs)
+        {
+            if (f.Layout.FirstOrDefault()?.Placements.FirstOrDefault(x => x.Material == Material.Chest) is not Placement c || !state.Placed.Contains(FactionState.Key(c.Pos))) continue;
+            if (Items.ContainerAt(sapi.World, new BlockPos(c.Pos.X, c.Pos.Y, c.Pos.Z, 0)) is not IInventory inv) continue;
+            var stock = new Dictionary<string, int>();
+            float sat = 0;
+            foreach (var s in Items.Slots(inv).Where(s => !s.Empty)) { Items.Add(stock, s.Itemstack); sat += Items.Satiety(s.Itemstack, sapi.World, knights.FirstOrDefault()) * s.StackSize; }
+            stock[EquipmentPolicy.FoodKey] = (int)sat;
+            all[f.Name] = stock;
+        }
+        return all;
+    }
+
     private readonly HashSet<long> forcedColumns = new();
 
     /// <summary>Config KeepLoadedRadius: force-load the chunk columns around a point so the Order lives with nobody around.</summary>
@@ -375,7 +409,11 @@ public class HolyOrderSystem : ModSystem
 
     public void OnChestPlaced(BlockPos pos)
     {
-        if (sapi.World.BlockAccessor.GetBlockEntity(pos) is BlockEntityContainer) HomeChest = pos.Copy();
+        // Only the motherhouse's own chest (the camp's) becomes the home chest; the tithe chest and fief chests don't.
+        if (sapi.World.BlockAccessor.GetBlockEntity(pos) is not BlockEntityContainer) return;
+        var homeSpot = state?.Layout.FirstOrDefault()?.Placements.FirstOrDefault(p => p.Material == Material.Chest)?.Pos;
+        if (homeSpot is BlockPos3 hs && (hs.X != pos.X || hs.Y != pos.Y || hs.Z != pos.Z)) return;
+        HomeChest = pos.Copy();
     }
 
     public bool WantsArcher(EntityKnight k)
@@ -469,6 +507,10 @@ public class HolyOrderSystem : ModSystem
         var tr = m.TerritorySettings;
         tr.HomeBase = Config.TerritoryHomeBase; tr.HomePerStage = Config.TerritoryHomePerStage; tr.HomeMax = Config.TerritoryHomeMax;
         tr.FiefBase = Config.TerritoryFiefBase; tr.FiefPerStage = Config.TerritoryFiefPerStage;
+        m.TradeSettings.Enabled = Config.TradeWithTraders;
+        m.TradeSettings.KeepAtLeast = Config.TradeKeepAtLeast;
+        var rd = m.RoadSettings;
+        rd.WaystationEvery = Config.WaystationEvery; rd.MaxWaystationsPerRoad = Config.MaxWaystationsPerRoad; rd.PostDays = Config.WaystationPostDays; rd.FiefFoodDays = Config.FiefFoodDays;
         tr.TitheValue = Config.TitheValue; tr.TithePeriodDays = Config.TithePeriodDays; tr.GraceDays = Config.TitheGraceDays; tr.AidDistance = Config.SubjectAidDistance;
         return m;
     }
@@ -661,6 +703,19 @@ public class HolyOrderSystem : ModSystem
                     var subs = state.Subjects.Values.Select(s => $"{s.Name}: {(s.IsProtected(now) ? $"protected to day {s.PaidUntilDays:0}" : "not paying")}, paid {s.TotalPaid:0.#}");
                     return TextCommandResult.Success(string.Join("\n", lands.Concat(subs)));
                 })
+            .EndSubCommand()
+            .BeginSubCommand("jobs")
+                .WithDescription("The work the Grand Master planned on his last think, by priority.")
+                .HandleWith(_ => TextCommandResult.Success(Master == null ? "No Grand Master." :
+                    string.Join("\n", Master.LastJobs.GroupBy(j => j.Label).Select(g => (g.Key, g.Max(j => j.Priority), g.Count()))
+                        .OrderByDescending(x => x.Item2).Select(x => $"{x.Item2:0.0}  {x.Key}" + (x.Item3 > 1 ? $" (x{x.Item3})" : "")))))
+            .EndSubCommand()
+            .BeginSubCommand("roads")
+                .WithDescription("Roads, waystations and who holds them.")
+                .HandleWith(_ => TextCommandResult.Success(string.Join("\n",
+                    state.Roads.Select(r => $"Road to {r.To}: {r.Cells.Count(c => state.Placed.Contains(FactionState.Key(c.Pos)))}/{r.Cells.Count} laid{(r.Done ? ", finished" : "")}")
+                    .Concat(state.Waystations.Select(w => $"{w.Name}: {(w.Done ? "raised" : "building")}, held by {(w.GarrisonId is long g && state.Knights.TryGetValue(g, out var p) ? p.Styled : "nobody")}"))
+                    .DefaultIfEmpty("No roads yet: the first is surveyed when a fief's ringwork stands."))))
             .EndSubCommand()
             .BeginSubCommand("calendar")
                 .WithDescription("The holy days of the Ashen Sun, and any rites on the calendar.")

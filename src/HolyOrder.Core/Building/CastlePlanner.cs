@@ -15,7 +15,9 @@ public enum Material { WoodWall, StoneWall, Floor, Roof, Door, Gate, Chest, Bed,
     Station,
     Fence, FenceGate,
     /// <summary>Remove whatever block is here (breaching an enemy wall, clearing a path). Needs the right tool.</summary>
-    Breach }
+    Breach,
+    /// <summary>A road surface: the turf at ground level is cut with a shovel and replaced (gravel by default).</summary>
+    Road }
 
 public static class MaterialRules
 {
@@ -408,6 +410,34 @@ public static class CastlePlanner
             new(42, "Cathedral towers", towers.GroupBy(p => p.Pos).Select(g => g.Last()).ToList()),
             new(43, "Cathedral roof and high altar", roof.GroupBy(p => p.Pos).Select(g => g.Last()).ToList()),
         };
+    }
+
+    /// <summary>A road from a to b: the surface block (ground - 1) of each column on the straight line, one wide. Stage id 50.</summary>
+    public static List<Placement> Road(V3 a, V3 b, Func<int, int, int> groundY, int skipNear = 0)
+    {
+        var cells = new List<Placement>();
+        double len = a.HorizontalDistanceTo(b);
+        int steps = (int)Math.Ceiling(len);
+        var seen = new HashSet<(int, int)>();
+        for (int i = 0; i <= steps; i++)
+        {
+            double t = steps == 0 ? 0 : (double)i / steps;
+            int x = (int)Math.Floor(a.X + (b.X - a.X) * t), z = (int)Math.Floor(a.Z + (b.Z - a.Z) * t);
+            if (!seen.Add((x, z))) continue;
+            if (i < skipNear || i > steps - skipNear) continue; // inside the castles' own ground
+            cells.Add(new Placement(new BlockPos3(x, groundY(x, z) - 1, z), Material.Road, 50));
+        }
+        return cells;
+    }
+
+    /// <summary>A waystation: a small timber tower (3x3, three high, roofed) with a torch, by the road. Stage id 51.</summary>
+    public static CastleStage Waystation(BlockPos3 at, Func<int, int, int> groundY)
+    {
+        var list = new List<Placement>();
+        int y = groundY(at.X, at.Z);
+        BuildBox(list, at.X, y, at.Z, 1, 1, 3, Material.WoodWall, Material.Roof, 51, doorDir: (0, 1));
+        list.Add(new(new BlockPos3(at.X, y, at.Z + 2), Material.Torch, 51));
+        return new CastleStage(51, "Waystation", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
     }
 
     private static void BuildBox(List<Placement> list, int cx, int y0, int cz, int hx, int hz, int height,

@@ -68,6 +68,17 @@ public sealed class Sighting
     public bool IsMounted { get; init; }
 }
 
+/// <summary>A trader (vanilla or modded) near home: what he buys and sells, at his own prices, in rusty gears.</summary>
+public sealed class TraderSighting
+{
+    public long EntityId { get; init; }
+    public V3 Pos { get; init; }
+    public int Assets { get; init; }
+    /// <summary>Item code -> (price each, how many he will still take/give).</summary>
+    public Dictionary<string, (int Price, int Stock)> Buys { get; init; } = new();
+    public Dictionary<string, (int Price, int Stock)> Sells { get; init; } = new();
+}
+
 /// <summary>An animal near home or seen by a knight.</summary>
 public sealed class AnimalSighting
 {
@@ -177,6 +188,9 @@ public sealed class WorldSnapshot
     /// <summary>Water cells (centers of 32-block cells) a knight has seen, for coastal exploration.</summary>
     public List<V3> WaterSeen { get; init; } = new();
     public List<BlightSighting> Blight { get; init; } = new();
+    public List<TraderSighting> Traders { get; init; } = new();
+    /// <summary>What sits in each fief's own chest (by fief name), once it has one.</summary>
+    public Dictionary<string, Dictionary<string, int>> FiefStock { get; init; } = new();
     /// <summary>Items waiting in the tithe chest (to be carried to the stores).</summary>
     public int TitheChestItems { get; init; }
     /// <summary>Online players' camps (their spawn point, a bed if they set one), by player name.</summary>

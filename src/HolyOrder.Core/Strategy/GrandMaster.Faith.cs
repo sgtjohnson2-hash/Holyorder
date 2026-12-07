@@ -56,7 +56,7 @@ public sealed partial class GrandMaster
     /// <summary>Where the faithful gather: the cathedral, else the church, else the chapel, else the banner at home.</summary>
     private V3? AltarPos(KnightProfile? p = null)
     {
-        if (p?.FiefName != null && FiefOf(p) is Fief f && f.CompletedStage >= 2) return f.Center.Center; // the fief hall
+        if (p?.FiefName != null && FiefOf(p) is Fief f && f.CompletedStage >= 3) return f.Center.Center; // the fief hall
         V3? Done(List<CastleStage> stages, int doneIndex) =>
             stages.Count > 0 && doneIndex >= stages.Count - 1 ? stages.SelectMany(s => s.Placements).FirstOrDefault(x => x.Material == Material.Altar)?.Pos.Center : null;
         if (Done(state.Cathedral, state.CathedralStage) is V3 c) return c;
@@ -159,7 +159,7 @@ public sealed partial class GrandMaster
     /// </summary>
     private void PlanClergy(double now)
     {
-        int needed = 1 + (state.ChurchDone ? 1 : 0) + state.Fiefs.Count(f => f.CompletedStage >= 2) + (CathedralDone ? 2 : 0);
+        int needed = 1 + (state.ChurchDone ? 1 : 0) + state.Fiefs.Count(f => f.CompletedStage >= 3) + (CathedralDone ? 2 : 0);
         int clergy = state.Knights.Values.Count(p => p.Clergy != ClergyRank.None);
         if (clergy < needed && state.Knights.Count >= 6)
         {
@@ -196,7 +196,7 @@ public sealed partial class GrandMaster
                 }, confers: "Bishop");
         }
         // Each priest tends a church, a chapel or a fief hall: the fief's priest goes to live there.
-        foreach (var f in state.Fiefs.Where(f => f.CompletedStage >= 2))
+        foreach (var f in state.Fiefs.Where(f => f.CompletedStage >= 3))
             if (!state.Knights.Values.Any(p => p.FiefName == f.Name && p.Clergy >= ClergyRank.Priest))
             {
                 var spare = state.Knights.Values.Where(p => p.Clergy == ClergyRank.Priest && p.FiefName == null && p.Office != Office.Chaplain).FirstOrDefault();

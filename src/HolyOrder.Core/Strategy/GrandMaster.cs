@@ -114,9 +114,9 @@ public sealed partial class GrandMaster
     {
         int cottages = state.Village.Count(h => h.Placements.All(p => state.Placed.Contains(FactionState.Key(p.Pos))));
         int lordly = state.CompletedStage >= 3 ? 3 : state.CompletedStage >= 1 ? 1 : 0;
-        // A fief's ringwork houses its lord's household; its hall, two serf households more.
-        lordly += state.Fiefs.Count(f => f.CompletedStage >= 0);
-        cottages += state.Fiefs.Count(f => f.CompletedStage >= 2) * 2;
+        // A fief's ringwork houses its lord's household; its hall (stage 3, after camp, ringwork, motte), two serf households more.
+        lordly += state.Fiefs.Count(f => f.CompletedStage >= 1);
+        cottages += state.Fiefs.Count(f => f.CompletedStage >= 3) * 2;
         return (cottages, lordly);
     }
 
@@ -326,6 +326,8 @@ public sealed partial class GrandMaster
         PlanVillage(snap, jobs);
         PlanFiefs(snap, alive, jobs);
         PlanFaithBuildings(snap, jobs);
+        PlanRoads(snap, alive, jobs);
+        PlanTrade(snap, alive, jobs);
         PlanMilitary(snap, alive, jobs);
         PlanScouting(snap, jobs);
         // The Lord's day: no servile work. Guards still guard, the hungry still eat, the sick still get food.
@@ -334,6 +336,7 @@ public sealed partial class GrandMaster
         var needOrders = free.Where(k => !current.ContainsKey(k.EntityId) || k.JobFinishedOrFailed || current[k.EntityId].Kind is OrderKind.Idle or OrderKind.Rest).ToList();
         foreach (var k in free.Where(k => k.JobFinishedOrFailed && k.LastJobFailure != null)) { LearnFromJobFailure(k); LearnUnreachable(k); }
 
+        LastJobs = jobs.Select(j => (j.Label, j.Priority, j.Make)).ToList();
         AssignJobs(result, needOrders, jobs);
         KeepTheSickOffTheRot(alive, result);
         result.Focus = jobs.Count > 0 ? jobs.OrderByDescending(j => j.Priority).First().Label : "Idle";
@@ -347,6 +350,9 @@ public sealed partial class GrandMaster
     }
 
     // ---------------------------------------------------------------- needs -> jobs
+
+    /// <summary>The jobs planned on the last day think (label, priority, how its order is made), for debugging and tests.</summary>
+    public IReadOnlyList<(string Label, double Priority, Func<KnightState, Order> Make)> LastJobs { get; private set; } = Array.Empty<(string, double, Func<KnightState, Order>)>();
 
     private sealed class Job
     {
@@ -446,8 +452,10 @@ public sealed partial class GrandMaster
     /// Shared by castle stages, village houses and counter-castles. Adds dig jobs (needs a shovel, yields earth),
     /// build jobs for what the stockpile can cover, and gathering plans for the rest. Returns false if nothing is left.
     /// </summary>
-    private bool PlanPlacements(List<Placement> placements, string name, double pri, WorldSnapshot snap, List<Job> jobs, string label)
+    private bool PlanPlacements(List<Placement> placements, string name, double pri, WorldSnapshot snap, List<Job> jobs, string label,
+        Dictionary<string, int>? stockFrom = null)
     {
+        var have = stockFrom ?? snap.Stockpile;
         foreach (var p in placements.Where(p => !MaterialRules.IsDig(p.Material) && materials.ItemForPlacement(p) == null))
             state.Placed.Add(FactionState.Key(p.Pos)); // openings (doors in v0.1)
         var todo = placements.Where(p => !state.Placed.Contains(FactionState.Key(p.Pos))).ToList();
@@ -472,7 +480,7 @@ public sealed partial class GrandMaster
         foreach (var p in todo.Where(p => !MaterialRules.IsDig(p.Material)))
             if (materials.ItemForPlacement(p) is (string key, int q)) need[key] = (need.TryGetValue(key, out int v) ? v : 0) + q;
 
-        var stock = new Dictionary<string, int>(snap.Stockpile);
+        var stock = new Dictionary<string, int>(have);
         var buildable = todo.Where(p => !MaterialRules.IsDig(p.Material)).OrderBy(p => p.Pos.Y)
             .Where(p => materials.ItemForPlacement(p) is (string key, int q) && TakeVirtual(stock, key, q)).ToList();
         if (buildable.Count > 0)
@@ -481,17 +489,19 @@ public sealed partial class GrandMaster
             foreach (var chunk in buildable.Chunk(Math.Max(1, buildable.Count / crews)))
             {
                 var list = chunk.ToList();
+                bool road = list.Any(p => p.Material == Material.Road);
                 jobs.Add(new Job { Label = label, Priority = pri, PracticeKey = "build", Where = list[0].Pos.Center,
                     Affinity = t => 0.5 + t.Diligence * 0.5 + t.Piety * 0.2,
+                    CanDo = road ? k => k.HasShovel : null, // the turf is cut before the road is laid
                     Make = _ => new Order { Kind = OrderKind.Build, Placements = list, Target = list[0].Pos.Center, Reason = $"raise the {name}" } });
             }
         }
 
         foreach (var (key, qty) in need)
         {
-            int missing = qty - CountMatching(snap.Stockpile, key);
+            int missing = qty - CountMatching(have, key);
             if (missing <= 0) continue;
-            var plan = planner.Plan(key, Math.Min(missing, 32), snap.Stockpile);
+            var plan = planner.Plan(key, Math.Min(missing, 32), have);
             if (plan != null) AddPlanJobs(plan, pri - 0.3, $"Materials for {name}", jobs);
         }
         return true;
@@ -713,7 +723,7 @@ public sealed partial class GrandMaster
                     if (cleric && (j.Label.StartsWith("Patrol") || j.Label.StartsWith("Crusade") || j.Label.StartsWith("Siege") || j.Label.StartsWith("Ride")
                                    || j.Label.StartsWith("Guard") || j.Label == "Castle guard" || j.Label.StartsWith("Hunt") || j.Label.StartsWith("Scout"))) continue;
                     // Each household works its own land; war and the Grand Master's summons reach everyone.
-                    if (j.Fief != prof.FiefName && !(j.Label.StartsWith("Crusade") || j.Label.StartsWith("Siege"))) continue;
+                    if (j.Fief != prof.Seat && !(j.Label.StartsWith("Crusade") || j.Label.StartsWith("Siege"))) continue;
                     double practice = 1 + Math.Min(0.3, prof.PracticeIn(j.PracticeKey) * 0.01);
                     double dist = j.Where is V3 w ? k.Pos.HorizontalDistanceTo(w) : 0;
                     double noise = 0.9 + rng.NextDouble() * 0.2; // brothers are not identical machines

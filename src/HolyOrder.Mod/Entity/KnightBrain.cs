@@ -179,6 +179,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             case OrderKind.Sail: Sail(dt); break;
             case OrderKind.Explore: Explore(); break;
             case OrderKind.Burn: Burn(dt); break;
+            case OrderKind.Haul: Haul(); break;
+            case OrderKind.Trade: Trade(); break;
             default: Done(); break;
         }
     }
@@ -260,7 +262,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         var inv = K.KnightInv;
         if (inv.FreeCarrySlots() == 0 || gathered >= Math.Max(1, Order.Quantity))
         {
-            if (Sys.HomeChest != null && phase != 9) { phase = 9; }
+            if (Sys.ChestFor(K) != null && phase != 9) { phase = 9; }
             if (phase == 9) { AtChest(() => { DepositAll(); Done(); }); return; }
             Done();
             return;
@@ -559,7 +561,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
 
     private void AtChest(Action whenThere)
     {
-        var chest = Sys.HomeChest;
+        var chest = Sys.ChestFor(K);
         if (chest == null) { Fail("no chest"); return; }
         var c = chest.ToVec3d().Add(0.5, 0, 0.5);
         if (K.Pos.XYZ.SquareDistanceTo(c) > 3 * 3) { MoveTo(WorldSense.V(c), Cfg.WalkSpeed, 2); return; }
@@ -568,7 +570,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         whenThere();
     }
 
-    private IInventory ChestInv => Sys.HomeChest == null ? null : Items.ContainerAt(entity.World, Sys.HomeChest);
+    /// <summary>His chest: his fief's, once it has one, else the motherhouse's.</summary>
+    private IInventory ChestInv => Sys.ChestFor(K) is BlockPos c ? Items.ContainerAt(entity.World, c) : null;
 
     /// <summary>Everything into the chest except the tools and weapons this knight uses.</summary>
     public void DepositAll()
@@ -746,7 +749,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         var pack = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry);
 
         bool digOnly = list.All(p => MaterialRules.IsDig(p.Material));
-        if (phase == 0 && (digOnly || Sys.HomeChest == null)) phase = 1;
+        if (phase == 0 && (digOnly || Sys.ChestFor(K) == null)) phase = 1;
         if (phase == 0)
         {
             // Fetch materials from the chest for as many placements as fit in the pack.
@@ -775,6 +778,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         var ba = entity.World.BlockAccessor;
         var existing = ba.GetBlock(pos);
         if (MaterialRules.IsDig(pl.Material)) { Dig(pl, pos, existing, dt); return; }
+        if (pl.Material == Material.Road && RoadSurface(pl, pos, existing, dt)) return;
         if (existing.Id != 0 && existing.Replaceable < 5000)
         {
             // Something solid is already there (terrain, an earlier wall): count it, it does the job of a wall.
@@ -820,6 +824,157 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         Sys.Master.ReportPlaced(pl.Pos);
         if (pl.Material == Material.Chest) Sys.OnChestPlaced(pos);
         placementIndex++;
+    }
+
+    /// <summary>
+    /// A road cell: already a road surface (or rock, or a log) counts as done; turf, soil and sand are cut with a
+    /// shovel first (the spoil kept); then the surface is laid by the ordinary placement below. Returns true while
+    /// it is busy with this cell.
+    /// </summary>
+    private bool RoadSurface(Placement pl, BlockPos pos, Block existing, float dt)
+    {
+        string path = existing.Code?.Path ?? "";
+        if (existing.Id == 0 || existing.Replaceable >= 5000 || existing.IsLiquid()) return false; // a hollow: fill it
+        if (Sys.Materials.ItemFor(Material.Road) is (string key, _) && HolyOrder.Core.Knowledge.Glob.Match(key, existing.Code.ToString())) { Sys.Master.ReportPlaced(pl.Pos); placementIndex++; return true; }
+        bool turf = path.StartsWith("soil") || path.StartsWith("forestfloor") || path.StartsWith("sand") || path.StartsWith("gravel") || path.StartsWith("peat") || path.StartsWith("clay");
+        if (!turf) { Sys.Master.ReportPlaced(pl.Pos); placementIndex++; return true; } // rock or something built: leave it, walk on it
+        var c = pos.ToVec3d().Add(0.5, 0, 0.5);
+        if (K.Pos.XYZ.HorizontalSquareDistanceTo(c.X, c.Z) > 3 * 3 || Math.Abs(K.Pos.Y - pos.Y) > 3) { MoveTo(WorldSense.V(c), Cfg.WalkSpeed, 2); return true; }
+        StopMoving();
+        if (workPos == null || !workPos.Equals(pos))
+        {
+            if (!SwapIntoHand(s => Weapons.ToolOf(s) == EnumTool.Shovel)) { Fail("no shovel"); return true; }
+            workPos = pos.Copy();
+            timer = BreakSeconds(pos);
+            if (timer < 0) { Sys.Master.ReportPlaced(pl.Pos); placementIndex++; workPos = null; return true; }
+            Face(c);
+        }
+        K.AnimManager.StartAnimation("hit");
+        timer -= dt;
+        if (timer > 0) return true;
+        Harvest(pos, existing);
+        workPos = null;
+        timer = 0;
+        return false; // now air: lay the surface
+    }
+
+    /// <summary>
+    /// Trading as a player would: take the goods (or the gears) from the chest, walk to the trader, and deal at his
+    /// listed price while he still has stock or demand and money. Gears paid go into his till; gears earned come out
+    /// of it. The proceeds go back to the chest.
+    /// </summary>
+    private void Trade()
+    {
+        var pack = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry);
+        string money = Sys.Master.TradeSettings.Money;
+        bool selling = Order.RecipeId == "sell";
+        string code = Order.ResourceKind;
+        if (phase == 0)
+        {
+            AtChest(() =>
+            {
+                var chest = ChestInv;
+                if (chest != null)
+                {
+                    int want = selling ? Order.Quantity : 64;
+                    foreach (var st in Items.Take(Items.Slots(chest), selling ? code : money, want))
+                    {
+                        var left = Items.Give(pack, st, entity.World);
+                        if (left != null) { Items.Give(Items.Slots(chest), left, entity.World); break; }
+                    }
+                }
+                phase = 1;
+            });
+            return;
+        }
+        if (phase == 1)
+        {
+            var trader = entity.World.GetEntityById(Order.TargetEntityId ?? 0) as EntityTradingHumanoid;
+            if (trader == null || !trader.Alive) { phase = 2; return; }
+            var at = WorldSense.V(trader.Pos);
+            if (!Reached(at, 3)) { MoveTo(at, Cfg.WalkSpeed, 2); return; }
+            StopMoving();
+            Face(trader.Pos.XYZ);
+            var inv = trader.Inventory;
+            int done = 0;
+            if (selling)
+            {
+                var slot = inv.BuyingSlots.FirstOrDefault(s => s?.TradeItem?.Stack != null && s.TradeItem.Stack.Collectible.Code.ToString() == code);
+                while (slot != null && done < Order.Quantity && slot.TradeItem.Stock > 0 && inv.GetTraderAssets() >= slot.TradeItem.Price)
+                {
+                    var mine = Items.Take(pack, code, 1);
+                    if (mine.Count == 0) break;
+                    slot.TradeItem.Stock--;
+                    inv.DeductFromTrader(slot.TradeItem.Price);
+                    var coins = entity.World.GetItem(new AssetLocation(money));
+                    if (coins != null) GiveOrDrop(new ItemStack(coins, slot.TradeItem.Price));
+                    done++;
+                }
+            }
+            else
+            {
+                var slot = inv.SellingSlots.FirstOrDefault(s => s?.TradeItem?.Stack != null && s.TradeItem.Stack.Collectible.Code.ToString() == code);
+                while (slot != null && done < Order.Quantity && slot.TradeItem.Stock > 0 && Items.Count(pack, money) >= slot.TradeItem.Price)
+                {
+                    Items.Take(pack, money, slot.TradeItem.Price);
+                    inv.GiveToTrader(slot.TradeItem.Price);
+                    slot.TradeItem.Stock--;
+                    GiveOrDrop(slot.TradeItem.Stack.Clone());
+                    done++;
+                }
+            }
+            inv.MarkSlotDirty(0);
+            K.AnimManager.StartAnimation("hit");
+            if (done > 0) Sys.Master.State.Doctrine.Note($"{(selling ? "Sold" : "Bought")} {done} {code.Split(':').Last()} {(selling ? "to" : "from")} a trader.");
+            phase = 2;
+            return;
+        }
+        AtChest(() => { DepositAll(); Done(); });
+    }
+
+    /// <summary>Porter: take goods from one chest, carry them to another (a fief's), unload them there.</summary>
+    private void Haul()
+    {
+        var pack = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry);
+        if (phase == 0)
+        {
+            if (Order.Waypoints is not { Count: > 0 } || Order.Target is not V3) { Done(); return; }
+            var from = Order.Waypoints[0];
+            if (!Reached(from, 3)) { MoveTo(from, Cfg.WalkSpeed, 2); return; }
+            StopMoving();
+            var inv = Items.ContainerAt(entity.World, WorldSense.B(from.ToBlock()));
+            if (inv == null) { Fail("no chest to load from"); return; }
+            int left = Math.Max(1, Order.Quantity);
+            foreach (var s in Items.Slots(inv).Where(s => !s.Empty).ToList())
+            {
+                if (left <= 0) break;
+                bool want = Order.ResourceKind == "food" ? Items.Satiety(s.Itemstack, entity.World, entity) > 0 : Items.Matches(s.Itemstack, Order.ResourceKind);
+                if (!want) continue;
+                int n = Math.Min(left, s.StackSize);
+                var taken = s.TakeOut(n);
+                s.MarkDirty();
+                var rest = Items.Give(pack, taken, entity.World);
+                if (rest != null) { Items.Give(Items.Slots(inv), rest, entity.World); break; }
+                left -= n;
+            }
+            K.AnimManager.StartAnimation("hit");
+            phase = 1;
+            return;
+        }
+        var to = Order.Target.Value;
+        if (!Reached(to, 3)) { MoveTo(to, Cfg.WalkSpeed, 2); return; }
+        StopMoving();
+        var dest = Items.ContainerAt(entity.World, WorldSense.B(to.ToBlock()));
+        if (dest == null) { Fail("no chest to unload into"); return; }
+        foreach (var s in pack.Where(s => !s.Empty).ToList())
+        {
+            bool cargo = Order.ResourceKind == "food" ? Items.Satiety(s.Itemstack, entity.World, entity) > 0 : Items.Matches(s.Itemstack, Order.ResourceKind);
+            if (!cargo) continue;
+            s.Itemstack = Items.Give(Items.Slots(dest), s.Itemstack, entity.World);
+            s.MarkDirty();
+        }
+        K.AnimManager.StartAnimation("hit");
+        Done();
     }
 
     /// <summary>Digging the ditch: break the block with a shovel at player speed, keep the spoil (it becomes the motte).</summary>

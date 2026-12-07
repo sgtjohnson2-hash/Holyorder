@@ -25,7 +25,9 @@ public enum OrderKind
     Fish,       // fish with rod and bait at the given water
     Sail,       // board a boat and sail it (or ride along) to Target
     Explore,    // ride/walk/sail a list of waypoints and report what is there
-    Burn        // set Murmur blight alight with a lit torch at Target (ResourceKind: heart, pod or rot)
+    Burn,       // set Murmur blight alight with a lit torch at Target (ResourceKind: heart, pod or rot)
+    Haul,       // carry goods (ResourceKind pattern, Quantity) from the chest at Waypoints[0] to the chest at Target
+    Trade       // TargetEntityId = trader; RecipeId "sell" or "buy"; ResourceKind = item code; Quantity
 }
 
 public enum CombatStance { HoldSlot, Engage, Shoot, FallBack, Pursue, Charge, Rally, Reload }

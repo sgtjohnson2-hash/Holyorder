@@ -79,6 +79,20 @@ public class HolyOrderConfig
     /// <summary>Food (satiety) per guest at a feast, taken from the chest and eaten. GUESS.</summary>
     public float FeastSatietyPerHead = 400;
 
+    // ---------------- roads and logistics
+    public int WaystationEvery = 40;
+    public int MaxWaystationsPerRoad = 2;
+    /// <summary>Days a man holds a waystation before he is relieved.</summary>
+    public double WaystationPostDays = 3;
+    /// <summary>Days of food porters keep in each fief's chest.</summary>
+    public double FiefFoodDays = 3;
+
+    // ---------------- trade
+    /// <summary>Knights sell surplus to traders near home and buy arms and armour they lack, at the traders' own prices, in rusty gears.</summary>
+    public bool TradeWithTraders = true;
+    /// <summary>The Order keeps at least this many of anything before selling it.</summary>
+    public int TradeKeepAtLeast = 48;
+
     // ---------------- load valve (no population cap, so this is what protects a slow server)
     /// <summary>When the server falls behind, members far from players and not fighting think and scan less often.</summary>
     public bool ThrottleWhenSlow = true;
@@ -217,6 +231,8 @@ public class HolyOrderConfig
         ["Altar"] = new() { new("game:cobblestone-*", 1), new("game:rock-*", 1) },
         // Earthworks: the motte is heaped from the soil dug out of the ditch.
         ["Earth"] = new() { new("game:soil-*", 1), new("game:gravel-*", 1), new("game:sand-*", 1) },
+        // Roads: the turf is cut and the surface laid in gravel (or cobble if there is no gravel). GUESS: change to a path block if you have one.
+        ["Road"] = new() { new("game:gravel-*", 1), new("game:cobblestone-*", 1) },
         // Doors, gates and beds are multi-block or orientation-sensitive. v0.1 leaves an opening instead.
     };
 

@@ -55,6 +55,7 @@ public sealed class FakeMaterials : IMaterialCatalog
         Material.Door or Material.Gate => ("game:plank-*", 2),
         Material.Ladder => ("game:ladder-*", 1),
         Material.Altar => ("game:stone-*", 4),
+        Material.Road => ("game:gravel-*", 1),
         _ => null
     };
 }

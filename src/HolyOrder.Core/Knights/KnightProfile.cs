@@ -104,6 +104,10 @@ public sealed class KnightProfile
     public double? PregnantSinceDays { get; set; }
     /// <summary>The fief this member lives and works on; null = the motherhouse.</summary>
     public string? FiefName { get; set; }
+    /// <summary>A man of the motherhouse posted to hold a waystation on a road (in rotation).</summary>
+    public string? PostedAt { get; set; }
+    /// <summary>Where this member's work is: a waystation post, a fief, or (null) the motherhouse.</summary>
+    public string? Seat => PostedAt != null ? "post:" + PostedAt : FiefName;
 
     /// <summary>What he fights with, set each think from his gear: "archer", "crossbowman", "gunner", "pikeman" or null (sword and shield).</summary>
     public string? Arm { get; set; }
