@@ -22,6 +22,7 @@ public sealed class FakeRecipeBook : IRecipeBook
         new("grid-spear", "game:spear-generic-flint", 1, "grid", new() { new("game:spearhead-flint", 1), new("game:stick", 2) }),
         new("grid-planks", "game:plank-oak", 4, "grid", new() { new("game:log-*", 1), new("game:axe-*", 1, IsTool: true) }),
         new("smith-sword", "game:blade-longsword-copper", 1, "smith", new() { new("game:ingot-copper", 2) }),
+        new("grid-coin", "game:metalbit-silver", 20, "grid", new() { new("game:ingot-silver", 1), new("game:chisel-*", 1, IsTool: true) }),
     };
 
     public IEnumerable<RecipeOption> WaysToMake(string matchKey) => Recipes.Where(r => Glob.Match(matchKey, r.OutputKey));

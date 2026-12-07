@@ -174,7 +174,7 @@ public sealed partial class GrandMaster
                 if (masters.Count == 0) { p.GuildRank = GuildRank.Master; masters.Add(p); continue; }
                 double closed = masters.Count / (double)Math.Max(1, members.Count);
                 int ayes = masters.Count(m => (m.Surname == p.Surname ? 0.8 : 0) + m.BondWith(p.EntityId) / 100.0 + 0.45 - closed + (rng.NextDouble() - 0.5) * 0.3 > 0);
-                if (ayes * 2 > masters.Count) { p.GuildRank = GuildRank.Master; masters.Add(p); D.Note($"{p.Name} is made a master of the {guild.Name}."); }
+                if (ayes * 2 > masters.Count && PaysMasterFee(p, guild)) { p.GuildRank = GuildRank.Master; masters.Add(p); D.Note($"{p.Name} is made a master of the {guild.Name}."); }
             }
             // The warden: the most practised master.
             guild.WardenId = masters.OrderByDescending(m => m.PracticeIn(key)).FirstOrDefault()?.EntityId;

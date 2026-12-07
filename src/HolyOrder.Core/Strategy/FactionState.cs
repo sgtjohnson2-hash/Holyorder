@@ -23,6 +23,10 @@ public sealed class FactionState
     public List<Guild> Guilds { get; set; } = new();
     public List<MerchantHouse> MerchantHouses { get; set; } = new();
     public double LastTownPetitionDays { get; set; } = -100;
+    /// <summary>The counting house: accounts of members, guilds and players, all backed by coin in the treasury chest.</summary>
+    public Dictionary<string, Account> Ledger { get; set; } = new();
+    public double MoneyStartedDays { get; set; } = -1;
+    public double LastPaydayDays { get; set; } = -1;
     public Dictionary<long, KnightProfile> Knights { get; set; } = new();
     public long? GrandMasterId { get; set; }
 

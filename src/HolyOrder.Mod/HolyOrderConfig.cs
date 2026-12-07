@@ -203,6 +203,12 @@ public class HolyOrderConfig
     public bool RebelKingdoms = true;
     /// <summary>Towns: the village may be chartered; craftsmen become burghers and form guilds; merchant houses; market and fair; liberties.</summary>
     public bool Towns = true;
+    /// <summary>Money: coin struck from the Order's own silver and gold, wages, rents, a counting house for players (deposits, payouts, loans).</summary>
+    public bool Money = true;
+    /// <summary>The Order's coin (GUESS: vanilla metal bits, made from an ingot with a chisel). Worth 1 penny (silver) and 10 (gold).</summary>
+    public string SilverCoin = "game:metalbit-silver";
+    public string GoldCoin = "game:metalbit-gold";
+    public double LoanInterestPerMonth = 0.05;
     /// <summary>Days a craftsman must live under the charter to be free ("a year and a day"). Below 0: one game year and a day.</summary>
     public double TownAirDays = -1;
     public int TownCharterCottages = 8;

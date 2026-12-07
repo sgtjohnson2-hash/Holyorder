@@ -390,8 +390,22 @@ public partial class EntityBehaviorKnightBrain
             var inv = Items.ContainerAt(entity.World, new BlockPos((int)Math.Floor(at.X), (int)Math.Floor(at.Y), (int)Math.Floor(at.Z), 0));
             if (inv == null) { Fail("no tithe chest"); return; }
             K.AnimManager.StartAnimation("hit");
+            // Coin laid out for depositors to collect stays where it is (Order.Quantity pennies of the Order's silver).
+            int leave = Order.Quantity;
+            string penny = Master?.MoneySettings.SilverCoin;
             foreach (var s in Items.Slots(inv).Where(s => !s.Empty))
             {
+                if (leave > 0 && penny != null && HolyOrder.Core.Knowledge.Glob.Match(penny, Items.Key(s.Itemstack)))
+                {
+                    int keep = Math.Min(leave, s.StackSize);
+                    leave -= keep;
+                    if (keep == s.StackSize) continue;
+                    var part = s.TakeOut(s.StackSize - keep);
+                    var rest = Items.Give(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry), part, entity.World);
+                    if (rest != null) { s.Itemstack.StackSize += rest.StackSize; }
+                    s.MarkDirty();
+                    continue;
+                }
                 var left = Items.Give(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry), s.Itemstack, entity.World);
                 s.Itemstack = left;
                 s.MarkDirty();

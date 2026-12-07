@@ -703,6 +703,19 @@ public class HolyOrderSystem : ModSystem
         var realm = FactionOf(close[0].EntityId);
         if (realm.Master == null) return;
         var near = close.Where(k => FactionOf(k.EntityId) == realm).Select(k => (k.EntityId, WorldSense.V(k.Pos))).ToList();
+        // Money talk goes to the counting house: deposit, withdraw N, borrow N, repay, balance.
+        var bank = System.Text.RegularExpressions.Regex.Match(text, @"\b(deposit|withdraw|borrow|repay|balance)\b(?:\D{0,16}(\d+))?", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (bank.Success && Config.Money)
+        {
+            string answer = realm.Master.Bank(name, bank.Groups[1].Value.ToLowerInvariant(), bank.Groups[2].Success ? double.Parse(bank.Groups[2].Value) : 0, sapi.World.Calendar.TotalDays);
+            long banker = close[0].EntityId;
+            if (answer.Length > 0)
+                sapi.Event.RegisterCallback(_ =>
+                {
+                    if (LoadedKnights().FirstOrDefault(k => k.EntityId == banker) is EntityKnight speaker) Say(speaker, answer, Config.TalkHearRange, channelId, reply: true);
+                }, 800);
+            return;
+        }
         var said = realm.Master.Hear(name, pos, text, near, sapi.World.ElapsedMilliseconds / 1000.0, sapi.World.Calendar.TotalDays);
         if (said is not (long id, string reply) || reply.Length == 0) return;
         int channel = channelId;
@@ -774,6 +787,14 @@ public class HolyOrderSystem : ModSystem
         m.TalkSettings.AskEverySeconds = Config.AskPlayersEverySeconds;
         m.StrifeSettings.Enabled = Config.Strife;
         m.TownSettings.Enabled = Config.Towns;
+        m.MoneySettings.Enabled = Config.Money;
+        m.MoneySettings.SilverCoin = Config.SilverCoin;
+        m.MoneySettings.GoldCoin = Config.GoldCoin;
+        m.MoneySettings.Gear = m.TradeSettings.Money;
+        m.MoneySettings.LoanInterestPerMonth = Config.LoanInterestPerMonth;
+        // Coin first, so a broad pattern (metalbit-*) in the value table doesn't price the Order's own pennies.
+        m.BaseValues = new Dictionary<string, double> { [Config.SilverCoin] = 1, [Config.GoldCoin] = m.MoneySettings.GoldWorth };
+        foreach (var (k, v) in Config.TitheItemValues) m.BaseValues.TryAdd(k, v);
         m.TownSettings.TownAirDays = Config.TownAirDays;
         m.TownSettings.CharterCottages = Config.TownCharterCottages;
         m.TownSettings.CharterCommoners = Config.TownCharterCommoners;
@@ -1194,6 +1215,23 @@ public class HolyOrderSystem : ModSystem
                         lines.Add($"{g.Name}: warden {Who(g.WardenId)}; {m.Count(p => p.GuildRank == GuildRank.Master)} masters, {m.Count(p => p.GuildRank == GuildRank.Journeyman)} journeymen, {m.Count(p => p.GuildRank == GuildRank.Apprentice)} apprentices; hall {(g.Hall == null ? "none" : state.Village.FirstOrDefault(h => h.Name == g.Hall)?.Placements.All(pl => state.Placed.Contains(FactionState.Key(pl.Pos))) == true ? "built" : "building")}");
                     }
                     foreach (var h in state.MerchantHouses) lines.Add($"Merchant house of {h.Surname}, head {Who(h.HeadId)}");
+                    return TextCommandResult.Success(string.Join("\n", lines));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("treasury")
+                .WithDescription("The counting house: coin in the treasury, what is held for others, accounts, loans, last paydays, prices of what is in store.")
+                .HandleWith(_ =>
+                {
+                    if (Master == null) return TextCommandResult.Success("No Grand Master.");
+                    var lines = new List<string> { $"Treasury: the Order's own {Master.Treasury:0.#} pennies; held for others {Master.Owed:0.#}. Coin since day {(state.MoneyStartedDays < 0 ? "never" : state.MoneyStartedDays.ToString("0"))}." };
+                    foreach (var (key, a) in state.Ledger.Where(kv => kv.Value.Balance > 0.01 || kv.Value.Loan > 0).OrderByDescending(kv => kv.Value.Balance).Take(25))
+                    {
+                        string who = key.StartsWith("p:") && state.Knights.TryGetValue(long.Parse(key[2..]), out var p) ? p.Styled : key;
+                        lines.Add($" {who}: {a.Balance:0.#}{(a.Loan > 0 ? $", owes {a.Loan:0.#} by day {a.LoanDueDays:0}" : "")}{(a.Arrears > 0 ? $", {a.Arrears} in arrears" : "")}");
+                    }
+                    lines.AddRange(state.CouncilLog.Where(l => l.Contains("Payday")).TakeLast(3));
+                    lines.Add("Prices in store: " + string.Join(", ", lastStock.Where(kv => kv.Value > 0 && kv.Key != EquipmentPolicy.FoodKey).OrderByDescending(kv => kv.Value).Take(12)
+                        .Select(kv => $"{kv.Key.Split(':').Last()} {Master.Price(kv.Key, lastStock):0.##}")));
                     return TextCommandResult.Success(string.Join("\n", lines));
                 })
             .EndSubCommand()

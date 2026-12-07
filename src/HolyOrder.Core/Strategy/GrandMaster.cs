@@ -191,6 +191,7 @@ public sealed partial class GrandMaster
         GrantFiefs(snap, alive);
         Strife(snap, alive, result);
         Towns(snap, alive, result);
+        Money(snap, alive);
         alive = alive.Where(k => state.Knights.ContainsKey(k.EntityId)).ToList(); // rebels and deserters have gone
         ChooseRangers(snap.TotalDays, alive.Count);
         OutlawOrders(snap, result);
@@ -368,6 +369,8 @@ public sealed partial class GrandMaster
         PlanFarming(snap, alive, food, jobs);
         PlanVillage(snap, jobs);
         PlanTown(snap, jobs);
+        PlanMint(snap, jobs);
+        PlanPayouts(jobs);
         PlanFiefs(snap, alive, jobs);
         PlanFaithBuildings(snap, jobs);
         PlanRoads(snap, alive, jobs);
@@ -849,6 +852,7 @@ public sealed partial class GrandMaster
             _ => o.Kind.ToString().ToLowerInvariant()
         };
         p.AddPractice(key);
+        PayPieceRate(p, o);
         if (o.Kind == OrderKind.Hunt && lastWeapon.TryGetValue(knightId, out var wc) && wc == WeaponClass.Ranged) p.AddPractice("bow");
         current.Remove(knightId);
     }

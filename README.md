@@ -340,6 +340,43 @@ Modelled on how medieval towns grew out of villages under a lord.
 - Prices, market dues, wages, guild fees and toll freedom need coin. They come with the money work.
 - `/holyorder town` shows the charter, mayor, liberties, grievance, guilds and merchant houses.
 
+## Money and the counting house (v0.4.0, config `Money`)
+No coin is ever created from nothing. Every penny in anyone's account is a real coin in the treasury chest.
+- **Coin.** A silver penny is `game:metalbit-silver`, and gold (`game:metalbit-gold`) is worth 10. Both are struck from
+  the Order's own ingots with a chisel. When the treasury runs low (4 weeks of wages plus a floor, plus what it holds
+  for others), the Grand Master plans "Strike coin": the real chain of mining ore, smelting it, casting an ingot and
+  chiselling it into bits. GUESS: these are the vanilla metal bit codes and the ingot-plus-chisel recipe. Both are in
+  the config (`SilverCoin`, `GoldCoin`). Gears (`game:gear-rusty`) count at 10 pennies.
+- **Wages.** Wages start once the first coin is struck. The Order lived on service and kind before that. They are paid weekly by the bread price
+  (up to 3x in famine, as low as 0.7x in plenty):
+  - men-at-arms 3, sergeants 5, Rangers 4, journeymen 2 pennies;
+  - knights and clergy took vows and get no wage; serfs owe service.
+
+  Wages are paid into each man's account, held in the treasury. A paid man's bond with the Grand Master rises a little.
+  When the chest can't cover payday, the wage goes into arrears. After 3 missed paydays, his bond with the Grand Master
+  and with his lord falls each week, and men who hate their lords desert (the existing desertion rule).
+- **Piece rates, rents and fees.** Burghers and guildsmen earn 1 penny per craft job (1.5 for a master). Burghers owe
+  1 penny a week in rent and market dues. A burgher who can't pay is in arrears, and the town's grievance rises. A
+  journeyman voted master must pay a 10-penny fee into the guild's box, once coin exists. A dead man's money goes to
+  his spouse or eldest child.
+- **Prices.** Goods have a base worth from the value table (`TitheItemValues`). It is scaled by scarcity in the Order's
+  stores: scarce goods cost up to 4x, a glut as little as 0.25x. Wages follow the price of bread. `/holyorder treasury` lists prices.
+- **Counting house for players.** The tithe chest by the gate doubles as the counting chest. Talk to any member nearby:
+  - "deposit": the coin and gears you leave in the chest next are kept on your account instead of counting as tithe.
+  - "withdraw 10": a member carries 10 pennies from the treasury to the counting chest for you. Taking them strikes them
+    off. The tithe collector leaves coin laid out for depositors where it is.
+  - "borrow 20": only a protected subject can borrow, up to half of everything he has ever paid the Order, and only
+    what the treasury can spare beyond two weeks of wages. Interest is 5% for the 30-day term (the Templars took
+    theirs as fees). Due in 30 days, with 7 days' grace. Your deposit answers for the debt first. A defaulter loses the
+    Order's protection and is unwelcome in its lands until he repays.
+  - "repay": the coin you leave goes to your loan first. "balance": what you have, owe and can collect.
+- **Not done yet (honest):**
+  - Letters of credit between houses: accounts are realm-wide, but only the motherhouse has a counting chest, so you
+    can't draw at a fief yet.
+  - Dowries are still marks of account, not coin.
+  - The Order doesn't buy goods from players for coin.
+  - Loans to its own lords and to rebel kingdoms.
+
 ## Talking with the Order (local chat, for roleplay)
 These are rule-based templates, not an AI chatbot. Members recognise a handful of questions and yes or no, and answer only from what they themselves know.
 - **Talking to them.** Speak in chat within 8 blocks of a member (`TalkRange`). The nearest answers, or the one whose
