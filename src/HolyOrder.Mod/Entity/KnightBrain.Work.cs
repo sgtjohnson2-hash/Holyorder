@@ -258,7 +258,7 @@ public partial class EntityBehaviorKnightBrain
                 RecipeId = o.Id, Station = spotKey, Pos = spot, StartDays = now, ReadyDays = now + o.WaitHours / 24.0, Times = workTimes,
                 Outputs = outputs.Select(Store).ToList()
             });
-            if (Cfg.DebugChat) Sys.Say(K, $"Left {o.OutputKey} at the {spotKey}; ready in {o.WaitHours:0.#} h.");
+            Sys.Debug(K, $"Left {o.OutputKey} at the {spotKey}; ready in {o.WaitHours:0.#} h.");
         }
         else Deliver(outputs);
         phase = 4;
@@ -378,7 +378,7 @@ public partial class EntityBehaviorKnightBrain
         boat.Pos.SetPos(water.X + 0.5, water.Y + 1, water.Z + 0.5);
         boat.Pos.Yaw = K.Pos.Yaw;
         entity.World.SpawnEntity(boat);
-        if (Cfg.DebugChat) Sys.Say(K, $"A {wood} ship is in the water.");
+        Sys.Debug(K, $"A {wood} ship is in the water.");
     }
 
     private float sailTimer;
