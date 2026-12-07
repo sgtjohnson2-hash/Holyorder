@@ -40,7 +40,7 @@ public sealed class StrifeRules
 public sealed class OutlawBand
 {
     public string Name { get; set; } = "";
-    /// <summary>"kingdom", "bandits" or "rising".</summary>
+    /// <summary>"kingdom", "bandits", "rising", "commune" (risen serfs who took land) or "condemned" (ringleaders awaiting the rope).</summary>
     public string Kind { get; set; } = "bandits";
     public long? LeaderId { get; set; }
     public HashSet<long> Members { get; set; } = new();
@@ -53,7 +53,12 @@ public sealed class OutlawBand
     /// <summary>A kingdom that runs itself (its own Grand Master in the mod); this faction only watches it and fights it.</summary>
     public bool Independent { get; set; }
     public int Robberies { get; set; }
-    public string GroupKey => Kind switch { "kingdom" => "rebels of " + Name, "rising" => "risen serfs", _ => Name };
+    public string GroupKey => Kind switch { "kingdom" => "rebels of " + Name, "rising" => "risen serfs", "commune" => "commoners of " + Name, "condemned" => "the condemned", _ => Name };
+    /// <summary>A rising: the fief whose serfs rose (null = the motherhouse's), and when terms were last weighed.</summary>
+    public string? Place { get; set; }
+    public double LastReckonDays { get; set; } = -1;
+    /// <summary>A realm with a seat (a rebel kingdom or a peasant commune) rather than a band in the woods.</summary>
+    public bool IsRealm => Kind is "kingdom" or "commune";
 }
 
 /// <summary>A slighted castle, left as it fell.</summary>
@@ -108,6 +113,7 @@ public sealed partial class GrandMaster
         if (!sr.Enabled || state.Home == null || now - state.LastStrifeDays < 1) return;
         state.LastStrifeDays = now;
         double fear = Deterrence(now);
+        MaybeRevokeCharter(now);
 
         // Barons.
         if (state.Fiefs.Count >= sr.MinFiefsForRebellion && state.GrandMasterId is long gm && state.Knights.TryGetValue(gm, out var master))
@@ -125,19 +131,25 @@ public sealed partial class GrandMaster
 
         // Serfs: strike, flee, rise.
         var serfs = state.Knights.Values.Where(p => p.Estate == Estate.Serf && p.Adult && p.Clergy == ClergyRank.None).ToList();
-        if (state.HungryDays >= sr.StrikeAfterHungryDays && serfs.Count > 0)
+        double ease = CharterEase(now);
+        if (state.HungryDays >= sr.StrikeAfterHungryDays * ease && serfs.Count > 0)
         {
             if (state.StrikeUntilDays < now) D.Note("No bread, no work: the serfs lay down their tools.");
             state.StrikeUntilDays = now + 1;
-            if (state.HungryDays >= sr.RiseAfterHungryDays && serfs.Count >= 4 && state.Bands.All(b => b.Kind != "rising"))
+            if (state.HungryDays >= sr.RiseAfterHungryDays * ease && serfs.Count >= 4 && state.Bands.All(b => b.Kind != "rising") && rng.NextDouble() >= fear)
             {
-                var risers = serfs.Where(_ => rng.NextDouble() < 0.6).ToList();
+                // The ones who hate their lords most rise first.
+                var risers = serfs.Where(p => rng.NextDouble() < Math.Clamp(0.6 - p.BondWith(p.ServesKnightId ?? state.GrandMasterId ?? 0) / 200.0, 0.2, 0.95)).ToList();
                 if (risers.Count >= 3)
                 {
-                    var camp = HomeV!.Value + new V3(rng.NextDouble() * 2 - 1, 0, rng.NextDouble() * 2 - 1).HorizontalNormalized() * 30;
-                    var band = new OutlawBand { Name = "the risen serfs", Kind = "rising", Camp = camp, FormedDays = now };
+                    // Where they rise: the fief most of them live on, else the motherhouse.
+                    var place = risers.GroupBy(p => p.FiefName).OrderByDescending(g => g.Count()).First();
+                    var fief = place.Key != null && place.Count() * 2 >= risers.Count ? state.Fiefs.FirstOrDefault(f => f.Name == place.Key) : null;
+                    var seat = fief?.Center.Center ?? HomeV!.Value;
+                    var camp = seat + new V3(rng.NextDouble() * 2 - 1, 0, rng.NextDouble() * 2 - 1).HorizontalNormalized() * (fief != null ? 20 : 30);
+                    var band = new OutlawBand { Name = "the risen serfs", Kind = "rising", Camp = camp, FormedDays = now, Place = fief?.Name, LastReckonDays = now };
                     state.Bands.Add(band);
-                    D.Note($"The serfs rise! {risers.Count} of them take up flails and billhooks and gather outside the walls.");
+                    D.Note($"The serfs rise! {risers.Count} of them take up flails and billhooks and gather outside {(fief != null ? "the walls of " + fief.Name : "the walls")}.");
                     Outlaw(risers, band, now, "Risen");
                 }
             }
@@ -151,8 +163,12 @@ public sealed partial class GrandMaster
     }
 
     /// <summary>How the ruins of past rebellions weigh on men: 0 none, up to RuinsDeterrence just after a razing.</summary>
-    private double Deterrence(double now) =>
-        state.Ruins.Count == 0 ? 0 : StrifeSettings.RuinsDeterrence * Math.Exp(-(now - state.Ruins.Max(r => r.RazedDays)) / StrifeSettings.RuinsMemoryDays);
+    private double Deterrence(double now)
+    {
+        double ruins = state.Ruins.Count == 0 ? 0 : StrifeSettings.RuinsDeterrence * Math.Exp(-(now - state.Ruins.Max(r => r.RazedDays)) / StrifeSettings.RuinsMemoryDays);
+        double gallows = state.LastReprisalDays < 0 ? 0 : StrifeSettings.RuinsDeterrence * Math.Exp(-(now - state.LastReprisalDays) / StrifeSettings.RuinsMemoryDays);
+        return Math.Max(ruins, gallows);
+    }
 
     /// <summary>0 (loyal) .. 1 (ripe for rebellion): his bond with the Grand Master, their houses, his discipline and his ambition.</summary>
     private double Discontent(KnightProfile lord, KnightProfile master, Fief fief)
@@ -279,6 +295,8 @@ public sealed partial class GrandMaster
                         ? new Order { Kind = OrderKind.Hunt, TargetEntityId = game.EntityId, Target = game.Pos, Reason = "poach" }
                         : new Order { Kind = OrderKind.Eat, Target = band.Camp, Reason = "hungry" };
                 }
+                else if (band.Kind == "condemned")
+                    o = new Order { Kind = OrderKind.Rest, Target = band.Camp, Reason = "bound, awaiting the rope" };
                 else if (band.Kind == "bandits")
                 {
                     int theirFighters = near.Count(l => fighters.Contains(l));
@@ -301,10 +319,12 @@ public sealed partial class GrandMaster
                 Assign(result, k.EntityId, o, force: true);
             }
             // A robbery: a lone member of the Order killed by brigands.
-            foreach (var d in snap.Deaths.Where(d => d.KillerGroup == band.GroupKey && state.Knights.ContainsKey(d.KnightId)))
+            foreach (var d in snap.Deaths.Where(d => (d.KillerGroup == band.GroupKey || d.KillerId is long kid && band.Members.Contains(kid)) && state.Knights.ContainsKey(d.KnightId)))
                 band.Robberies++;
+            if (band.Kind == "rising") { Reckon(band, snap, fighters, result); continue; }
+            if (band.Kind == "condemned" && band.Members.Count == 0) { EndBand(band, now, "hanged"); continue; }
             // A petty kingdom whose king has fallen, or that has lost two thirds of its men while the Order is at its gates, yields.
-            if (band.Kind != "bandits")
+            if (band.IsRealm)
             {
                 bool kingDead = band.LeaderId is long l && !band.Members.Contains(l);
                 bool besieged = fighters.Count(x => x.Pos.HorizontalDistanceTo(band.Camp) < 35) >= 3;
@@ -338,6 +358,7 @@ public sealed partial class GrandMaster
         string who = band.LeaderId is long l && state.Knights.TryGetValue(l, out var lord) ? lord.Name : "";
         D.Note(band.Kind == "kingdom"
             ? $"The rebels of {band.Name} throw down their arms. {(who != "" ? who + " is attainted and made a serf; " : "")}the rest are taken back in bondage."
+            : band.Kind == "commune" ? $"The commune of {band.Name} is broken. Its people are taken back in bondage."
             : "The risen serfs throw down their flails. They are taken back, and fed.");
         band.Members.Clear();
         EndBand(band, now, "submitted");
@@ -346,13 +367,14 @@ public sealed partial class GrandMaster
     private void EndBand(OutlawBand band, double now, string how)
     {
         state.Bands.Remove(band);
-        if (band.Kind == "kingdom" && band.Hold != null)
+        if (band.IsRealm && band.Hold != null && band.Hold.Layout.Count > 0)
         {
             var lordName = band.LeaderId is long l ? (state.Knights.TryGetValue(l, out var p) ? p.Name : state.People.TryGetValue(l, out var r) ? r.Name : "") : "";
             state.Slightings.Add(PlanSlighting(band.Hold, lordName));
             D.Note($"{band.Name} has fallen. The Grand Master orders it slighted and left in ruins, as a warning to any who would rebel.");
         }
         else if (band.Kind == "bandits" && how == "scattered") D.Note($"{band.Name} are no more.");
+        else if (band.Kind == "condemned") D.Note("The last of the ringleaders is dead. The gallows stand empty, and the serfs remember.");
         foreach (var s in state.Sieges.Where(s => s.Group == band.GroupKey)) s.Phase = "done";
         state.Intel.Remove(band.GroupKey);
     }
@@ -406,6 +428,8 @@ public sealed partial class GrandMaster
             else D.Note("The Grand Master sends the knights to put down the rising.");
             state.LastCrusadeDays = -100; // the host may march at once
         }
+
+        PlanReprisals(snap, jobs);
 
         // Slighting: breaching, like a siege's sappers, then the hall is burned. What is left is left.
         foreach (var sl in state.Slightings.ToList())
@@ -493,7 +517,7 @@ public sealed partial class GrandMaster
                 Make = _ => new Order { Kind = OrderKind.Patrol, Waypoints = Ring(at, 18, 5), Target = at, Reason = $"hunt {g}" } });
         }
         // Harry the rebels: skirmish around their walls, pick off whoever comes out, watch for a sally.
-        foreach (var b in state.Bands.Where(b => b.WarDeclared && b.Kind == "kingdom"))
+        foreach (var b in state.Bands.Where(b => b.WarDeclared && b.IsRealm))
         {
             var at = b.Camp; string name = b.Name;
             jobs.Add(new Job { Label = $"Rangers: harry the rebels of {name}", Priority = 4.5, Slots = 2, CanDo = IsRanger, PracticeKey = "scout",

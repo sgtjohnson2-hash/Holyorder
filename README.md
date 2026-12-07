@@ -269,6 +269,24 @@ Every chance here is driven by what's already in the simulation, and every rate 
   castle or field work, only foraging and food. While the strike lasts, each day there is a 35% chance a few of them
   (the ones who most hate their lords) flee to become brigands. After 4 days of hunger they rise: most of the serfs
   gather in arms outside the walls, and the knights put the rising down. Survivors submit and are taken back.
+- **How a rising ends (v0.3.1).** The outcomes are the ones medieval risings actually had. Which one happens is weighed from
+  the situation: the Grand Master's mercy (piety against zeal), the balance of fighters, who is winning in the field,
+  and whether the stores have recovered.
+  - **Pardon.** The rising is broken (two thirds down, knights at the camp). The serfs are taken back and fed. More likely under a merciful master in a fed realm.
+  - **Reprisal** (the Jacquerie, 1358; the German Peasants' War, 1525). Up to 3 ringleaders, the most hateful, are kept bound for the rope.
+    The Order's own fighters must kill them (a real Hunt job, real blows). The gallows deter the next rising like a fresh ruin does.
+    Every serf's bond with the Grand Master sours. More likely under a hard master, and when the rising spilled blood.
+  - **Charter** (England, 1381; the Catalan remences, 1486). After the first day the Order weighs terms against fighting on.
+    It favours terms when it is weak, merciful, or the rising is large. The council votes. The risers come home free
+    tenants, and every serf holds by the charter. Chartered serfs bear hunger 1.5x longer before striking or rising.
+  - **Charter torn up.** A strong, hard Order may later tear the charter up (as Richard II did in 1381). The serfs' bond
+    with the Grand Master falls by 40, and for 30 days they rise sooner. A master who did that is rarely offered trust again.
+  - **Land seized, a free commune** (Dithmarschen; the Frisian freedom; the Swiss forest cantons). Risers who kill more
+    than they lose, or who face too few knights, take the land. If they rose on a fief, they drive out its lord and his
+    people and hold the fief. Otherwise they claim the land around their camp and build from nothing. They choose an
+    Elder (no king, no nobles) and become a realm of their own, like a rebel kingdom. They farm, build and raise their
+    own militia, and the Order makes war on them. Like the Stedinger in 1234, they can be put down.
+  - Risings now break out where the hungry live: on the fief most of the risers belong to, or at the motherhouse.
 - **Brigands.** Deserters (men-at-arms or serfs whose bond with their lord is -40 or worse) have a 3% daily chance to
   run, and starving serfs flee. They found or join a band (at most 3 bands), camped in the woods by a road away from any seat.
   They lurk beside the road and fall on lone travellers (porters, riders, waystation guards with 2 or fewer people near).

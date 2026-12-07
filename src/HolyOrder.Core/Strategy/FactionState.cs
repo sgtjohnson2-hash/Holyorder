@@ -12,6 +12,12 @@ public sealed class FactionState
     /// <summary>For a realm that broke away: the faction it broke from, and the name of the band it is there.</summary>
     public string? ParentFaction { get; set; }
     public string? BandName { get; set; }
+    /// <summary>"order", "kingdom" (a rebel baron's realm) or "commune" (serfs who seized land and rule themselves).</summary>
+    public string Polity { get; set; } = "order";
+    /// <summary>Terms won by risen serfs, if any; may be torn up later.</summary>
+    public Charter? Charter { get; set; }
+    /// <summary>When ringleaders were last hanged (terror that fades, like a ruin's).</summary>
+    public double LastReprisalDays { get; set; } = -1;
     public Dictionary<long, KnightProfile> Knights { get; set; } = new();
     public long? GrandMasterId { get; set; }
 

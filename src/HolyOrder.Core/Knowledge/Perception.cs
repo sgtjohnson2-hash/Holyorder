@@ -204,5 +204,5 @@ public sealed class WorldSnapshot
     public float DamageTaken { get; init; }
 }
 
-public sealed record DeathReport(long KnightId, V3 Pos, string? KillerCode, string? KillerGroup, string Cause);
+public sealed record DeathReport(long KnightId, V3 Pos, string? KillerCode, string? KillerGroup, string Cause, long? KillerId = null);
 public sealed record KillReport(long KnightId, long VictimId, string VictimCode, string VictimGroup);

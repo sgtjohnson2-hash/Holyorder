@@ -21,14 +21,14 @@ public sealed partial class GrandMaster
     /// </summary>
     public FactionState? FoundKingdom(string bandName, double now)
     {
-        var band = state.Bands.FirstOrDefault(b => b.Name == bandName && b.Kind == "kingdom" && !b.Independent);
+        var band = state.Bands.FirstOrDefault(b => b.Name == bandName && b.IsRealm && !b.Independent);
         if (band?.Hold == null || lastTerrain == null) return null;
         band.Independent = true;
         var hold = band.Hold;
         var members = band.Members.Where(state.Outlaws.ContainsKey).Select(id => state.Outlaws[id]).ToList();
         var ks = new FactionState
         {
-            Name = $"Kingdom of {band.Name}", ParentFaction = state.Name, BandName = band.Name,
+            Name = band.Kind == "commune" ? $"Free Commune of {band.Name}" : $"Kingdom of {band.Name}", Polity = band.Kind, ParentFaction = state.Name, BandName = band.Name,
             Home = hold.Center, GateDirection = hold.Gate, FoundedDays = now, VillageName = band.Name,
             // The same plan the fief was laid out on (so what stands is recognised), carried on to keep and curtain.
             Layout = CastlePlanner.Layout(hold.Center, lastTerrain.GroundY, hold.Gate, 4),
@@ -49,8 +49,8 @@ public sealed partial class GrandMaster
         ks.GrandMasterId = band.LeaderId;
         if (band.LeaderId is long l && ks.Knights.TryGetValue(l, out var king))
         {
-            king.Estate = Estate.Noble;
-            king.Title = $"{(king.Female ? "Queen" : "King")} of {band.Name}";
+            if (band.Kind == "commune") king.Title = $"Elder of {band.Name}"; // chosen by the commoners, not born to it
+            else { king.Estate = Estate.Noble; king.Title = $"{(king.Female ? "Queen" : "King")} of {band.Name}"; }
         }
         // What they knew of the land, and the Order now as an enemy.
         ks.Resources = state.Resources.Select(r => new ResourceMemory { Kind = r.Kind, Pos = r.Pos, SeenDays = r.SeenDays, Failures = r.Failures }).ToList();

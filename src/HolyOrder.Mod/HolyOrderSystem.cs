@@ -647,7 +647,7 @@ public class HolyOrderSystem : ModSystem
         var f = FactionOf(k.EntityId);
         string group = killer is EntityKnight kk && FactionOf(kk.EntityId) is var kf && kf != f ? kf.State.Name
             : killer != null ? Relations.GroupKeyFor(killer.Code.ToString(), playerName) : null;
-        f.Deaths.Add(new DeathReport(k.EntityId, WorldSense.V(k.Pos), killer?.Code.ToString(), group, cause));
+        f.Deaths.Add(new DeathReport(k.EntityId, WorldSense.V(k.Pos), killer?.Code.ToString(), group, cause, killer?.EntityId));
     }
 
     private void OnAnyEntityDeath(Entity e, DamageSource src)

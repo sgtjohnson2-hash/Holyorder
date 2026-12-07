@@ -105,6 +105,8 @@ public sealed class KnightProfile
     public long? SpouseId { get; set; }
     /// <summary>The family a married woman was born into (her house, for alliances), before she took her husband's name.</summary>
     public string? MaidenSurname { get; set; }
+    /// <summary>A serf who won a charter in a rising (or whose people did).</summary>
+    public bool Chartered { get; set; }
     /// <summary>Day of birth for those born in the Order; null for those who came to it grown.</summary>
     public double? BornDays { get; set; }
     /// <summary>Children don't fight, take service or marry, and only do light work.</summary>
