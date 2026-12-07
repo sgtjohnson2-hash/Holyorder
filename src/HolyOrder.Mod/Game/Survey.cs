@@ -114,10 +114,12 @@ public class Survey
                 if (att?.Inventory != null)
                     foreach (var s in att.Inventory)
                     {
-                        var a = s.Itemstack?.Collectible.Attributes;
-                        if (a == null) continue;
-                        saddle |= a.IsTrue("isSaddle");
-                        bridle |= a.IsTrue("isBridle");
+                        if (s.Itemstack == null) continue;
+                        // By attribute (vanilla) or by name (Feverstone: saddle-{type}, bridle-{type}).
+                        string ip = s.Itemstack.Collectible.Code.Path;
+                        var a = s.Itemstack.Collectible.Attributes;
+                        saddle |= a?.IsTrue("isSaddle") == true || ip.Contains("saddle");
+                        bridle |= a?.IsTrue("isBridle") == true || ip.Contains("bridle") || ip.Contains("reins");
                     }
                 var seats = e.GetBehavior<EntityBehaviorSeatable>()?.Seats;
                 string path = e.Code.Path;

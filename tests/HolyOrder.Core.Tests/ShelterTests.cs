@@ -101,3 +101,26 @@ public class ShelterTests
         Assert.True(orders.Count is >= 3 and <= 12, string.Join("; ", orders.Values.GroupBy(o => o.Reason).Select(g => $"{g.Count()} {g.Key}")));
     }
 }
+
+public class FoundingHorseTests
+{
+    [Fact]
+    public void TheFoundersHorsesAreTackedAndRiddenWithoutWaitingForAPaddock()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), CompletedStage = 0 };
+        s.Layout = CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(3));
+        for (int i = 1; i <= 6; i++) gm.RegisterKnight(i, 0, estate: i <= 2 ? Estate.Noble : Estate.ManAtArms);
+        gm.AdoptAnimal(500, "feverstonehorses:horse-tamed-male-shire", 0);
+        var horse = new AnimalSighting { EntityId = 500, Code = "feverstonehorses:horse-tamed-male-shire", Pos = new V3(5, 100, 5), CanLead = true, Rideable = true, Health = 20 };
+        var knights = Enumerable.Range(1, 6).Select(i => new KnightState { EntityId = i, Pos = new V3(i, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8, JobFinishedOrFailed = true, Weapon = WeaponProfile.Unarmed }).ToList();
+        var stock = new Dictionary<string, int> { ["feverstonehorses:saddle-shire"] = 1, [EquipmentPolicy.FoodKey] = 100000 };
+        gm.Think(new WorldSnapshot { HourOfDay = 9, TotalDays = 0.5, Knights = knights, Animals = { horse }, Stockpile = new(stock), ChestStock = new(stock), HomeChestExists = true }, new FlatTerrain());
+        Assert.Contains(gm.LastJobs, j => j.Label == "Tack up a mount");
+        // Saddled, bridled and broken: a lord is given it, and he rides.
+        var ready = new AnimalSighting { EntityId = 500, Code = horse.Code, Pos = horse.Pos, CanLead = true, Rideable = true, HasSaddle = true, HasBridle = true, Health = 20 };
+        gm.Think(new WorldSnapshot { HourOfDay = 9, TotalDays = 0.6, Knights = knights, Animals = { ready }, HomeChestExists = true }, new FlatTerrain());
+        Assert.NotNull(gm.State.Herd[500].RiderId);
+        Assert.True(gm.State.Knights[gm.State.Herd[500].RiderId!.Value].Estate == Estate.Noble);
+    }
+}

@@ -79,8 +79,8 @@ public sealed class EquipmentPolicy
     public Dictionary<string, string> WaddingFor { get; set; } = new() { ["forgottenfirearms:gearlock-*"] = "game:drygrass" };
 
     /// <summary>Riding tack. Patterns because the codes differ between versions and mods.</summary>
-    public List<string> SaddlePatterns { get; set; } = new() { "game:*saddle*" };
-    public List<string> BridlePatterns { get; set; } = new() { "game:*bridle*", "game:*reins*" };
+    public List<string> SaddlePatterns { get; set; } = new() { "game:*saddle*", "feverstonehorses:saddle-*", "*:*saddle*" };
+    public List<string> BridlePatterns { get; set; } = new() { "game:*bridle*", "game:*reins*", "feverstonehorses:bridle-*", "*:*bridle*" };
     public string RopeItem { get; set; } = "game:rope";
     /// <summary>What goes into troughs (the trough itself decides which animals eat it).</summary>
     public List<string> FeedPatterns { get; set; } = new() { "game:grain-*", "game:hay*", "game:drygrass", "game:vegetable-*" };

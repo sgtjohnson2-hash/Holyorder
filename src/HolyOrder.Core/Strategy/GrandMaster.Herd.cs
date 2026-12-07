@@ -18,13 +18,58 @@ public sealed partial class GrandMaster
 
     private void PlanHerd(WorldSnapshot snap, List<KnightState> alive, double foodDays, List<Job> jobs)
     {
-        if (state.Home is not BlockPos3 home || lastTerrain == null || state.CompletedStage < 1) return;
+        if (state.Home is not BlockPos3 home || lastTerrain == null) return;
 
         // Forget animals that died or wandered off for good.
         var seen = new HashSet<long>(snap.Animals.Select(a => a.EntityId));
         foreach (var id in state.Herd.Keys.Where(id => !seen.Contains(id)).ToList())
             if (snap.TotalDays - state.Herd[id].AcquiredDays > 0.5) state.Herd.Remove(id);
 
+        // The Order's own beasts (the founders' horses among them) are tacked, broken and ridden from the start: that
+        // needs no paddock, only saddle and bridle made for real (the 0.8.0 live run: horses stood by untouched for
+        // want of a ringwork and a paddock).
+        {
+            var herd = snap.Animals.Where(a => state.Herd.ContainsKey(a.EntityId)).ToList();
+            if (herd.Count > 0)
+            {
+                // Mounts: saddle, bridle, break. Then assign by rank.
+                foreach (var a in herd.Where(a => a.Rideable && !a.IsBaby))
+                {
+                    var animal = a;
+                    if (!a.HasSaddle || !a.HasBridle)
+                    {
+                        var need = !a.HasSaddle ? equipment.SaddlePatterns : equipment.BridlePatterns;
+                        if (Have(snap.ChestStock, need) > 0)
+                            jobs.Add(new Job { Label = "Tack up a mount", Priority = 2.9, PracticeKey = "herd", Where = a.Pos,
+                                Make = _ => new Order { Kind = OrderKind.Tend, Animal = AnimalTask.Saddle, TargetEntityId = animal.EntityId, Target = animal.Pos, Reason = "saddle and bridle" } });
+                        else
+                        {
+                            var plan = need.Select(p => planner.Plan(p, 1, snap.Stockpile)).FirstOrDefault(p => p != null);
+                            if (plan != null) AddPlanJobs(plan, 2.4, "Tack", jobs);
+                        }
+                        continue;
+                    }
+                    if (a.SaddleBreaksLeft > 0 && snap.TotalDays - a.LastSaddleBreakDays > 1)
+                    {
+                        // Breaking a horse is for the brave: the animal throws its rider, and the fall hurts.
+                        jobs.Add(new Job { Label = "Break a mount", Priority = 2.7, PracticeKey = "riding", Where = a.Pos,
+                            Affinity = t => 0.2 + t.Courage * 1.2,
+                            CanDo = k => k.HealthFraction > 0.8 && state.Knights.TryGetValue(k.EntityId, out var p) && p.Estate.Rank() >= Estate.ManAtArms.Rank(),
+                            Make = _ => new Order { Kind = OrderKind.Tend, Animal = AnimalTask.SaddleBreak, TargetEntityId = animal.EntityId, Target = animal.Pos, Reason = "break the beast to the saddle" } });
+                    }
+                }
+                AssignMounts(herd, alive);
+            }
+            // Before there is a paddock, the beasts keep with us: led back on a rope if they stray.
+            if (Hearth is V3 hv && CountMatching(snap.Stockpile, equipment.RopeItem) > 0)
+                foreach (var a in herd.Where(a => !state.Herd[a.EntityId].Penned && a.LeadBy == null && a.RiderId == null && a.Pos.HorizontalDistanceTo(hv) > 30).Take(2))
+                {
+                    var animal = a;
+                    jobs.Add(new Job { Label = $"Lead a {Family(a.Code)} back", Priority = 3, PracticeKey = "herd", Where = a.Pos,
+                        Make = _ => new Order { Kind = OrderKind.Tend, Animal = AnimalTask.Lead, TargetEntityId = animal.EntityId, Target = hv, Reason = $"lead the {Family(animal.Code)} back to the camp" } });
+                }
+        }
+        if (state.CompletedStage < 1) return;
         bool interesting = snap.Animals.Any(a => a.CanLead || a.Rideable);
         if (state.Paddocks.Count == 0 && interesting)
         {
@@ -70,12 +115,13 @@ public sealed partial class GrandMaster
         foreach (var a in snap.Animals.Where(a => a.Pos.HorizontalDistanceTo(penCentre) < 5 && !state.Herd.ContainsKey(a.EntityId)))
             state.Herd[a.EntityId] = new KeptAnimal { EntityId = a.EntityId, Code = a.Code, AcquiredDays = snap.TotalDays, Penned = true };
 
-        var herd = snap.Animals.Where(a => state.Herd.ContainsKey(a.EntityId)).ToList();
-        if (herd.Count == 0) return;
+        var herdNow = snap.Animals.Where(a => state.Herd.ContainsKey(a.EntityId)).ToList();
+        if (herdNow.Count == 0) return;
+        AssignMounts(herdNow, alive); // beasts just penned can be given out at once
 
         // Feeding: a fed herd breeds, and each generation born in captivity is tamer.
         bool troughBuilt = stationsBuilt.Contains(StationKind.Trough);
-        if (troughBuilt && herd.Any(a => a.Hungry))
+        if (troughBuilt && herdNow.Any(a => a.Hungry))
         {
             if (Have(snap.Stockpile, equipment.FeedPatterns) > 0)
                 jobs.Add(new Job { Label = "Feed the herd", Priority = 2.8, PracticeKey = "herd", Where = penCentre,
@@ -87,38 +133,11 @@ public sealed partial class GrandMaster
             }
         }
 
-        // Mounts: saddle, bridle, break. Then assign by rank.
-        foreach (var a in herd.Where(a => a.Rideable && !a.IsBaby))
-        {
-            var animal = a;
-            if (!a.HasSaddle || !a.HasBridle)
-            {
-                var need = !a.HasSaddle ? equipment.SaddlePatterns : equipment.BridlePatterns;
-                if (Have(snap.ChestStock, need) > 0)
-                    jobs.Add(new Job { Label = "Tack up a mount", Priority = 2.9, PracticeKey = "herd", Where = a.Pos,
-                        Make = _ => new Order { Kind = OrderKind.Tend, Animal = AnimalTask.Saddle, TargetEntityId = animal.EntityId, Target = animal.Pos, Reason = "saddle and bridle" } });
-                else
-                {
-                    var plan = need.Select(p => planner.Plan(p, 1, snap.Stockpile)).FirstOrDefault(p => p != null);
-                    if (plan != null) AddPlanJobs(plan, 2.4, "Tack", jobs);
-                }
-                continue;
-            }
-            if (a.SaddleBreaksLeft > 0 && snap.TotalDays - a.LastSaddleBreakDays > 1)
-            {
-                // Breaking a horse is for the brave: the animal throws its rider, and the fall hurts.
-                jobs.Add(new Job { Label = "Break a mount", Priority = 2.7, PracticeKey = "riding", Where = a.Pos,
-                    Affinity = t => 0.2 + t.Courage * 1.2,
-                    CanDo = k => k.HealthFraction > 0.8 && state.Knights.TryGetValue(k.EntityId, out var p) && p.Estate.Rank() >= Estate.ManAtArms.Rank(),
-                    Make = _ => new Order { Kind = OrderKind.Tend, Animal = AnimalTask.SaddleBreak, TargetEntityId = animal.EntityId, Target = animal.Pos, Reason = "break the beast to the saddle" } });
-            }
-        }
-        AssignMounts(herd, alive);
 
         // Slaughter surplus when the larder is empty: the herd is a food reserve too (never the mounts).
-        if (foodDays < 1.5 && herd.Count > 4)
+        if (foodDays < 1.5 && herdNow.Count > 4)
         {
-            var spare = herd.Where(a => !a.Rideable && !a.IsBaby).OrderByDescending(a => a.Health).FirstOrDefault();
+            var spare = herdNow.Where(a => !a.Rideable && !a.IsBaby).OrderByDescending(a => a.Health).FirstOrDefault();
             if (spare != null)
                 jobs.Add(new Job { Label = "Slaughter", Priority = 5, PracticeKey = "hunt", Where = spare.Pos,
                     CanDo = k => k.Weapon.Class != Tactics.WeaponClass.None || k.HasKnife,
@@ -143,6 +162,12 @@ public sealed partial class GrandMaster
             state.Herd[a.EntityId].RiderId = p.EntityId;
             D.Note($"{p.Styled} is given a {Family(a.Code)} to ride.");
         }
+    }
+
+    /// <summary>A beast that is ours from the start (the founders' horses and stock): kept, not yet penned.</summary>
+    public void AdoptAnimal(long id, string code, double day)
+    {
+        if (!state.Herd.ContainsKey(id)) state.Herd[id] = new KeptAnimal { EntityId = id, Code = code, AcquiredDays = day, Penned = false };
     }
 
     /// <summary>The mount assigned to a knight, if any.</summary>

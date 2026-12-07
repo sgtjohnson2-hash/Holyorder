@@ -215,6 +215,13 @@ public class HolyOrderSystem : ModSystem
         catch (Exception e) { api.Logger.Error("[HolyOrder] Bad config, using defaults: {0}", e.Message); }
         cfg ??= new HolyOrderConfig();
         // 0.8.0, Bill: no caps on any numbers. Old configs still carry the old limits; lift them once (a 0 = "none" is kept).
+        // 0.8.3: Feverstone's tamed horses first (an old file still lists "feverstonehorses:*", which can pick a wild horse or foal).
+        var horses = cfg.FoundingAnimals?.FirstOrDefault(a => a.Patterns.Any(p => p.Contains("horse") || p.Contains("elk")));
+        if (horses != null && !horses.Patterns.Contains("feverstonehorses:horse-tamed-*"))
+        {
+            horses.Patterns.RemoveAll(p => p == "feverstonehorses:*");
+            horses.Patterns.Insert(0, "feverstonehorses:horse-tamed-*");
+        }
         if (!cfg.CapsLifted)
         {
             if (cfg.MaxFiefs > 0) cfg.MaxFiefs = -1;
@@ -1099,6 +1106,7 @@ public class HolyOrderSystem : ModSystem
                 if (type != null) break;
             }
             type ??= LooseAnimalMatch(a.Patterns);
+            if (type != null) sapi.Logger.Notification("[HolyOrder] Founding animals ({0}x): {1}", a.Count, type.Code);
             if (type == null)
             {
                 var species = a.Patterns.Select(SpeciesOf).Where(s => s != null).Distinct().ToList();
@@ -1113,6 +1121,7 @@ public class HolyOrderSystem : ModSystem
                 e.Pos.SetPos(at.AddCopy(rng.NextDouble() * 8 - 4, 0, rng.NextDouble() * 8 - 4));
                 e.Pos.SetFrom(e.Pos);
                 sapi.World.SpawnEntity(e);
+                Master?.AdoptAnimal(e.EntityId, e.Code.ToString(), sapi.World.Calendar.TotalDays); // the founders' own beasts
                 beasts++;
             }
         }

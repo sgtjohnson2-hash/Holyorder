@@ -654,6 +654,15 @@ is set by reflection. All of this compiles but is UNTESTED in a live game.
 - Still not physical: grid crafting takes 3 s with the ingredients taken from the chest he is standing at (a player does
   the same in the crafting grid).
 
+## 0.8.3: horses from day one
+
+The founders' beasts belong to the Order from the moment they arrive. Their horses are tacked, broken and ridden without waiting for a ringwork and a paddock. Before this, horses stood by untouched until both were built.
+- **Tack is made for real.** Saddles and bridles come from the chest or are made from their real recipes. Feverstone's `saddle-{type}` and `bridle-{type}` are recognised by name as well as by vanilla's attributes.
+- **Mounts by rank.** Broken, tacked mounts go to nobles first, then knights, then lesser ranks, as before.
+- **Strays are led back.** Before there is a paddock, a beast that wanders more than 30 blocks from the camp is led back on a rope, if there is one.
+- **Founding picks Feverstone first.** The founding horse is now `feverstonehorses:horse-tamed-*`. Old config files that list `feverstonehorses:*`, which can pick a wild horse or a foal, are corrected on load.
+- **The log names the animals.** The log now names every animal type the founding picked.
+
 ## 0.8.2: speed fixes from the 0.8.0 live run, and the first designed buildings
 
 **Planning speed.** In the 0.8.0 run, PlanConstruction and PlanVillage cost 80 to 170 ms each per think. They re-checked every block of every finished cottage, and they looked up each block's item by globbing the whole stockpile. Two changes fix this:
