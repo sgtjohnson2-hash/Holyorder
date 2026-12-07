@@ -146,6 +146,20 @@ public sealed partial class GrandMaster
     }
 
     private bool chestExists;
+    /// <summary>Before the first chest: what the men within CampPoolRange of the camp carry between them.</summary>
+    private Dictionary<string, int> campPool = new();
+    private List<KnightState> lastAlive = new();
+    public const double CampPoolRange = 6;
+
+    /// <summary>Before there is a chest, men carrying materials come to the camp so the crafter can be handed them.</summary>
+    private void BringToCamp(V3 camp, List<Job> jobs)
+    {
+        if (jobs.Any(j => j.Label == "Bring what you carry to the camp")) return;
+        var carriers = lastAlive.Where(k => k.Pos.HorizontalDistanceTo(camp) > CampPoolRange - 1 && k.Carried.Any(kv => kv.Key != EquipmentPolicy.FoodKey && kv.Value > 0)).Select(k => k.EntityId).ToHashSet();
+        if (carriers.Count == 0) return;
+        jobs.Add(new Job { Label = "Bring what you carry to the camp", Priority = 6.2, Slots = carriers.Count, Where = camp, CanDo = k => carriers.Contains(k.EntityId),
+            Make = _ => new Order { Kind = OrderKind.MoveTo, Target = camp + new V3(rng.NextDouble() * 4 - 2, 0, rng.NextDouble() * 4 - 2), Reason = "bring what I carry to the camp" } });
+    }
     private HashSet<long> guardRoster = new();
     private int currentYear;
 
@@ -175,6 +189,11 @@ public sealed partial class GrandMaster
     public ThinkResult Think(WorldSnapshot snap, ITerrain terrain)
     {
         chestExists = snap.HomeChestExists;
+        lastAlive = snap.Knights;
+        campPool = new();
+        if (!chestExists && HomeV is V3 campAt)
+            foreach (var k in snap.Knights.Where(k => k.Pos.HorizontalDistanceTo(campAt) < CampPoolRange))
+                foreach (var (code, n) in k.Carried) campPool[code] = campPool.GetValueOrDefault(code) + n;
         currentDay = (int)Math.Floor(snap.TotalDays);
         currentDayExact = snap.TotalDays;
         currentYear = snap.Year;
@@ -345,7 +364,15 @@ public sealed partial class GrandMaster
         // 3. Founding: no home yet -> survey and pick a site.
         if (state.Home == null)
         {
-            if (snap.SiteCandidates.Count == 0)
+            // Shelter first (a cave or a ruin), then the site beside it (Bill). Old saves with no shelter phase found as before.
+            lastTerrain = terrain;
+            if (ShelterFirst)
+            {
+                bool seeking;
+                using (Phase("SeekShelter")) seeking = SeekShelter(snap, alive, free, result);
+                if (seeking) return result;
+            }
+            else if (snap.SiteCandidates.Count == 0)
             {
                 result.RequestSiteSurveyAround = BattleCommander.Centroid(alive.Select(k => k.Pos));
             }
@@ -374,7 +401,8 @@ public sealed partial class GrandMaster
             using (Phase("NightBurning")) NightBurning(snap, alive, free, watchers, result);
             foreach (var k in free)
             {
-                var seat = state.Knights[k.EntityId].Ranger && RangerShelter(k) is V3 lodge ? lodge : SeatOf(state.Knights[k.EntityId]);
+                var seat = state.Knights[k.EntityId].Ranger && RangerShelter(k) is V3 lodge ? lodge
+                         : ShelterBed is V3 cave && state.Knights[k.EntityId].Seat == null ? cave : SeatOf(state.Knights[k.EntityId]);
                 if (watchers.Contains(k)) Assign(result, k.EntityId, PatrolOrder("night watch", center: seat));
                 else if (!IsBusyWith(k, OrderKind.Rest))
                 {
@@ -782,9 +810,13 @@ public sealed partial class GrandMaster
                     jobs.Add(new Job { Label = $"{label}: {CraftVerb(c.Recipe.Method)}", Priority = pri + 0.2, Slots = 1, PracticeKey = "craft:" + c.Recipe.Method,
                         Affinity = t => 0.5 + t.Diligence * 0.5,
                         // Without a chest the crafter must carry the ingredients himself.
-                        CanDo = k => chestExists || recipe.Inputs.All(i => k.Carried.Where(kv => recipes.Matches(i.MatchKey, kv.Key)).Sum(kv => kv.Value) >= (i.IsTool ? 1 : i.Quantity)),
+                        // Or, before the first chest, the men gathered at the camp hand him what he lacks (the 0.6.1 live
+                        // test: no one man ever carried a whole recipe, so the camp was never begun).
+                        CanDo = k => chestExists || recipe.Inputs.All(i => k.Carried.Where(kv => recipes.Matches(i.MatchKey, kv.Key)).Sum(kv => kv.Value) >= (i.IsTool ? 1 : i.Quantity))
+                                     || recipe.Inputs.All(i => i.IsTool ? k.Carried.Any(kv => recipes.Matches(i.MatchKey, kv.Key)) : campPool.Where(kv => recipes.Matches(i.MatchKey, kv.Key)).Sum(kv => kv.Value) >= i.Quantity),
                         Make = _ => new Order { Kind = OrderKind.Craft, RecipeId = c.Recipe.Id, ResourceKind = c.Recipe.Method, Quantity = Math.Min(c.Times, c.Recipe.MaxBatch),
                         Target = c.Recipe.Station != null && state.StationSpots.TryGetValue(c.Recipe.Station, out var sp) ? sp.Center : HomeV, Reason = label } });
+                    if (!chestExists && HomeV is V3 camp) BringToCamp(camp, jobs);
                     break;
             }
         }
@@ -953,10 +985,11 @@ public sealed partial class GrandMaster
     private void Remember(WorldSnapshot snap)
     {
         var where = snap.Knights.ToDictionary(k => k.EntityId, k => k.Pos);
+        if (state.Home == null && state.BandAt == null && snap.Knights.Count > 0) state.BandAt = BattleCommander.Centroid(snap.Knights.Select(k => k.Pos));
         foreach (var r in snap.NewResources)
         {
             // Seen far from home: he carries it in his head until he is back.
-            if (HomeV is V3 hv && r.SeenBy is long by && where.TryGetValue(by, out var at) && at.HorizontalDistanceTo(hv) > FarFromHome)
+            if (Hearth is V3 hv && r.SeenBy is long by && where.TryGetValue(by, out var at) && at.HorizontalDistanceTo(hv) > FarFromHome)
             {
                 if (!state.UntoldFinds.TryGetValue(by, out var list)) state.UntoldFinds[by] = list = new();
                 if (!list.Any(m => m.Kind == r.Kind && m.Pos.Center.HorizontalDistanceTo(r.Pos.Center) < 6)) list.Add(new ResourceMemory { Kind = r.Kind, Pos = r.Pos, SeenDays = r.SeenAtDays });

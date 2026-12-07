@@ -51,6 +51,11 @@ public sealed class FactionState
     public BlockPos3? TavernCenter { get; set; }
     public bool TavernDone { get; set; }
     public double LastTavernNightDays { get; set; } = -1;
+    /// <summary>The opening: the cave or ruin the founders took shelter in ("open" if none was found), where the band is, when they arrived.</summary>
+    public BlockPos3? Shelter { get; set; }
+    public string ShelterKind { get; set; } = "";
+    public V3? BandAt { get; set; }
+    public double ArrivedDays { get; set; } = -1;
     public Dictionary<long, KnightProfile> Knights { get; set; } = new();
     public long? GrandMasterId { get; set; }
 

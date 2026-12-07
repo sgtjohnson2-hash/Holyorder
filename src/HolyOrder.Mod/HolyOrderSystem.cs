@@ -978,6 +978,17 @@ public class HolyOrderSystem : ModSystem
         }
     }
 
+    /// <summary>The founders have no roof yet: members look for caves as they go (Bill: shelter first).</summary>
+    public bool WantsShelter => order.Master?.WantsShelter ?? false;
+
+    /// <summary>Other living members of the same faction within range of a member.</summary>
+    public IEnumerable<EntityKnight> MembersNear(EntityKnight k, double range)
+    {
+        var f = FactionOf(k.EntityId);
+        foreach (var o in LoadedKnights())
+            if (o.EntityId != k.EntityId && o.Pos.DistanceTo(k.Pos) < range && FactionOf(o.EntityId) == f) yield return o;
+    }
+
     public double PlayerDistance(EntityKnight k) => playerDist.TryGetValue(k.EntityId, out var d) ? d : double.MaxValue;
 
     /// <summary>

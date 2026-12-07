@@ -226,7 +226,7 @@ public class BattleTests
     [Fact]
     public void AvoidsBadOddsWhenNotAttacked()
     {
-        var bc = new BattleCommander(new Rng(3));
+        var bc = new BattleCommander(new Rng(3)) { ResponseOvermatch = double.PositiveInfinity };
         var snap = new WorldSnapshot
         {
             Knights = { Make.Knight(1), Make.Knight(2) },
@@ -240,7 +240,7 @@ public class BattleTests
     [Fact]
     public void FightsWhenAttackedAndFocusesAttackers()
     {
-        var bc = new BattleCommander(new Rng(3));
+        var bc = new BattleCommander(new Rng(3)) { ResponseOvermatch = double.PositiveInfinity };
         var snap = new WorldSnapshot
         {
             Knights = { Make.Knight(1), Make.Knight(2), Make.Knight(3) },
@@ -255,7 +255,7 @@ public class BattleTests
     [Fact]
     public void BattleEndsAndIsLearnedFrom()
     {
-        var bc = new BattleCommander(new Rng(3));
+        var bc = new BattleCommander(new Rng(3)) { ResponseOvermatch = double.PositiveInfinity };
         var d = new Doctrine();
         var first = new WorldSnapshot { RealSeconds = 0, Knights = { Make.Knight(1), Make.Knight(2), Make.Knight(3) }, Sightings = { Make.Orc(100, 2, 0, targeting: 1) } };
         first.Sightings[0].Stance = Stance.Unclean;
@@ -275,7 +275,7 @@ public class BattleTests
 public class GrandMasterTests
 {
     private static GrandMaster NewGm(FactionState? s = null) =>
-        new(s ?? new FactionState(), new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(7));
+        new(s ?? new FactionState(), new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(7)) { ShelterFirst = false };
 
     [Fact]
     public void AsksForSiteSurveyThenFounds()
@@ -403,7 +403,7 @@ public class SocietyTests
     [Fact]
     public void SerfsRunForTheWallsWhileKnightsFight()
     {
-        var gm = new GrandMaster(new FactionState { Home = new BlockPos3(0, 100, 0) }, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(7));
+        var gm = new GrandMaster(new FactionState { Home = new BlockPos3(0, 100, 0) }, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(7)) { ShelterFirst = false };
         for (int i = 1; i <= 4; i++) gm.RegisterKnight(i, 0);
         gm.State.Knights[3].Estate = Estate.Serf;
         gm.State.Knights[4].Estate = Estate.Serf;
@@ -427,7 +427,7 @@ public class FarmingTests
     [Fact]
     public void RipeFieldsGetReaped()
     {
-        var gm = new GrandMaster(new FactionState { Home = new BlockPos3(0, 100, 0), CompletedStage = 5 }, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(7));
+        var gm = new GrandMaster(new FactionState { Home = new BlockPos3(0, 100, 0), CompletedStage = 5 }, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(7)) { ShelterFirst = false };
         gm.State.Fields = CastlePlanner.Fields(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 4);
         for (int i = 1; i <= 4; i++) gm.RegisterKnight(i, 0);
         foreach (var p in gm.State.Knights.Values) p.Estate = Estate.Serf;
@@ -462,7 +462,7 @@ public class HistoryTests
     [Fact]
     public void GarrisonRotatesDaily()
     {
-        var gm = new GrandMaster(new FactionState { Home = new BlockPos3(0, 100, 0), CompletedStage = 2 }, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(7));
+        var gm = new GrandMaster(new FactionState { Home = new BlockPos3(0, 100, 0), CompletedStage = 2 }, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(7)) { ShelterFirst = false };
         for (int i = 1; i <= 9; i++) gm.RegisterKnight(i, 0);
         HashSet<long> Guards(double dayTime)
         {
@@ -482,7 +482,7 @@ public class HistoryTests
     [Fact]
     public void NoServileWorkOnTheSabbath()
     {
-        var gm = new GrandMaster(new FactionState { Home = new BlockPos3(0, 100, 0) }, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(7));
+        var gm = new GrandMaster(new FactionState { Home = new BlockPos3(0, 100, 0) }, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(7)) { ShelterFirst = false };
         gm.State.Layout = CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 4);
         for (int i = 1; i <= 3; i++) gm.RegisterKnight(i, 0);
         var r = gm.Think(new WorldSnapshot { TotalDays = 6.4, HourOfDay = 10, Knights = Enumerable.Range(1, 3).Select(i => Make.Knight(i)).ToList(),

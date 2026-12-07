@@ -64,7 +64,7 @@ public class HierarchyTests
     [Fact]
     public void AManFollowsHisLordsBannerBeyondShoutingRange()
     {
-        var bc = new BattleCommander(new Rng(2));
+        var bc = new BattleCommander(new Rng(2)) { ResponseOvermatch = double.PositiveInfinity };
         var profiles = new Dictionary<long, KnightProfile> { [1] = P(1, Estate.Noble), [2] = P(2, Estate.Knight), [3] = P(3, Estate.ManAtArms), [4] = P(4, Estate.ManAtArms) };
         profiles[3].ServesKnightId = 2;
         // 1 commands at 0; his knight 2 is 15 off; 3 (sworn to 2) and 4 (sworn to nobody nearby) stand 45 off, 30 from knight 2.

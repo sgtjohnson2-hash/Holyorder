@@ -14,7 +14,7 @@ public class OpeningTests
     public OpeningTests(ITestOutputHelper o) => output = o;
 
     private static GrandMaster NewGm(FactionState? s = null) =>
-        new(s ?? new FactionState(), new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(7));
+        new(s ?? new FactionState(), new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(7)) { ShelterFirst = false };
 
     /// <summary>20 men (6 lords, 14 men-at-arms) and 50 serfs, founded, empty-handed, mid-morning.</summary>
     private static (GrandMaster gm, List<KnightState> people) Founded()

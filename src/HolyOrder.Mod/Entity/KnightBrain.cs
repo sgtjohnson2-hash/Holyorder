@@ -125,6 +125,9 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             scanTimer = (6 + (float)entity.World.Rand.NextDouble() * 3) * Math.Max(1, every) * (Sys.ServerSlow ? Math.Max(1, Cfg.ThrottleEveryNthTick) : 1);
             Watchdog.Enter($"knight {entity.EntityId} scanning resources");
             Sys.NoteResources(Sys.Sense.ScanResources(K, entity.World.Calendar.TotalDays));
+            // Before the Order has a roof, everyone keeps an eye out for one (Bill: shelter in a cave or ruin first).
+            if (Sys.WantsShelter && Sys.Sense.TakeScan() && Sys.Sense.FindShelter(K) is BlockPos cave)
+                Sys.NoteResources(new List<HolyOrder.Core.Knowledge.ResourceSighting> { new("cave", WorldSense.B3(cave), entity.World.Calendar.TotalDays, entity.EntityId) });
             Watchdog.Exit();
         }
 
@@ -879,12 +882,22 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (Sys.Recipes.WorkById.TryGetValue(Order.RecipeId ?? "", out var workshop)) { WorkCraft(workshop, dt); return; }
         // A player crafts knives and axes in his own inventory grid; so does a knight with no chest yet (the chest
         // itself needs tools, so requiring one deadlocked a new Order at "no chest").
-        if (phase == 0) { if (Sys.HomeChestOf(K.EntityId) == null) { StopMoving(); phase = 1; } else AtChest(() => phase = 1); return; }
+        if (phase == 0)
+        {
+            if (Sys.HomeChestOf(K.EntityId) != null) { AtChest(() => phase = 1); return; }
+            // No chest yet: go to the camp, where the others bring what they carry.
+            if (Order.Target is V3 camp && !Reached(camp, 3)) { MoveTo(camp, Cfg.WalkSpeed, 2); return; }
+            StopMoving(); phase = 1; return;
+        }
         if (phase == 1)
         {
             var chest = ChestInv;
             var own = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry);
             var sources = (chest != null ? Items.Slots(chest).Concat(own) : own).ToList();
+            // Before the first chest, the men standing by hand him what he lacks (real items, from their packs).
+            if (chest == null)
+                foreach (var other in Sys.MembersNear(K, GrandMaster.CampPoolRange))
+                    sources.AddRange(Items.Slots(other.KnightInv.Inventory, KnightSlots.FirstCarry));
             ItemStack output = null;
             if (Sys.Recipes.KnapById.TryGetValue(Order.RecipeId ?? "", out var knap))
             {

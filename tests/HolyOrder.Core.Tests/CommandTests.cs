@@ -66,7 +66,7 @@ public class CommandTests
     [Fact]
     public void TheMarshalCommandsFromBehindTheLineAndShoutsThePlan()
     {
-        var bc = new BattleCommander(new Rng(4));
+        var bc = new BattleCommander(new Rng(4)) { ResponseOvermatch = double.PositiveInfinity };
         var profiles = new Dictionary<long, KnightProfile>
         {
             [1] = P(1, Estate.Noble), [2] = P(2, Estate.Knight, Office.Marshal), [3] = P(3, Estate.Squire), [4] = P(4, Estate.Squire), [5] = P(5, Estate.Squire)
@@ -82,7 +82,7 @@ public class CommandTests
     [Fact]
     public void OrdersTravelByVoiceAndRelay()
     {
-        var bc = new BattleCommander(new Rng(4));
+        var bc = new BattleCommander(new Rng(4)) { ResponseOvermatch = double.PositiveInfinity };
         var profiles = new Dictionary<long, KnightProfile>
         {
             [1] = P(1, Estate.Knight, Office.Marshal), [2] = P(2, Estate.Knight), [3] = P(3, Estate.Squire), [4] = P(4, Estate.Squire), [5] = P(5, Estate.Squire)
@@ -103,7 +103,7 @@ public class CommandTests
     [Fact]
     public void ManOutOfTouchKeepsLastOrdersThenRalliesOnTheCommander()
     {
-        var bc = new BattleCommander(new Rng(4));
+        var bc = new BattleCommander(new Rng(4)) { ResponseOvermatch = double.PositiveInfinity };
         var profiles = new Dictionary<long, KnightProfile> { [1] = P(1, Estate.Knight, Office.Marshal), [2] = P(2, Estate.Squire), [3] = P(3, Estate.Squire) };
         var d = new Doctrine();
         var orcs = Orcs(2, 30);
@@ -120,7 +120,7 @@ public class CommandTests
     [Fact]
     public void WhenTheCommanderFallsTheNextSeniorTakesOverAfterAPause()
     {
-        var bc = new BattleCommander(new Rng(4));
+        var bc = new BattleCommander(new Rng(4)) { ResponseOvermatch = double.PositiveInfinity };
         var profiles = new Dictionary<long, KnightProfile>
         {
             [1] = P(1, Estate.Knight, Office.Marshal), [2] = P(2, Estate.Knight), [3] = P(3, Estate.Squire), [4] = P(4, Estate.Squire)
@@ -145,7 +145,7 @@ public class CommandTests
     [Fact]
     public void TheGrandMasterTakesCommandWhenTheMarshalFalls()
     {
-        var bc = new BattleCommander(new Rng(4));
+        var bc = new BattleCommander(new Rng(4)) { ResponseOvermatch = double.PositiveInfinity };
         var profiles = new Dictionary<long, KnightProfile>
         {
             [1] = P(1, Estate.Noble), [2] = P(2, Estate.Knight, Office.Marshal), [3] = P(3, Estate.Noble), [4] = P(4, Estate.Noble), [5] = P(5, Estate.Knight)
@@ -184,7 +184,7 @@ public class BattleSimulationTests
     private static (BattleOutcome? outcome, BattleCommander bc, int ticks, int kills) Run(List<Man> ours, int orcs, Dictionary<long, KnightProfile> profiles, int seed, long? killCommanderAt = null)
     {
         var rng = new Random(seed);
-        var bc = new BattleCommander(new Rng(seed));
+        var bc = new BattleCommander(new Rng(seed)) { ResponseOvermatch = double.PositiveInfinity };
         var d = new Doctrine();
         var enemy = Enumerable.Range(0, orcs).Select(i => new Man { Id = 100 + i, Pos = new V3(30 + i % 4, 100, (i / 4) * 2 - 2), W = WeaponProfile.Unarmed }).ToList();
         BattleOutcome? outcome = null;

@@ -654,6 +654,24 @@ is set by reflection. All of this compiles but is UNTESTED in a live game.
 - Still not physical: grid crafting takes 3 s with the ingredients taken from the chest he is standing at (a player does
   the same in the crafting grid).
 
+## The opening: shelter first (0.8.1)
+
+**Shelter first.** The founders don't plant a banner on the first flat ground they find. They first look for shelter: a cave or the ruins of an older people.
+- The Rangers range out, and a few curious men scout nearby.
+- The rest forage and gather stones while the band keeps together.
+- A Ranger's find is known only once he is back with the band.
+- Caves are found by the mod: a space two blocks high under solid rock, with at least 16 such spaces joined together and a way in from the open. This is checked as men move about.
+- Once shelter is found, the castle site is chosen within 48 blocks of it. The founders sleep in the shelter until the camp's beds stand.
+- If no shelter is found within half a day, they camp in the open.
+
+**The camp-never-built bug.** In the 0.6.1 live run, the camp's materials were never brought together.
+- The cause: before the first chest exists, nobody can pool materials. No one man carried a whole recipe, so the craft job had nobody who could take it.
+- The fix: men carrying materials now bring them to the camp. The crafter goes there and is handed what he lacks from the packs of men standing within 6 blocks. These are real items moved between real inventories.
+
+**Battles are sized.** The marshal now sends the nearest men until our strength is 2.5 times the enemy's. Anyone within 5 blocks of a foe, or being attacked, fights anyway. Everyone else keeps working. In the live run, a lone crawler drew 37 men.
+
+**Horses.** The founding horse pattern is now `feverstonehorses:horse-tamed-*`, with elk as the fallback. Vanilla 1.22.7 has no horse.
+
 ## Rangers' places, captives and the shared load governor (0.8.0)
 
 **Lodges and hideouts.** The Rangers raise their own places in the wilds, by hand, from the Order's stores, one at a time:

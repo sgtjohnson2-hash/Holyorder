@@ -15,11 +15,11 @@ public sealed partial class GrandMaster
     /// <summary>Beyond this many blocks from home, what a man sees stays in his head until he returns.</summary>
     public double FarFromHome { get; set; } = 64;
     /// <summary>Kinds the Rangers look for while the Order is young.</summary>
-    public static readonly string[] ProspectKinds = { "flint", "knapstone", "clay", "ore", "ruin" };
+    public static readonly string[] ProspectKinds = { "flint", "knapstone", "clay", "ore", "ruin", "cave" };
 
     private void TellFinds(WorldSnapshot snap, Dictionary<long, V3> where)
     {
-        if (HomeV is not V3 home) return;
+        if (Hearth is not V3 home) return;
         foreach (var id in state.UntoldFinds.Keys.ToList())
         {
             if (!state.Knights.ContainsKey(id)) { state.UntoldFinds.Remove(id); continue; } // died (or left) with it
@@ -38,6 +38,7 @@ public sealed partial class GrandMaster
             D.Note($"{state.Knights[id].Styled} comes home and reports " + string.Join(", ", told.Select(g => g.Key switch
             {
                 "ruin" => $"ruins of an older people at {Where(g.First())}",
+                "cave" => $"a cave at {Where(g.First())}",
                 "ore" => $"ore in the rock at {Where(g.First())}",
                 "knapstone" => $"hard stone fit for knapping at {Where(g.First())}",
                 _ => $"{g.Key} at {Where(g.First())}"
@@ -51,7 +52,7 @@ public sealed partial class GrandMaster
     /// </summary>
     private void PlanProspectingRangers(WorldSnapshot snap, List<KnightState> rangers, V3 home, List<Job> jobs)
     {
-        bool lacking = ProspectKinds.Where(k => k != "ruin").Any(k => !Known(k));
+        bool lacking = ProspectKinds.Where(k => k != "ruin" && k != "cave").Any(k => !Known(k));
         if (!Founding && !lacking) return;
         // Someone carrying finds goes home with them first.
         foreach (var k in rangers.Where(k => state.UntoldFinds.TryGetValue(k.EntityId, out var f) && f.Count >= 6))

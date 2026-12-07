@@ -230,6 +230,71 @@ public class WorldSense : ITerrain
         return best;
     }
 
+    /// <summary>
+    /// Looks for a cave or deep overhang near a man: a space two high under solid rock, with at least
+    /// MinCaveCells such spaces joined together and an opening to the sky. Samples a few columns, not the whole
+    /// area, so it is cheap; called with the resource scan. Returns the inner floor spot (feet) or null.
+    /// </summary>
+    public BlockPos FindShelter(EntityKnight k, int samples = 10, int radius = 28)
+    {
+        var ba = api.World.BlockAccessor;
+        var rand = api.World.Rand;
+        var p = new BlockPos(0);
+        for (int s = 0; s < samples; s++)
+        {
+            int x = (int)k.Pos.X + rand.Next(-radius, radius + 1), z = (int)k.Pos.Z + rand.Next(-radius, radius + 1);
+            if (ba.GetChunkAtBlockPos(new BlockPos(x, 1, z)) == null) continue;
+            int top = GroundY(x, z);
+            // Down the column from the surface: the first two-high air pocket with solid ground under it.
+            for (int y = top - 2; y >= top - 14; y--)
+            {
+                p.Set(x, y, z);
+                if (!Open(ba, p) || !Open(ba, p.UpCopy()) || !Solid(ba, p.DownCopy())) continue;
+                var room = CoveredRoom(ba, p, 90);
+                if (room.Cells >= MinCaveCells && room.Mouth) return room.Inner;
+                break;
+            }
+        }
+        return null;
+    }
+
+    public int MinCaveCells = 16;
+
+    private static bool Open(IBlockAccessor ba, BlockPos p) { var b = ba.GetBlock(p); return b.Id == 0 || b.Replaceable >= 5000 && !b.IsLiquid(); }
+    private static bool Solid(IBlockAccessor ba, BlockPos p) { var b = ba.GetBlock(p); return b.Id != 0 && b.SideSolid[BlockFacing.UP.Index]; }
+
+    /// <summary>Flood fill over two-high standing spaces that have solid rock within two blocks overhead.</summary>
+    private (int Cells, bool Mouth, BlockPos Inner) CoveredRoom(IBlockAccessor ba, BlockPos start, int limit)
+    {
+        var seen = new HashSet<(int, int, int)>();
+        var q = new Queue<BlockPos>();
+        q.Enqueue(start.Copy());
+        seen.Add((start.X, start.Y, start.Z));
+        int cells = 0; bool mouth = false; BlockPos inner = start.Copy(); int innerDepth = -1;
+        while (q.Count > 0 && cells < limit)
+        {
+            var c = q.Dequeue();
+            int roof = -1;
+            for (int h = 2; h <= 3 && roof < 0; h++) if (Solid(ba, c.UpCopy(h))) roof = h;
+            if (roof < 0) { mouth = true; continue; } // open to the sky above here: this is the way in
+            cells++;
+            // The spot with the most rock over it is the back of the cave.
+            int depth = 0;
+            for (int h = roof; h < roof + 6 && Solid(ba, c.UpCopy(h)); h++) depth++;
+            if (depth > innerDepth) { innerDepth = depth; inner = c.Copy(); }
+            foreach (var f in BlockFacing.HORIZONTALS)
+                foreach (int dy in new[] { 0, -1, 1 })
+                {
+                    var n = c.AddCopy(f).Add(0, dy, 0);
+                    if (seen.Contains((n.X, n.Y, n.Z))) continue;
+                    if (!Open(ba, n) || !Open(ba, n.UpCopy()) || !Solid(ba, n.DownCopy())) continue;
+                    seen.Add((n.X, n.Y, n.Z));
+                    q.Enqueue(n);
+                }
+        }
+        return (cells, mouth, inner);
+    }
+
     public int GroundY(int x, int z)
     {
         var ba = api.World.BlockAccessor;

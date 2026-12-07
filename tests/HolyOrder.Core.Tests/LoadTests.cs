@@ -16,7 +16,7 @@ public class LoadTests
     public LoadTests(ITestOutputHelper o) => output = o;
 
     private static GrandMaster NewGm() =>
-        new(new FactionState(), new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(7));
+        new(new FactionState(), new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(7)) { ShelterFirst = false };
 
     private static List<KnightState> People(int n, Func<int, string?> failure) =>
         Enumerable.Range(1, n).Select(i =>

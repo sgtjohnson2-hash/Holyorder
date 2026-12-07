@@ -108,6 +108,10 @@ public sealed partial class BattleCommander
     /// Called every think tick. Returns combat orders for the knights involved (others keep their jobs),
     /// or an empty dictionary if there is no fight.
     /// </summary>
+    /// <summary>How many times the enemy's strength we send against it (the rest keep working).</summary>
+    public double ResponseOvermatch { get; set; } = 2.5;
+    public int MinResponders { get; set; } = 3;
+
     public Dictionary<long, Order> Tick(WorldSnapshot snap, IReadOnlyDictionary<long, KnightProfile> profiles,
         Doctrine doctrine, V3? home, bool haveKeep, V3? gatePos, Action<BattleOutcome> onFinished, long? grandMasterId = null)
     {
@@ -142,6 +146,21 @@ public sealed partial class BattleCommander
         bool nearHome = home is V3 hh && hh.HorizontalDistanceTo(enemyCentre) < DetectRadius;
         var fighters = aliveKnights.Where(k => nearHome || k.Pos.HorizontalDistanceTo(enemyCentre) < DetectRadius * 1.5).ToList();
         if (fighters.Count == 0) return orders;
+        // Send what the fight needs, not everyone (a lone crawler drew 37 men in the 0.6.1 live test, and 30 of them
+        // spent the fight "rallying" out of touch while the work stood still). The nearest go first until we overmatch
+        // the enemy ResponseOvermatch times; anyone within 5 blocks of a foe, or attacked, fights regardless.
+        {
+            double need = Math.Max(1, hostiles.Sum(s => EnemyStrength(s, doctrine))) * ResponseOvermatch;
+            var chosen = new List<KnightState>();
+            double have = 0;
+            foreach (var k in fighters.OrderBy(k => hostiles.Min(s => s.Pos.HorizontalDistanceTo(k.Pos))))
+            {
+                bool inContact = hostiles.Any(s => s.Pos.HorizontalDistanceTo(k.Pos) < 5 || s.TargetingEntityId == k.EntityId);
+                if (!inContact && have >= need && chosen.Count >= MinResponders) continue;
+                chosen.Add(k); have += KnightStrength(k);
+            }
+            fighters = chosen;
+        }
 
         double ours = fighters.Sum(KnightStrength);
         double theirs = hostiles.Sum(s => EnemyStrength(s, doctrine));
