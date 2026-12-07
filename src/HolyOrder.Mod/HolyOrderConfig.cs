@@ -19,8 +19,8 @@ public class StationConfig
 public class HolyOrderConfig
 {
     // ---------------- founding & growth
-    /// <summary>How many knights /holyorder found spawns. They arrive with empty hands. GUESS: agree this with your friend.</summary>
-    public int FoundingKnights = 3;
+    /// <summary>How many knights /holyorder found spawns. They arrive with empty hands and build a barracks for themselves first (Bill: 20).</summary>
+    public int FoundingKnights = 20;
     /// <summary>Recruiting a brother costs this much satiety worth of food taken from the Order's chests. GUESS.</summary>
     public float RecruitFoodCost = 3000;
     public double RecruitIntervalDays = 2;
@@ -183,7 +183,7 @@ public class HolyOrderConfig
     /// own pick or shovel. Nobody rescues him: without a tool that can break the way, he stays (and starves).
     /// </summary>
     public float TrappedDigOutAfterSeconds = 45;
-    /// <summary>Newcomers who may join for food, counting the founders. After that the Order grows by births only.</summary>
+    /// <summary>Newcomers who may join for food, counting the founders. With 20 founders nobody else joins: the Order grows by births only.</summary>
     public int FoundingRecruits = 20;
 
     // ---------------- body (player-equivalent, never higher)
@@ -291,7 +291,9 @@ public class HolyOrderConfig
         ["Earth"] = new() { new("game:soil-*", 1), new("game:gravel-*", 1), new("game:sand-*", 1) },
         // Roads: the turf is cut and the surface laid in gravel (or cobble if there is no gravel). GUESS: change to a path block if you have one.
         ["Road"] = new() { new("game:gravel-*", 1), new("game:cobblestone-*", 1) },
-        // Doors, gates and beds are multi-block or orientation-sensitive. v0.1 leaves an opening instead.
+        // Beds (barracks): a crafted bed, laid foot and head along the planned direction. Hay beds are the cheapest.
+        ["Bed"] = new() { new("game:bed-hay-head-*", 1), new("game:bed-woodaged-head-*", 1), new("game:bed-wood-head-*", 1) },
+        // Doors and gates are multi-block or orientation-sensitive: an opening is left instead.
     };
 
     public EquipmentPolicy Equipment = new();

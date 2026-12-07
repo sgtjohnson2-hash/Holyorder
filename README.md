@@ -37,7 +37,7 @@ VINTAGE_STORY=/path/to/vintagestory dotnet build -c Release src/HolyOrder.Mod   
 
 ### Castle (history-based)
 Stages, each built block by block from gathered materials:
-1. Camp (chest, fire)  2. Ringwork (ditch + palisade, causeway at gate)  3. Motte (heaped from the ditch spoil, timber tower)
+1. Camp (chest, fire, and a log barracks along the left wall of the bailey with one bed per founder, up to 20; only for a band big enough to need a 12+ bailey)  2. Ringwork (ditch + palisade, causeway at gate)  3. Motte (heaped from the ditch spoil, timber tower)
 4. Hall  5. Shell keep on the motte  6. Stone curtain wall, corner towers, twin-tower gatehouse  7. Chapel  8. Concentric outer wall (only when big or under heavy threat)
 
 After winning a battle far from home they throw up a counter-castle (ringwork outpost), like the Normans did in contested ground.
@@ -376,7 +376,7 @@ If the Murmur mod is installed, the Order treats it as an abomination:
 - Arrows/bullets are consumed. Aim has error (2.5 degrees default).
 - Sight needs line of sight within 40 blocks; hearing 8 blocks.
 - Recruits cost 3000 satiety of food from the chest (config).
-- Newcomers join only while the founding band is under `FoundingRecruits` (20). After that the Order grows by births only. Joining is still paced by housing: 4 + 2 per finished castle stage.
+- `/holyorder found` spawns 20 brothers (`FoundingKnights`). Nobody else joins (`FoundingRecruits` 20 counts the founders); the Order grows by births only. Beds are real crafted beds laid head and foot; the knights don't mount them to sleep (they rest near home at night).
 
 ## Guesses and known gaps (honest list)
 - Tithe: payments are detected through the chest's open/close events (InventoryBase.OnInventoryOpened/Closed). This is

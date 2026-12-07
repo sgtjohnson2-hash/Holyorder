@@ -977,6 +977,25 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         }
         var stack = slot.Itemstack.Clone();
         stack.StackSize = 1;
+        if (pl.Material == Material.Bed && pl.Facing is (int bfx, int bfz))
+        {
+            // As the game lays a bed: the head on the far cell, the foot here, both named for the side the foot faces.
+            var headPos = pos.AddCopy(bfx, 0, bfz);
+            var face = BlockFacing.HORIZONTALS.First(f => f.Normali.X == bfx && f.Normali.Z == bfz);
+            var head = entity.World.GetBlock(stack.Block.CodeWithParts("head", face.Opposite.Code));
+            var foot = entity.World.GetBlock(stack.Block.CodeWithParts("feet", face.Opposite.Code));
+            if (head == null || foot == null || ba.GetBlock(headPos).Replaceable < 5000) { placementIndex++; return; }
+            slot.TakeOut(qty);
+            slot.MarkDirty();
+            ba.SetBlock(head.Id, headPos);
+            ba.SetBlock(foot.Id, pos);
+            if (head.Sounds != null) entity.World.PlaySoundAt(head.Sounds.Place, pos, 0);
+            Face(c);
+            K.AnimManager.StartAnimation("hit");
+            Sys.Master.ReportPlaced(pl.Pos);
+            placementIndex++;
+            return;
+        }
         slot.TakeOut(qty);
         slot.MarkDirty();
         ba.SetBlock(stack.Block.Id, pos, stack);

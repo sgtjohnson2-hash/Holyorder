@@ -28,6 +28,8 @@ public static class MaterialRules
 public sealed record Placement(BlockPos3 Pos, Material Material, int Stage)
 {
     public string? StationKind { get; init; }
+    /// <summary>For a bed: the direction (x, z) from the foot cell, which is this placement, to the head cell.</summary>
+    public (int X, int Z)? Facing { get; init; }
 }
 
 public sealed record CastleStage(int Index, string Name, List<Placement> Placements);
@@ -78,12 +80,18 @@ public static class CastlePlanner
         var gd = gateDir.HorizontalNormalized();
         (int gx, int gz) = Math.Abs(gd.X) > Math.Abs(gd.Z) ? (Math.Sign(gd.X), 0) : (0, gd.Z >= 0 ? 1 : -1);
 
-        // 0 Camp
-        stages.Add(new CastleStage(0, StageNames[0], new List<Placement>
+        // 0 Camp: the stockpile and fire, then a barracks for the founding band (one bed each, Templar fashion:
+        // the Rule had every brother sleep in the common dormitory, lit through the night).
+        var camp = new List<Placement>
         {
             new(At(center.X, center.Z, groundY), Material.Chest, 0),
             new(At(center.X + 1, center.Z, groundY), Material.Torch, 0)
-        }));
+        };
+        bool barracks = r >= 12;
+        // The long side wall opposite the workshops, running from front to back of the bailey.
+        (int sx, int sz) = (fz2(gx, gz), fx2(gx, gz)); // left of the gate direction
+        if (barracks) camp.AddRange(Barracks(center, groundY, r, gx, gz, sx, sz, brothers));
+        stages.Add(new CastleStage(0, StageNames[0], camp.GroupBy(p => p.Pos).Select(g => g.Last()).ToList()));
 
         // 1 Ringwork: ditch two wide, two deep, at r+2..r+3 (causeway left at the gate), palisade at r.
         var ring = new List<Placement>();
@@ -121,7 +129,15 @@ public static class CastlePlanner
         // 3 Hall in the bailey, to one side of the motte.
         var hall = new List<Placement>();
         int hx = center.X + (gz != 0 ? (r - 4) : 0), hz = center.Z + (gx != 0 ? (r - 4) : 0);
-        BuildBox(hall, hx, groundY(hx, hz), hz, 2, 3, 3, Material.WoodWall, Material.Roof, 3, doorDir: (gz != 0 ? -1 : 0, gx != 0 ? -1 : 0));
+        (int, int) hallDoor = (gz != 0 ? -1 : 0, gx != 0 ? -1 : 0);
+        if (barracks)
+        {
+            // The barracks has that side wall; the hall goes to the front corner on the workshop side, door facing in.
+            hx = center.X - sx * (r - 6) + gx * (r - 5);
+            hz = center.Z - sz * (r - 6) + gz * (r - 5);
+            hallDoor = (sx, sz);
+        }
+        BuildBox(hall, hx, groundY(hx, hz), hz, 2, 3, 3, Material.WoodWall, Material.Roof, 3, doorDir: hallDoor);
         hall.Add(new(At(hx, hz, groundY), Material.Chest, 3)); // the stores
         stages.Add(new CastleStage(3, StageNames[3], hall));
 
@@ -448,6 +464,40 @@ public static class CastlePlanner
         BuildBox(list, at.X, y, at.Z, 1, 1, 4, Material.WoodWall, Material.Roof, 52, doorDir: (0, 1));
         list.Add(new(new BlockPos3(at.X, y, at.Z), Material.Ladder, 52));
         return new CastleStage(52, "Dovecote", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
+    }
+
+    private static int fz2(int gx, int gz) => gz;   // left of (gx, gz) is (gz, -gx)
+    private static int fx2(int gx, int gz) => -gx;
+
+    /// <summary>
+    /// The barracks: a long log hall against the side wall of the bailey, one bed per brother (up to 20) in two rows,
+    /// heads to the walls and an aisle down the middle, a door at the front end, a torch inside.
+    /// </summary>
+    private static List<Placement> Barracks(BlockPos3 center, Func<int, int, int> groundY, int r, int gx, int gz, int sx, int sz, int brothers)
+    {
+        int beds = Math.Clamp(brothers, 2, 2 * (r - 4));
+        int perSide = (beds + 1) / 2;
+        int halfLen = (perSide + 1) / 2 + 1; // bed rows run -(halfLen-1)..(halfLen-1); the ends stay clear for the door and the torch
+        int bx = center.X + sx * (r - 5), bz = center.Z + sz * (r - 5);
+        int y0 = groundY(bx, bz);
+        var list = new List<Placement>();
+        // Long axis along the gate direction; the hall is 3 wide inside (bed, aisle, bed; a bed is 2 long, so 5 wide inside).
+        int hxW = gx != 0 ? halfLen + 1 : 3, hzW = gz != 0 ? halfLen + 1 : 3;
+        BuildBox(list, bx, y0, bz, hxW, hzW, 3, Material.WoodWall, Material.Roof, 0, doorDir: (gx, gz));
+        int n = 0;
+        for (int i = -(halfLen - 1); i <= halfLen - 1 && n < beds; i++)
+        {
+            foreach (int side in new[] { -1, 1 })
+            {
+                if (n >= beds) break;
+                // Foot one cell off the aisle, head against the wall.
+                int fx = bx + gx * i + sx * side * 1, fz = bz + gz * i + sz * side * 1;
+                list.Add(new(new BlockPos3(fx, y0, fz), Material.Bed, 0) { Facing = (sx * side, sz * side) });
+                n++;
+            }
+        }
+        list.Add(new(new BlockPos3(bx - gx * halfLen, y0, bz - gz * halfLen), Material.Torch, 0)); // on the floor at the far end of the aisle
+        return list;
     }
 
     private static void BuildBox(List<Placement> list, int cx, int y0, int cz, int hx, int hz, int height,
