@@ -302,7 +302,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             "fiber" => EnumTool.Knife,
             _ => null
         };
-        if (tool != null) SwapIntoHand(s => s.Collectible.Tool == tool);
+        if (tool != null) SwapIntoHand(s => Weapons.ToolOf(s) == tool);
     }
 
     /// <summary>Seconds to break a block, same formula as the player: resistance / tool mining speed (trees scale with size).</summary>
@@ -468,7 +468,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private void Attack(Entity target, float dt, bool chase)
     {
         // Melee needs a melee weapon in hand: put the bow away if needed.
-        if (K.RightHandItemSlot?.Itemstack?.Collectible is ItemBow) SwapIntoHand(s => Weapons.IsWeapon(s) && s.Collectible is not ItemBow);
+        if (K.RightHandItemSlot?.Itemstack?.Collectible is ItemBow || Weapons.IsFirearm(K.RightHandItemSlot?.Itemstack))
+            SwapIntoHand(s => Weapons.IsWeapon(s) && s.Collectible is not ItemBow && !Weapons.IsFirearm(s));
         var w = Weapons.Profile(K, K.RightHandItemSlot);
         double dist = K.Pos.XYZ.DistanceTo(target.Pos.XYZ);
         double reach = w.Reach + target.SelectionBox.XSize / 2;
@@ -547,7 +548,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         {
             if (s.Empty) continue;
             var st = s.Itemstack;
-            if (st.Collectible.Tool is EnumTool t && keepTools.Add(t)) continue;           // keep one of each tool
+            if (Weapons.ToolOf(st) is EnumTool t && keepTools.Add(t)) continue;           // keep one of each tool
             if (st.Collectible is ItemBow) continue;
             if (st.Collectible.Code.Path.StartsWith("arrow-") && Items.Count(K.KnightInv.Inventory.Take(2), "game:bow-*") > 0) continue;
             var left = Items.Give(Items.Slots(chest), st, entity.World);
@@ -589,7 +590,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         TakeBest(GearSlot.Body, inv[KnightSlots.Body]);
         TakeBest(GearSlot.Legs, inv[KnightSlots.Legs]);
         foreach (var t in new[] { (GearSlot.Axe, EnumTool.Axe), (GearSlot.Pickaxe, EnumTool.Pickaxe), (GearSlot.Knife, EnumTool.Knife), (GearSlot.Shovel, EnumTool.Shovel) })
-            if (!inv.Any(s => !s.Empty && s.Itemstack.Collectible.Tool == t.Item2)) TakeBest(t.Item1, null);
+            if (!inv.Any(s => !s.Empty && Weapons.ToolOf(s.Itemstack) == t.Item2)) TakeBest(t.Item1, null);
         bool hasBow = inv.Any(s => !s.Empty && s.Itemstack.Collectible is ItemBow);
         if (!hasBow && Sys.WantsArcher(K)) TakeBest(GearSlot.Bow, null);
         if (inv.Any(s => !s.Empty && s.Itemstack.Collectible is ItemBow))
@@ -800,8 +801,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (workPos == null || !workPos.Equals(pos))
         {
             var want = pl.Material == Material.Breach ? ToolForBlock(existing, pos) : EnumTool.Shovel;
-            if (!SwapIntoHand(s => s.Collectible.Tool == want)
-                && !(want != EnumTool.Shovel && SwapIntoHand(s => s.Collectible.Tool is EnumTool.Pickaxe or EnumTool.Axe)))
+            if (!SwapIntoHand(s => Weapons.ToolOf(s) == want)
+                && !(want != EnumTool.Shovel && SwapIntoHand(s => Weapons.ToolOf(s) is EnumTool.Pickaxe or EnumTool.Axe)))
             { Fail("no " + want.ToString().ToLowerInvariant()); return; }
             workPos = pos.Copy();
             timer = BreakSeconds(pos);
@@ -875,7 +876,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 break;
             case "till":
             {
-                SwapIntoHand(s => s.Collectible.Tool == EnumTool.Hoe);
+                SwapIntoHand(s => Weapons.ToolOf(s) == EnumTool.Hoe);
                 string fertility = ground.LastCodePart(1);
                 var farmland = entity.World.GetBlock(new AssetLocation("farmland-dry-" + fertility));
                 if (farmland == null) { placementIndex++; return; }
@@ -905,7 +906,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         placementIndex++;
     }
 
-    private bool HasTool(EnumTool t) => Items.Slots(K.KnightInv.Inventory).Any(s => !s.Empty && s.Itemstack.Collectible.Tool == t);
+    private bool HasTool(EnumTool t) => Items.Slots(K.KnightInv.Inventory).Any(s => !s.Empty && Weapons.ToolOf(s.Itemstack) == t);
 
     private ItemSlot SeedSlot()
     {

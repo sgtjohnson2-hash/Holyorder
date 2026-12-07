@@ -233,7 +233,7 @@ public class HolyOrderSystem : ModSystem
         var weapon = Weapons.Profile(k, right);
         var sidearmSlot = Items.Slots(inv, KnightSlots.FirstCarry).FirstOrDefault(s => !s.Empty && Weapons.IsWeapon(s.Itemstack));
         int armour = new[] { KnightSlots.Head, KnightSlots.Body, KnightSlots.Legs }.Count(i => !inv[i].Empty);
-        bool Has(EnumTool t) => all.Any(s => s.Itemstack.Collectible.Tool == t);
+        bool Has(EnumTool t) => all.Any(s => Weapons.ToolOf(s.Itemstack) == t);
         return new KnightState
         {
             EntityId = k.EntityId,

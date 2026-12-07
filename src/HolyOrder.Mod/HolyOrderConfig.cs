@@ -61,6 +61,11 @@ public class HolyOrderConfig
     // ---------------- weapons from other mods
     /// <summary>Firearms. Filled in once the server's gun mod is picked. See README "Guns".</summary>
     public List<FirearmConfig> Firearms = new();
+    /// <summary>
+    /// Items that are guns even when not configured above (some gun mods mark guns as pickaxes). These are never used as
+    /// tools or clubs. Gearlock Firearms 2.0.0 guns are listed by default.
+    /// </summary>
+    public List<string> FirearmPatterns = new() { "forgottenfirearms:gearlock-rifle*", "forgottenfirearms:gearlock-doublebarrel*", "forgottenfirearms:gearlock-pistol*", "forgottenfirearms:gearlock-repeater*" };
 
     // ---------------- world mapping
     /// <summary>Block code pattern -> resource kind the planner understands.</summary>

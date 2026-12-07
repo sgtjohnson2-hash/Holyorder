@@ -46,11 +46,19 @@ public static class Weapons
         return For(slot.Itemstack)?.Profile(k, slot) ?? WeaponProfile.Unarmed;
     }
 
+    /// <summary>A gun, configured or not. Guns are never tools and never clubs.</summary>
+    public static bool IsFirearm(ItemStack s) =>
+        s != null && (Adapters.OfType<FirearmAdapter>().Any(a => a.Handles(s)) || (cfg?.FirearmPatterns?.Any(p => Items.Matches(s, p)) ?? false));
+
+    /// <summary>The tool kind of an item, ignoring guns that a mod marks as pickaxes.</summary>
+    public static EnumTool? ToolOf(ItemStack s) => s == null || IsFirearm(s) ? null : s.Collectible.Tool;
+
     /// <summary>Is this item something worth holding as a weapon?</summary>
     public static bool IsWeapon(ItemStack s)
     {
         if (s == null) return false;
         if (Adapters.OfType<FirearmAdapter>().Any(a => a.Handles(s))) return true;
+        if (IsFirearm(s)) return false; // a gun the Order doesn't know how to load is not a club
         if (s.Collectible is ItemBow) return true;
         var t = s.Collectible.Tool;
         return t is EnumTool.Sword or EnumTool.Spear or EnumTool.Club or EnumTool.Axe || s.Collectible.GetAttackPower(s) >= 2.5f;
@@ -111,6 +119,7 @@ public class MeleeAdapter : IWeaponAdapter
     {
         var s = slot.Itemstack;
         var c = s.Collectible;
+        if (Weapons.IsFirearm(s)) return WeaponProfile.Unarmed with { CooldownSeconds = cfg.MeleeCooldown }; // an unloaded gun is no club
         var cls = c.Tool == EnumTool.Spear ? WeaponClass.Polearm : WeaponClass.Melee;
         return new WeaponProfile(cls, Items.Key(s), c.GetAttackPower(s), Math.Max(1.5f, c.GetAttackRange(s)), 0, cfg.MeleeCooldown, false, 0);
     }
@@ -124,6 +133,8 @@ public class MeleeAdapter : IWeaponAdapter
     public static float Strike(EntityKnight k, Entity target)
     {
         var slot = k.RightHandItemSlot;
+        // A gun used in melee hits like a bare fist: its attack power is its shot, not a butt stroke. (cautious; the gun mod may differ)
+        if (Weapons.IsFirearm(slot?.Itemstack)) slot = null;
         float before = target.WatchedAttributes.GetTreeAttribute("health")?.GetFloat("currenthealth") ?? 0;
         var hit = target.SelectionBox != null ? new Vec3d(0, target.SelectionBox.Y2 * 0.6, 0) : new Vec3d(0, 1, 0);
         target.OnInteract(k, slot ?? new DummySlot(), hit, EnumInteractMode.Attack);
