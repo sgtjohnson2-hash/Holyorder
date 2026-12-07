@@ -47,6 +47,14 @@ public class HolyOrderSystem : ModSystem
     private Dictionary<string, int> lastStock = new();
     private string lastFocus = "";
     private int fieldTimer;
+    private Survey survey;
+    private int surveyTick;
+    private HashSet<string> stationsBuilt = new();
+    private List<AnimalSighting> animals = new();
+    private List<BoatSighting> boats = new();
+    private List<StructureSighting> structures = new();
+    private List<V3> waterSeen = new();
+    private BlockPos3? shore;
     private (int untilled, int empty, int ripe) fieldStatus;
 
     private Dictionary<string, int> ChestStock()
@@ -91,6 +99,7 @@ public class HolyOrderSystem : ModSystem
         Config = LoadConfig(api);
         Weapons.Init(Config);
         Sense = new WorldSense(api, Config);
+        survey = new Survey(api, Config);
         Materials = new VsMaterialCatalog(Config) { Stock = () => lastStock };
 
         api.Event.SaveGameLoaded += OnLoaded;
@@ -153,6 +162,18 @@ public class HolyOrderSystem : ModSystem
         var stock = CountStock(knights);
         lastStock = stock;
         if (fieldTimer-- <= 0) { fieldTimer = 10; fieldStatus = SurveyFields(); }
+        // Slower surveys, staggered so no single second does all of them.
+        surveyTick++;
+        try
+        {
+            if (surveyTick % 5 == 0) stationsBuilt = survey.StationsBuilt(state);
+            if (surveyTick % 5 == 1) animals = survey.Animals(knights, state.Home);
+            if (surveyTick % 5 == 2) boats = survey.Boats(knights, state.Home);
+            if (surveyTick % 20 == 3) (waterSeen, shore) = survey.Water(knights, state.Home);
+            if (surveyTick % 30 == 4) structures = survey.Structures(knights, state);
+        }
+        catch (Exception e) { sapi.Logger.Warning("[HolyOrder] survey failed: {0}", e.Message); }
+        foreach (var (liquid, n) in state.Cellar) stock[liquid] = (stock.TryGetValue(liquid, out int have) ? have : 0) + n;
         var snap = new WorldSnapshot
         {
             TotalDays = sapi.World.Calendar.TotalDays,
@@ -172,7 +193,13 @@ public class HolyOrderSystem : ModSystem
             Deaths = deaths.ToList(),
             Kills = kills.ToList(),
             DamageDealt = damageDealt,
-            DamageTaken = damageTaken
+            DamageTaken = damageTaken,
+            StationsBuilt = stationsBuilt,
+            Animals = animals,
+            Boats = boats,
+            Structures = structures,
+            WaterSeen = waterSeen,
+            ShoreNearHome = shore
         };
         newResources.Clear(); deaths.Clear(); kills.Clear(); damageDealt = damageTaken = 0;
 
@@ -226,6 +253,8 @@ public class HolyOrderSystem : ModSystem
             HasKnife = Has(EnumTool.Knife),
             HasHoe = Has(EnumTool.Hoe),
             Carried = all.GroupBy(s => Items.Key(s.Itemstack)).ToDictionary(g => g.Key, g => g.Sum(s => s.StackSize)),
+            MountId = k.MountedOn?.Entity is EntityBoat ? null : k.MountedOn?.Entity?.EntityId,
+            InBoat = k.MountedOn?.Entity is EntityBoat,
             CurrentJobId = brain?.Order?.Id,
             JobFinishedOrFailed = brain?.Finished ?? true,
             LastJobFailure = brain?.Failure
@@ -324,7 +353,7 @@ public class HolyOrderSystem : ModSystem
         string look = $"{p.Estate}/{p.Office}/{state.GrandMasterId == k.EntityId}";
         if (k.WatchedAttributes.GetString("holyorder-look") != look)
         {
-            bool smith = p.Practice.TryGetValue("smith", out var sp) && sp >= 3;
+            bool smith = p.Practice.TryGetValue("craft:smith", out var sp) && sp >= 3;
             Outfits.Apply(k, p, state.GrandMasterId == k.EntityId, smith, Config.OutfitsByRank ??= Outfits.Defaults());
             k.WatchedAttributes.SetString("holyorder-look", look);
         }

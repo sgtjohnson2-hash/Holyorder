@@ -1,14 +1,14 @@
-# Holy Order: AI knight faction for Vintage Story (v0.1.0)
+# Holy Order: AI knight faction for Vintage Story (v0.2.0)
 
 Server-side mod for Vintage Story 1.22.x. Spawns a small band of human NPCs, a xenophobic holy order,
 that has to do everything the hard way: gather, knap, craft, mine, dig, build, farm, recruit, and fight.
 No stat buffs, no conjured items. The only advantage they get is knowledge.
 
-**Status: compiles against the 1.22.7 API, core logic has 39 passing unit tests, NOT yet run inside a live game.**
+**Status: compiles against the 1.22.7 API, core logic has 50 passing unit tests, NOT yet run inside a live game.**
 Expect a first round of in-game bugs.
 
 ## Install
-1. Drop `holyorder_0.1.0.zip` into the server's `Mods/` folder (server-side only, clients don't need it,
+1. Drop `holyorder_0.2.0.zip` into the server's `Mods/` folder (server-side only, clients don't need it,
    but it's marked universal so the knight entity/shape assets sync).
 2. Start the server. In game, as an admin: `/holyorder found` at the spot where the founders should appear.
 3. `/holyorder status`, `/holyorder chronicle`, `/holyorder doctrine`, `/holyorder debug on|off`.
@@ -19,7 +19,7 @@ Expect a first round of in-game bugs.
 ```
 # VINTAGE_STORY = path to the game install (needs VintagestoryAPI.dll, Lib/, Mods/VSEssentials.dll, VSSurvivalMod.dll)
 dotnet test tests/HolyOrder.Core.Tests
-VINTAGE_STORY=/path/to/vintagestory dotnet build -c Release src/HolyOrder.Mod   # -> dist/holyorder_0.1.0.zip
+VINTAGE_STORY=/path/to/vintagestory dotnet build -c Release src/HolyOrder.Mod   # -> dist/holyorder_0.2.0.zip
 ```
 
 ## How it's put together
@@ -69,6 +69,48 @@ After winning a battle far from home they throw up a counter-castle (ringwork ou
 Hated groups (config `HatedGroups`, default `orc*`, `*orc`, `ork*`, `uruk*`, `goblin*`): they accept worse odds against them
 and crusades prefer them. Adjust the patterns once McFizz's entity codes are known.
 
+## New in v0.2
+- **Workshops.** Hearths, anvil, forge, barrels, quern, trough, pit kiln, charcoal pit, bloomery and a dock, laid out
+  inside and outside the bailey. The planner chains backwards through the game's own clayforming, kiln, cooking,
+  casting and alloy, bloomery, smithing, barrel, quern and charcoal data. A missing workshop becomes a step in the plan.
+  Long processes (kiln 20 h, barrels per recipe, charcoal 18 h, bloomery 10 h) run unattended and someone collects them later.
+- **Gear ladder.** Weapons, armour and tools climb steel > meteoric iron > iron > black bronze > bismuth bronze > tin bronze > copper
+  as the smithy allows. Ammo is kept stocked for every bow and gun in use.
+- **Using stock.** Raw meat gets cooked, hides tanned, surplus brewed.
+- **Herd and horses.** A fenced paddock with a trough. Wild animals are led in on a rope, fed, and saddled and bridled.
+  Rideable ones are broken by sitting on them until the game stops throwing the rider (brave squires and up do this).
+  Broken mounts go to nobles first, then knights, then squires. Surplus beasts are slaughtered when the larder is empty.
+- **Riding.** Patrols, crusades, exploring and cavalry ride. The gait is picked by distance, and the knight steers with the same seat controls a player uses.
+- **Water.** Fishing (rod, bait, real bobber), a dock on the nearest shore, a sailing ship, exploring the coast by sea,
+  and ferrying the host when the enemy can't be reached by land.
+- **Exploring.** Rings of unexplored ground outward from home, by horse or on foot.
+- **Sieges.** Enemy forts are surveyed when seen (clusters of worked blocks). The order invests the place, raises a siege camp,
+  then sappers breach the wall with the right tool at real speed while ladders go up. The siege is lifted if it bleeds the host or drags past 12 days.
+- **Tactics.** Combined arms (foot line, archers behind, horse on the wings), cavalry charge-rally-charge cycles,
+  and pike and shot with countermarch volleys once guns exist. Learning now tracks the arms mix, so lessons with horse don't
+  get mixed up with lessons on foot.
+- **Looks.** Serfs, squires, knights, nobles and each office wear different base-game villager clothing.
+
+## Where the game only lets players do it (simulated, inputs still paid)
+These mechanics are player-only in the game's code. The knight pays exactly the same inputs and spends the labour time,
+and the game's recipe output is handed out:
+- Clayforming and smithing mini-games: labour time = voxel count x 0.12 s (clay) or 0.4 s (smithing). Both numbers are GUESSES.
+- Pit kiln firing: the kiln's fuel (from the game's pit-kiln stages) is consumed, firing takes 20 h, and the block isn't built.
+- Casting: crucible and mold are required as tools, metal and charcoal are consumed, at the hearth.
+- Barrels: inputs consumed and the result appears after the recipe's seal hours. Liquids go to a "cellar" ledger, not real barrels. Water needs a bucket.
+- Charcoal pit: 8 firewood + 4 soil -> 6 charcoal in 18 h (GUESS). Bloomery: ore + 8 charcoal -> bloom in 10 h (GUESS).
+- Ships: the materials of every construction stage plus 5 rollers are consumed at the dock, then the finished sailing boat
+  is put in the water. The game's stage-by-stage boat building only reads a player's hotbar.
+- Firepit: built from 4 firewood straight into a cold firepit (skips the dry-grass step). It's lit with the fuel that was paid for.
+- Horses: the game's rope and saddle code refuses non-players for ownable animals. For unowned animals the knight puts tack into
+  the same slots directly. If the rope refuses, he leads by walking the animal's own pathfinder after him (a rope is still required).
+  Animals owned by a player are never touched.
+
+## Recommended test mods
+- Orc stand-in: Fantasy Creatures Reborn 0.8.3 (`ork-normal`, `surfacegoblin`, `cavegoblin`, `lonehuntergoblin` match the default hated list).
+- Guns: Gearlock Firearms 2.0.0. Its item codes aren't known yet. Run `/holyorder items *musket*` (and `*bullet*`, `*powder*`)
+  on the server and put the codes in the `Firearms` config list. Until then the knights don't know guns exist.
+
 ## Fairness audit
 - Health 15, same as a player. Hunger is simulated and they must eat from stock (config `RequireFood`).
 - Damage comes from the item in hand; mining/chopping/digging times use the real tool speed formula.
@@ -80,10 +122,11 @@ and crusades prefer them. Adjust the patterns once McFizz's entity codes are kno
 ## Guesses and known gaps (honest list)
 - Untested in game. Animation names, move speeds (0.02 walk / 0.032 run), projectile arc compensation are guesses.
 - Chest recipe may need a saw (metal) for planks. If they can't make a chest the camp stalls; fall back is pack-only work.
-- Flint hoe may not exist in vanilla 1.22; then no tilling until they can make a copper hoe, and smithing isn't in v0.1.
-  So realistically: no farming and no metal gear in v0.1 unless items are found/looted.
-- Not in v0.1: smithing, clay/pottery, cooking (raw meat isn't edible, so food is berries/crops/bread they can't bake yet),
-  boats, navy, fishing, siege engines.
+- v0.2 guesses: horse steering sign (left = yaw up), gait choice by distance, boat sail settings, fishing cast strength,
+  the voxel times above, kiln/charcoal/bloomery numbers, firepit max temperature 1300 C for what can be cast there.
+- Muskets: the tactics exist (pike and shot, countermarch), but no gun items are configured until the codes are known.
+- Siege engines: none, because vanilla has none.
+- Milking isn't done yet. Animals need a trough and feed to breed. Taming over generations is left to the game.
 - Doors are left as openings; ladder orientation may be wrong.
 - Drops from blocks are computed with no player attached; some mods gate drops on the player.
 

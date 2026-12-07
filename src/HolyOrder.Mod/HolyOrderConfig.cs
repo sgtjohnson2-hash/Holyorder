@@ -8,6 +8,13 @@ namespace HolyOrder.Mod;
 /// ModConfig/holyorder.json. Every number that touches fairness lives here so both players can audit it.
 /// Values marked GUESS need checking against the final mod list / in-game testing.
 /// </summary>
+public class StationConfig
+{
+    public string? Item;
+    public int Quantity = 1;
+    public string? Block;
+}
+
 public class HolyOrderConfig
 {
     // ---------------- founding & growth
@@ -113,7 +120,22 @@ public class HolyOrderConfig
     public Relations Relations = new();
 
     /// <summary>Recipe methods the knights can execute. Others (smithing, clay forming, cooking) are planned for later versions.</summary>
-    public List<string> CraftMethods = new() { "grid", "knap" };
+    public List<string> CraftMethods = new() { "grid", "knap", "clayform", "kiln", "roast", "foundry", "bloomery", "smith", "barrel", "quern", "charcoal", "ship" };
+
+    /// <summary>Workshop blocks: the item consumed to set one up (null item = a dug spot), and the block that marks it built.</summary>
+    public Dictionary<string, StationConfig> Stations = new()
+    {
+        ["firepit"] = new() { Item = "game:firewood", Quantity = 4, Block = "game:firepit-*" },
+        ["anvil"] = new() { Item = "game:anvil-*", Quantity = 1, Block = "game:anvil-*" },
+        ["forge"] = new() { Item = "game:forge", Quantity = 1, Block = "game:forge" },
+        ["barrel"] = new() { Item = "game:barrel", Quantity = 1, Block = "game:barrel" },
+        ["quern"] = new() { Item = "game:quern-*", Quantity = 1, Block = "game:quern-*" },
+        ["bloomery"] = new() { Item = "game:bloomery-*", Quantity = 1, Block = "game:bloomery-*" },
+        ["trough"] = new() { Item = "game:trough-*-small*", Quantity = 1, Block = "game:trough-*" },
+        ["kiln"] = new() { Item = null, Block = null },
+        ["charcoal"] = new() { Item = null, Block = null },
+        ["dock"] = new() { Item = null, Block = null },
+    };
     /// <summary>Seconds a knight spends knapping one recipe (a player clicks ~20-40 voxels).</summary>
     public float KnapSeconds = 25;
     /// <summary>Seconds a knight spends on one grid craft (moving items around).</summary>

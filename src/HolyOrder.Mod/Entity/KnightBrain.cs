@@ -21,7 +21,7 @@ namespace HolyOrder.Mod;
 /// breaking blocks at the speed the tool allows, placing blocks taken from the pack, striking through the
 /// normal attack code. This is the only place a knight touches the world.
 /// </summary>
-public class EntityBehaviorKnightBrain : EntityBehavior
+public partial class EntityBehaviorKnightBrain : EntityBehavior
 {
     private EntityKnight K => (EntityKnight)entity;
     private HolyOrderSystem Sys => HolyOrderSystem.Instance;
@@ -78,6 +78,10 @@ public class EntityBehaviorKnightBrain : EntityBehavior
         waypointIndex = 0;
         placementIndex = 0;
         workPos = null;
+        mountTries = 0;
+        fetchedA = fetchedB = false;
+        ropeAttached = false;
+        consumed.Clear();
         StopMoving();
     }
 
@@ -104,7 +108,7 @@ public class EntityBehaviorKnightBrain : EntityBehavior
             entity.World.Logger.Warning("[HolyOrder] {0} failed executing {1}: {2}", entity.EntityId, Order, e);
             Fail("exception");
         }
-        Animate(moving ? (Order.Kind == OrderKind.Fight || Order.Kind == OrderKind.Hunt ? "run" : "walk") : null);
+        Animate(Riding || InBoat ? null : moving ? (Order.Kind == OrderKind.Fight || Order.Kind == OrderKind.Hunt ? "run" : "walk") : null);
     }
 
     // ------------------------------------------------------------------ hunger and healing, like a player's
@@ -130,6 +134,7 @@ public class EntityBehaviorKnightBrain : EntityBehavior
 
     private void Execute(float dt)
     {
+        if (!PrepareMount()) return;
         switch (Order.Kind)
         {
             case OrderKind.Idle: break;
@@ -151,6 +156,11 @@ public class EntityBehaviorKnightBrain : EntityBehavior
             case OrderKind.Build: Build(dt); break;
             case OrderKind.Farm: Farm(dt); break;
             case OrderKind.Fight: Fight(dt); break;
+            case OrderKind.Collect: Collect(dt); break;
+            case OrderKind.Tend: Tend(dt); break;
+            case OrderKind.Fish: Fish(dt); break;
+            case OrderKind.Sail: Sail(dt); break;
+            case OrderKind.Explore: Explore(); break;
             default: Done(); break;
         }
     }
@@ -162,6 +172,8 @@ public class EntityBehaviorKnightBrain : EntityBehavior
     private void MoveTo(V3 t, float speed, float targetDist)
     {
         var target = WorldSense.Vd(t);
+        if (Riding) { RideTo(target, Math.Max(1.5f, targetDist)); return; }
+        if (InBoat) return;
         if (moving && moveTarget != null && moveTarget.SquareDistanceTo(target) < 1 && path.Active) return;
         moveTarget = target;
         moving = true;
@@ -176,6 +188,8 @@ public class EntityBehaviorKnightBrain : EntityBehavior
     /// <summary>Short-range direct movement for combat footwork.</summary>
     private void StepTo(Vec3d target, float speed, float dist)
     {
+        if (Riding) { RideTo(target, Math.Max(1.2f, dist)); return; }
+        if (InBoat) return;
         moveTarget = target;
         moving = true;
         path.WalkTowards(target, speed, dist, () => moving = false, () => moving = false);
@@ -183,7 +197,8 @@ public class EntityBehaviorKnightBrain : EntityBehavior
 
     private void StopMoving()
     {
-        if (moving) path?.Stop();
+        if (Riding) RideStop();
+        else if (moving) path?.Stop();
         moving = false;
         moveTarget = null;
     }
@@ -338,7 +353,7 @@ public class EntityBehaviorKnightBrain : EntityBehavior
         }
 
         var sel = new BlockSelection { Position = pos.Copy(), Face = BlockFacing.UP, HitPosition = new Vec3d(0.5, 0.5, 0.5) };
-        if (slot?.Itemstack?.Collectible is ItemAxe axe && block.BlockMaterial == EnumBlockMaterial.Wood)
+        if (slot?.Itemstack?.Collectible is ItemAxe axe && block.BlockMaterial == EnumBlockMaterial.Wood && block.Code.Path.StartsWith("log"))
         {
             axe.OnBlockBrokenWith(world, K, slot, sel); // fells the tree exactly like for a player; drops land as items
             slot.MarkDirty();
@@ -423,6 +438,27 @@ public class EntityBehaviorKnightBrain : EntityBehavior
                 if (target == null || !target.Alive) break;
                 Shoot(target, dt);
                 break;
+            case CombatStance.Charge:
+                // Knee to knee at the gallop into the pinned enemy; on foot it is a running charge.
+                if (target == null || !target.Alive) { StopMoving(); break; }
+                Attack(target, dt, chase: true);
+                break;
+            case CombatStance.Rally:
+            {
+                // Ride clear, re-form at the rally point, then charge again (the commander decides when).
+                var at = c.FallBackTo ?? c.SlotWorld;
+                if (!Reached(at, 3)) MoveTo(at, Cfg.RunSpeed, 2); else { StopMoving(); Face(WorldSense.Vd(c.Anchor + c.Facing * 10)); }
+                break;
+            }
+            case CombatStance.Reload:
+            {
+                // Countermarch: this rank reloads behind the one firing. Stand in the slot, weapon down.
+                var slot = WorldSense.Vd(c.SlotWorld);
+                if (K.Pos.XYZ.HorizontalSquareDistanceTo(slot.X, slot.Z) > 1.2 * 1.2) StepTo(slot, Cfg.RunSpeed, 0.6f);
+                else { StopMoving(); Face(WorldSense.Vd(c.Anchor + c.Facing * 10)); }
+                drawTimer = 0;
+                break;
+            }
             case CombatStance.FallBack:
                 if (c.FallBackTo is V3 fb) { if (!Reached(fb, 2)) MoveTo(fb, Cfg.RunSpeed, 1.5f); else StopMoving(); }
                 break;
@@ -596,6 +632,7 @@ public class EntityBehaviorKnightBrain : EntityBehavior
 
     private void Craft(float dt)
     {
+        if (Sys.Recipes.WorkById.TryGetValue(Order.RecipeId ?? "", out var workshop)) { WorkCraft(workshop, dt); return; }
         if (phase == 0) { AtChest(() => phase = 1); return; }
         if (phase == 1)
         {
@@ -678,9 +715,9 @@ public class EntityBehaviorKnightBrain : EntityBehavior
             AtChest(() =>
             {
                 var chest = ChestInv;
-                foreach (var grp in list.Skip(placementIndex).GroupBy(p => p.Material))
+                foreach (var grp in list.Skip(placementIndex).GroupBy(p => (p.Material, p.StationKind)))
                 {
-                    if (Sys.Materials.ItemFor(grp.Key) is not (string key, int q)) continue;
+                    if (Sys.Materials.ItemForPlacement(grp.First()) is not (string key, int q)) continue;
                     int need = grp.Count() * q - Items.Count(pack, key);
                     if (need <= 0) continue;
                     foreach (var st in Items.Take(Items.Slots(chest), key, need))
@@ -714,6 +751,16 @@ public class EntityBehaviorKnightBrain : EntityBehavior
         timer -= dt;
         if (timer > 0) return;
         timer = Cfg.PlaceSeconds;
+
+        if (pl.Material == Material.Station)
+        {
+            if (!PlaceStation(pl, pos, pack.ToList())) { Done(); return; } // no station item: back to the Grand Master
+            Face(c);
+            K.AnimManager.StartAnimation("hit");
+            Sys.Master.ReportPlaced(pl.Pos);
+            placementIndex++;
+            return;
+        }
 
         if (Sys.Materials.ItemFor(pl.Material) is not (string matKey, int qty)) { placementIndex++; return; }
         var slot = Items.Find(pack, matKey);
@@ -752,7 +799,10 @@ public class EntityBehaviorKnightBrain : EntityBehavior
         StopMoving();
         if (workPos == null || !workPos.Equals(pos))
         {
-            if (!SwapIntoHand(s => s.Collectible.Tool == EnumTool.Shovel)) { Fail("no shovel"); return; }
+            var want = pl.Material == Material.Breach ? ToolForBlock(existing, pos) : EnumTool.Shovel;
+            if (!SwapIntoHand(s => s.Collectible.Tool == want)
+                && !(want != EnumTool.Shovel && SwapIntoHand(s => s.Collectible.Tool is EnumTool.Pickaxe or EnumTool.Axe)))
+            { Fail("no " + want.ToString().ToLowerInvariant()); return; }
             workPos = pos.Copy();
             timer = BreakSeconds(pos);
             if (timer < 0) { Sys.Master.ReportPlaced(pl.Pos); placementIndex++; workPos = null; return; } // too hard (rock): leave it

@@ -32,6 +32,8 @@ public sealed class FactionState
     /// <summary>Where each workshop goes (assigned at founding).</summary>
     public Dictionary<string, BlockPos3> StationSpots { get; set; } = new();
     public List<TimedProcess> Processes { get; set; } = new();
+    /// <summary>Liquids the Order has made (beer, brine, lime water, ...), by code, in portions. Kept in the barrels at home.</summary>
+    public Dictionary<string, int> Cellar { get; set; } = new();
     public List<CastleStage> Paddocks { get; set; } = new();
     /// <summary>Animals the Order keeps: entity id -> what we know (assigned rider, saddle-breaking progress).</summary>
     public Dictionary<long, KeptAnimal> Herd { get; set; } = new();
