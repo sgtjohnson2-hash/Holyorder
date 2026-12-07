@@ -179,11 +179,10 @@ public class HolyOrderConfig
     /// </summary>
     public bool FriendlyFire = false;
     /// <summary>
-    /// A knight who falls into a cave or ravine he can't climb out of (no pickaxe for the rock, no blocks to pillar
-    /// with) is brought back to the surface by home after this many seconds of every route failing. A player would dig
-    /// or pillar out; the knights can't yet. 0 leaves them down there.
+    /// A knight whose every route has failed for this long while 3+ blocks under the surface digs a stair out with his
+    /// own pick or shovel. Nobody rescues him: without a tool that can break the way, he stays (and starves).
     /// </summary>
-    public float RescueTrappedAfterSeconds = 90;
+    public float TrappedDigOutAfterSeconds = 45;
 
     // ---------------- body (player-equivalent, never higher)
     /// <summary>Vanilla player max health is 15. Knights get exactly the same.</summary>

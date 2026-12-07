@@ -116,6 +116,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             Watchdog.Exit();
         }
 
+        if (diggingOut && DigOut(dt)) return;
         if (Order == null || Finished) { Animate(null); return; }
         Watchdog.Enter($"knight {entity.EntityId} executing {Order}");
         try { Execute(dt); }
@@ -212,22 +213,125 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     }
 
     private double trappedSince = -1;
+    /// <summary>Digging himself out: set when every route has failed for a while well below the surface.</summary>
+    private bool diggingOut;
+    private BlockPos digOutBlock;
+    private float digOutTimer;
+    private int digOutDir = -1;
+    private double digOutRetryAt;
 
-    /// <summary>Every route out failing while well below the surface: he's in a pit. See RescueTrappedAfterSeconds.</summary>
+    /// <summary>
+    /// Every route out failing while well below the surface: he's in a pit, a cave or a ravine. Nobody comes for him.
+    /// After TrappedDigOutAfterSeconds he digs a stair to the surface with his own pick or shovel, block by block at
+    /// the real breaking speed. Without a tool that can break what's in the way, he stays there.
+    /// </summary>
     private void NoteNoPath()
     {
-        if (Cfg.RescueTrappedAfterSeconds <= 0 || Riding || InBoat) return;
+        if (Riding || InBoat || diggingOut) return;
         double now = entity.World.ElapsedMilliseconds / 1000.0;
         int surface = Sys.Sense.GroundY((int)Math.Floor(K.Pos.X), (int)Math.Floor(K.Pos.Z));
-        if (K.Pos.Y > surface - 4) { trappedSince = -1; return; }
+        if (K.Pos.Y > surface - 3) { trappedSince = -1; return; }
         if (trappedSince < 0) { trappedSince = now; return; }
-        if (now - trappedSince < Cfg.RescueTrappedAfterSeconds) return;
-        var to = Sys.HomeCenter ?? new Vec3d(K.Pos.X, surface, K.Pos.Z);
-        entity.World.Logger.Notification("[HolyOrder] knight {0} was trapped at {1} ({2:0} blocks under the surface) for {3:0}s; brought back to {4}",
-            entity.EntityId, K.Pos.XYZ, surface - K.Pos.Y, now - trappedSince, to);
-        Sys.Say(K, "Brothers! A rope, here! ... Deo gratias.");
-        K.TeleportTo(to);
-        trappedSince = -1;
+        if (now - trappedSince < Cfg.TrappedDigOutAfterSeconds) return;
+        diggingOut = true; digOutDir = -1; digOutBlock = null;
+        entity.World.Logger.Notification("[HolyOrder] knight {0} is trapped at {1}, {2:0} blocks under the surface; digging out", entity.EntityId, K.Pos.XYZ, surface - K.Pos.Y);
+    }
+
+    private static readonly int[,] Dirs = { { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 } };
+
+    /// <summary>One tick of digging a stair upward. Returns true while he is busy with it (his order waits).</summary>
+    private bool DigOut(float dt)
+    {
+        if (!diggingOut) return false;
+        var world = entity.World; var ba = world.BlockAccessor;
+        double now = world.ElapsedMilliseconds / 1000.0;
+        int x = (int)Math.Floor(K.Pos.X), y = (int)Math.Floor(K.Pos.Y + 0.01), z = (int)Math.Floor(K.Pos.Z);
+        int surface = Sys.Sense.GroundY(x, z);
+        if (y >= surface - 1 && ba.GetBlock(new BlockPos(x, y + 1, z, 0)).Id == 0)
+        {
+            diggingOut = false; trappedSince = -1;
+            world.Logger.Notification("[HolyOrder] knight {0} dug himself out at {1}", entity.EntityId, K.Pos.XYZ);
+            return false;
+        }
+        if (now < digOutRetryAt) return true; // nothing he can break: he waits, and hungers
+        StopMoving();
+
+        // Choose the way up: towards home if he can, else whichever side he can actually dig.
+        if (digOutDir < 0)
+        {
+            var home = Sys.HomeCenter;
+            var order = Enumerable.Range(0, 4).OrderBy(i => home == null ? i : -(Dirs[i, 0] * (home.X - K.Pos.X) + Dirs[i, 1] * (home.Z - K.Pos.Z))).ToList();
+            digOutDir = order.FirstOrDefault(i => CanDigStep(x, y, z, i), -1);
+            if (digOutDir < 0)
+            {
+                digOutRetryAt = now + 60;
+                world.Logger.Notification("[HolyOrder] knight {0} is trapped at {1} and has no tool that can break his way out", entity.EntityId, K.Pos.XYZ);
+                return true;
+            }
+        }
+        int dx = Dirs[digOutDir, 0], dz = Dirs[digOutDir, 1];
+        // The stair: headroom above him, then the two blocks of the next step up.
+        var need = new[] { new BlockPos(x, y + 2, z, 0), new BlockPos(x + dx, y + 1, z + dz, 0), new BlockPos(x + dx, y + 2, z + dz, 0), new BlockPos(x + dx, y + 3, z + dz, 0) }
+            .Where(p => Solid(p)).ToList();
+        if (need.Count > 0)
+        {
+            var p = need[0];
+            if (digOutBlock == null || !digOutBlock.Equals(p))
+            {
+                var b = ba.GetBlock(p);
+                if (b.IsLiquid()) { digOutDir = -1; return true; }
+                var want = ToolForBlock(b, p);
+                if (!SwapIntoHand(st => Weapons.ToolOf(st) == want) && !SwapIntoHand(st => Weapons.ToolOf(st) is EnumTool.Pickaxe or EnumTool.Shovel or EnumTool.Axe))
+                { digOutDir = -1; digOutRetryAt = now + 20; return true; }
+                digOutTimer = BreakSeconds(p);
+                if (digOutTimer < 0) { digOutDir = -1; digOutRetryAt = now + 20; return true; } // too hard for what he holds
+                digOutBlock = p.Copy();
+                Face(p.ToVec3d().Add(0.5, 0.5, 0.5));
+            }
+            K.AnimManager.StartAnimation("hit");
+            digOutTimer -= dt;
+            if (digOutTimer > 0) return true;
+            Harvest(digOutBlock, ba.GetBlock(digOutBlock));
+            digOutBlock = null;
+            return true;
+        }
+        // The step must have something to stand on: if it's open below, he fills it with spoil from his pack, as a player would.
+        var floor = new BlockPos(x + dx, y, z + dz, 0);
+        if (!Solid(floor) && !PlaceFromPack(floor)) { digOutDir = (digOutDir + 1) % 4; return true; }
+        path.WalkTowards(new Vec3d(x + dx + 0.5, y + 1, z + dz + 0.5), Cfg.WalkSpeed, 0.3f, () => { }, () => { });
+        return true;
+
+        bool Solid(BlockPos p) { var b = ba.GetBlock(p); return b.Id != 0 && b.Replaceable < 5000 && !b.IsLiquid(); }
+    }
+
+    private bool CanDigStep(int x, int y, int z, int dir)
+    {
+        var ba = entity.World.BlockAccessor;
+        int dx = Dirs[dir, 0], dz = Dirs[dir, 1];
+        foreach (var p in new[] { new BlockPos(x, y + 2, z, 0), new BlockPos(x + dx, y + 1, z + dz, 0), new BlockPos(x + dx, y + 2, z + dz, 0) })
+        {
+            var b = ba.GetBlock(p);
+            if (b.Id == 0 || b.Replaceable >= 5000) continue;
+            if (b.IsLiquid()) return false;
+            var want = ToolForBlock(b, p);
+            var tool = Items.Slots(K.KnightInv.Inventory).FirstOrDefault(s => !s.Empty && (Weapons.ToolOf(s.Itemstack) == want || Weapons.ToolOf(s.Itemstack) == EnumTool.Pickaxe));
+            if (tool == null) return false;
+            int required = b.GetRequiredMiningTier(entity.World, p);
+            if (required > 0 && tool.Itemstack.Collectible.GetToolTier(tool) < required) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Places one block of soil, gravel or stone he carries (spoil from his digging) at pos. No block, no step.</summary>
+    private bool PlaceFromPack(BlockPos pos)
+    {
+        var slot = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry).FirstOrDefault(s => !s.Empty && s.Itemstack.Block is Block b && b.SideSolid.All
+            && (b.BlockMaterial is EnumBlockMaterial.Soil or EnumBlockMaterial.Gravel or EnumBlockMaterial.Stone or EnumBlockMaterial.Sand));
+        if (slot == null) return false;
+        var block = slot.Itemstack.Block;
+        entity.World.BlockAccessor.SetBlock(block.Id, pos);
+        slot.TakeOut(1); slot.MarkDirty();
+        return true;
     }
 
     /// <summary>
