@@ -183,6 +183,8 @@ public class HolyOrderConfig
     /// own pick or shovel. Nobody rescues him: without a tool that can break the way, he stays (and starves).
     /// </summary>
     public float TrappedDigOutAfterSeconds = 45;
+    /// <summary>Newcomers who may join for food, counting the founders. After that the Order grows by births only.</summary>
+    public int FoundingRecruits = 8;
 
     // ---------------- body (player-equivalent, never higher)
     /// <summary>Vanilla player max health is 15. Knights get exactly the same.</summary>

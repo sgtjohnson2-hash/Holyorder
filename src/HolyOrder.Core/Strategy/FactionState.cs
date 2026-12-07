@@ -53,6 +53,8 @@ public sealed class FactionState
     public List<OutlawBand> Bands { get; set; } = new();
     public List<Slighting> Slightings { get; set; } = new();
     public List<Ruin> Ruins { get; set; } = new();
+    /// <summary>Newcomers who joined for food (the founding band). -1 = not counted yet (older saves).</summary>
+    public int Recruited { get; set; } = -1;
     public double HungryDays { get; set; }
     public double LastHungerCheckDays { get; set; } = -1;
     public double StrikeUntilDays { get; set; } = -1;

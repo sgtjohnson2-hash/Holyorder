@@ -682,6 +682,9 @@ public class HolyOrderSystem : ModSystem
         if (HomeChest == null || state.Home is not BlockPos3 home) return;
         int cap = Math.Min(Config.PopulationHardCap, Config.PopulationBase + Config.PopulationPerStage * Math.Max(0, state.CompletedStage + 1));
         if (state.Knights.Values.Count(m => m.BornDays == null) >= cap) return; // only newcomers count; births have no cap
+        // Bill's rule: newcomers only for the founding band; after that the Order grows by births alone.
+        if (state.Recruited < 0) state.Recruited = state.Knights.Values.Count(m => m.BornDays == null);
+        if (state.Recruited >= Config.FoundingRecruits) return;
         if (sapi.World.Calendar.TotalDays - state.LastRecruitDays < Config.RecruitIntervalDays) return;
 
         // Pay the cost in real food from the chest. If we can't, no recruit.
@@ -692,6 +695,7 @@ public class HolyOrderSystem : ModSystem
         if (k != null)
         {
             Master.RegisterKnight(k.EntityId, sapi.World.Calendar.TotalDays, IsFemale(k));
+            state.Recruited++;
             state.Doctrine.Note($"{state.Knights[k.EntityId].Name} takes the vows. We are {state.Knights.Count}.");
         }
     }
