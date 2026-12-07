@@ -284,6 +284,20 @@ public class HolyOrderSystem : ModSystem
             finally { cur = order; }
         }
         SyncKingdoms();
+        PublishTerritories();
+    }
+
+    /// <summary>
+    /// For other mods (wyrmbond's ork clans) without a DLL reference: the Order's and its realms' lands, as
+    /// List&lt;double[]&gt; {x, z, radius, dimension} in sapi.ObjectCache["holyorder.territories"]. Refreshed every think.
+    /// </summary>
+    private void PublishTerritories()
+    {
+        var list = new List<double[]>();
+        foreach (var f in AllFactions())
+            if (f.Master != null)
+                foreach (var c in f.Master.Territory()) list.Add(new[] { c.Center.X, c.Center.Z, c.Radius, 0.0 });
+        sapi.ObjectCache["holyorder.territories"] = list;
     }
 
     private void ThinkFaction(List<EntityKnight> knights)
@@ -791,6 +805,9 @@ public class HolyOrderSystem : ModSystem
         m.TalkSettings.Range = Config.TalkRange;
         m.TalkSettings.AskEverySeconds = Config.AskPlayersEverySeconds;
         m.StrifeSettings.Enabled = Config.Strife;
+        var call = Config.Calls ?? new CallRules();
+        m.CallSettings.Enabled = call.Enabled; m.CallSettings.FiefMarch = call.FiefMarch; m.CallSettings.MotherhouseMarch = call.MotherhouseMarch;
+        m.CallSettings.BannerReach = call.BannerReach; m.CallSettings.Margin = call.Margin; m.CallSettings.FieldDays = call.FieldDays;
         var cr = Config.Cults ?? new CultRules();
         m.CultSettings.Enabled = cr.Enabled; m.CultSettings.FormChancePerDay = cr.FormChancePerDay; m.CultSettings.MaxCults = cr.MaxCults;
         m.CultSettings.RiteEveryDays = cr.RiteEveryDays; m.CultSettings.RecruitChancePerDay = cr.RecruitChancePerDay;
@@ -1205,6 +1222,18 @@ public class HolyOrderSystem : ModSystem
                         $"{c.Members.Count} members{(c.LeaderId is long l ? ", led by " + Who(l) : "")}; known to the Church: {(c.Known.Count > 0 ? string.Join(", ", c.Known.Select(Who)) : "none")}; " +
                         $"suspicion {c.Suspicion:0}; {c.Rites} rites{(c.MeetingSpot is V3 m ? $" at {m.X:0},{m.Z:0}" : "")}" +
                         string.Concat(c.History.TakeLast(3).Select(h => "\n  " + h)))));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("calls")
+                .WithDescription("Calls to arms: who was asked, who answered, who refused, and how it ended.")
+                .HandleWith(_ =>
+                {
+                    string Who(long? id) => id is long i && state.Knights.TryGetValue(i, out var p) ? p.Styled : "unknown";
+                    var lines = state.Musters.OrderByDescending(m => m.CalledDays).Take(12).Select(m =>
+                        $"#{m.Id} {(m.Seat == GrandMaster.Motherhouse ? "the motherhouse" : m.Seat)} vs {m.Group} at {m.Target.X:0},{m.Target.Z:0}: {m.Men.Count} ({m.Force}) under {Who(m.LeaderId)}, asked by {Who(m.RequesterId)}; " +
+                        $"called day {m.CalledDays:0.0}, set out {m.DepartDays:0.0}{(m.ArrivedDays >= 0 ? $", there {m.ArrivedDays:0.0}" : "")}; {(m.Done ? m.Outcome : "in the field")}").ToList();
+                    lines.AddRange(state.Doctrine.Chronicle.Where(c => c.Contains("will not send men") || c.Contains("calls for help")).TakeLast(6));
+                    return TextCommandResult.Success(lines.Count > 0 ? string.Join("\n", lines) : "No calls to arms yet.");
                 })
             .EndSubCommand()
             .BeginSubCommand("council")

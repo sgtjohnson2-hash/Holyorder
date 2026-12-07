@@ -7,6 +7,40 @@ No stat buffs, no conjured items. The only advantage they get is knowledge.
 **Status: compiles against the 1.22.7 API, core logic has 50 passing unit tests, NOT yet run inside a live game.**
 Expect a first round of in-game bugs.
 
+## Calls to arms (v0.7.0, config `Calls`)
+
+Whoever sees the enemy (a Ranger on the marches, a patrol, a woodcutter) carries the word like any news. Nothing
+happens until the word reaches a seat. Then that seat's holder weighs it: a fief's lord, or at the motherhouse the
+Grand Master (else the marshal).
+
+- **Is it his business?** An enemy within 110 blocks of a fief or 170 of the motherhouse is. Further off, only if he
+  is asked.
+- **Sized to the threat.** The enemy's strength is reckoned from the heads seen, what the Order has learned about
+  them, and what they are: dragons and other great beasts count 8 times, mages 2.5, orcs 1.3. He sends the least that
+  will do, times 1.4: first the garrison (the castle guard, or a fief's household men), then at the motherhouse the
+  knights, then the levies (armed serfs and burghers). He keeps two men at home if he can.
+- **Not enough?** He writes for help: a fief lord to the motherhouse and his nearest neighbour; the Grand Master
+  calls the banners of up to 4 fiefs within 260 blocks. The letters go by rider or bird, so help comes only when the
+  word has really arrived.
+- **Each lord answers as he sees fit.** Willingness depends on:
+  - duty: the Grand Master owes his vassals protection, a vassal owes his liege service, and a peer owes another
+    lord only what their bond allows;
+  - the bond between the two men, the standing between their houses, and the asker's name;
+  - whether his own lands are threatened, and his zeal against a hated enemy and his courage;
+  - the distance, and whether he can spare the men.
+  He may refuse (the asker resents it; refusing the Grand Master is marked as cowardice on his name), send too few
+  ("grudgingly"), or come late (up to a day). A lord who worships a beast will not march against it.
+- **For real.** The called men ride out (by night and on holy days too), hold the ground, and fight with what they
+  carry. The muster ends when the enemy is beaten or gone, or after 2 days in the field. The asker remembers who came.
+
+The Rangers also watch each fief's march in turn. Orcs, beasts (Fantasy Creatures, wyrmbond dragons), outlaws and
+rebels are recognised by their group names. Mages are recognised only if their entities' codes say so (mage, wizard,
+sorcerer, necromancer, warlock, witch, cultist) and they are classed as hostile. Secret lore circles among our own
+people are the Church's business, not the marshal's. `/holyorder calls` shows the last calls and how they went.
+
+**For other mods:** the Order's and its realms' lands are published every think in
+`sapi.ObjectCache["holyorder.territories"]` as `List<double[]>` of {x, z, radius, dimension}.
+
 ## Fixes from the 0.5.0 live retest (v0.6.1)
 
 - **Nobody rests on the rot.** Night rest and the sick bay move to the nearest place at least 14 blocks clear of any

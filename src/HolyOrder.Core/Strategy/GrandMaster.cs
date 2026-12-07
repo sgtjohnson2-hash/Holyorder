@@ -279,6 +279,7 @@ public sealed partial class GrandMaster
         AnswerMuster(free, result);
         free.RemoveAll(k => result.Orders.TryGetValue(k.EntityId, out var mo) && mo.Reason.StartsWith("answer the muster"));
         SpreadNews(snap, alive, free, result);
+        Calls(snap, alive);
         // A rider with a letter keeps riding until he is there.
         free.RemoveAll(k => current.TryGetValue(k.EntityId, out var lo) && lo.Reason.StartsWith("carry a letter")
                             && (!k.JobFinishedOrFailed || result.Orders.ContainsKey(k.EntityId)));
@@ -291,6 +292,7 @@ public sealed partial class GrandMaster
                 current.Remove(k.EntityId); // battle over, back to work
 
         // Hours, holy days and rites (the faith of the Ashen Sun). War comes first: none of it runs during a battle.
+        if (marshal.Current == null) MusterOrders(free, result); // a call to arms goes before prayers and feasts
         if (marshal.Current == null && state.Home != null && KeepTheDay(snap, free, result) && !(snap.HourOfDay < 5 || snap.HourOfDay > 21))
         {
             result.Focus = today != null ? today.Name : "Prayer";
@@ -348,6 +350,7 @@ public sealed partial class GrandMaster
                     if (!IsBusyWith(k, OrderKind.MoveTo)) Assign(result, k.EntityId, new Order { Kind = OrderKind.MoveTo, Target = AltarPos() ?? HomeV, Reason = "the vigil of arms" });
                     free.Remove(k);
                 }
+            MusterOrders(free, result);
             CultNight(snap, free, watchers, result);
             NightBurning(snap, alive, free, watchers, result);
             foreach (var k in free)
@@ -396,6 +399,8 @@ public sealed partial class GrandMaster
         PlanLetterRiders(snap.TotalDays, alive, jobs);
         PlanStrife(snap, alive, jobs);
         PlanRangers(snap, alive, jobs);
+        PlanMarchWatch(snap.TotalDays, alive, jobs);
+        PlanMusters(snap.TotalDays, jobs);
         PlanLivery(snap, alive, jobs);
         PlanMilitary(snap, alive, jobs);
         PlanScouting(snap, jobs);
@@ -812,7 +817,7 @@ public sealed partial class GrandMaster
                 if (cleric && (j.Label.StartsWith("Patrol") || j.Label.StartsWith("Crusade") || j.Label.StartsWith("Siege") || j.Label.StartsWith("Ride")
                                || j.Label.StartsWith("Guard") || j.Label == "Castle guard" || j.Label.StartsWith("Hunt") || j.Label.StartsWith("Scout"))) continue;
                 // Each household works its own land; war and the Grand Master's summons reach everyone.
-                if (j.Fief != prof.Seat && !(j.Label.StartsWith("Crusade") || j.Label.StartsWith("Siege"))) continue;
+                if (j.Fief != prof.Seat && !(j.Label.StartsWith("Crusade") || j.Label.StartsWith("Siege") || j.Label.StartsWith("Answer the call"))) continue;
                 // On strike: no bread, no work (they still forage and hunt for themselves).
                 if (TownExempt(prof, j)) continue;
                 if (prof.Estate == Estate.Serf && state.StrikeUntilDays > currentDayExact && Society.IsLabour(j.Label) && !j.Label.StartsWith("Forage") && !j.Label.Contains("food")) continue;

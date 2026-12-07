@@ -233,6 +233,8 @@ public class HolyOrderConfig
     public int BlockScansPerSecond = 12;
     /// <summary>Secret cults among the people, and the Church's inquiries (see README).</summary>
     public CultRules Cults = new();
+    /// <summary>Calls to arms: when lords send men against an enemy seen near their lands (see README).</summary>
+    public CallRules Calls = new();
     /// <summary>
     /// Chunk columns (radius, in chunks) kept loaded around every knight, so the Order keeps living with no player
     /// nearby. 0 = off (vanilla behaviour: knights freeze when nobody is around). Costs server memory/CPU.

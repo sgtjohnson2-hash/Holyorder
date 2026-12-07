@@ -151,6 +151,7 @@ public sealed partial class GrandMaster
         var known = KnownAt(seat);
         if (known.TryGetValue(n.Id, out var old) && old.Seen >= h.Seen && old.Hops <= h.Hops && old.Count >= h.Count) return;
         known[n.Id] = h.Copy(now);
+        if (old == null) NoteCall(seat, n);
         if (seat == Motherhouse && n.Kind == "deed" && old == null) { OnDeedNewsArrived(n); return; }
         if (seat != Motherhouse || n.Kind != "enemy") return;
         if (!state.Intel.TryGetValue(n.Group, out var intel)) state.Intel[n.Group] = intel = new EnemyIntel { Group = n.Group };
@@ -272,7 +273,7 @@ public sealed partial class GrandMaster
         }
     }
 
-    private bool IsUrgent(Letter l) => l.Items.Any(id => state.NewsItems.TryGetValue(id, out var n) && n.Kind is "attack" or "muster");
+    private bool IsUrgent(Letter l) => l.Items.Any(id => state.NewsItems.TryGetValue(id, out var n) && n.Kind is "attack" or "muster" or "summons");
 
     private Order SendRider(Letter letter, KnightState k, V3 dest, double now)
     {
@@ -310,6 +311,7 @@ public sealed partial class GrandMaster
         {
             "attack" => true,
             "muster" => to != Motherhouse,
+            "summons" => to == n.Place,
             _ => n.Count >= 3 || n.Pos.HorizontalDistanceTo(toCenter) < 120 || (to == Motherhouse && D.IsHated(n.Group))
         };
     }
@@ -321,6 +323,7 @@ public sealed partial class GrandMaster
         {
             "attack" => $"{SeatName(n.Place)} is attacked by the {n.Group}",
             "muster" => $"the host is called to {SeatName(n.Place)}",
+            "summons" => $"{SeatName(n.Place)} is asked for men against {h.Count} of the {n.Group}",
             _ => $"{h.Count} of the {n.Group} near {Where(h.Pos)}"
         };
     }

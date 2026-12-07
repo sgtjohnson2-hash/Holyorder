@@ -42,6 +42,9 @@ public sealed class FactionState
     public V3? BeastPos { get; set; }
     /// <summary>Lairs of wild beasts seen (wyrmbond dragons).</summary>
     public List<V3> Lairs { get; set; } = new();
+    /// <summary>Men sent out at a call to arms.</summary>
+    public List<Muster> Musters { get; set; } = new();
+    public int LastMusterId { get; set; }
     public Dictionary<long, KnightProfile> Knights { get; set; } = new();
     public long? GrandMasterId { get; set; }
 
