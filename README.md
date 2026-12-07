@@ -336,20 +336,43 @@ crafted item, so there are no free clothes.
   get mixed up with lessons on foot.
 - **Looks.** Serfs, squires, knights, nobles and each office wear different base-game villager clothing.
 
-## Where the game only lets players do it (simulated, inputs still paid)
-These mechanics are player-only in the game's code. The knight pays exactly the same inputs and spends the labour time,
-and the game's recipe output is handed out:
-- Clayforming and smithing mini-games: labour time = voxel count x 0.12 s (clay) or 0.4 s (smithing). Both numbers are GUESSES.
-- Pit kiln firing: the kiln's fuel (from the game's pit-kiln stages) is consumed, firing takes 20 h, and the block isn't built.
-- Casting: crucible and mold are required as tools, metal and charcoal are consumed, at the hearth.
-- Barrels: inputs consumed and the result appears after the recipe's seal hours. Liquids go to a "cellar" ledger, not real barrels. Water needs a bucket.
-- Charcoal pit: 8 firewood + 4 soil -> 6 charcoal in 18 h (GUESS). Bloomery: ore + 8 charcoal -> bloom in 10 h (GUESS).
-- Ships: the materials of every construction stage plus 5 rollers are consumed at the dock, then the finished sailing boat
-  is put in the water. The game's stage-by-stage boat building only reads a player's hotbar.
-- Firepit: built from 4 firewood straight into a cold firepit (skips the dry-grass step). It's lit with the fuel that was paid for.
-- Horses: the game's rope and saddle code refuses non-players for ownable animals. For unowned animals the knight puts tack into
-  the same slots directly. If the rope refuses, he leads by walking the animal's own pathfinder after him (a rope is still required).
+## Nothing is simulated: how the knights do the player-only work
+Bill's rule: no cheats, no teleports, no timers that hand out results. Every craft below happens on the game's own blocks,
+and the game's own code decides what comes out and when. Where the game's handler only accepts a player (a hotbar or an
+IPlayer), the knight makes the same inventory moves or voxel edits the handler would make; where a field is protected, it
+is set by reflection. All of this compiles but is UNTESTED in a live game.
+- **Trapped underground:** no rescue. After 45 s with no path he digs a stair out with his own tools, filling gaps with spoil.
+  With no tool that can break the way, he stays, and may starve.
+- **Knapping:** a stone is laid on the ground as a knapping surface and struck one voxel at a time (0.3 s a stroke, GUESS).
+- **Clay forming:** a clay form is placed, clay pressed on (25 voxels a lump, from his pack), shaped layer by layer.
+- **Firepit:** dry grass, then four firewood, through the game's construct stages.
+- **Lighting any fire:** fuel laid in, then a firestarter held to it until the game says it catches (about 3 s). The
+  firestarter wears. No firestarter, no fire.
+- **Cooking:** food into the firepit's input slot, fuel in, fire lit; the game's firepit cooks it; he takes it out.
+- **Casting:** a mold set on the ground, ore into the crucible's slots, the crucible into the firepit with charcoal, the
+  melt poured out of the crucible a few units at a time into the mold, left to harden, broken out. Molds can shatter.
+- **Pit kiln:** a hole dug, the raw ware set in it as ground storage, then the game's build stages (grass, sticks,
+  firewood) laid on one by one, lit. The game fires it (about 20 h); someone comes back and lifts the ware out.
+- **Charcoal pit:** a hole two deep, a firewood pile at the bottom, a firepit built over it and turned into the pit with
+  one more log, lit, sealed with earth. The game decides the yield. The piles are dug out later.
+- **Bloomery:** its chimney set on top, ore and charcoal fed in at the game's ratio, lit. Afterwards the bloomery is broken
+  (the game drops the bloom), and set back up.
+- **Smithing:** forge fed with charcoal and lit, the ingot heated until the game's own test says it can be worked, laid
+  on the anvil, hammered one voxel per stroke (0.5 s, GUESS), back into the forge whenever it cools, more ingots added when
+  the piece needs more metal. Simplification: a stroke moves one surplus voxel to a missing place, or splits one off;
+  the knight does not reproduce the game's exact hit/upset push physics. The anvil tier still limits the metal.
+  Handling hot metal without tongs burns him a little (1 hp, GUESS).
+- **Barrels:** water fetched in a bucket from real water and poured in; other liquids carried over by bucket from the
+  barrel that holds them; solids in; sealed. The game's barrel decides when it's done. Liquids stay in their barrel:
+  the "cellar" is now just a count of what stands in the Order's barrels.
+- **Quern:** grain in, and he turns the stone; the game grinds at a player's speed while he does.
+- **Ships:** five rollers laid where the game's slipway test passes, each construction stage's materials added in turn,
+  then the launch. The game rolls the hull in and makes the boat. A half-built hull stays and is carried on later.
+- **Animals:** led only on a real rope. If the game's rope won't take (it refuses non-players for ownable animals such as
+  horses), he gives up; nothing walks after him by itself any more. Tack goes into the same slots a player fills.
   Animals owned by a player are never touched.
+- Still not physical: grid crafting takes 3 s with the ingredients taken from the chest he is standing at (a player does
+  the same in the crafting grid).
 
 ## The Murmur (blight mod, optional)
 If the Murmur mod is installed, the Order treats it as an abomination:

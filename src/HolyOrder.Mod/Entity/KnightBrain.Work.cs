@@ -245,12 +245,6 @@ public partial class EntityBehaviorKnightBrain
                     consumed.AddRange(Items.Take(Pack, ing.MatchKey, need));
                 }
                 timer = (float)Math.Max(3, o.LabourSeconds * workTimes);
-                if (stationPos != null && entity.World.BlockAccessor.GetBlockEntity(stationPos) is BlockEntityFirepit fp && !fp.IsBurning)
-                {
-                    // The fuel that was paid for burns in the hearth.
-                    var fuel = consumed.FirstOrDefault(s => s.Collectible.CombustibleProps?.BurnDuration > 0);
-                    if (fuel != null) fp.igniteWithFuel(fuel);
-                }
                 Face(stationPos?.ToVec3d().Add(0.5, 0.5, 0.5) ?? K.Pos.XYZ.AheadCopy(1, 0, K.Pos.Yaw));
                 phase = 3;
                 return;
@@ -642,9 +636,8 @@ public partial class EntityBehaviorKnightBrain
     private bool fetchedA, fetchedB;
 
     /// <summary>
-    /// Lead an animal on a rope to the paddock, like a player does. The game's rope refuses non-players for animals
-    /// that can be owned (horses); for those, the knight walks the animal by the halter: it is steered with its own
-    /// pathfinder towards him. A rope is required either way.
+    /// Lead an animal on a rope to the paddock, like a player does. If the game's rope won't take (it refuses
+    /// non-players for animals that can be owned, such as horses), he gives up: nothing is steered without a rope.
     /// </summary>
     private void Lead(EntityAgent animal, float dt)
     {
@@ -664,6 +657,7 @@ public partial class EntityBehaviorKnightBrain
             StopMoving();
             SwapIntoHand(s => Items.Matches(s, rope));
             ropeAttached = TryRope(animal);
+            if (!ropeAttached) { Fail("the rope won't take on that animal"); return; }
             phase = 2;
             return;
         }
@@ -678,16 +672,6 @@ public partial class EntityBehaviorKnightBrain
         // Walk slowly so the animal keeps up.
         if (animal.Pos.XYZ.DistanceTo(K.Pos.XYZ) > 5) StopMoving();
         else MoveTo(pen, Cfg.WalkSpeed * 0.7f, 1.5f);
-        if (!ropeAttached)
-        {
-            leadTimer -= dt;
-            if (leadTimer <= 0)
-            {
-                leadTimer = 1;
-                var apath = animal.GetBehavior<EntityBehaviorTaskAI>()?.PathTraverser;
-                apath?.WalkTowards(K.Pos.XYZ, 0.03f, 1.5f, () => { }, () => { });
-            }
-        }
     }
 
     private bool TryRope(EntityAgent animal)
@@ -915,7 +899,13 @@ public partial class EntityBehaviorKnightBrain
                 AtChest(() =>
                 {
                     var got = Items.Take(Items.Slots(ChestInv), LitTorch, 1);
-                    if (got.Count == 0) got = Items.Take(Items.Slots(ChestInv), "game:torch-*-extinct-*", 1);
+                    if (got.Count == 0)
+                    {
+                        // An extinct torch, and what it takes to light a hearth for it if none is burning.
+                        got = Items.Take(Items.Slots(ChestInv), "game:torch-*-extinct-*", 1);
+                        if (Items.Find(Pack, "game:firewood") == null) got.AddRange(Items.Take(Items.Slots(ChestInv), "game:firewood", 2));
+                        if (Items.Find(Pack, Firestarter) == null) got.AddRange(Items.Take(Items.Slots(ChestInv), Firestarter, 1));
+                    }
                     foreach (var st in got) GiveOrDrop(st);
                     phase = 1;
                 });
@@ -930,12 +920,19 @@ public partial class EntityBehaviorKnightBrain
                 if (!Reached(sp.Center, 3)) { MoveTo(sp.Center, Cfg.WalkSpeed, 2); return; }
                 StopMoving();
                 var fp = FindBlockNear(K.Pos.AsBlockPos, 4, b => b.Code.Path.StartsWith("firepit") || b.Code.Path == "fire");
-                if (fp != null && entity.World.BlockAccessor.GetBlockEntity(fp) is BlockEntityFirepit f && !f.IsBurning)
+                if (fp != null && entity.World.BlockAccessor.GetBlockEntity(fp) is BlockEntityFirepit f && !f.IsBurning && !f.IsSmoldering)
                 {
-                    // Light the hearth with a piece of the Order's own firewood.
-                    var wood = Items.Take(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry), "game:firewood", 1);
-                    if (wood.Count == 0 && ChestInv != null) wood = Items.Take(Items.Slots(ChestInv), "game:firewood", 1);
-                    if (wood.Count > 0) f.igniteWithFuel(wood[0]);
+                    // Light the hearth as a player does: firewood laid in, a firestarter held to it.
+                    if (f.fuelSlot.Empty)
+                    {
+                        var wood = Items.Find(Pack, "game:firewood");
+                        if (wood == null) { Fail("no firewood for the hearth"); return; }
+                        Move(wood, f.fuelSlot, 2, entity.World);
+                    }
+                    var lit = HoldFirestarter(fp, dt);
+                    if (lit == null) return;
+                    if (lit == false) { Fail("can't light the hearth"); return; }
+                    return; // the game lights the fuel on its next tick
                 }
                 if (fp == null || !LightTorchAt(fp)) { Fail("no fire to light a torch"); return; }
                 phase = 2;
