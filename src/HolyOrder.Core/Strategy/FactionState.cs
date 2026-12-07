@@ -196,6 +196,8 @@ public sealed class BlightSite
     public BlockPos3 Pos { get; set; }
     public bool Heart { get; set; }
     public bool Pod { get; set; }
+    public bool Tower { get; set; }
+    public bool Tree { get; set; }
     public int Size { get; set; }
     public double LastSeenDays { get; set; }
     public int BurnAttempts { get; set; }

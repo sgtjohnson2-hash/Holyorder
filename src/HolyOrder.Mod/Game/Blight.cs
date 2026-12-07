@@ -19,7 +19,7 @@ public static class Blight
 {
     public const string InfectionAttr = "murmur:infection";
     private static object system;
-    private static MethodInfo isBlock, ignite;
+    private static MethodInfo isBlock, ignite, isSporeCloud;
     private static PropertyInfo hearts;
     private static bool looked;
 
@@ -34,6 +34,7 @@ public static class Blight
         isBlock = t.GetMethod("IsMurmurBlock", new[] { typeof(BlockPos) });
         ignite = t.GetMethod("Ignite", new[] { typeof(BlockPos), typeof(string) });
         hearts = t.GetProperty("Hearts");
+        isSporeCloud = t.GetMethod("IsSporeCloud", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Entity) }, null); // Murmur 0.2+
         if (system != null) api.Logger.Notification("[HolyOrder] Murmur found: the Order will burn the blight.");
         else looked = false; // the mod is there but not started yet; try again later
         return system;
@@ -43,13 +44,24 @@ public static class Blight
 
     public static bool IsBlightEntity(Entity e) => e?.Code?.Domain == "murmur";
 
+    /// <summary>A Murmur spore cloud (0.2+): not a foe to strike, a place to stay out of.</summary>
+    public static bool IsSporeCloud(Entity e)
+    {
+        if (e?.Code == null || e.Code.Domain != "murmur") return false;
+        if (isSporeCloud != null) { try { return (bool)isSporeCloud.Invoke(null, new object[] { e }); } catch (Exception) { } }
+        return e.Code.Path.StartsWith("sporecloud");
+    }
+
     public static float InfectionOf(Entity e) => e?.WatchedAttributes?.GetFloat(InfectionAttr) ?? 0f;
 
     public static bool IsBlightBlock(ICoreAPI api, BlockPos pos)
     {
         var s = Sys(api);
+        // Rotted forest and rot spires (Murmur 0.2) are blight too, whether or not IsMurmurBlock names them.
+        var block = api.World.BlockAccessor.GetBlock(pos);
+        if (block?.Code?.Domain == "murmur" || block?.Attributes?["murmurThreat"].AsBool(false) == true) return true;
         if (s != null && isBlock != null) return (bool)isBlock.Invoke(s, new object[] { pos });
-        return api.World.BlockAccessor.GetBlock(pos)?.Code?.Domain == "murmur";
+        return false;
     }
 
     /// <summary>Set the blight alight, as a player does with a lit torch. The caller must hold one.</summary>
@@ -90,7 +102,12 @@ public static class Blight
             foreach (var p in pods.Where(Seen)) result.Add(new BlightSighting { Pos = p, Pod = true, Size = 1 });
         }
         var ba = api.World.BlockAccessor;
-        var patches = new Dictionary<(int, int), (BlockPos3 first, int n)>();
+        // Spore clouds near any knight: where they drift, nobody goes.
+        foreach (var k in ks)
+            foreach (var e in api.World.GetEntitiesAround(k.Pos.XYZ, 32, 16, IsSporeCloud))
+                if (result.All(r => !r.SporeCloud || r.Pos.X != (int)e.Pos.X || r.Pos.Z != (int)e.Pos.Z))
+                    result.Add(new BlightSighting { Pos = new BlockPos3((int)e.Pos.X, (int)e.Pos.Y, (int)e.Pos.Z), SporeCloud = true, Size = 1 });
+        var patches = new Dictionary<(int, int), (BlockPos3 first, int n, bool tower, bool tree)>();
         var pos = new BlockPos(0);
         var done = new HashSet<(int, int)>();
         foreach (var k in ks)
@@ -106,13 +123,28 @@ public static class Blight
                     {
                         pos.Set(x, y, z);
                         if (!IsBlightBlock(api, pos)) continue;
+                        // A spire or a rotted tree burns from the foot: follow it down to its lowest blighted block.
+                        string path = ba.GetBlock(pos).Code?.Path ?? "";
+                        bool tower = path.StartsWith("rotspire"), tree = path.StartsWith("rotleaves") || path.StartsWith("rotlog");
+                        int foot = y;
+                        if (tower || tree)
+                            for (int dy = 1; dy < 48; dy++)
+                            {
+                                pos.Set(x, y - dy, z);
+                                var below = ba.GetBlock(pos);
+                                if (below?.Code?.Domain == "murmur" || below?.Id == 0 || below?.BlockMaterial == EnumBlockMaterial.Leaves) { if (below?.Code?.Domain == "murmur") foot = y - dy; continue; }
+                                break;
+                            }
                         var cell = ((int)Math.Floor(x / 8.0), (int)Math.Floor(z / 8.0));
-                        patches[cell] = patches.TryGetValue(cell, out var c) ? (c.first, c.n + 1) : (new BlockPos3(x, y, z), 1);
+                        var at = new BlockPos3(x, foot, z);
+                        patches[cell] = patches.TryGetValue(cell, out var c)
+                            ? ((tower && !c.tower) || (tree && !c.tower && at.Y < c.first.Y) ? at : c.first, c.n + 1, c.tower || tower, c.tree || tree)
+                            : (at, 1, tower, tree);
                         break;
                     }
                 }
         }
-        foreach (var (first, n) in patches.Values) result.Add(new BlightSighting { Pos = first, Size = n });
+        foreach (var (first, n, tower, tree) in patches.Values) result.Add(new BlightSighting { Pos = first, Size = n, Tower = tower, Tree = tree && !tower });
         return result;
     }
 }

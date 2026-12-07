@@ -111,6 +111,12 @@ public sealed class BlightSighting
     public BlockPos3 Pos { get; init; }
     public bool Heart { get; init; }
     public bool Pod { get; init; }
+    /// <summary>A rot spire (Murmur 0.2): Pos is its base, where it must be burned.</summary>
+    public bool Tower { get; init; }
+    /// <summary>A rotted tree or grove (Murmur 0.2): Pos is the lowest rotted log, where fire takes it.</summary>
+    public bool Tree { get; init; }
+    /// <summary>A drifting spore cloud: no weapon touches it; keep away. Fire under it or rain kills it.</summary>
+    public bool SporeCloud { get; init; }
     /// <summary>Blight blocks seen in this patch.</summary>
     public int Size { get; init; }
 }

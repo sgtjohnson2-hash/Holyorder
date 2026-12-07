@@ -59,7 +59,7 @@ public class WorldSense : ITerrain
             var around = api.World.GetEntitiesAround(k.Pos.XYZ, cfg.SightRange, 12, e => e.Alive && e is EntityAgent && e.EntityId != k.EntityId);
             foreach (var e in around)
             {
-                if (seen.ContainsKey(e.EntityId) || memberIds.Contains(e.EntityId)) continue;
+                if (seen.ContainsKey(e.EntityId) || memberIds.Contains(e.EntityId) || Blight.IsSporeCloud(e)) continue;
                 if (!CanSee(k, e)) continue;
                 var ag = (EntityAgent)e;
                 string playerName = (e as EntityPlayer)?.Player?.PlayerName;

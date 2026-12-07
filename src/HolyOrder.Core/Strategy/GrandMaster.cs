@@ -386,6 +386,8 @@ public sealed partial class GrandMaster
         foreach (var k in free.Where(k => k.JobFinishedOrFailed && k.LastJobFailure != null)) { LearnFromJobFailure(k); LearnUnreachable(k); }
 
         LastJobs = jobs.Select(j => (j.Label, j.Priority, j.Make)).ToList();
+        var fleeing = AvoidSporeClouds(snap, alive, result);
+        needOrders.RemoveAll(k => fleeing.Contains(k.EntityId));
         AssignJobs(result, needOrders, jobs);
         KeepTheSickOffTheRot(alive, result);
         result.Focus = jobs.Count > 0 ? jobs.OrderByDescending(j => j.Priority).First().Label : "Idle";

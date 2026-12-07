@@ -413,6 +413,12 @@ If the Murmur mod is installed, the Order treats it as an abomination:
 - Burners carry a lit torch. An extinct torch is lit at a burning hearth, and the hearth is lit with the Order's own firewood if needed. They stop at the edge of the rot and set it alight through Murmur's public `Ignite` call, the same as a player right-clicking with a lit torch. Then they step back from the fire. Hearts get two burners.
 - Thralls and crawlers are hated enemies. Against them a knight strikes first with a lit torch to set them on fire (fire does 3x damage), then fights on with his weapon.
 - A knight with infection 0.25 or more is not sent to burn. At 0.4 or more he is pulled off his work to rest until it fades.
+- Murmur 0.2 and later:
+  - Rot spires (`rotspire`, `rotspirecap`) are found from their top and burned at the foot, which kills them. They rank with pods.
+  - Rotted forest (`rotlog`, `rotleaves`) counts as blight. It is burned from its lowest rotted log.
+  - Any block with `murmurThreat` counts as blight too.
+  - Spore clouds (`murmur:sporecloud`) can't be fought, so nobody attacks them. Anyone within 8 blocks of one walks straight out, even in a fight.
+  - Nothing near a cloud is burned until it drifts off. The Order doesn't try to kill clouds with fire. It waits for rain or for the cloud to move. That is a choice I made, and it can change.
 - Without Murmur installed, none of this runs.
 
 ## Recommended test mods
