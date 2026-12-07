@@ -297,7 +297,7 @@ public class HolyOrderSystem : ModSystem
         foreach (var n in result.Notices)
             (sapi.World.AllOnlinePlayers.FirstOrDefault(p => p.PlayerName == n.PlayerName) as IServerPlayer)?.SendMessage(GlobalConstants.GeneralChatGroup, $"<strong>{state.Name}:</strong> {n.Text}", EnumChatType.Notification);
         foreach (var k in knights) UpdateNameTag(k);
-        if (result.Focus != lastFocus && Config.DebugChat) sapi.BroadcastMessageToAllGroups($"[{state.Name}] Focus: {result.Focus}", EnumChatType.Notification);
+        if (result.Focus != lastFocus && Config.DebugChat) sapi.Logger.Notification("[HolyOrder] {0} focus: {1}", state.Name, result.Focus);
         lastFocus = result.Focus;
     }
 
@@ -534,19 +534,41 @@ public class HolyOrderSystem : ModSystem
         int channel = channelId;
         sapi.Event.RegisterCallback(_ =>
         {
-            if (LoadedKnights().FirstOrDefault(k => k.EntityId == id) is EntityKnight speaker) Say(speaker, reply, Config.TalkHearRange, channel);
+            if (LoadedKnights().FirstOrDefault(k => k.EntityId == id) is EntityKnight speaker) Say(speaker, reply, Config.TalkHearRange, channel, reply: true);
         }, 600 + rng.Next(900));
     }
 
-    public void Say(EntityKnight k, string text) => Say(k, text, 48, GlobalConstants.GeneralChatGroup);
+    /// <summary>Status and debug lines: server log only, never chat (Bill: no bot spam in chat).</summary>
+    public void Debug(EntityKnight k, string text)
+    {
+        if (!Config.DebugChat) return;
+        string name = state != null && state.Knights.TryGetValue(k.EntityId, out var p) ? p.Styled : "knight";
+        sapi.Logger.Notification("[HolyOrder] {0} ({1}): {2}", name, k.EntityId, text);
+    }
 
-    public void Say(EntityKnight k, string text, double range, int channel)
+    private readonly Dictionary<long, double> lastSaidMs = new();
+    private double lastAnySaidMs;
+
+    /// <summary>In-character speech: heard only by players close by, in local range, and sparingly.</summary>
+    public void Say(EntityKnight k, string text) => Say(k, text, Config.TalkHearRange, GlobalConstants.GeneralChatGroup);
+
+    public void Say(EntityKnight k, string text, double range, int channel, bool reply = false)
     {
         string name = state != null && (state.Knights.TryGetValue(k.EntityId, out var p) || state.Outlaws.TryGetValue(k.EntityId, out p)) ? p.Styled : "A knight";
-        if (Config.DebugChat) sapi.Logger.Notification("[HolyOrder] SAYS {0} ({1}): {2}", name, k.EntityId, text);
-        foreach (var plr in sapi.World.AllOnlinePlayers.OfType<IServerPlayer>())
-            if (plr.Entity != null && plr.Entity.Pos.DistanceTo(k.Pos) < range)
-                plr.SendMessage(channel, $"<strong>{name}:</strong> {text}", EnumChatType.OthersMessage);
+        double now = sapi.World.ElapsedMilliseconds;
+        // Rate limit: one line per knight per SpeechCooldownSeconds, and one line from the whole Order every few
+        // seconds, except a direct reply to a player who spoke to him.
+        if (!reply)
+        {
+            if (lastSaidMs.TryGetValue(k.EntityId, out var t) && now - t < Config.SpeechCooldownSeconds * 1000) return;
+            if (now - lastAnySaidMs < Config.OrderSpeechGapSeconds * 1000) return;
+        }
+        var hearers = sapi.World.AllOnlinePlayers.OfType<IServerPlayer>()
+            .Where(plr => plr.Entity != null && plr.Entity.Pos.Dimension == k.Pos.Dimension && plr.Entity.Pos.DistanceTo(k.Pos) < Math.Min(range, Config.TalkHearRange)).ToList();
+        if (hearers.Count == 0) return;
+        lastSaidMs[k.EntityId] = now;
+        lastAnySaidMs = now;
+        foreach (var plr in hearers) plr.SendMessage(channel, $"<strong>{name}:</strong> {text}", EnumChatType.OthersMessage);
     }
 
     // ------------------------------------------------------------------ growth
