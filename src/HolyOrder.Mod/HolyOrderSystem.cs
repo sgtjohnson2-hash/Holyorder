@@ -786,6 +786,10 @@ public class HolyOrderSystem : ModSystem
         m.TalkSettings.Range = Config.TalkRange;
         m.TalkSettings.AskEverySeconds = Config.AskPlayersEverySeconds;
         m.StrifeSettings.Enabled = Config.Strife;
+        var cr = Config.Cults ?? new CultRules();
+        m.CultSettings.Enabled = cr.Enabled; m.CultSettings.FormChancePerDay = cr.FormChancePerDay; m.CultSettings.MaxCults = cr.MaxCults;
+        m.CultSettings.RiteEveryDays = cr.RiteEveryDays; m.CultSettings.RecruitChancePerDay = cr.RecruitChancePerDay;
+        if (cr.BeastCodes?.Count > 0) m.CultSettings.BeastCodes = cr.BeastCodes;
         m.TownSettings.Enabled = Config.Towns;
         m.MoneySettings.Enabled = Config.Money;
         m.MoneySettings.SilverCoin = Config.SilverCoin;
@@ -1139,6 +1143,19 @@ public class HolyOrderSystem : ModSystem
                     foreach (var (key, v) in state.HouseRelations.Where(kv => Math.Abs(kv.Value) >= 30)) lines.Add($"{key.Replace("|", " and ")}: {(v > 0 ? "allied" : "rivals")} ({v})");
                     foreach (var b in state.Betrothals) lines.Add($"Betrothed: {Who(b.ManId)} and {Who(b.WomanId)}, dowry {b.DowryMarks} marks pledged");
                     return TextCommandResult.Success(lines.Count > 0 ? string.Join("\n", lines) : "No noble houses yet.");
+                })
+            .EndSubCommand()
+            .BeginSubCommand("cults")
+                .WithDescription("Secret cults among the people (admin's eye: the Church knows only the names it has).")
+                .HandleWith(_ =>
+                {
+                    if (state.Cults.Count == 0) return TextCommandResult.Success("No cults have formed.");
+                    string Who(long id) => state.Knights.TryGetValue(id, out var p) || state.Outlaws.TryGetValue(id, out p) ? p.Name : "#" + id;
+                    return TextCommandResult.Success(string.Join("\n", state.Cults.OrderBy(c => c.Ended).Select(c =>
+                        $"{c.Name} ({c.Kind}{(c.Ended ? ", ended" : c.Approved ? ", sanctioned" : "")}): {c.Object}. " +
+                        $"{c.Members.Count} members{(c.LeaderId is long l ? ", led by " + Who(l) : "")}; known to the Church: {(c.Known.Count > 0 ? string.Join(", ", c.Known.Select(Who)) : "none")}; " +
+                        $"suspicion {c.Suspicion:0}; {c.Rites} rites{(c.MeetingSpot is V3 m ? $" at {m.X:0},{m.Z:0}" : "")}" +
+                        string.Concat(c.History.TakeLast(3).Select(h => "\n  " + h)))));
                 })
             .EndSubCommand()
             .BeginSubCommand("council")

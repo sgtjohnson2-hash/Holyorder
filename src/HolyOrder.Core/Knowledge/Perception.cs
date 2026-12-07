@@ -69,6 +69,10 @@ public sealed class Sighting
     /// <summary>Faction key used for remembering grudges: "player:Name" or the entity code family ("orc", "drifter").</summary>
     public string GroupKey { get; set; } = "";
     public long? TargetingEntityId { get; init; }
+    /// <summary>A creature tamed or bonded by a player (wyrmbond's dragons): left alone unless it attacks first.</summary>
+    public bool Tamed { get; init; }
+    /// <summary>The lair a wild creature guards, if it has one (wyrmbond).</summary>
+    public V3? Lair { get; init; }
     public bool IsMounted { get; init; }
 }
 

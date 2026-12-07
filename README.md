@@ -7,6 +7,50 @@ No stat buffs, no conjured items. The only advantage they get is knowledge.
 **Status: compiles against the 1.22.7 API, core logic has 50 passing unit tests, NOT yet run inside a live game.**
 Expect a first round of in-game bugs.
 
+## Cults and the Church's inquiry (v0.6.0, config `Cults`)
+
+Cults form among the Order's own people when their cause is there, never on a timer. Each is a small secret faction
+with members, a leader, a meeting place, rites, and its own aims:
+
+| Cult | Forms when | What its members do |
+|---|---|---|
+| The Choir of the Murmur | a heart, pod or spire of the Murmur is known, and someone faithless and curious (or infected) lives near it | meet at the edge of the rot (real infection risk; the infected dead rise as thralls under Murmur's own rules); will not take jobs burning the blight |
+| A circle of forbidden lore | someone very curious and of little faith | like scouting and exploring; hunted hardest after the Murmur |
+| A heresy of the Ashen Sun (the Pale Ember, the Penitents of the Last Ember, ...) | a zealous believer who hates the priests, more likely in hungry years and after defeats | turn from the priests (their bonds with clergy sour) |
+| A saint's devotion | a very pious or holy member dies, above all a martyr slain by enemies, and those who loved them are devout | keep vigil at the altar; the Church may sanction it (then open, no longer hunted; piety for the saint's house) |
+| Keepers of the beast | a great wild creature (configurable globs, e.g. `*dragon*`) is seen near home | meet toward it or its lair; less willing to hunt |
+| Followers of a prophet | a fiery commoner, in hard times | when they number a fifth of the people (at least 6) and times are hard or they are found out, they go out into the wilds as an outlaw band |
+
+**Recruitment is secret.** Each day a member may try a friend. Whether the friend joins depends on their traits, their
+grievances (hunger, a hated Grand Master) and the bond. A devout, dutiful friend who refuses may go to the priest,
+and the recruiter's name is known.
+
+**Rites are real.** On a rite night (weekly) the members walk out to the meeting place at about 22:00 and come back
+after 02:00 while the others sleep. A watchman within 24 blocks or anyone within 12 who sees two or more of them may
+recognise them (a friend of theirs or a faithless man may keep quiet). Empty beds raise suspicion too.
+
+**The inquiry.** At suspicion 50 the inquisitor (the bishop, else a priest, else the chaplain, else the Grand Master)
+opens an inquiry, if he is not a member himself. If no names are known it stays rumour. Known members are questioned
+and may name others (those they care least for, the less disciplined). Each accused is judged by the kind of cult,
+the inquisitor's zeal and piety, and the accused's own piety and rank: penance (leaves the cult, gains piety, resents
+the inquisitor), exile (an outlaw band in the wilds), or the fire. The condemned are hunted down by the Order's own
+men, as with the hangings after a rising. Nothing is conjured. Kin and friends of the condemned turn against the
+inquisitor. A house whose member was accused gets "heresy" on its name. A tolerant crown or merchant republic
+holds no inquiries except into the Murmur's worshippers; a prince-bishopric is harsher.
+
+`/holyorder cults` shows every cult, including the secret ones (the admin's eye). The Church only acts on the names
+under "known".
+
+**For other mods.** Cults are saved in the faction state (`Cults`, with `Kind` = blight, lore, heresy, saint, beast,
+prophet, `Members`, `Known`, `MeetingSpot`). A Mages Guild mod can read the lore circles to treat them as rogues.
+
+**Dragons (wyrmbond, soft dependency).** Any creature with the watched attribute `wyrmbondTamed` = true is left alone
+unless it attacked one of ours in the last 15 seconds. A wild one's `wyrmbondLair` is marked as a danger and noted in
+the chronicle, and a lair is where a beast cult would bring its offerings.
+
+Not done: the cults' rites are a walk and a gathering. There are no altars built, no offerings carried, and no blight
+deliberately planted. The Murmur cultists spread the rot only by getting infected near it.
+
 ## Kinds of realm (v0.5.0, kingdoms only)
 
 A realm that breaks from the Order does not have to become a copy of it. At its founding its form of rule is drawn,

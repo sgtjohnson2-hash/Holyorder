@@ -181,6 +181,9 @@ public sealed partial class GrandMaster
         // Men of the mod's other factions (the Order, a rival kingdom) are enemies, known by their realm's name.
         PolityStances(snap);
         foreach (var s in snap.Sightings.Where(s => s.Faction != null && s.Faction != state.Name)) { s.GroupKey = s.Faction!; s.Stance = Stance.Unclean; }
+        // A tamed or bonded beast (a player's dragon) is left alone unless it has gone for one of ours.
+        foreach (var s in snap.Sightings.Where(s => s.Tamed && s.TargetingEntityId == null && s.Stance != Stance.Tolerated)) s.Stance = Stance.Tolerated;
+        NoteLairs(snap);
         MarkOutlaws(snap);
         ReportSightings(snap); // after the stances are known (before, the mod's sightings were never classified in time)
 
@@ -196,6 +199,8 @@ public sealed partial class GrandMaster
         Money(snap, alive);
         PolityDaily(snap, alive, result);
         Repute(snap, alive);
+        CultsDaily(snap, alive, result);
+        alive = alive.Where(k => state.Knights.ContainsKey(k.EntityId)).ToList(); // the exiled and condemned are gone
         alive = alive.Where(k => state.Knights.ContainsKey(k.EntityId)).ToList(); // rebels and deserters have gone
         ChooseRangers(snap.TotalDays, alive.Count);
         OutlawOrders(snap, result);
@@ -343,6 +348,7 @@ public sealed partial class GrandMaster
                     if (!IsBusyWith(k, OrderKind.MoveTo)) Assign(result, k.EntityId, new Order { Kind = OrderKind.MoveTo, Target = AltarPos() ?? HomeV, Reason = "the vigil of arms" });
                     free.Remove(k);
                 }
+            CultNight(snap, free, watchers, result);
             NightBurning(snap, alive, free, watchers, result);
             foreach (var k in free)
             {
@@ -801,12 +807,15 @@ public sealed partial class GrandMaster
                 if (prof.Estate == Estate.Serf && state.StrikeUntilDays > currentDayExact && Society.IsLabour(j.Label) && !j.Label.StartsWith("Forage") && !j.Label.Contains("food")) continue;
                 // He failed at this a moment ago: he leaves it a while.
                 if (BackingOff(k.EntityId, j.Label)) continue;
+                // What his cult forbids him, he will not do (a worshipper of the Murmur does not burn it).
+                double cult = CultFactor(k.EntityId, j.Label);
+                if (cult <= 0) continue;
                 double practice = 1 + Math.Min(0.3, prof.PracticeIn(j.PracticeKey) * 0.01);
                 double dist = j.Where is V3 w ? k.Pos.HorizontalDistanceTo(w) : 0;
                 double noise = 0.9 + rng.NextDouble() * 0.2; // brothers are not identical machines
                 double office = Society.OfficeAffinity(prof.Office, j.Label);
                 row[ji] = j.Priority * j.Affinity(traits) * EstateWorkAffinity(prof, j) * GangFactor(prof, j) * Society.WeekWorkFactor(prof.Estate, currentDay, j.Label)
-                          * office * practice * GuildFactor(prof, j) * FailureFactor(j.Label) * HonourFactor(prof, j.Label) * noise - dist / 80.0;
+                          * office * practice * GuildFactor(prof, j) * FailureFactor(j.Label) * HonourFactor(prof, j.Label) * cult * noise - dist / 80.0;
             }
             baseScore[k.EntityId] = row;
         }
@@ -935,6 +944,7 @@ public sealed partial class GrandMaster
             if (state.People.TryGetValue(d.KnightId, out var rec)) { rec.DiedDays = snap.TotalDays; rec.HighestStyle ??= p.Styled; }
             if (p.SpouseId is long sp && state.Knights.TryGetValue(sp, out var widow)) widow.SpouseId = null;
             if (p.Estate.IsLord()) OnLordDied(p, snap.TotalDays);
+            NoteVenerable(p, d.KillerGroup, snap.TotalDays);
             Mourn(p, d.KillerGroup != null ? "slain by the " + d.KillerGroup : "");
             state.Knights.Remove(d.KnightId);
             current.Remove(d.KnightId);

@@ -231,6 +231,8 @@ public class HolyOrderConfig
     /// <summary>Block searches (a gatherer looking about him for wood, stone, food) allowed per real second across all members.
     /// Lower it on a weak CPU; men whose search would go over it wait a moment.</summary>
     public int BlockScansPerSecond = 12;
+    /// <summary>Secret cults among the people, and the Church's inquiries (see README).</summary>
+    public CultRules Cults = new();
     /// <summary>
     /// Chunk columns (radius, in chunks) kept loaded around every knight, so the Order keeps living with no player
     /// nearby. 0 = off (vanilla behaviour: knights freeze when nobody is around). Costs server memory/CPU.

@@ -20,7 +20,7 @@ public sealed partial class GrandMaster
     public static readonly Dictionary<string, (double Weight, double HalfLife)> Deeds = new()
     {
         ["valour"] = (1.0, 200), ["piety"] = (0.8, 200), ["justice"] = (0.8, 200),
-        ["treachery"] = (-2.0, 400), ["cowardice"] = (-1.5, 150), ["cruelty"] = (-0.6, 300), ["rebellion"] = (-1.2, 300)
+        ["treachery"] = (-2.0, 400), ["cowardice"] = (-1.5, 150), ["cruelty"] = (-0.6, 300), ["rebellion"] = (-1.2, 300), ["heresy"] = (-1.5, 300)
     };
 
     /// <summary>The worth of a house's name: positive, a name men are glad to be tied to; negative, a stain.</summary>

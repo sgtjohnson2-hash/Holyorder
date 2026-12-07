@@ -7,6 +7,7 @@ using HolyOrder.Core.Learning;
 using HolyOrder.Core.Strategy;
 using HolyOrder.Core.Tactics;
 using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.MathTools;
 using Vintagestory.GameContent;
@@ -84,7 +85,11 @@ public class WorldSense : ITerrain
                     WeaponClass = wclass,
                     WeaponDamage = wdmg,
                     GroupKey = Relations.GroupKeyFor(e.Code.ToString(), playerName),
-                    TargetingEntityId = targeting
+                    TargetingEntityId = targeting,
+                    // wyrmbond (soft dependency, read by name): tamed dragons and the lairs of wild ones.
+                    Tamed = e.WatchedAttributes.GetBool("wyrmbondTamed"),
+                    Lair = e.WatchedAttributes.GetTreeAttribute("wyrmbondLair") is ITreeAttribute lair && lair.HasAttribute("x")
+                        ? new V3(lair.GetDouble("x"), lair.GetDouble("y"), lair.GetDouble("z")) : null
                 };
             }
         }

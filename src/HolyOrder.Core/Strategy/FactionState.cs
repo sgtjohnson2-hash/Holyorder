@@ -30,6 +30,18 @@ public sealed class FactionState
     public double MoneyStartedDays { get; set; } = -1;
     public double LastPaydayDays { get; set; } = -1;
     public double LastReputeDays { get; set; } = -1;
+    /// <summary>Secret cults among the people (and ended ones, for the record).</summary>
+    public List<Cult> Cults { get; set; } = new();
+    public int LastCultId { get; set; }
+    public double LastCultDays { get; set; } = -1;
+    /// <summary>Holy dead whom the faithful may come to venerate.</summary>
+    public List<Venerable> Venerable { get; set; } = new();
+    /// <summary>A great beast (from another mod) last seen near home: code, when, where.</summary>
+    public string? BeastSeen { get; set; }
+    public double BeastSeenDays { get; set; }
+    public V3? BeastPos { get; set; }
+    /// <summary>Lairs of wild beasts seen (wyrmbond dragons).</summary>
+    public List<V3> Lairs { get; set; } = new();
     public Dictionary<long, KnightProfile> Knights { get; set; } = new();
     public long? GrandMasterId { get; set; }
 
