@@ -336,6 +336,80 @@ public static class CastlePlanner
         gx != 0 ? (dx == gx * r && Math.Abs(dz) <= halfWidth) : (dz == gz * r && Math.Abs(dx) <= halfWidth);
 
     /// <summary>Walls of a (2hx+1)x(2hz+1) box, `height` tall, with a roof/top layer and a 1x2 door.</summary>
+    /// <summary>
+    /// The village church: a timber nave with a stone east end and an altar, beside the road on the gate side,
+    /// clear of the demesne fields. Stage id 30.
+    /// </summary>
+    public static CastleStage Church(BlockPos3 center, Func<int, int, int> groundY, V3 gateDir, int brothers)
+    {
+        int r = Math.Clamp(7 + brothers / 2, 7, 14) + 7;
+        var gd = gateDir.HorizontalNormalized();
+        (int gx, int gz) = Math.Abs(gd.X) > Math.Abs(gd.Z) ? (Math.Sign(gd.X), 0) : (0, gd.Z >= 0 ? 1 : -1);
+        int cx = center.X + gx * (r + 10) + gz * 20, cz = center.Z + gz * (r + 10) + gx * 20;
+        int y = groundY(cx, cz);
+        var list = new List<Placement>();
+        // Nave 5 wide, 9 long along the road, door facing the road.
+        BuildBox(list, cx, y, cz, gz != 0 ? 4 : 2, gz != 0 ? 2 : 4, 4, Material.WoodWall, Material.Roof, 30, doorDir: (gz != 0 ? 0 : -1, gz != 0 ? -1 : 0));
+        // Stone east end (the sanctuary wall) and the altar before it.
+        int ex = cx + (gz != 0 ? 4 : 0), ez = cz + (gz != 0 ? 0 : 4);
+        for (int w = -2; w <= 2; w++)
+            for (int h = 0; h < 4; h++)
+                list.Add(new(new BlockPos3(ex + (gz != 0 ? 0 : w), y + h, ez + (gz != 0 ? w : 0)), Material.StoneWall, 30));
+        list.Add(new(new BlockPos3(ex - (gz != 0 ? 2 : 0), y, ez - (gz != 0 ? 0 : 2)), Material.Altar, 30));
+        return new CastleStage(30, "Village church", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
+    }
+
+    /// <summary>
+    /// The cathedral, behind the castle on the side away from the gate: the great stone work of a mature Order, raised
+    /// in four campaigns (footings and floor, nave walls, west towers, roof and high altar). Stage ids 40-43.
+    /// </summary>
+    public static List<CastleStage> Cathedral(BlockPos3 center, Func<int, int, int> groundY, V3 gateDir, int brothers)
+    {
+        int r = Math.Clamp(7 + brothers / 2, 7, 14);
+        var gd = gateDir.HorizontalNormalized();
+        (int gx, int gz) = Math.Abs(gd.X) > Math.Abs(gd.Z) ? (Math.Sign(gd.X), 0) : (0, gd.Z >= 0 ? 1 : -1);
+        // Nave runs away from the castle; west front (with the towers) faces it.
+        int along = r + 6 + 6 + 10; // past the outer wall's line
+        int cx = center.X - gx * along, cz = center.Z - gz * along;
+        int y = groundY(cx, cz);
+        int hw = 4, hl = 9; // 9 wide, 19 long
+        (int x, int z) At(int across, int len) => (cx + (gz != 0 ? across : -gx * len), cz + (gx != 0 ? across : -gz * len));
+        var floor = new List<Placement>(); var walls = new List<Placement>(); var towers = new List<Placement>(); var roof = new List<Placement>();
+        for (int a = -hw; a <= hw; a++)
+            for (int l = -hl; l <= hl; l++)
+            {
+                var (x, z) = At(a, l);
+                floor.Add(new(new BlockPos3(x, y - 1, z), Material.Floor, 40));
+                bool edge = Math.Abs(a) == hw || Math.Abs(l) == hl;
+                bool door = l == -hl && Math.Abs(a) <= 1;
+                if (edge)
+                    for (int h = 0; h < 7; h++)
+                    {
+                        if (door && h < 3) continue;
+                        walls.Add(new(new BlockPos3(x, y + h, z), Material.StoneWall, 41));
+                    }
+                roof.Add(new(new BlockPos3(x, y + 7, z), Material.Roof, 43));
+            }
+        foreach (int side in new[] { -1, 1 })
+            for (int a = -1; a <= 1; a++)
+                for (int l = -1; l <= 1; l++)
+                {
+                    if (a == 0 && l == 0) continue;
+                    var (x, z) = At(side * (hw + 2) + a, -hl + l);
+                    for (int h = 0; h < 12; h++) towers.Add(new(new BlockPos3(x, y + h, z), Material.StoneWall, 42));
+                }
+        var (ax, az) = At(0, hl - 2);
+        roof.Add(new(new BlockPos3(ax, y, az), Material.Altar, 43));
+        roof.Add(new(new BlockPos3(At(0, hl - 1).x, y, At(0, hl - 1).z), Material.Torch, 43));
+        return new List<CastleStage>
+        {
+            new(40, "Cathedral footings", floor),
+            new(41, "Cathedral nave", walls.GroupBy(p => p.Pos).Select(g => g.Last()).ToList()),
+            new(42, "Cathedral towers", towers.GroupBy(p => p.Pos).Select(g => g.Last()).ToList()),
+            new(43, "Cathedral roof and high altar", roof.GroupBy(p => p.Pos).Select(g => g.Last()).ToList()),
+        };
+    }
+
     private static void BuildBox(List<Placement> list, int cx, int y0, int cz, int hx, int hz, int height,
         Material wall, Material top, int stage, (int x, int z) doorDir)
     {

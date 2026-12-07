@@ -99,6 +99,22 @@ public static class Outfits
             ["arm"] = new[] { "arm-copper-armlet" },
             ["neck"] = new[] { "neck-ebony-amulet" },
         },
+        // Clergy of the Ashen Sun: acolytes in plain robes, priests robed, the bishop in the long coat and amulet.
+        ["Acolyte"] = new() { ["upperbody"] = new[] { "upperbody-{sex}-longsleeve-extended-alchemist" }, ["head"] = new[] { "" }, ["neck"] = new[] { "" } },
+        ["Priest"] = new()
+        {
+            ["upperbody"] = new[] { "upperbody-{sex}-longsleeve-extended-alchemist" },
+            ["upperbodyover"] = new[] { "upperbodyover-{sex}-capelet-alchemist" },
+            ["lowerbody"] = new[] { "lowerbody-pants-alchemist" }, ["waist"] = new[] { "waist-alchemist" },
+            ["head"] = new[] { "" }, ["neck"] = new[] { "neck-flint-amulet" }
+        },
+        ["Bishop"] = new()
+        {
+            ["upperbody"] = new[] { "upperbody-{sex}-longsleeve-extended-alchemist" },
+            ["upperbodyover"] = new[] { "upperbodyover-{sex}-longsleeve-extended-coat-verylong" },
+            ["lowerbody"] = new[] { "lowerbody-pants-alchemist" }, ["waist"] = new[] { "waist-alchemist" },
+            ["head"] = new[] { "" }, ["neck"] = new[] { "neck-ebony-amulet" }
+        },
         // Offices override some parts of the estate's clothing.
         ["GrandMaster"] = new() { ["upperbodyover"] = new[] { "upperbodyover-{sex}-longsleeve-extended-coat-verylong" } },
         ["Chaplain"] = new()
@@ -133,6 +149,7 @@ public static class Outfits
         Layer(p.Estate.ToString());
         if (isSmith) Layer("Smith");
         if (p.Office != Office.None) Layer(p.Office.ToString());
+        if (p.Clergy != ClergyRank.None) Layer(p.Clergy.ToString());
         if (isGrandMaster) Layer("GrandMaster");
 
         foreach (var kv in chosen)

@@ -110,6 +110,60 @@ After winning a battle far from home they throw up a counter-castle (ringwork ou
 Hated groups (config `HatedGroups`, default `orc*`, `*orc`, `ork*`, `uruk*`, `goblin*`): they accept worse odds against them
 and crusades prefer them. Adjust the patterns once McFizz's entity codes are known.
 
+## Faith of the Ashen Sun (invented for this mod)
+- **Clergy.** The Order wants one priest for the motherhouse, one for the village church, one for each fief hall,
+  and two more once the cathedral stands.
+  - The most pious unmarried commoner (piety 0.6 or higher, not a lord or office holder) becomes an **acolyte**.
+    After 3 days they're **ordained priest** in a rite.
+  - When the cathedral is finished, the senior priest is consecrated **bishop** and holds its seat. The bishop leads
+    the great rites.
+  - Clergy don't fight, patrol, hunt or marry. They work, craft and keep the hours. Priests are preferred as Chaplain,
+    and a priest goes to live at each fief hall.
+  - Titles: Acolyte, Father or Mother, Bishop.
+- **Hours.** Everyone not on guard gathers at the altar for Kindling at dawn, once there's an altar.
+  The clergy also keep Zenith at noon, Embers at dusk and Vigil at night. On holy days everyone keeps Embers.
+  The altar used is the cathedral's, else the church's, else the chapel's; at a fief it's the hall.
+- **Holy days** are kept once the ringwork stands. No servile work happens on them, and there's a service at 10:00.
+  See `/holyorder calendar`.
+  - Feasts: Kindling Day (month 1, day 1), Midsummer Blaze (last day of month 6), Harvest Home (month 9, day 5),
+    and the Feast of the First Banner (the founding anniversary).
+  - Fast: the Day of Cinders (month 3, day 5). Only the truly hungry eat that day.
+  - Vigils: the Watch of Saint Odo (month 5, day 3), the Night of the Fallen (month 11, day 1, when the year's dead are
+    read out), and the Longest Night (last day of month 12).
+  - Every 7th day is the Sabbath, as before.
+- **Feasts** are meals at Embers. `FeastSatietyPerHead` (400) of real food per guest comes out of the chest, and each
+  guest's hunger is filled by the same amount. If the chest can't feed everyone, nobody feasts.
+- **Rites.** Each is gathered at the altar with spoken words.
+  - The **dubbing** of a new knight, after a night's **vigil of arms**, before the whole Order.
+  - **Weddings**: households, or the whole Order for nobles.
+  - **Funerals** for every death: family and friends, or the whole Order for a lord or cleric.
+  - The **oath of fealty** when a fief is granted.
+  - **Ordination** and the bishop's **consecration**.
+  - The **hallowing** of the church and the cathedral, and holy-day services.
+  - Rites wait while there's a battle.
+- **Buildings.** A **village church** goes up by the road once 3 cottages stand and the motte is done: timber nave,
+  stone east end, altar. The **cathedral** comes once the chapel stands, the church is done and the Order numbers 25.
+  It goes behind the castle, in four campaigns: footings and floor, a 9x19 nave 7 high, two west towers 12 high, then
+  the roof and high altar. That's roughly 1,000 blocks, mostly stone, at low priority: the work of a long time.
+
+## Social life
+- **Friendships and grudges** (from -100 to 100; each member keeps their 12 strongest):
+  - Comrades in a battle grow closer, lance-mates most.
+  - Spouses start at 60.
+  - Guests at a feast take to each other or grate, depending on their tempers.
+  - Zealous squires and sergeants resent a junior who is knighted ahead of them.
+  - Effects: friends prefer to work together and enemies avoid it. Friendship helps a match. A man whose bond with
+    his lord falls to -40 asks to serve another. At a feast, a priest makes peace between quarrellers.
+- **Renown**: +1 per kill, +2 per battle won (+1 if lost), +3 per rite as a principal, +5 for a dubbing or a fief.
+  At 25, the Order starts calling someone by an **epithet** that fits their deeds ("Orcbane", "the Steadfast",
+  "the Builder", "the Devout", ...). Renown counts toward fief grants.
+- **Noble houses**:
+  - Marriages between houses push them toward alliance. Allied at +30.
+  - Granting land to one house makes landless houses resent it. Rivals at -30.
+  - Alliances favour marriages between the houses and rivalries spoil them.
+  - The Grand Master balances the houses: a knight whose house already holds land counts for less in the next grant.
+  - See `/holyorder houses` and `/holyorder person <name>`.
+
 ## Territory, patrols and the tithe
 - **Lands.** The Order claims a circle around the motherhouse: 48 blocks at founding, plus 12 per finished castle stage,
   up to 128. Each fief claims 32 blocks, plus 12 per stage. See `/holyorder territory`.

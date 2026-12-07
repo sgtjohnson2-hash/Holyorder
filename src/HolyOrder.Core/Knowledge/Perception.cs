@@ -144,6 +144,9 @@ public sealed class WorldSnapshot
     public double TotalDays { get; init; }
     public double HourOfDay { get; init; }
     public int Year { get; init; }
+    /// <summary>Day of the year from 0, and days per month, from the server's calendar (for the holy days).</summary>
+    public int DayOfYear { get; init; }
+    public int DaysPerMonth { get; init; } = 9;
     /// <summary>Server uptime in real seconds, for short timeouts.</summary>
     public double RealSeconds { get; init; }
     public List<KnightState> Knights { get; init; } = new();

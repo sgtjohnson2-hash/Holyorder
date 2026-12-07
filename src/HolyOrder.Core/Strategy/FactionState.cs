@@ -26,6 +26,19 @@ public sealed class FactionState
     public Dictionary<string, Subject> Subjects { get; set; } = new(System.StringComparer.OrdinalIgnoreCase);
     /// <summary>Where the tithe chest stands (by the gate, outside the walls), once planned.</summary>
     public BlockPos3? TitheChest { get; set; }
+    /// <summary>The village church (built once the village has a few houses).</summary>
+    public CastleStage? Church { get; set; }
+    public bool ChurchDone { get; set; }
+    /// <summary>The cathedral's campaigns, and how many are finished (-1 none).</summary>
+    public List<CastleStage> Cathedral { get; set; } = new();
+    public int CathedralStage { get; set; } = -1;
+    /// <summary>Rites on the calendar: dubbings, weddings, funerals, fealty, ordinations, holy-day services.</summary>
+    public List<Ceremony> Ceremonies { get; set; } = new();
+    /// <summary>Standing between noble houses, key "A|B" (alphabetical): alliance +, rivalry -.</summary>
+    public Dictionary<string, int> HouseRelations { get; set; } = new();
+    /// <summary>Month and day of the founding (its anniversary is a feast). 0 = not yet known.</summary>
+    public int FoundedMonth { get; set; }
+    public int FoundedDayOfMonth { get; set; }
     /// <summary>Noble houses by family name.</summary>
     public Dictionary<string, NobleHouse> Houses { get; set; } = new();
     /// <summary>Soil cells the Order farms (the block that becomes farmland).</summary>

@@ -12,6 +12,9 @@ namespace HolyOrder.Core.Knights;
 /// </summary>
 public enum Estate { Serf, Squire, Knight, Noble, ManAtArms, Sergeant }
 
+/// <summary>Holy orders of the Ashen Sun: acolytes learn the rites, priests keep a church, the bishop holds the cathedral.</summary>
+public enum ClergyRank { None, Acolyte, Priest, Bishop }
+
 public static class EstateRank
 {
     /// <summary>Standing in the Order: serf 0, man-at-arms 1, sergeant 2, squire 3, knight 4, noble 5.</summary>
@@ -72,7 +75,18 @@ public sealed class KnightProfile
     public int PracticeIn(string key) => Practice.TryGetValue(key, out int v) ? v : 0;
     public void AddPractice(string key, int n = 1) => Practice[key] = PracticeIn(key) + n;
 
-    public bool IsFighter => Estate != Estate.Serf && Adult;
+    public bool IsFighter => Estate != Estate.Serf && Adult && Clergy == ClergyRank.None;
+
+    // ---------------- faith and standing (see Faith, Social)
+    public ClergyRank Clergy { get; set; }
+    public double ClergySinceDays { get; set; }
+    /// <summary>What the Order calls him for his deeds or temper ("the Bold"), earned with renown.</summary>
+    public string? Epithet { get; set; }
+    /// <summary>Reputation: deeds, battles, ceremonies, works. Feeds epithets, marriages and grants; never stats.</summary>
+    public int Renown { get; set; }
+    /// <summary>Friendship (+) and grudges (-) toward other members, -100..100. Only the strongest few are kept.</summary>
+    public Dictionary<long, int> Bonds { get; set; } = new();
+    public int BondWith(long other) => Bonds.TryGetValue(other, out int b) ? b : 0;
     public bool IsAdult => Adult;
     public string FirstName => Given1;
 
@@ -95,14 +109,24 @@ public sealed class KnightProfile
     public string? Arm { get; set; }
 
     /// <summary>Name as others call him: "Serf Odo", "Archer Odo", "Sergeant Odo", "Squire Odo", "Sir Odo the Stern", "Lord Odo the Stern, Grand Master".</summary>
-    public string Styled => !Adult ? $"Young {Given1}" : Estate switch
+    public string Styled => !Adult ? $"Young {Given1}" : Clergy switch
+    {
+        ClergyRank.Acolyte => $"Acolyte {Given1}",
+        ClergyRank.Priest => $"{(Female ? "Mother" : "Father")} {Given1}{(Title != null ? ", " + Title : "")}",
+        ClergyRank.Bishop => $"Bishop {Given1}{(Title != null ? ", " + Title : "")}",
+        _ => LayStyle
+    };
+
+    private string Ep => Epithet != null ? " " + Epithet : "";
+
+    private string LayStyle => Estate switch
     {
         Estate.Serf => $"Serf {Given1}",
         Estate.ManAtArms => Arm switch { "archer" => "Archer", "crossbowman" => "Crossbowman", "gunner" => "Gunner", "pikeman" => "Pikeman", _ => "Man-at-arms" } + " " + Given1,
         Estate.Sergeant => $"Sergeant {Given1}",
         Estate.Squire => $"Squire {Given1}",
-        Estate.Knight => $"{(Female ? "Dame" : "Sir")} {Name}",
-        _ => $"{(Female ? "Lady" : "Lord")} {Name}{(Title != null ? ", " + Title : "")}"
+        Estate.Knight => $"{(Female ? "Dame" : "Sir")} {Name}{Ep}",
+        _ => $"{(Female ? "Lady" : "Lord")} {Name}{Ep}{(Title != null ? ", " + Title : "")}"
     };
     private string Given1 => Name.Split(' ')[0];
 
@@ -123,7 +147,7 @@ public sealed class KnightProfile
         "Gerard","Amalric","Roger","Walter","Geoffrey","Arnulf","Reynald","Thierry","Lothar","Anselm",
         "Benedikt","Konrad","Hermann","Ulrich","Gunther","Matthias","Osric","Leofric","Edmund","Wystan"
     };
-    private static readonly string[] Epithet =
+    private static readonly string[] Epithets =
     {
         "the Pious","the Stern","of the Ashen Vale","the Unbending","the Watchful","of the Iron Psalm",
         "the Pure","Oathkeeper","the Grey","the Penitent","Flamebearer","of the Seventh Bell"
@@ -147,5 +171,5 @@ public sealed class KnightProfile
     public static string PickGiven(Rng rng, bool female) => rng.Pick(female ? GivenFemale : Given);
 
     /// <summary>An epithet the Order gives a man for his deeds or temper (used at the accolade).</summary>
-    public static string PickEpithet(Rng rng) => rng.Pick(Epithet);
+    public static string PickEpithet(Rng rng) => rng.Pick(Epithets);
 }

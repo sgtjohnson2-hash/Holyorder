@@ -87,7 +87,9 @@ public sealed partial class GrandMaster
         var homeLords = state.Knights.Values.Where(p => p.Estate.IsLord() && p.FiefName == null && aliveIds.Contains(p.EntityId)).ToList();
         if (homeLords.Count <= r.LordsKeptHome) return;
         var knight = homeLords.Where(p => p.Estate == Estate.Knight && p.Office == Office.None && p.EntityId != state.GrandMasterId && p.Adult)
-            .OrderByDescending(p => p.BattlesSurvived * 3 + p.Kills + p.Traits.Zeal + p.Traits.Courage).FirstOrDefault();
+            // The Grand Master balances the houses: a knight whose house already holds land counts for less.
+            .OrderByDescending(p => p.BattlesSurvived * 3 + p.Kills + p.Renown * 0.5 + p.Traits.Zeal + p.Traits.Courage
+                                    - 6 * state.Fiefs.Count(f => f.House == p.Surname)).FirstOrDefault();
         if (knight == null) return;
 
         // Where: an unlorded counter-castle, else open ground away from danger, home and other fiefs.
@@ -147,7 +149,18 @@ public sealed partial class GrandMaster
             going.AddRange(state.Knights.Values.Where(p => p.SpouseId == s.EntityId || (p.FatherId == s.EntityId && !p.Adult)));
         }
         foreach (var p in going.Where(p => aliveIds.Contains(p.EntityId) || !p.Adult).Distinct()) { p.FiefName = name; current.Remove(p.EntityId); }
-        D.Note($"The Grand Master grants {name} to {knight.Styled} of {house.Name}. He kneels, swears fealty and rides out with {going.Count - 1} souls to raise a ringwork there.");
+        D.Note($"The Grand Master grants {name} to {knight.Styled} of {house.Name}. He rides out with {going.Count - 1} souls to raise a ringwork there.");
+        knight.Renown += 5;
+        Schedule("Fealty", $"the oath of fealty of {knight.Styled}", new[] { knight.EntityId }, great: true, allNear: true, new List<string>
+        {
+            $"{knight.FirstName} {knight.Surname}, the Order grants you {name}, to hold of the Grand Master.",
+            "Will you be his man, answer his muster, attend his court and keep the land clean of the unclean?",
+            "I will, on my blood and on the ash.",
+            $"Then hold {name} for the Order, Lord {knight.FirstName}.",
+        }, place: HomeV);
+        // Houses without land of their own resent the grant.
+        foreach (var other in state.Houses.Values.Where(h => h.Surname != house.Surname && h.Fiefs.Count == 0))
+            HouseTie(other.Surname, house.Surname, -10, $"the grant of {name}");
     }
 
     /// <summary>Building, guarding and court duty for the fiefs. One fief's works are planned per think, to spare the CPU.</summary>

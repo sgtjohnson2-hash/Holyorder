@@ -75,6 +75,10 @@ public class HolyOrderConfig
     /// <summary>How far knights ride to the aid of a paying subject who is attacked inside the Order's lands.</summary>
     public int SubjectAidDistance = 96;
 
+    // ---------------- faith and feasts
+    /// <summary>Food (satiety) per guest at a feast, taken from the chest and eaten. GUESS.</summary>
+    public float FeastSatietyPerHead = 400;
+
     // ---------------- load valve (no population cap, so this is what protects a slow server)
     /// <summary>When the server falls behind, members far from players and not fighting think and scan less often.</summary>
     public bool ThrottleWhenSlow = true;

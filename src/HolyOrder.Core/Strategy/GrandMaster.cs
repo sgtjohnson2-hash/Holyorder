@@ -23,6 +23,8 @@ public sealed class ThinkResult
     public string Focus { get; set; } = "";
     /// <summary>Messages the mod sends straight to one player (entering the Order's lands, tithe reminders).</summary>
     public List<Notice> Notices { get; } = new();
+    /// <summary>Members sitting down to a feast: the mod takes the food from the chest and feeds them (it is a meal, not a gift).</summary>
+    public List<long> Feast { get; } = new();
     /// <summary>Children due to be born: the mod pays the food, spawns them by the mother and calls RegisterChild.</summary>
     public List<BirthDue> Births { get; } = new();
 }
@@ -162,6 +164,7 @@ public sealed partial class GrandMaster
         // 0. The estates: promotions, knighthood, nobility.
         double threatLevel = Math.Min(3, state.Intel.Values.Count(i => snap.TotalDays - i.LastSeenDays < 3) + state.Intel.Values.Sum(i => i.RaidsOnUs) * 0.2);
         bool armoury = Have(snap.ChestStock, equipment.Preferences[GearSlot.Weapon]) > 0 || alive.Any(k => k.Sidearm != null && k.Weapon.Class != WeaponClass.None);
+        NoteBefore();
         Society.Update(state.Knights, state.GrandMasterId, threatLevel, armoury, HoldingsWithoutLord(), snap.TotalDays, D);
         Society.AssignOffices(state.Knights, state.GrandMasterId, D);
         GrantFiefs(snap, alive);
@@ -187,8 +190,18 @@ public sealed partial class GrandMaster
             var (common, lordly) = Dwellings();
             double lw = state.LastWeddingDays;
             result.Births.AddRange(Knights.Family.Update(state.Knights, alive.Select(k => k.EntityId).ToHashSet(), state.GrandMasterId, snap.TotalDays, elapsed,
-                foodDays0, common, lordly, Families, rng, D, ref lw, state.People));
+                foodDays0, common, lordly, Families, rng, D, ref lw, state.People, HouseStanding));
             state.LastWeddingDays = lw;
+        }
+        RitesForChanges();
+        PlanClergy(snap.TotalDays);
+        Social.GrantEpithets(state.Knights.Values, rng, D);
+        // A man who has come to hate his lord asks to serve another.
+        foreach (var p in state.Knights.Values.Where(p => p.ServesKnightId is long l && p.BondWith(l) <= -40).ToList())
+        {
+            D.Note($"{p.FirstName} will no longer serve {state.Knights[p.ServesKnightId!.Value].Styled} and asks for another lord.");
+            var other = Society.LordWithRoom(state.Knights.Where(kv => kv.Key != p.ServesKnightId).ToDictionary(kv => kv.Key, kv => kv.Value), p.FiefName);
+            p.ServesKnightId = other?.EntityId;
         }
         int day = (int)Math.Floor(snap.TotalDays);
         guardRoster = GarrisonRoster(alive, day, threatLevel);
@@ -231,11 +244,19 @@ public sealed partial class GrandMaster
             foreach (var k in alive.Where(k => current.TryGetValue(k.EntityId, out var o) && o.Kind == OrderKind.Fight))
                 current.Remove(k.EntityId); // battle over, back to work
 
+        // Hours, holy days and rites (the faith of the Ashen Sun). War comes first: none of it runs during a battle.
+        if (marshal.Current == null && state.Home != null && KeepTheDay(snap, free, result) && !(snap.HourOfDay < 5 || snap.HourOfDay > 21))
+        {
+            result.Focus = today != null ? today.Name : "Prayer";
+            return result;
+        }
+
         // 2. Personal needs: eat, deposit full packs.
         double food = snap.Stockpile.TryGetValue(EquipmentPolicy.FoodKey, out int f) ? f : 0;
+        double hungry = today?.Kind == "Fast" ? 0.2 : 0.3; // a fast day: only the truly hungry eat
         foreach (var k in free.ToList())
         {
-            if (k.Satiety < 0.3 && food > 0)
+            if (k.Satiety < hungry && food > 0)
             {
                 Assign(result, k.EntityId, new Order { Kind = OrderKind.Eat, Reason = "hungry", Target = HomeV });
                 free.Remove(k);
@@ -267,6 +288,13 @@ public sealed partial class GrandMaster
         {
             var watchers = free.Where(k => guardRoster.Contains(k.EntityId)).ToList();
             if (watchers.Count == 0) watchers = free.OrderByDescending(k => Traits(k).Discipline + Traits(k).Piety).Take(1).ToList();
+            // The vigil of arms: a squire to be dubbed in the morning spends the night before the altar.
+            foreach (var c in state.Ceremonies.Where(c => c.Kind == "Dubbing" && c.DueDays - snap.TotalDays < 0.6))
+                foreach (var k in free.Where(k => c.Principals.Contains(k.EntityId)).ToList())
+                {
+                    if (!IsBusyWith(k, OrderKind.MoveTo)) Assign(result, k.EntityId, new Order { Kind = OrderKind.MoveTo, Target = AltarPos() ?? HomeV, Reason = "the vigil of arms" });
+                    free.Remove(k);
+                }
             foreach (var k in free)
             {
                 var seat = SeatOf(state.Knights[k.EntityId]);
@@ -277,18 +305,6 @@ public sealed partial class GrandMaster
             return result;
         }
 
-        // 4b. Prime: at dawn the Order hears the office at the altar, once the chapel stands.
-        if (state.CompletedStage >= 6 && snap.HourOfDay >= 6 && snap.HourOfDay < 6.5 && marshal.Current == null)
-        {
-            var altar = state.Layout[6].Placements.FirstOrDefault(p => p.Material == Material.Altar);
-            if (altar != null)
-            {
-                foreach (var k in free.Where(k => !guardRoster.Contains(k.EntityId)))
-                    if (!IsBusyWith(k, OrderKind.MoveTo)) Assign(result, k.EntityId, new Order { Kind = OrderKind.MoveTo, Target = altar.Pos.Center, Reason = "Prime" });
-                result.Focus = "Prime";
-                return result;
-            }
-        }
 
         // 5. Build the job list from needs, then hand out jobs to whoever is free.
         var jobs = new List<Job>(territoryJobs);
@@ -309,10 +325,11 @@ public sealed partial class GrandMaster
         PlanFarming(snap, alive, food, jobs);
         PlanVillage(snap, jobs);
         PlanFiefs(snap, alive, jobs);
+        PlanFaithBuildings(snap, jobs);
         PlanMilitary(snap, alive, jobs);
         PlanScouting(snap, jobs);
         // The Lord's day: no servile work. Guards still guard, the hungry still eat, the sick still get food.
-        if (Society.IsSabbath(day)) jobs.RemoveAll(j => Society.IsLabour(j.Label) && !j.Label.Contains("Forage") && !j.Label.StartsWith("Hunt"));
+        if (Society.IsSabbath(day) || today != null) jobs.RemoveAll(j => Society.IsLabour(j.Label) && !j.Label.Contains("Forage") && !j.Label.StartsWith("Hunt"));
 
         var needOrders = free.Where(k => !current.ContainsKey(k.EntityId) || k.JobFinishedOrFailed || current[k.EntityId].Kind is OrderKind.Idle or OrderKind.Rest).ToList();
         foreach (var k in free.Where(k => k.JobFinishedOrFailed && k.LastJobFailure != null)) { LearnFromJobFailure(k); LearnUnreachable(k); }
@@ -677,6 +694,7 @@ public sealed partial class GrandMaster
         open.AddRange(jobs.Where(j => j.Label.StartsWith("Build") || j.Label.StartsWith("Crusade") || j.Label == "Castle guard" || j.Label.StartsWith("Farm")).Except(open));
         var slots = open.ToDictionary(j => j, j => j.Slots);
         var remaining = new List<KnightState>(idle);
+        var assignedTo = new Dictionary<Job, List<long>>();
 
         while (remaining.Count > 0 && slots.Values.Any(v => v > 0))
         {
@@ -686,10 +704,14 @@ public sealed partial class GrandMaster
                 var traits = Traits(k);
                 var prof = state.Knights[k.EntityId];
                 bool light = !prof.Adult || Knights.Family.Confined(prof, currentDayExact, Families);
+                bool cleric = prof.Clergy != ClergyRank.None;
                 foreach (var j in open)
                 {
                     if (slots[j] <= 0 || (j.CanDo != null && !j.CanDo(k))) continue;
                     if (light && !Knights.Family.ChildWork(j.Label)) continue;
+                    // Clergy don't bear arms; they work, craft and keep the hours.
+                    if (cleric && (j.Label.StartsWith("Patrol") || j.Label.StartsWith("Crusade") || j.Label.StartsWith("Siege") || j.Label.StartsWith("Ride")
+                                   || j.Label.StartsWith("Guard") || j.Label == "Castle guard" || j.Label.StartsWith("Hunt") || j.Label.StartsWith("Scout"))) continue;
                     // Each household works its own land; war and the Grand Master's summons reach everyone.
                     if (j.Fief != prof.FiefName && !(j.Label.StartsWith("Crusade") || j.Label.StartsWith("Siege"))) continue;
                     double practice = 1 + Math.Min(0.3, prof.PracticeIn(j.PracticeKey) * 0.01);
@@ -698,11 +720,19 @@ public sealed partial class GrandMaster
                     double office = (prof.Office == Office.Reeve && j.Label.StartsWith("Farm")) || (prof.Office == Office.Steward && j.Label.Contains("craft")) ? 1.4 : 1;
                     double score = j.Priority * j.Affinity(traits) * Society.WorkAffinity(prof.Estate, j.Label) * Society.WeekWorkFactor(prof.Estate, currentDay, j.Label)
                                    * office * practice * noise - dist / 80.0;
+                    // Friends like to work together; men who hate each other don't.
+                    if (assignedTo.TryGetValue(j, out var crew) && crew.Count > 0)
+                    {
+                        int bond = crew.Max(c => prof.BondWith(c)), worst = crew.Min(c => prof.BondWith(c));
+                        score *= worst <= Social.Grudge ? 0.8 : bond >= Social.Friend ? 1.15 : 1;
+                    }
                     if (score > best) { best = score; bk = k; bj = j; }
                 }
             }
             if (bk == null || bj == null) break;
             Assign(result, bk.EntityId, bj.Make(bk));
+            if (!assignedTo.TryGetValue(bj, out var cr)) assignedTo[bj] = cr = new List<long>();
+            cr.Add(bk.EntityId);
             slots[bj]--;
             remaining.Remove(bk);
         }
@@ -796,17 +826,18 @@ public sealed partial class GrandMaster
             if (state.People.TryGetValue(d.KnightId, out var rec)) { rec.DiedDays = snap.TotalDays; rec.HighestStyle ??= p.Styled; }
             if (p.SpouseId is long sp && state.Knights.TryGetValue(sp, out var widow)) widow.SpouseId = null;
             if (p.Estate.IsLord()) OnLordDied(p, snap.TotalDays);
+            Mourn(p, d.KillerGroup != null ? "slain by the " + d.KillerGroup : "");
             state.Knights.Remove(d.KnightId);
             current.Remove(d.KnightId);
             if (state.GrandMasterId == d.KnightId)
             {
-                var successor = state.Knights.Values.OrderByDescending(k => k.BattlesSurvived * 3 + k.Kills + k.Traits.Piety).FirstOrDefault();
+                var successor = state.Knights.Values.Where(k => k.Adult && k.Clergy == ClergyRank.None).OrderByDescending(k => k.BattlesSurvived * 3 + k.Kills + k.Traits.Piety).FirstOrDefault();
                 state.GrandMasterId = successor?.EntityId;
                 if (successor != null) D.Note($"{successor.Name} takes up the Grand Master's seal.");
             }
         }
         foreach (var k in snap.Kills)
-            if (state.Knights.TryGetValue(k.KnightId, out var p)) p.Kills++;
+            if (state.Knights.TryGetValue(k.KnightId, out var p)) { p.Kills++; p.Renown++; }
     }
 
     private void OnBattleFinished(BattleOutcome o)
@@ -815,6 +846,7 @@ public sealed partial class GrandMaster
             if (state.Knights.TryGetValue(id, out var p))
             {
                 p.BattlesSurvived++;
+                p.Renown += o.Won ? 2 : 1;
                 // A house gains prestige from its members' victories.
                 if (o.Won && state.Houses.TryGetValue(p.Surname, out var house)) house.Prestige++;
             }
@@ -827,6 +859,11 @@ public sealed partial class GrandMaster
             state.Outposts.Add(new Outpost { Center = c, Layout = CastlePlanner.Outpost(c, lastTerrain.GroundY) });
             D.Note($"We hold the field at {c}. An outpost will be raised there.");
         }
+        // Comrades: those who stood together grow closer, most of all within a lance.
+        var men = o.Participants.Where(state.Knights.ContainsKey).Take(16).ToList();
+        for (int i = 0; i < men.Count; i++)
+            for (int j = i + 1; j < men.Count; j++)
+                Social.Bond(state.Knights, men[i], men[j], BattleCommander.LanceOf(men[i], state.Knights) == BattleCommander.LanceOf(men[j], state.Knights) ? 4 : 2);
         if (state.Intel.TryGetValue(o.EnemyGroup, out var intel))
         {
             if (o.Won) intel.TimesWeBeatThem++; else intel.TimesTheyBeatUs++;

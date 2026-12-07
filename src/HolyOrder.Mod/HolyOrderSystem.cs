@@ -231,6 +231,8 @@ public class HolyOrderSystem : ModSystem
             TotalDays = sapi.World.Calendar.TotalDays,
             HourOfDay = sapi.World.Calendar.HourOfDay,
             Year = sapi.World.Calendar.Year,
+            DayOfYear = sapi.World.Calendar.DayOfYear,
+            DaysPerMonth = sapi.World.Calendar.DaysPerMonth,
             RealSeconds = sapi.World.ElapsedMilliseconds / 1000.0,
             Knights = knights.Select(KnightStateOf).ToList(),
             Sightings = Sense.Perceive(knights, new HashSet<long>(state.Knights.Keys), attackers, sapi.World.ElapsedMilliseconds / 1000.0),
@@ -276,6 +278,7 @@ public class HolyOrderSystem : ModSystem
 
         if (result.WantsRecruit) TryRecruit(knights, stock);
         foreach (var birth in result.Births) TryBirth(knights, birth);
+        if (result.Feast.Count > 0) GiveFeast(knights, result.Feast);
         foreach (var n in result.Notices)
             (sapi.World.AllOnlinePlayers.FirstOrDefault(p => p.PlayerName == n.PlayerName) as IServerPlayer)?.SendMessage(GlobalConstants.GeneralChatGroup, $"<strong>{state.Name}:</strong> {n.Text}", EnumChatType.Notification);
         foreach (var k in knights) UpdateNameTag(k);
@@ -429,7 +432,7 @@ public class HolyOrderSystem : ModSystem
         var tag = k.GetBehavior<EntityBehaviorNameTag>();
         string styled = p.Styled + (p.Office != Office.None ? $" ({p.Office})" : "");
         if (tag != null && tag.DisplayName != styled) tag.SetName(styled);
-        string look = $"{p.Estate}/{p.Office}/{state.GrandMasterId == k.EntityId}";
+        string look = $"{p.Estate}/{p.Office}/{p.Clergy}/{state.GrandMasterId == k.EntityId}";
         if (k.WatchedAttributes.GetString("holyorder-look") != look)
         {
             bool smith = p.Practice.TryGetValue("craft:smith", out var sp) && sp >= 3;
@@ -480,6 +483,22 @@ public class HolyOrderSystem : ModSystem
             catch (Exception) { /* no spawn set */ }
         }
         return camps;
+    }
+
+    /// <summary>
+    /// A feast is a meal: FeastSatietyPerHead of real food per guest comes out of the chest, and each guest's hunger
+    /// is filled by the same amount (up to full). If the chest can't feed everyone, nobody feasts.
+    /// </summary>
+    private void GiveFeast(List<EntityKnight> knights, List<long> guests)
+    {
+        var present = knights.Where(k => guests.Contains(k.EntityId)).ToList();
+        if (present.Count == 0 || !PayFood(knights, Config.FeastSatietyPerHead * present.Count))
+        {
+            state.Doctrine.Note("The stores could not bear a feast. The Order eats plainly.");
+            return;
+        }
+        foreach (var k in present)
+            if (k.GetBehavior<EntityBehaviorKnightBrain>() is { } b) b.Satiety += Config.FeastSatietyPerHead;
     }
 
     private static bool IsFemale(Entity e) => e.Code.Path.EndsWith("female");
@@ -643,6 +662,36 @@ public class HolyOrderSystem : ModSystem
                     return TextCommandResult.Success(string.Join("\n", lands.Concat(subs)));
                 })
             .EndSubCommand()
+            .BeginSubCommand("calendar")
+                .WithDescription("The holy days of the Ashen Sun, and any rites on the calendar.")
+                .HandleWith(_ =>
+                {
+                    int dpm = sapi.World.Calendar.DaysPerMonth;
+                    var lines = new List<string>();
+                    for (int m = 1; m <= 12; m++)
+                        for (int d = 1; d <= dpm; d++)
+                            if (GrandMaster.HolyDayOn(m, d, dpm, state.FoundedMonth, state.FoundedDayOfMonth) is HolyDay h) lines.Add($"Month {m}, day {d}: {h.Name} ({h.Kind})");
+                    lines.Add("Every 7th day: the Sabbath. Daily: Kindling at dawn, Zenith at noon, Embers at dusk, Vigil at night.");
+                    foreach (var c in state.Ceremonies) lines.Add($"Coming: {c.Title} on day {c.DueDays:0.0}.");
+                    return TextCommandResult.Success(string.Join("\n", lines));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("person")
+                .WithDescription("A member's standing: rank, renown, house, friends and grudges.")
+                .WithArgs(p.Word("name"))
+                .HandleWith(args =>
+                {
+                    string q = (string)args[0];
+                    var hits = state.Knights.Values.Where(k => k.Name.Contains(q, StringComparison.OrdinalIgnoreCase)).Take(6).ToList();
+                    if (hits.Count == 0) return TextCommandResult.Error("No living member of that name.");
+                    string N(long id) => state.Knights.TryGetValue(id, out var o) ? o.FirstName : "?";
+                    return TextCommandResult.Success(string.Join("\n", hits.Select(k =>
+                        $"{k.Styled}: renown {k.Renown}, {k.BattlesSurvived} battles, {k.Kills} kills" +
+                        $"{(state.Houses.ContainsKey(k.Surname) ? ", of House " + k.Surname : "")}{(k.FiefName != null ? ", lives at " + k.FiefName : "")}. " +
+                        $"Friends: {string.Join(", ", k.Bonds.Where(b => b.Value >= Social.Friend).Select(b => N(b.Key)))}. " +
+                        $"Grudges: {string.Join(", ", k.Bonds.Where(b => b.Value <= Social.Grudge).Select(b => N(b.Key)))}.")));
+                })
+            .EndSubCommand()
             .BeginSubCommand("houses")
                 .WithDescription("The noble houses of the Order: arms, head, fiefs, prestige.")
                 .HandleWith(_ =>
@@ -650,7 +699,8 @@ public class HolyOrderSystem : ModSystem
                     if (state.Houses.Count == 0) return TextCommandResult.Success("No noble houses yet.");
                     return TextCommandResult.Success(string.Join("\n", state.Houses.Values.OrderByDescending(h => h.Prestige).Select(h =>
                         $"{h.Name} ({h.Arms}). Head: {(h.HeadId is long id && state.Knights.TryGetValue(id, out var hp) ? hp.Styled : "none")}. " +
-                        $"Fiefs: {(h.Fiefs.Count > 0 ? string.Join(", ", h.Fiefs) : "none")}. Prestige {h.Prestige}.")));
+                        $"Fiefs: {(h.Fiefs.Count > 0 ? string.Join(", ", h.Fiefs) : "none")}. Prestige {h.Prestige}.")
+                        .Concat(state.HouseRelations.Where(r => Math.Abs(r.Value) >= 30).Select(r => $"{r.Key.Replace("|", " and ")}: {(r.Value > 0 ? "allied" : "rivals")} ({r.Value})"))));
                 })
             .EndSubCommand()
             .BeginSubCommand("fiefs")

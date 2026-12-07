@@ -166,7 +166,8 @@ public static class Society
         }
         Fill(Office.Marshal, m => m.Estate is Estate.Knight or Estate.Noble, m => m.BattlesSurvived * 2 + m.Kills + m.Traits.Courage * 3, "{0} is named Marshal of the host.");
         Fill(Office.Steward, m => m.Estate is Estate.Knight or Estate.Noble or Estate.Squire, m => m.Traits.Diligence * 3 + m.Traits.Discipline, "{0} is named Steward and keeps the castle when the Grand Master rides out.");
-        Fill(Office.Chaplain, m => m.Estate != Estate.Serf, m => m.Traits.Piety * 4, "{0} is named Chaplain and keeps the hours.");
+        bool priests = members.Values.Any(x => x.Clergy >= ClergyRank.Priest);
+        Fill(Office.Chaplain, m => priests ? m.Clergy >= ClergyRank.Priest : m.Estate != Estate.Serf && m.Adult, m => m.Traits.Piety * 4 + (int)m.Clergy, "{0} is named Chaplain and keeps the hours.");
         Fill(Office.Reeve, m => m.Estate == Estate.Serf, m => m.Traits.Diligence * 3 + m.PracticeIn("farm") * 0.05, "The serfs choose {0} as their reeve.");
     }
 

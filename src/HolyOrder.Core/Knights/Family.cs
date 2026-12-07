@@ -50,7 +50,7 @@ public sealed record BirthDue(long MotherId, long? FatherId, bool Female);
 public static class Family
 {
     public static bool CanMarry(KnightProfile p, long? grandMasterId) =>
-        p.Adult && p.SpouseId == null && p.Office != Office.Chaplain && p.EntityId != grandMasterId;
+        p.Adult && p.SpouseId == null && p.Office != Office.Chaplain && p.Clergy == ClergyRank.None && p.EntityId != grandMasterId;
 
     /// <summary>Late in pregnancy a woman stays out of battle and heavy work.</summary>
     public static bool Confined(KnightProfile p, double now, FamilyRules r) =>
@@ -63,11 +63,12 @@ public static class Family
 
     /// <summary>
     /// Runs once per think. dwellingsCommon/dwellingsLordly: households the Order can house (cottages; castle and fief halls).
-    /// Returns births that are due.
+    /// Returns births that are due. houseTie: how the two families' houses stand (alliances favour a match, rivalries spoil it).
     /// </summary>
     public static List<BirthDue> Update(Dictionary<long, KnightProfile> members, ISet<long> alive, long? grandMasterId,
         double now, double elapsedDays, double foodDays, int dwellingsCommon, int dwellingsLordly, FamilyRules r, Rng rng,
-        Doctrine chronicle, ref double lastWeddingDays, Dictionary<long, PersonRecord> people)
+        Doctrine chronicle, ref double lastWeddingDays, Dictionary<long, PersonRecord> people,
+        Func<KnightProfile, KnightProfile, int>? houseTie = null)
     {
         var births = new List<BirthDue>();
 
@@ -95,7 +96,7 @@ public static class Family
                 if (Kin(man, woman)) continue;
                 bool lordly = Lordly(man) || Lordly(woman);
                 if (lordly ? lordlyHouseholds >= dwellingsLordly : commonHouseholds >= dwellingsCommon) continue;
-                double score = 2 - Math.Abs(man.Traits.Piety - woman.Traits.Piety) - Math.Abs(man.Traits.Diligence - woman.Traits.Diligence) * 0.5 + rng.NextDouble() * 0.5;
+                double score = 2 + (man.BondWith(woman.EntityId) + (houseTie?.Invoke(man, woman) ?? 0)) / 50.0 - Math.Abs(man.Traits.Piety - woman.Traits.Piety) - Math.Abs(man.Traits.Diligence - woman.Traits.Diligence) * 0.5 + rng.NextDouble() * 0.5;
                 if (best == null || score > best.Value.Score) best = (man, woman, score);
             }
             if (best is var (m1, w1, _))
