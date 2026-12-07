@@ -183,7 +183,7 @@ public class HolyOrderConfig
     /// with) is brought back to the surface by home after this many seconds of every route failing. A player would dig
     /// or pillar out; the knights can't yet. 0 leaves them down there.
     /// </summary>
-    public float RescueTrappedAfterSeconds = 90;
+    public float RescueTrappedAfterSeconds = 0;
 
     // ---------------- body (player-equivalent, never higher)
     /// <summary>Vanilla player max health is 15. Knights get exactly the same.</summary>
