@@ -184,7 +184,7 @@ public class HolyOrderConfig
     /// </summary>
     public float TrappedDigOutAfterSeconds = 45;
     /// <summary>Newcomers who may join for food, counting the founders. After that the Order grows by births only.</summary>
-    public int FoundingRecruits = 8;
+    public int FoundingRecruits = 20;
 
     // ---------------- body (player-equivalent, never higher)
     /// <summary>Vanilla player max health is 15. Knights get exactly the same.</summary>
@@ -314,8 +314,8 @@ public class HolyOrderConfig
         ["charcoal"] = new() { Item = null, Block = null },
         ["dock"] = new() { Item = null, Block = null },
     };
-    /// <summary>Seconds a knight spends knapping one recipe (a player clicks ~20-40 voxels).</summary>
-    public float KnapSeconds = 25;
+    /// <summary>Seconds per voxel stroke when knapping or clay forming, done voxel by voxel on the real work block (GUESS: a player clicks 3-4 a second).</summary>
+    public float VoxelStrokeSeconds = 0.3f;
     /// <summary>Seconds a knight spends on one grid craft (moving items around).</summary>
     public float GridCraftSeconds = 3;
     /// <summary>Seconds a knight needs to place one block (players place ~3-4 per second when stocked; knights are slower and walk). </summary>

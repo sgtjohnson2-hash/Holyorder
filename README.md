@@ -376,6 +376,7 @@ If the Murmur mod is installed, the Order treats it as an abomination:
 - Arrows/bullets are consumed. Aim has error (2.5 degrees default).
 - Sight needs line of sight within 40 blocks; hearing 8 blocks.
 - Recruits cost 3000 satiety of food from the chest (config).
+- Newcomers join only while the founding band is under `FoundingRecruits` (20). After that the Order grows by births only. Joining is still paced by housing: 4 + 2 per finished castle stage.
 
 ## Guesses and known gaps (honest list)
 - Tithe: payments are detected through the chest's open/close events (InventoryBase.OnInventoryOpened/Closed). This is

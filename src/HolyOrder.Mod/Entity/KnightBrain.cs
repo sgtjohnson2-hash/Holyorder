@@ -834,13 +834,29 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             var own = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry);
             var sources = (chest != null ? Items.Slots(chest).Concat(own) : own).ToList();
             ItemStack output = null;
+            if (Sys.Recipes.KnapById.TryGetValue(Order.RecipeId ?? "", out var knap))
+            {
+                // Knapping is done on the ground: bring two stones of the kind into the pack first.
+                if (chest != null && Items.Count(own, knap.Ingredient.Code.ToString()) < 2)
+                    foreach (var st in Items.Take(Items.Slots(chest), knap.Ingredient.Code.ToString(), 2 - Items.Count(own, knap.Ingredient.Code.ToString()))) Items.Give(own, st, entity.World);
+                phase = 5;
+                return;
+            }
             if (Sys.Recipes.GridById.TryGetValue(Order.RecipeId ?? "", out var grid)) output = CraftGrid(grid, sources);
-            else if (Sys.Recipes.KnapById.TryGetValue(Order.RecipeId ?? "", out var knap)) output = CraftKnap(knap, sources);
             if (output == null) { Fail("missing ingredients"); return; }
             pendingOutput = output;
-            timer = Sys.Recipes.KnapById.ContainsKey(Order.RecipeId) ? Cfg.KnapSeconds : Cfg.GridCraftSeconds;
+            timer = Cfg.GridCraftSeconds;
             phase = 2;
             K.AnimManager.StartAnimation("hit");
+            return;
+        }
+        if (phase == 5)
+        {
+            StopMoving();
+            if (!Knap(Sys.Recipes.KnapById[Order.RecipeId], dt, out var knapped)) return;
+            pendingOutput = knapped;
+            timer = 0;
+            phase = 2;
             return;
         }
         if (phase == 2)
@@ -885,14 +901,6 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         return r.Output.ResolvedItemStack.Clone();
     }
 
-    private ItemStack CraftKnap(KnappingRecipe r, List<ItemSlot> sources)
-    {
-        var slot = sources.FirstOrDefault(s => !s.Empty && r.Ingredient.SatisfiesAsIngredient(s.Itemstack, false));
-        if (slot == null) return null;
-        slot.TakeOut(Math.Max(1, r.Ingredient.Quantity));
-        slot.MarkDirty();
-        return r.Output.ResolvedItemStack.Clone();
-    }
 
     // ------------------------------------------------------------------ building
 
