@@ -125,11 +125,33 @@ public class WorldSense : ITerrain
                     string kind = KindOf(block);
                     if (kind == null) continue;
                     if (found.TryGetValue(kind, out int n) && n >= 3) continue;
+                    if (!ReachableFromGround(pos)) continue;
                     found[kind] = n + 1;
                     list.Add(new ResourceSighting(kind, B3(pos), nowDays));
                 }
         return list;
     }
+
+    /// <summary>
+    /// The block a knight would stand in to work pos: the first open space above solid, non-leaf ground under (or at)
+    /// pos, at most 4 below it. Null when pos is up in a canopy or over a drop, where nobody standing can reach it.
+    /// </summary>
+    public BlockPos StandBelow(BlockPos pos)
+    {
+        var ba = api.World.BlockAccessor;
+        var p = pos.Copy();
+        for (int i = 0; i <= 4; i++)
+        {
+            p.Y = pos.Y - i;
+            var below = ba.GetBlock(p.DownCopy());
+            bool ground = below.Id != 0 && below.SideSolid[BlockFacing.UP.Index] && below.BlockMaterial != EnumBlockMaterial.Leaves;
+            if (ground) return p.Copy();
+        }
+        return null;
+    }
+
+    /// <summary>Can a man standing on the ground reach this block (eye ~1.4, reach ~3)?</summary>
+    public bool ReachableFromGround(BlockPos pos) => StandBelow(pos) is BlockPos st && pos.Y - st.Y <= 3;
 
     public string KindOf(Block block)
     {
@@ -158,6 +180,7 @@ public class WorldSense : ITerrain
                     var block = ba.GetBlock(pos);
                     if (block.Id == 0 || KindOf(block) != kind) continue;
                     if (exclude.Contains($"{pos.X},{pos.Y},{pos.Z}")) continue;
+                    if (!ReachableFromGround(pos)) continue; // canopy leaves, cliff faces
                     // Trees: cut from the bottom log, the axe fells the rest.
                     if (kind == "wood" && KindOf(ba.GetBlock(pos.DownCopy())) == "wood") continue;
                     double d = dx * dx + dz * dz + dy * dy * 2;

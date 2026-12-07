@@ -178,6 +178,12 @@ public class HolyOrderConfig
     /// to let them.
     /// </summary>
     public bool FriendlyFire = false;
+    /// <summary>
+    /// A knight who falls into a cave or ravine he can't climb out of (no pickaxe for the rock, no blocks to pillar
+    /// with) is brought back to the surface by home after this many seconds of every route failing. A player would dig
+    /// or pillar out; the knights can't yet. 0 leaves them down there.
+    /// </summary>
+    public float RescueTrappedAfterSeconds = 90;
 
     // ---------------- body (player-equivalent, never higher)
     /// <summary>Vanilla player max health is 15. Knights get exactly the same.</summary>
@@ -236,7 +242,7 @@ public class HolyOrderConfig
     public Dictionary<string, List<string>> ResourceBlocks = new()
     {
         ["wood"] = new() { "game:log-grown-*", "game:log-resin-*", "game:log-resinharvested-*" },
-        ["sticks"] = new() { "game:loosestick*" },
+        ["sticks"] = new() { "game:loosestick*", "game:leavesbranchy-grown*" }, // branchy leaves always drop a stick; some places have no loose sticks at all
         ["stones"] = new() { "game:loosestones-*" },
         ["flint"] = new() { "game:looseflints-*" },
         ["clay"] = new() { "game:rawclay-*" },
