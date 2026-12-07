@@ -1,14 +1,14 @@
-# Holy Order: AI knight faction for Vintage Story (v0.1.0)
+# Holy Order: AI knight faction for Vintage Story (v0.2.0)
 
 Server-side mod for Vintage Story 1.22.x. Spawns a small band of human NPCs, a xenophobic holy order,
 that has to do everything the hard way: gather, knap, craft, mine, dig, build, farm, recruit, and fight.
 No stat buffs, no conjured items. The only advantage they get is knowledge.
 
-**Status: compiles against the 1.22.7 API, core logic has 39 passing unit tests, NOT yet run inside a live game.**
+**Status: compiles against the 1.22.7 API, core logic has 50 passing unit tests, NOT yet run inside a live game.**
 Expect a first round of in-game bugs.
 
 ## Install
-1. Drop `holyorder_0.1.0.zip` into the server's `Mods/` folder (server-side only, clients don't need it,
+1. Drop `holyorder_0.2.0.zip` into the server's `Mods/` folder (server-side only, clients don't need it,
    but it's marked universal so the knight entity/shape assets sync).
 2. Start the server. In game, as an admin: `/holyorder found` at the spot where the founders should appear.
 3. `/holyorder status`, `/holyorder chronicle`, `/holyorder doctrine`, `/holyorder debug on|off`.
@@ -19,7 +19,7 @@ Expect a first round of in-game bugs.
 ```
 # VINTAGE_STORY = path to the game install (needs VintagestoryAPI.dll, Lib/, Mods/VSEssentials.dll, VSSurvivalMod.dll)
 dotnet test tests/HolyOrder.Core.Tests
-VINTAGE_STORY=/path/to/vintagestory dotnet build -c Release src/HolyOrder.Mod   # -> dist/holyorder_0.1.0.zip
+VINTAGE_STORY=/path/to/vintagestory dotnet build -c Release src/HolyOrder.Mod   # -> dist/holyorder_0.2.0.zip
 ```
 
 ## How it's put together
@@ -43,11 +43,52 @@ Stages, each built block by block from gathered materials:
 After winning a battle far from home they throw up a counter-castle (ringwork outpost), like the Normans did in contested ground.
 
 ### Society
-- Estates: Serf, Squire, Knight, Noble. Serfs are promoted to squire when the fighting share is too low;
-  squires get the accolade after battles/kills and time served, if the armoury can arm them; long-serving knights
-  become lords of holdings (outposts). The founder is Grand Master.
+- Estates, lowest to highest: Serf, Man-at-arms, Sergeant, Squire, Knight, Noble. The founder is Grand Master.
+  - When the fighting share is too low, the boldest serf leaves the plough as a **man-at-arms**, sworn to a knight.
+    He is styled by what he carries: archer, crossbowman, gunner, pikeman, or man-at-arms.
+  - Every knight takes one **squire**, usually a disciplined man-at-arms. Squires get the accolade after battles or kills
+    and time served, if the armoury can arm them. A man-at-arms or sergeant with double the deeds can be knighted on the field.
+  - One **sergeant** for every four men-at-arms (a veteran). Sergeants pass on orders like knights do.
+  - A **lance** is a knight, his squire and up to 4 men-at-arms or sergeants. When a lord dies, his men swear to the lord
+    with the most room. Long-serving knights become lords of holdings (outposts, the village).
+  - The **levy**: when enemies at the walls outnumber the fighting men at home, every armed adult serf within 60 blocks
+    stands with them. Unarmed serfs still run for the keep. Serfs are never levied for a crusade.
+- **Families.** Every member has a sex (the entity's male/female variant), a given name and a family name.
+  - Adults marry when the chaplain is alive to bless it, there's a dwelling free and at least 3 days of food in store.
+    Commoners need a finished cottage for each household. Lords need room in the castle: 1 household from the ringwork,
+    3 from the keep. Partners are at most one estate apart, and kin don't marry. The Grand Master and the chaplain
+    stay unwed. A wife takes her husband's family name.
+  - A fed, married couple conceive at about 20% a day. A birth comes 9 days later (config). It costs `BirthFoodCost`
+    satiety from the chest; if the chest can't pay, the birth waits. Late in pregnancy a woman stays out of battle and heavy work.
+  - Children ("Young Edith") inherit traits from both parents with their own temper on top. They do only light work
+    (foraging, fields, fibre, animals) or stay home. They come of age after 27 days as serfs.
+  - **No population cap on births.** Growth stops on its own when cottages, food or a chaplain run short. The village
+    keeps adding cottages, one at a time, for each new household. The recruit cap (`PopulationHardCap`) only counts newcomers.
+  - Lineage: everyone who ever lived is kept in the rolls. `/holyorder family <name>` shows parents, spouses and children.
+  - **Load valve:** with no cap, the server's CPU is the real limit. When the server falls behind (a 1 s timer averages
+    more than 0.15 s late), members who are more than 96 blocks from any player and not fighting act on every 4th tick
+    and scan for resources 4 times less often. Turn it off with `ThrottleWhenSlow`.
+- **Fiefs.** When the Order has at least 12 members, the motte stands at home and more than 2 lords live there,
+  the Grand Master grants land to the most deserving landless knight who holds no office. At most one grant every
+  3 days, up to `MaxFiefs` (default 3).
+  - The knight becomes a lord ("Lord of Hollowmere"). His family becomes a **noble house** with its own arms.
+  - He rides out with his wife and young children, his squire, 2 of his men-at-arms and 2 serf households.
+  - An unlorded counter-castle is granted first. Otherwise the site is about 90 blocks from home, on reachable ground,
+    away from danger and from other fiefs, and near known resources.
+  - The fief's people build a ringwork, then a motte, then a hall: the same stages as the motherhouse, smaller.
+    They guard it and sleep there. They take only their own fief's work, plus crusades and sieges.
+  - Only one fief's works are planned each think, to keep the CPU load down.
+  - **Service:** every 3 days the lord rides home to the Grand Master's court and renews his fealty. When the
+    motherhouse is attacked, the fief's fighting men ride to the muster. One man (the lowest-ranked fighter) always
+    stays to hold the fief, including during crusades.
+  - **Inheritance:** a fief and the headship of its house pass to the eldest adult son, then the eldest adult
+    daughter, then the widow. A child heir has the fief held for them until they come of age. With no heir, the land
+    returns to the Order as an outpost, and its people stay on it.
+  - Houses gain prestige from victories and finished works. Use `/holyorder houses` and `/holyorder fiefs` to see them.
 - Offices: Steward (runs stores, always stays home), Marshal (leads crusades), Chaplain (Prime at dawn once a chapel exists), Reeve (runs the fields).
 - Castle-guard rotation from the ringwork on. Serfs fall back home when fighting starts unless levied.
+- In battle, each lance stands together in the line beside its knight. A man hears his own lord's banner from 40 blocks
+  (twice a shout). If he's cut off, he rallies on his lord before the commander.
 - Manor calendar: week-work on the demesne 3 days a week, own strips the rest, boon work at harvest, Sabbath rest,
   three-field rotation (one field fallow each year). Village cottages + strips grow with population.
 
@@ -69,6 +110,265 @@ After winning a battle far from home they throw up a counter-castle (ringwork ou
 Hated groups (config `HatedGroups`, default `orc*`, `*orc`, `ork*`, `uruk*`, `goblin*`): they accept worse odds against them
 and crusades prefer them. Adjust the patterns once McFizz's entity codes are known.
 
+## Faith of the Ashen Sun (invented for this mod)
+- **Clergy.** The Order wants one priest for the motherhouse, one for the village church, one for each fief hall,
+  and two more once the cathedral stands.
+  - The most pious unmarried commoner (piety 0.6 or higher, not a lord or office holder) becomes an **acolyte**.
+    After 3 days they're **ordained priest** in a rite.
+  - When the cathedral is finished, the senior priest is consecrated **bishop** and holds its seat. The bishop leads
+    the great rites.
+  - Clergy don't fight, patrol, hunt or marry. They work, craft and keep the hours. Priests are preferred as Chaplain,
+    and a priest goes to live at each fief hall.
+  - Titles: Acolyte, Father or Mother, Bishop.
+- **Hours.** Everyone not on guard gathers at the altar for Kindling at dawn, once there's an altar.
+  The clergy also keep Zenith at noon, Embers at dusk and Vigil at night. On holy days everyone keeps Embers.
+  The altar used is the cathedral's, else the church's, else the chapel's; at a fief it's the hall.
+- **Holy days** are kept once the ringwork stands. No servile work happens on them, and there's a service at 10:00.
+  See `/holyorder calendar`.
+  - Feasts: Kindling Day (month 1, day 1), Midsummer Blaze (last day of month 6), Harvest Home (month 9, day 5),
+    and the Feast of the First Banner (the founding anniversary).
+  - Fast: the Day of Cinders (month 3, day 5). Only the truly hungry eat that day.
+  - Vigils: the Watch of Saint Odo (month 5, day 3), the Night of the Fallen (month 11, day 1, when the year's dead are
+    read out), and the Longest Night (last day of month 12).
+  - Every 7th day is the Sabbath, as before.
+- **Feasts** are meals at Embers. `FeastSatietyPerHead` (400) of real food per guest comes out of the chest, and each
+  guest's hunger is filled by the same amount. If the chest can't feed everyone, nobody feasts.
+- **Rites.** Each is gathered at the altar with spoken words.
+  - The **dubbing** of a new knight, after a night's **vigil of arms**, before the whole Order.
+  - **Weddings**: households, or the whole Order for nobles.
+  - **Funerals** for every death: family and friends, or the whole Order for a lord or cleric.
+  - The **oath of fealty** when a fief is granted.
+  - **Ordination** and the bishop's **consecration**.
+  - The **hallowing** of the church and the cathedral, and holy-day services.
+  - Rites wait while there's a battle.
+- **Buildings.** A **village church** goes up by the road once 3 cottages stand and the motte is done: timber nave,
+  stone east end, altar. The **cathedral** comes once the chapel stands, the church is done and the Order numbers 25.
+  It goes behind the castle, in four campaigns: footings and floor, a 9x19 nave 7 high, two west towers 12 high, then
+  the roof and high altar. That's roughly 1,000 blocks, mostly stone, at low priority: the work of a long time.
+
+## Social life
+- **Friendships and grudges** (from -100 to 100; each member keeps their 12 strongest):
+  - Comrades in a battle grow closer, lance-mates most.
+  - Spouses start at 60.
+  - Guests at a feast take to each other or grate, depending on their tempers.
+  - Zealous squires and sergeants resent a junior who is knighted ahead of them.
+  - Effects: friends prefer to work together and enemies avoid it. Friendship helps a match. A man whose bond with
+    his lord falls to -40 asks to serve another. At a feast, a priest makes peace between quarrellers.
+- **Renown**: +1 per kill, +2 per battle won (+1 if lost), +3 per rite as a principal, +5 for a dubbing or a fief.
+  At 25, the Order starts calling someone by an **epithet** that fits their deeds ("Orcbane", "the Steadfast",
+  "the Builder", "the Devout", ...). Renown counts toward fief grants.
+- **Noble houses**:
+  - Marriages between houses push them toward alliance. Allied at +30.
+  - Granting land to one house makes landless houses resent it. Rivals at -30.
+  - Alliances favour marriages between the houses and rivalries spoil them.
+  - The Grand Master balances the houses: a knight whose house already holds land counts for less in the next grant.
+  - See `/holyorder houses` and `/holyorder person <name>`.
+
+## Territory, patrols and the tithe
+- **Lands.** The Order claims a circle around the motherhouse: 48 blocks at founding, plus 12 per finished castle stage,
+  up to 128. Each fief claims 32 blocks, plus 12 per stage. See `/holyorder territory`.
+- **Patrols.** Once the ringwork stands and there are at least 6 members, riders patrol the border, two at a time
+  when there are 10 or more. A second patrol looks in on the camps of paying subjects. Patrols are given higher
+  priority when enemies have been seen in the last 2 days. Each fief has a guard of its own.
+- **The tithe chest** is built (with a real chest) outside the gate once the ringwork stands. A player's payment is
+  the chest's value when he closes it minus its value when he opened it. Taking goods back out takes back the credit.
+  - Value: food counts by satiety (100 satiety = 1). Listed goods use `TitheItemValues` (for example an ingot is 5,
+    a gem 8, leather 2). Anything else is 0.25 each.
+  - 20 worth buys 9 days of protection, pro rata and stackable. Players can type `/tithe` to see their standing.
+  - A serf carries the chest's contents to the stores. The Order gets only what players actually put in.
+- **Protected subjects** (paid up) are friends (Tolerated). They are never warned or attacked unless they strike a knight.
+  When creatures attack a subject, or come within 14 blocks of his camp (his spawn point or bed), inside the
+  Order's lands, the nearest fighters within 96 blocks ride to his aid (up to 6, by the size of the threat).
+  This happens at any hour.
+- **Non-payers (my choice, change it if you want):**
+  - They are told the terms when they enter the lands.
+  - After 2 days of grace, the nearest knight within 24 blocks tells them, at most every 2 minutes, to pay or be gone.
+  - They are **not attacked for not paying**. They stay Suspects, as before: attacked only if they come inside
+    the castle walls (16 blocks) or strike a knight.
+  - Knights won't ride to their aid. That's the cost of not paying.
+  - A subject whose tithe runs out becomes a non-payer again.
+
+## Roads, waystations, porters and trade
+- **Roads.** Once a fief's ringwork stands, a road is surveyed from the motherhouse gate to the fief. It is built in stretches
+  of 24 blocks: a man cuts the turf with a shovel and lays gravel or cobblestone (`Materials["Road"]`), paid from the chest.
+  One road is built at a time to spare the server. See `/holyorder roads`.
+- **Waystations.** When a road is finished, a small post is raised beside it every 40 blocks (2 at most per road).
+- **Garrisons.** A man-at-arms or sergeant of the motherhouse holds each finished waystation and is relieved every 3 days.
+  If nobody can relieve him, he stays at his post.
+- **Road patrols.** Riders go out along each finished road and back. They get higher priority when enemies were seen in the last 2 days.
+- **Porters.** Once a fief has its own chest, men carry food to it when it holds less than 3 days for its people,
+  and carry the stone and timber for its current works when the motherhouse has spare. Goods travel in their packs.
+- **Trade.** With a vanilla trader within 150 blocks of home, the Order sells surplus at the trader's own prices.
+  It keeps at least 48 of anything, and 6 days of food. It sells only what the trader is buying, and only as much as he can pay.
+  With the gears it has (earned from sales or paid in tithe), it buys weapons for unarmed men, and armour for the unarmoured.
+  Gears and goods move between the two inventories. Nothing is created. Turn it off with `TradeWithTraders`.
+- `/holyorder jobs` lists the work the Grand Master planned on his last think, by priority, so you can see why someone isn't doing something.
+
+## News: word of mouth, letters, riders and birds
+Nobody knows everything at once. Each seat (the motherhouse and each fief) acts only on what has reached it.
+- **Seen.** When members see a band of the unclean, the men who saw it know: how many, where, and when.
+  Anything seen or told within 32 blocks of a seat is known there at once, from the walls or at the gate.
+- **Word of mouth.** Two people within 6 blocks share what they know. A retelling has a 20% chance of garbling the
+  count or the place by up to 15 blocks. Rumours stop after 4 retellings, and news older than 4 days isn't passed on.
+  The Grand Master's picture (and with it crusades, sieges, patrol priority and the threat level) is built only from
+  news that reached the motherhouse. It keeps when the thing was seen, not when it was told.
+- **Letters.** When a seat learns of a band of 3 or more, or of one within 120 blocks of another seat, it writes to that seat.
+  A man of the writing seat rides with the letter, and the news reaches the other seat when he does.
+  If he is killed on the way, the letter is lost. An attack on a seat, or the Grand Master's muster, goes at once,
+  day or night, with the nearest man.
+- **Musters.** Fief men answer a muster at the motherhouse only once the call has reached them, by rider, by bird,
+  or because they were there.
+- **Messenger birds.** Once a seat's motte stands, it builds a dovecote. A man traps a wild pair to start it.
+  The birds breed slowly (one every 3 days, up to 12) and eat real food from the stores (20 satiety per bird per day).
+  If they go unfed too long, half are lost. Homing birds only fly home, so a rider going to another seat takes two
+  birds with him (it always keeps a breeding pair). That seat can then send news back by bird almost at once.
+  10% of birds are lost on the way, and nobody knows a bird is lost, so its news only goes again after 2 days.
+- `/holyorder news` shows what each seat knows (with rumour tellings), letters on the road, birds in flight and the dovecotes.
+- Config: `NewsTravels` (off means all-knowing, the old behaviour), `MessengerBirds`, `RumourGarbleChance`, `BirdLossChance`.
+- Fixed on the way: before this, the Grand Master's enemy intelligence never filled in game, because sightings were
+  recorded before they were classified. Crusades and sieges could never be called. Now they can.
+
+## Strife: rebel barons, ruins, risings, brigands
+Every chance here is driven by what's already in the simulation, and every rate is in the config (`Strife`, ...).
+- **Rebel barons.** Once the Order holds 2 or more fiefs, each lord whose castle has a motte weighs rebellion once a day.
+  - Discontent comes from: his bond with the Grand Master, the standing between their houses, his renown and zeal
+    (ambition), how many men he holds, and against those, his discipline and piety.
+  - Chance per day = `RebellionChancePerDay` (0.04) × discontent². A content baron practically never rebels.
+- **A petty kingdom.** The rebel proclaims himself King (or Queen) of his fief, and his castle becomes his kingdom.
+  Each of his men chooses a side: men who love the Grand Master more than their lord, and pious men, stay true and ride for the motherhouse.
+  Rebels leave the Order's roster, tear off the tabard and are enemies. Loyal and rebel arrows hurt each other now.
+  Members of a band don't hurt each other with arrows.
+- **The response.** The Grand Master learns of it only when the news arrives (a loyal rider, or anyone who sees rebels).
+  He then declares the baron a traitor. The rebel castle becomes a siege target, ahead of everything except the hated.
+  The host invests, digs a siege camp, breaches the wall and storms it with the existing siege system, when the odds allow.
+  Rebels defend their walls and attack any loyal man who comes near.
+- **Submission.** When the King falls, or two thirds of the rebels are dead, with the host at the gates, the rest throw
+  down their arms. They are taken back as serfs, and the usurper (if alive) is "the Attainted" and a serf.
+- **Slighting.** The fallen castle is slighted. Only the blocks of the fief's own layout are touched, never anyone else's work:
+  - the wall breached in 2-block gaps every 8 blocks along its circuit,
+  - every gate and door torn out,
+  - towers thrown down above 5 blocks,
+  - the hall set alight with a torch.
+- **Ruins.** What is left stays. No fief is ever granted within 60 blocks of a ruin. A fresh ruin cuts every baron's
+  chance of rebelling by 80%, fading over 60 days. `/holyorder strife` lists bands, slightings, ruins and Rangers.
+- **Serfs.** When the stores have been nearly empty (under half a day of food) for 1.5 days, the serfs strike: no
+  castle or field work, only foraging and food. While the strike lasts, each day there is a 35% chance a few of them
+  (the ones who most hate their lords) flee to become brigands. After 4 days of hunger they rise: most of the serfs
+  gather in arms outside the walls, and the knights put the rising down. Survivors submit and are taken back.
+- **Brigands.** Deserters (men-at-arms or serfs whose bond with their lord is -40 or worse) have a 3% daily chance to
+  run, and starving serfs flee. They found or join a band (at most 3 bands), camped in the woods by a road away from any seat.
+  They lurk beside the road and fall on lone travellers (porters, riders, waystation guards with 2 or fewer people near).
+  A killed man's goods drop, and the brigand picks them up (a real robbery). They run from a fair fight.
+  They feed themselves by poaching game, since they have no chest. Rebels eat from their castle's stores.
+- **The Rangers.** These aren't knights. They are men of any birth, chosen for proven skill. Each needs all three:
+  - Bow: 3 or more. Earned by kills with a bow and hunts made with a bow.
+  - Woodcraft: 4 or more. Hunting and scouting practice.
+  - Sword: 2 or more. Melee kills plus battles survived.
+
+  They make up at most 15% of the fighting men, once the Order has 8 members. Fief lords and office holders aren't chosen.
+  Their work, by priority:
+  - bring word home to the Grand Master whenever they know something he doesn't,
+  - hunt brigand bands the Order has word of,
+  - harry the walls of rebel castles,
+  - range the marches beyond the Order's lands, a different quarter each half day.
+
+  They always carry a bow and wear the hunter's leathers instead of the tabard.
+  "Forest movement" is route choice only. There's no speed or stealth bonus, because the contest rules forbid buffs.
+
+## Talking with the Order (local chat, for roleplay)
+These are rule-based templates, not an AI chatbot. Members recognise a handful of questions and yes or no, and answer only from what they themselves know.
+- **Talking to them.** Speak in chat within 8 blocks of a member (`TalkRange`). The nearest answers, or the one whose
+  first name you use. Players within 16 blocks hear the reply (`TalkHearRange`). Replies go out on the channel you spoke
+  on, so a proximity-chat mod's tab (for example The BASICs) gets them too. That compatibility is a guess: it's untested with The BASICs.
+  The unclean get no answer.
+- **What they understand:**
+  - "Any orcs / bandits / rebels / enemies about?" is answered from his own head and his seat's news, so a man who
+    stayed home may know nothing. He says how many, where (blocks and direction from you), how long ago, and whether
+    he saw it himself, heard it from a brother, or it's a rumour.
+  - "Am I protected?" / "the tithe" gives your status, and if you're not protected he asks you to pay.
+  - "Is it a holy day today?", "Who is your lord?", "Where is the motherhouse?" (distance and direction),
+    "Can I join?" (no), "Will you trade?" (no), "Are you a knight / a ranger?".
+  - Greetings: the warmth depends on whether you're a subject, tolerated, or a stranger.
+  - Any other question gets "I can't say."
+- **What they ask you (yes or no):** a member who meets a player asks him something, at most every 10 minutes per player.
+  - "Will you pay the tithe?" (a non-payer on the Order's land). Yes gets directions to the chest. No gets a warning.
+  - "Have you seen any of the unclean on your road?" Yes becomes a rumour placed where you stand. He carries it home
+    like any other news, so a player can mislead the Order. That's roleplay.
+  - "Will you pray with us?"
+  - Yes words: yes, aye, yea, sure, ok, I will, indeed. No words: no, nay, never, I won't. An answer counts within 2 minutes.
+
+## Livery (Regalia of the Ashen Sun, optional)
+If the `ashenregalia` mod is installed, members wear their rank's livery, but only once they actually carry the
+crafted item, so there are no free clothes.
+- The Order makes the pieces from cloth and twine by the same grid recipes a player uses, at low priority.
+- A member without his piece fetches it from the chest. It stays in his pack (he never deposits it).
+- Rank to pieces (`LiveryByRank`):
+  - Knight: knight surcoat and mantle.
+  - Noble: noble surcoat and mantle.
+  - Grand Master: noble surcoat and the Grand Master's mantle.
+  - Sergeant: sergeant surcoat and mantle.
+  - Man-at-arms: man-at-arms surcoat.
+  - Squire: squire surcoat.
+  - Chaplain (and priests): chaplain's robe and white coif.
+- Rangers keep their leathers, and outlaws tear the tabard off.
+- Without the mod, nothing changes: the recipes are unknown, so nothing is made or worn.
+- Guesses: the outfit codes come from the regalia mod's README. A promoted man keeps his old surcoat in his pack until he dies.
+
+## New in v0.2
+- **Workshops.** Hearths, anvil, forge, barrels, quern, trough, pit kiln, charcoal pit, bloomery and a dock, laid out
+  inside and outside the bailey. The planner chains backwards through the game's own clayforming, kiln, cooking,
+  casting and alloy, bloomery, smithing, barrel, quern and charcoal data. A missing workshop becomes a step in the plan.
+  Long processes (kiln 20 h, barrels per recipe, charcoal 18 h, bloomery 10 h) run unattended and someone collects them later.
+- **Gear ladder.** Weapons, armour and tools climb steel > meteoric iron > iron > black bronze > bismuth bronze > tin bronze > copper
+  as the smithy allows. Ammo is kept stocked for every bow and gun in use.
+- **Using stock.** Raw meat gets cooked, hides tanned, surplus brewed.
+- **Herd and horses.** A fenced paddock with a trough. Wild animals are led in on a rope, fed, and saddled and bridled.
+  Rideable ones are broken by sitting on them until the game stops throwing the rider (brave squires and up do this).
+  Broken mounts go to nobles first, then knights, then squires. Surplus beasts are slaughtered when the larder is empty.
+- **Riding.** Patrols, crusades, exploring and cavalry ride. The gait is picked by distance, and the knight steers with the same seat controls a player uses.
+- **Water.** Fishing (rod, bait, real bobber), a dock on the nearest shore, a sailing ship, exploring the coast by sea,
+  and ferrying the host when the enemy can't be reached by land.
+- **Exploring.** Rings of unexplored ground outward from home, by horse or on foot.
+- **Sieges.** Enemy forts are surveyed when seen (clusters of worked blocks). The order invests the place, raises a siege camp,
+  then sappers breach the wall with the right tool at real speed while ladders go up. The siege is lifted if it bleeds the host or drags past 12 days.
+- **Tactics.** Combined arms (foot line, archers behind, horse on the wings), cavalry charge-rally-charge cycles,
+  and pike and shot with countermarch volleys once guns exist. Learning now tracks the arms mix, so lessons with horse don't
+  get mixed up with lessons on foot.
+- **Looks.** Serfs, squires, knights, nobles and each office wear different base-game villager clothing.
+
+## Where the game only lets players do it (simulated, inputs still paid)
+These mechanics are player-only in the game's code. The knight pays exactly the same inputs and spends the labour time,
+and the game's recipe output is handed out:
+- Clayforming and smithing mini-games: labour time = voxel count x 0.12 s (clay) or 0.4 s (smithing). Both numbers are GUESSES.
+- Pit kiln firing: the kiln's fuel (from the game's pit-kiln stages) is consumed, firing takes 20 h, and the block isn't built.
+- Casting: crucible and mold are required as tools, metal and charcoal are consumed, at the hearth.
+- Barrels: inputs consumed and the result appears after the recipe's seal hours. Liquids go to a "cellar" ledger, not real barrels. Water needs a bucket.
+- Charcoal pit: 8 firewood + 4 soil -> 6 charcoal in 18 h (GUESS). Bloomery: ore + 8 charcoal -> bloom in 10 h (GUESS).
+- Ships: the materials of every construction stage plus 5 rollers are consumed at the dock, then the finished sailing boat
+  is put in the water. The game's stage-by-stage boat building only reads a player's hotbar.
+- Firepit: built from 4 firewood straight into a cold firepit (skips the dry-grass step). It's lit with the fuel that was paid for.
+- Horses: the game's rope and saddle code refuses non-players for ownable animals. For unowned animals the knight puts tack into
+  the same slots directly. If the rope refuses, he leads by walking the animal's own pathfinder after him (a rope is still required).
+  Animals owned by a player are never touched.
+
+## The Murmur (blight mod, optional)
+If the Murmur mod is installed, the Order treats it as an abomination:
+- Knights see hearts and pods within 40 blocks and rot on the ground within 24. Hearts are burned first, since only fire kills them and they feed the rest. Pods come next, since they hatch crawlers. Then rot near home.
+- Burners carry a lit torch. An extinct torch is lit at a burning hearth, and the hearth is lit with the Order's own firewood if needed. They stop at the edge of the rot and set it alight through Murmur's public `Ignite` call, the same as a player right-clicking with a lit torch. Then they step back from the fire. Hearts get two burners.
+- Thralls and crawlers are hated enemies. Against them a knight strikes first with a lit torch to set them on fire (fire does 3x damage), then fights on with his weapon.
+- A knight with infection 0.25 or more is not sent to burn. At 0.4 or more he is pulled off his work to rest until it fades.
+- Without Murmur installed, none of this runs.
+
+## Recommended test mods
+- Orc stand-in: Fantasy Creatures Reborn 0.8.3 (`ork-normal`, `surfacegoblin`, `cavegoblin`, `lonehuntergoblin` match the default hated list).
+- Guns: Gearlock Firearms 2.0.0 (`forgottenfirearms`) is wired in by default: rifle, double barrel, repeater, pistol.
+  Loading is a player-only GUI in that mod, so a knight pays one paper cartridge + one dry grass wad, waits the reload time,
+  then sets the gun's own `isLoaded`/`shotsRemaining`. Shots hit instantly along the line of fire (the mod has no projectile),
+  with the bow's aim error and line of sight, for the gun's own `damage` x the `rangedWeaponsDamage` stat.
+  INFERRED/GUESS: which cartridge size each gun takes (pistol small, double barrel medium, rifle large, repeater any),
+  reload times (6-12 s), range (20-40 blocks). Correct these in `Firearms` in the config once the gun mod's code is read.
+  Guns are never used as pickaxes or clubs. The rifle needs a trader-only schematic, so guns come from trade or loot.
+
 ## Fairness audit
 - Health 15, same as a player. Hunger is simulated and they must eat from stock (config `RequireFood`).
 - Damage comes from the item in hand; mining/chopping/digging times use the real tool speed formula.
@@ -78,12 +378,31 @@ and crusades prefer them. Adjust the patterns once McFizz's entity codes are kno
 - Recruits cost 3000 satiety of food from the chest (config).
 
 ## Guesses and known gaps (honest list)
+- Tithe: payments are detected through the chest's open/close events (InventoryBase.OnInventoryOpened/Closed). This is
+  untested in game. A player whose items are taken out by someone else while the chest is open could be under- or over-credited.
+- Fiefs draw on the motherhouse chest until their camp chest stands, then on their own chest (porters keep it supplied).
+  Damage to a fief's works isn't tracked yet, so they won't be rebuilt.
+- Families: gestation 9 days, childhood 27 days, conception 20%/day and the birth food cost are GUESSES picked so growth
+  is visible within a few play sessions. Children are full-size models (the entity has no child shape yet).
+  The throttle adds up skipped time; a throttled walker may overshoot a waypoint slightly (untested in game).
+- Roads/trade (GUESSES, untested in game): road blocks are laid one below ground level, replacing the turf.
+  Trading works directly on the trader's inventory (DeductFromTrader / GiveToTrader, stock counted down). The client may not
+  see the trader's stock change until the trade window is reopened. Porters carry goods in their packs. Pack animals and carts aren't used yet.
+  Waystation guards hold their post but don't sleep there.
+- News (GUESSES): bird speed (20,000 blocks a day), breeding and feed rates, and garble ranges are picked for play, not measured.
+  Birds are kept as counts, not entities (vanilla has no pigeon). They cost a building, a trapping trip and real food,
+  give no combat edge, and only carry information. Waystation guards pass news to riders who come within 6 blocks.
+  The membership roster (who has died) stays exact, because the mod needs it. Only strategy waits for news.
+- Strife (GUESSES, untested in game): all the chances above are picked for play. Setting the hall alight places
+  game:fire beside its timber and calls the vanilla burning behaviour. Whether the fire spreads depends on the world's
+  fire-spread setting. Rebels don't recruit, build or farm yet; they hold what they had. Brigands' stolen goods stay in their packs.
 - Untested in game. Animation names, move speeds (0.02 walk / 0.032 run), projectile arc compensation are guesses.
 - Chest recipe may need a saw (metal) for planks. If they can't make a chest the camp stalls; fall back is pack-only work.
-- Flint hoe may not exist in vanilla 1.22; then no tilling until they can make a copper hoe, and smithing isn't in v0.1.
-  So realistically: no farming and no metal gear in v0.1 unless items are found/looted.
-- Not in v0.1: smithing, clay/pottery, cooking (raw meat isn't edible, so food is berries/crops/bread they can't bake yet),
-  boats, navy, fishing, siege engines.
+- v0.2 guesses: horse steering sign (left = yaw up), gait choice by distance, boat sail settings, fishing cast strength,
+  the voxel times above, kiln/charcoal/bloomery numbers, firepit max temperature 1300 C for what can be cast there.
+- Guns: pike and shot with countermarch volleys uses whatever Gearlock guns the Order owns.
+- Siege engines: none, because vanilla has none.
+- Milking isn't done yet. Animals need a trough and feed to breed. Taming over generations is left to the game.
 - Doors are left as openings; ladder orientation may be wrong.
 - Drops from blocks are computed with no player attached; some mods gate drops on the player.
 

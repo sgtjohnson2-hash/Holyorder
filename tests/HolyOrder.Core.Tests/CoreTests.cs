@@ -117,6 +117,35 @@ public class PlannerTests
         Assert.Contains(plan!, s => s is GatherStep { Kind: "wood", Quantity: 2 });
         Assert.DoesNotContain(plan!, s => s is GatherStep { Kind: "flint" });
     }
+
+    [Fact]
+    public void WideRecipeGraphDoesNotHang()
+    {
+        // Every item can be made 6 ways from 3 others, and everything is also gatherable at a high price:
+        // the shape of a big modded registry. The unbounded search froze a live server; with the budget it must answer quickly.
+        var book = new WideBook();
+        var p = new RecipePlanner(book, Methods);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var plan = p.Plan("game:thing-0", 1, new Dictionary<string, int>());
+        Assert.NotNull(plan);
+        Assert.True(sw.ElapsedMilliseconds < 2000, $"planner took {sw.ElapsedMilliseconds} ms");
+    }
+
+    private sealed class WideBook : IRecipeBook
+    {
+        private readonly List<RecipeOption> recipes = new();
+        public WideBook()
+        {
+            var rng = new System.Random(1);
+            for (int i = 0; i < 60; i++)
+                for (int w = 0; w < 6; w++)
+                    recipes.Add(new($"r{i}-{w}", $"game:thing-{i}", 1, "grid",
+                        Enumerable.Range(0, 3).Select(_ => new Ingredient($"game:thing-{rng.Next(60)}", 1)).ToList()));
+        }
+        public IEnumerable<RecipeOption> WaysToMake(string matchKey) => recipes.Where(r => r.OutputKey == matchKey);
+        public string? GatherKindFor(string matchKey) => "stuff";
+        public bool Matches(string matchKey, string itemKey) => matchKey == itemKey;
+    }
 }
 
 public class CastleTests
@@ -319,8 +348,7 @@ public class GrandMasterTests
             HourOfDay = 12, RealSeconds = 100, Knights = { Make.Knight(1) },
             Sightings = { new Sighting { EntityId = 50, Code = "game:player", PlayerName = "McFizz", Pos = new V3(10, 100, 10), GroupKey = "player:McFizz", Health = 15, MaxHealth = 15 } }
         }, new FlatTerrain());
-        Assert.Single(r.Speech);
-        Assert.Contains("McFizz", r.Speech[0].Text);
+        Assert.Single(r.Speech, l => l.Text.Contains("McFizz"));
     }
 }
 
@@ -405,7 +433,7 @@ public class FarmingTests
         foreach (var p in gm.State.Knights.Values) p.Estate = Estate.Serf;
         var snap = new WorldSnapshot
         {
-            HourOfDay = 9, HomeChestExists = true, FieldsRipe = 20,
+            HourOfDay = 9, DayOfYear = 20, HomeChestExists = true, FieldsRipe = 20,
             Knights = Enumerable.Range(1, 4).Select(i => Make.Knight(i, axe: true, knife: true)).ToList(),
             Stockpile = { [EquipmentPolicy.FoodKey] = 2000 }
         };
@@ -438,7 +466,7 @@ public class HistoryTests
         for (int i = 1; i <= 9; i++) gm.RegisterKnight(i, 0);
         HashSet<long> Guards(double dayTime)
         {
-            var r = gm.Think(new WorldSnapshot { TotalDays = dayTime, HourOfDay = 10, HomeChestExists = true,
+            var r = gm.Think(new WorldSnapshot { TotalDays = dayTime, DayOfYear = 20 + (int)dayTime, HourOfDay = 10, HomeChestExists = true,
                 Knights = Enumerable.Range(1, 9).Select(i => Make.Knight(i, axe: true, knife: true)).ToList(),
                 Stockpile = { [EquipmentPolicy.FoodKey] = 100000 } }, new FlatTerrain());
             return gm.CurrentOrders.Where(o => o.Value.Reason == "castle-guard duty").Select(o => o.Key).ToHashSet();

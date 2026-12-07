@@ -20,6 +20,46 @@ public sealed class FactionState
     public int CompletedStage { get; set; } = -1;
 
     public List<Outpost> Outposts { get; set; } = new();
+    /// <summary>Land granted to knights, each with its own castle works.</summary>
+    public List<Fief> Fiefs { get; set; } = new();
+    /// <summary>Players who have paid the tithe (or were warned to), by name.</summary>
+    public Dictionary<string, Subject> Subjects { get; set; } = new(System.StringComparer.OrdinalIgnoreCase);
+    /// <summary>Where the tithe chest stands (by the gate, outside the walls), once planned.</summary>
+    public BlockPos3? TitheChest { get; set; }
+    /// <summary>The village church (built once the village has a few houses).</summary>
+    public CastleStage? Church { get; set; }
+    public bool ChurchDone { get; set; }
+    /// <summary>The cathedral's campaigns, and how many are finished (-1 none).</summary>
+    public List<CastleStage> Cathedral { get; set; } = new();
+    public int CathedralStage { get; set; } = -1;
+    /// <summary>Rites on the calendar: dubbings, weddings, funerals, fealty, ordinations, holy-day services.</summary>
+    public List<Ceremony> Ceremonies { get; set; } = new();
+    /// <summary>Standing between noble houses, key "A|B" (alphabetical): alliance +, rivalry -.</summary>
+    public Dictionary<string, int> HouseRelations { get; set; } = new();
+    /// <summary>Month and day of the founding (its anniversary is a feast). 0 = not yet known.</summary>
+    public int FoundedMonth { get; set; }
+    public int FoundedDayOfMonth { get; set; }
+    public List<RoadWork> Roads { get; set; } = new();
+    // News: what happened, who carries which version of it, what each seat knows, letters and birds on the way.
+    public Dictionary<int, NewsItem> NewsItems { get; set; } = new();
+    public int LastNewsId { get; set; }
+    public Dictionary<long, Dictionary<int, Heard>> Carrying { get; set; } = new();
+    public Dictionary<string, Dictionary<int, Heard>> SeatNews { get; set; } = new();
+    public List<Letter> Letters { get; set; } = new();
+    public List<Flight> Flights { get; set; } = new();
+    public List<Loft> Lofts { get; set; } = new();
+    // Strife: those who left the Order (rebels, brigands, risen serfs), their bands, the slighted holds and the ruins.
+    public Dictionary<long, KnightProfile> Outlaws { get; set; } = new();
+    public List<OutlawBand> Bands { get; set; } = new();
+    public List<Slighting> Slightings { get; set; } = new();
+    public List<Ruin> Ruins { get; set; } = new();
+    public double HungryDays { get; set; }
+    public double LastHungerCheckDays { get; set; } = -1;
+    public double StrikeUntilDays { get; set; } = -1;
+    public double LastStrifeDays { get; set; }
+    public List<Waystation> Waystations { get; set; } = new();
+    /// <summary>Noble houses by family name.</summary>
+    public Dictionary<string, NobleHouse> Houses { get; set; } = new();
     /// <summary>Soil cells the Order farms (the block that becomes farmland).</summary>
     public List<FieldPlot> Fields { get; set; } = new();
     public List<CastleStage> Village { get; set; } = new();
@@ -28,6 +68,29 @@ public sealed class FactionState
     public Dictionary<string, EnemyIntel> Intel { get; set; } = new();
     public List<ResourceMemory> Resources { get; set; } = new();
     public Doctrine Doctrine { get; set; } = new();
+
+    /// <summary>Where each workshop goes (assigned at founding).</summary>
+    public Dictionary<string, BlockPos3> StationSpots { get; set; } = new();
+    public List<TimedProcess> Processes { get; set; } = new();
+    /// <summary>Liquids the Order has made (beer, brine, lime water, ...), by code, in portions. Kept in the barrels at home.</summary>
+    public Dictionary<string, int> Cellar { get; set; } = new();
+    /// <summary>Murmur blight the Order knows of, by block key.</summary>
+    public Dictionary<string, BlightSite> Blight { get; set; } = new();
+    public List<CastleStage> Paddocks { get; set; } = new();
+    /// <summary>Animals the Order keeps: entity id -> what we know (assigned rider, saddle-breaking progress).</summary>
+    public Dictionary<long, KeptAnimal> Herd { get; set; } = new();
+    /// <summary>Shore spot where boats are built and moored, once water has been found near home.</summary>
+    public BlockPos3? Dock { get; set; }
+    public List<long> Fleet { get; set; } = new();
+    /// <summary>Coastline/lands surveyed by explorers: cell key -> day explored.</summary>
+    public Dictionary<string, double> Explored { get; set; } = new();
+    public List<SiegeState> Sieges { get; set; } = new();
+
+    /// <summary>Everyone who ever lived in the Order, by entity id: the lineage outlives the living.</summary>
+    public Dictionary<long, PersonRecord> People { get; set; } = new();
+    public double LastWeddingDays { get; set; } = -100;
+    public double LastFamilyDays { get; set; } = -1;
+    public int TotalBorn { get; set; }
 
     public double FoundedDays { get; set; } = -1;
     public int TotalRecruited { get; set; }
@@ -50,6 +113,41 @@ public sealed class Outpost
 /// A field. The demesne (the lord's land, worked by serfs as week-work) is three plots on the three-field rotation:
 /// each year one lies fallow. Village strips belong to the serf households.
 /// </summary>
+/// <summary>A player and the tithe: what he has paid, until when he is protected, where his camp is.</summary>
+public sealed class Subject
+{
+    public string Name { get; set; } = "";
+    /// <summary>Protected (a subject) until this day. Before it, the Order defends him and his camp.</summary>
+    public double PaidUntilDays { get; set; } = -1;
+    public double TotalPaid { get; set; }
+    public V3? Camp { get; set; }
+    /// <summary>First seen inside the Order's lands without paying (grace starts here); -1 = not yet.</summary>
+    public double FirstSeenUnpaidDays { get; set; } = -1;
+    public double LastWarnedSeconds { get; set; } = -1000;
+    public bool WasInside { get; set; }
+    public bool IsProtected(double now) => now < PaidUntilDays;
+}
+
+/// <summary>A road from the motherhouse to a fief.</summary>
+public sealed class RoadWork
+{
+    public string To { get; set; } = "";
+    public List<Placement> Cells { get; set; } = new();
+    public bool Done { get; set; }
+}
+
+/// <summary>A small fort on a road, held by one man in rotation.</summary>
+public sealed class Waystation
+{
+    public string Name { get; set; } = "";
+    public string Road { get; set; } = "";
+    public BlockPos3 Center { get; set; }
+    public CastleStage Layout { get; set; } = new(51, "Waystation", new());
+    public bool Done { get; set; }
+    public long? GarrisonId { get; set; }
+    public double PostedSinceDays { get; set; }
+}
+
 public sealed class FieldPlot
 {
     public string Name { get; set; } = "";
@@ -69,6 +167,44 @@ public sealed class EnemyIntel
     public int RaidsOnUs { get; set; }
     public int TimesWeBeatThem { get; set; }
     public int TimesTheyBeatUs { get; set; }
+    /// <summary>Their fort or camp, if seen: built blocks around where they gather.</summary>
+    public V3? Stronghold { get; set; }
+    public int StrongholdSize { get; set; }
+    public int StrongholdWallHeight { get; set; }
+    public List<BlockPos3> StrongholdWalls { get; set; } = new();
+}
+
+public sealed class BlightSite
+{
+    public BlockPos3 Pos { get; set; }
+    public bool Heart { get; set; }
+    public bool Pod { get; set; }
+    public int Size { get; set; }
+    public double LastSeenDays { get; set; }
+    public int BurnAttempts { get; set; }
+}
+
+public sealed class KeptAnimal
+{
+    public long EntityId { get; set; }
+    public string Code { get; set; } = "";
+    public long? RiderId { get; set; }
+    public double AcquiredDays { get; set; }
+    public bool Penned { get; set; }
+}
+
+/// <summary>An enemy stronghold the Order has decided to take.</summary>
+public sealed class SiegeState
+{
+    public string Group { get; set; } = "";
+    public V3 Target { get; set; }
+    public BlockPos3? Camp { get; set; }
+    public double StartedDays { get; set; }
+    /// <summary>Wall blocks seen between the camp and the enemy (what must be breached or climbed).</summary>
+    public List<BlockPos3> WallBlocks { get; set; } = new();
+    public List<BlockPos3> Breach { get; set; } = new();
+    public string Phase { get; set; } = "invest"; // invest -> camp -> assault -> done
+    public int Assaults { get; set; }
 }
 
 public sealed class ResourceMemory

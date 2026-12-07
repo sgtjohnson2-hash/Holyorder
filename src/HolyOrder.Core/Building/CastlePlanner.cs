@@ -10,15 +10,25 @@ namespace HolyOrder.Core.Building;
 /// Abstract building materials. The mod maps each to concrete block codes and the items they consume,
 /// based on what exists on the server (vanilla or modded). Nothing is ever placed without consuming the item.
 /// </summary>
-public enum Material { WoodWall, StoneWall, Floor, Roof, Door, Gate, Chest, Bed, Torch, Ladder, Altar, Earth, Ditch }
+public enum Material { WoodWall, StoneWall, Floor, Roof, Door, Gate, Chest, Bed, Torch, Ladder, Altar, Earth, Ditch,
+    /// <summary>A workshop block (firepit, anvil, forge, barrel, quern, trough...). Which one is in Placement.StationKind.</summary>
+    Station,
+    Fence, FenceGate,
+    /// <summary>Remove whatever block is here (breaching an enemy wall, clearing a path). Needs the right tool.</summary>
+    Breach,
+    /// <summary>A road surface: the turf at ground level is cut with a shovel and replaced (gravel by default).</summary>
+    Road }
 
 public static class MaterialRules
 {
     /// <summary>Ditch placements are dug out, not filled: they need a shovel and no material, and yield earth.</summary>
-    public static bool IsDig(Material m) => m == Material.Ditch;
+    public static bool IsDig(Material m) => m is Material.Ditch or Material.Breach;
 }
 
-public sealed record Placement(BlockPos3 Pos, Material Material, int Stage);
+public sealed record Placement(BlockPos3 Pos, Material Material, int Stage)
+{
+    public string? StationKind { get; init; }
+}
 
 public sealed record CastleStage(int Index, string Name, List<Placement> Placements);
 
@@ -235,6 +245,56 @@ public static class CastlePlanner
     }
 
     /// <summary>
+    /// Where the workshops go. Hot and smoky work (kiln, charcoal, bloomery) outside the walls downwind of the hall;
+    /// smithy, larder and brewhouse inside the bailey along the side wall; the paddock outside on the other flank.
+    /// </summary>
+    public static Dictionary<string, BlockPos3> Workshop(BlockPos3 center, Func<int, int, int> groundY, V3 gateDir, int brothers)
+    {
+        int r = Math.Clamp(7 + brothers / 2, 7, 14);
+        var gd = gateDir.HorizontalNormalized();
+        (int fx, int fz) = Math.Abs(gd.X) > Math.Abs(gd.Z) ? (Math.Sign(gd.X), 0) : (0, gd.Z >= 0 ? 1 : -1);
+        (int rx, int rz) = (-fz, fx); // right of the gate direction
+        var spots = new Dictionary<string, BlockPos3>();
+        void Spot(string kind, int right, int forward)
+        {
+            int x = center.X + rx * right + fx * forward, z = center.Z + rz * right + fz * forward;
+            spots[kind] = new BlockPos3(x, groundY(x, z), z);
+        }
+        int inner = r - 2;
+        Spot(Strategy.StationKind.Firepit, inner, 0);
+        Spot(Strategy.StationKind.Forge, inner, 2);
+        Spot(Strategy.StationKind.Anvil, inner - 1, 2);
+        Spot(Strategy.StationKind.Barrel, inner, -2);
+        Spot(Strategy.StationKind.Barrel2, inner, -3);
+        Spot(Strategy.StationKind.Barrel3, inner - 1, -3);
+        Spot(Strategy.StationKind.Quern, inner - 1, -1);
+        Spot(Strategy.StationKind.Firepit2, inner - 2, 0);
+        // Outside the walls (fire risk): beyond the ditch on the right flank.
+        Spot(Strategy.StationKind.Kiln, r + 6, 0);
+        Spot(Strategy.StationKind.Charcoal, r + 6, 3);
+        Spot(Strategy.StationKind.Bloomery, r + 6, -3);
+        return spots;
+    }
+
+    /// <summary>A fenced paddock with a gate and a trough, outside the walls on the left flank.</summary>
+    public static CastleStage Paddock(int index, BlockPos3 center, Func<int, int, int> groundY, V3 gateDir, int brothers)
+    {
+        int r = Math.Clamp(7 + brothers / 2, 7, 14);
+        var gd = gateDir.HorizontalNormalized();
+        (int fx, int fz) = Math.Abs(gd.X) > Math.Abs(gd.Z) ? (Math.Sign(gd.X), 0) : (0, gd.Z >= 0 ? 1 : -1);
+        (int rx, int rz) = (-fz, fx);
+        int cx = center.X - rx * (r + 10) + fx * index * 10, cz = center.Z - rz * (r + 10) + fz * index * 10;
+        var list = new List<Placement>();
+        foreach (var (x, z) in SquareRing(cx, cz, 4))
+        {
+            bool gate = (x - cx) * rx + (z - cz) * rz == 4 && Math.Abs((x - cx) * fx + (z - cz) * fz) == 0; // gate faces the castle
+            list.Add(new(new BlockPos3(x, groundY(x, z), z), gate ? Material.FenceGate : Material.Fence, 20 + index));
+        }
+        list.Add(new(new BlockPos3(cx, groundY(cx, cz), cz), Material.Station, 20 + index) { StationKind = Strategy.StationKind.Trough });
+        return new CastleStage(20 + index, index == 0 ? "Paddock" : $"Paddock {index + 1}", list);
+    }
+
+    /// <summary>
     /// Counter-castle on contested ground (historically: a fort raised in a rival's territory to block him).
     /// A small ringwork: ditch, palisade, a lookout tower, a chest for supplies.
     /// </summary>
@@ -278,6 +338,118 @@ public static class CastlePlanner
         gx != 0 ? (dx == gx * r && Math.Abs(dz) <= halfWidth) : (dz == gz * r && Math.Abs(dx) <= halfWidth);
 
     /// <summary>Walls of a (2hx+1)x(2hz+1) box, `height` tall, with a roof/top layer and a 1x2 door.</summary>
+    /// <summary>
+    /// The village church: a timber nave with a stone east end and an altar, beside the road on the gate side,
+    /// clear of the demesne fields. Stage id 30.
+    /// </summary>
+    public static CastleStage Church(BlockPos3 center, Func<int, int, int> groundY, V3 gateDir, int brothers)
+    {
+        int r = Math.Clamp(7 + brothers / 2, 7, 14) + 7;
+        var gd = gateDir.HorizontalNormalized();
+        (int gx, int gz) = Math.Abs(gd.X) > Math.Abs(gd.Z) ? (Math.Sign(gd.X), 0) : (0, gd.Z >= 0 ? 1 : -1);
+        int cx = center.X + gx * (r + 10) + gz * 20, cz = center.Z + gz * (r + 10) + gx * 20;
+        int y = groundY(cx, cz);
+        var list = new List<Placement>();
+        // Nave 5 wide, 9 long along the road, door facing the road.
+        BuildBox(list, cx, y, cz, gz != 0 ? 4 : 2, gz != 0 ? 2 : 4, 4, Material.WoodWall, Material.Roof, 30, doorDir: (gz != 0 ? 0 : -1, gz != 0 ? -1 : 0));
+        // Stone east end (the sanctuary wall) and the altar before it.
+        int ex = cx + (gz != 0 ? 4 : 0), ez = cz + (gz != 0 ? 0 : 4);
+        for (int w = -2; w <= 2; w++)
+            for (int h = 0; h < 4; h++)
+                list.Add(new(new BlockPos3(ex + (gz != 0 ? 0 : w), y + h, ez + (gz != 0 ? w : 0)), Material.StoneWall, 30));
+        list.Add(new(new BlockPos3(ex - (gz != 0 ? 2 : 0), y, ez - (gz != 0 ? 0 : 2)), Material.Altar, 30));
+        return new CastleStage(30, "Village church", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
+    }
+
+    /// <summary>
+    /// The cathedral, behind the castle on the side away from the gate: the great stone work of a mature Order, raised
+    /// in four campaigns (footings and floor, nave walls, west towers, roof and high altar). Stage ids 40-43.
+    /// </summary>
+    public static List<CastleStage> Cathedral(BlockPos3 center, Func<int, int, int> groundY, V3 gateDir, int brothers)
+    {
+        int r = Math.Clamp(7 + brothers / 2, 7, 14);
+        var gd = gateDir.HorizontalNormalized();
+        (int gx, int gz) = Math.Abs(gd.X) > Math.Abs(gd.Z) ? (Math.Sign(gd.X), 0) : (0, gd.Z >= 0 ? 1 : -1);
+        // Nave runs away from the castle; west front (with the towers) faces it.
+        int along = r + 6 + 6 + 10; // past the outer wall's line
+        int cx = center.X - gx * along, cz = center.Z - gz * along;
+        int y = groundY(cx, cz);
+        int hw = 4, hl = 9; // 9 wide, 19 long
+        (int x, int z) At(int across, int len) => (cx + (gz != 0 ? across : -gx * len), cz + (gx != 0 ? across : -gz * len));
+        var floor = new List<Placement>(); var walls = new List<Placement>(); var towers = new List<Placement>(); var roof = new List<Placement>();
+        for (int a = -hw; a <= hw; a++)
+            for (int l = -hl; l <= hl; l++)
+            {
+                var (x, z) = At(a, l);
+                floor.Add(new(new BlockPos3(x, y - 1, z), Material.Floor, 40));
+                bool edge = Math.Abs(a) == hw || Math.Abs(l) == hl;
+                bool door = l == -hl && Math.Abs(a) <= 1;
+                if (edge)
+                    for (int h = 0; h < 7; h++)
+                    {
+                        if (door && h < 3) continue;
+                        walls.Add(new(new BlockPos3(x, y + h, z), Material.StoneWall, 41));
+                    }
+                roof.Add(new(new BlockPos3(x, y + 7, z), Material.Roof, 43));
+            }
+        foreach (int side in new[] { -1, 1 })
+            for (int a = -1; a <= 1; a++)
+                for (int l = -1; l <= 1; l++)
+                {
+                    if (a == 0 && l == 0) continue;
+                    var (x, z) = At(side * (hw + 2) + a, -hl + l);
+                    for (int h = 0; h < 12; h++) towers.Add(new(new BlockPos3(x, y + h, z), Material.StoneWall, 42));
+                }
+        var (ax, az) = At(0, hl - 2);
+        roof.Add(new(new BlockPos3(ax, y, az), Material.Altar, 43));
+        roof.Add(new(new BlockPos3(At(0, hl - 1).x, y, At(0, hl - 1).z), Material.Torch, 43));
+        return new List<CastleStage>
+        {
+            new(40, "Cathedral footings", floor),
+            new(41, "Cathedral nave", walls.GroupBy(p => p.Pos).Select(g => g.Last()).ToList()),
+            new(42, "Cathedral towers", towers.GroupBy(p => p.Pos).Select(g => g.Last()).ToList()),
+            new(43, "Cathedral roof and high altar", roof.GroupBy(p => p.Pos).Select(g => g.Last()).ToList()),
+        };
+    }
+
+    /// <summary>A road from a to b: the surface block (ground - 1) of each column on the straight line, one wide. Stage id 50.</summary>
+    public static List<Placement> Road(V3 a, V3 b, Func<int, int, int> groundY, int skipNear = 0)
+    {
+        var cells = new List<Placement>();
+        double len = a.HorizontalDistanceTo(b);
+        int steps = (int)Math.Ceiling(len);
+        var seen = new HashSet<(int, int)>();
+        for (int i = 0; i <= steps; i++)
+        {
+            double t = steps == 0 ? 0 : (double)i / steps;
+            int x = (int)Math.Floor(a.X + (b.X - a.X) * t), z = (int)Math.Floor(a.Z + (b.Z - a.Z) * t);
+            if (!seen.Add((x, z))) continue;
+            if (i < skipNear || i > steps - skipNear) continue; // inside the castles' own ground
+            cells.Add(new Placement(new BlockPos3(x, groundY(x, z) - 1, z), Material.Road, 50));
+        }
+        return cells;
+    }
+
+    /// <summary>A waystation: a small timber tower (3x3, three high, roofed) with a torch, by the road. Stage id 51.</summary>
+    public static CastleStage Waystation(BlockPos3 at, Func<int, int, int> groundY)
+    {
+        var list = new List<Placement>();
+        int y = groundY(at.X, at.Z);
+        BuildBox(list, at.X, y, at.Z, 1, 1, 3, Material.WoodWall, Material.Roof, 51, doorDir: (0, 1));
+        list.Add(new(new BlockPos3(at.X, y, at.Z + 2), Material.Torch, 51));
+        return new CastleStage(51, "Waystation", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
+    }
+
+    /// <summary>A small timber dovecote, raised on posts (stage 52).</summary>
+    public static CastleStage Dovecote(BlockPos3 at, Func<int, int, int> groundY)
+    {
+        var list = new List<Placement>();
+        int y = groundY(at.X, at.Z);
+        BuildBox(list, at.X, y, at.Z, 1, 1, 4, Material.WoodWall, Material.Roof, 52, doorDir: (0, 1));
+        list.Add(new(new BlockPos3(at.X, y, at.Z), Material.Ladder, 52));
+        return new CastleStage(52, "Dovecote", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
+    }
+
     private static void BuildBox(List<Placement> list, int cx, int y0, int cz, int hx, int hz, int height,
         Material wall, Material top, int stage, (int x, int z) doorDir)
     {

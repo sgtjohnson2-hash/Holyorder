@@ -19,10 +19,20 @@ public enum OrderKind
     Rest,
     Warn,       // tell an outsider to leave
     Farm,       // till, sow and reap the listed field cells
-    Fight       // formation / combat order, see CombatOrder
+    Fight,      // formation / combat order, see CombatOrder
+    Collect,    // fetch the output of a finished unattended process (kiln, barrel, charcoal pit)
+    Tend,       // animal work, see AnimalTask
+    Fish,       // fish with rod and bait at the given water
+    Sail,       // board a boat and sail it (or ride along) to Target
+    Explore,    // ride/walk/sail a list of waypoints and report what is there
+    Burn,       // set Murmur blight alight with a lit torch at Target (ResourceKind: heart, pod or rot)
+    Haul,       // carry goods (ResourceKind pattern, Quantity) from the chest at Waypoints[0] to the chest at Target
+    Trade       // TargetEntityId = trader; RecipeId "sell" or "buy"; ResourceKind = item code; Quantity
 }
 
-public enum CombatStance { HoldSlot, Engage, Shoot, FallBack, Pursue }
+public enum CombatStance { HoldSlot, Engage, Shoot, FallBack, Pursue, Charge, Rally, Reload }
+
+public enum AnimalTask { Lead, Release, Feed, SaddleBreak, Saddle, Mount, Dismount, Milk, Slaughter }
 
 public sealed class CombatOrder
 {
@@ -49,6 +59,11 @@ public sealed class Order
     public List<Placement>? Placements { get; init; }
     public List<V3>? Waypoints { get; init; }
     public CombatOrder? Combat { get; init; }
+    public AnimalTask? Animal { get; init; }
+    /// <summary>Ride the assigned mount for this order if he has one (patrols, crusades, exploring, cavalry).</summary>
+    public bool Mounted { get; init; }
+    /// <summary>Boat to use for Sail orders; the first knight aboard steers.</summary>
+    public long? BoatId { get; init; }
     public string Reason { get; init; } = "";
     public int Priority { get; init; }
 

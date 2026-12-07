@@ -21,6 +21,10 @@ public class VsRecipeBook : IRecipeBook
     private readonly List<RecipeOption> options = new();
     public readonly Dictionary<string, GridRecipe> GridById = new();
     public readonly Dictionary<string, KnappingRecipe> KnapById = new();
+    /// <summary>Workshop recipes (everything that is not grid or knapping), by id.</summary>
+    public readonly Dictionary<string, WorkRecipe> WorkById = new();
+    /// <summary>Codes of liquids (anything stored in a barrel/bucket rather than a chest slot).</summary>
+    public readonly HashSet<string> Liquids = new();
 
     public VsRecipeBook(ICoreAPI api, HolyOrderConfig cfg)
     {
@@ -55,11 +59,265 @@ public class VsRecipeBook : IRecipeBook
             options.Add(new RecipeOption(id, outStack.Collectible.Code.ToString(), outStack.StackSize, "knap",
                 new List<Ingredient> { new(r.Ingredient.Code.ToString(), Math.Max(1, r.Ingredient.Quantity)) }));
         }
-        api.Logger.Notification("[HolyOrder] Recipe book: {0} grid, {1} knapping recipes known.", GridById.Count, KnapById.Count);
+        try { BuildWorkshops(); }
+        catch (Exception e) { api.Logger.Error("[HolyOrder] Reading workshop recipes failed, workshops disabled: {0}", e); }
+        api.Logger.Notification("[HolyOrder] Recipe book: {0} grid, {1} knapping, {2} workshop recipes known ({3}).",
+            GridById.Count, KnapById.Count, WorkById.Count,
+            string.Join(", ", WorkById.Values.GroupBy(w => w.Option.Method).Select(g => $"{g.Count()} {g.Key}")));
     }
 
-    public IEnumerable<RecipeOption> WaysToMake(string matchKey) =>
-        options.Where(o => Glob.Match(matchKey, o.OutputKey));
+    private void AddWork(RecipeOption o, List<ItemStack> outputs, string liquidOut = null, int waterLitres = 0, float waterPortionsPerLitre = 100)
+    {
+        if (WorkById.ContainsKey(o.Id)) return;
+        WorkById[o.Id] = new WorkRecipe { Option = o, Outputs = outputs, WaterLitres = waterLitres, WaterPortionsPerLitre = waterPortionsPerLitre };
+        options.Add(o);
+    }
+
+    private static string K(CollectibleObject c) => c.Code.ToString();
+
+    /// <summary>
+    /// Every workshop process the game has, turned into planner options: clay forming, pit-kiln firing, roasting,
+    /// smelting and casting (pure metals and alloys), bloomery iron, smithing, barrels, querns, charcoal and ships.
+    /// Inputs, outputs and quantities come from the game's own data; times are marked where they are estimates.
+    /// </summary>
+    private void BuildWorkshops()
+    {
+        var world = api.World;
+        var all = world.Collectibles.Where(c => c?.Code != null).ToList();
+        foreach (var c in all) if (c.Attributes?["waterTightContainerProps"].Exists == true) Liquids.Add(K(c));
+
+        // ---- Clay forming: clay voxels, 25 per clay item, about 0.12 s per voxel by hand (GUESS from play).
+        foreach (var r in api.GetClayformingRecipes())
+        {
+            var outStack = r.Output?.ResolvedItemstack;
+            var ing = r.Ingredient;
+            if (!r.Enabled || outStack == null || ing == null) continue;
+            int voxels = CountVoxels(r.Voxels);
+            int clay = Math.Max(1, (int)Math.Ceiling(voxels / 25.0));
+            string clayKey = ing.Code.ToString();
+            AddWork(new RecipeOption("clay:" + K(outStack.Collectible) + ":" + r.RecipeId, K(outStack.Collectible), outStack.StackSize, "clayform",
+                new() { new Ingredient(clayKey, clay) }) { LabourSeconds = voxels * 0.12 }, new() { outStack });
+        }
+
+        // ---- Pit kiln: anything whose combustible props say "fire" (raw pottery). Fuel from the pit kiln's build stages.
+        var kilnFuel = new List<Ingredient>();
+        var pitkiln = world.Blocks.OfType<BlockPitkiln>().FirstOrDefault();
+        if (pitkiln != null && pitkiln.BuildStagesByBlock.Count > 0)
+        {
+            var stages = pitkiln.BuildStagesByBlock.TryGetValue("*", out var st) ? st : pitkiln.BuildStagesByBlock.Values.First();
+            foreach (var g in stages.Skip(1).Select(x => x.Materials?.FirstOrDefault()?.ItemStack).Where(x => x != null).GroupBy(x => K(x.Collectible)))
+                kilnFuel.Add(new Ingredient(g.Key, g.Sum(x => x.StackSize)));
+            // the first stage is the dry grass under the pots
+            var first = stages[0].Materials?.FirstOrDefault()?.ItemStack;
+            if (first != null) kilnFuel.Insert(0, new Ingredient(K(first.Collectible), first.StackSize));
+        }
+        foreach (var c in all)
+        {
+            var cp = c.CombustibleProps;
+            if (cp?.SmeltedStack?.ResolvedItemstack == null) continue;
+            var outStack = cp.SmeltedStack.ResolvedItemstack;
+            int ratio = Math.Max(1, cp.SmeltedRatio);
+            switch (cp.SmeltingType)
+            {
+                case EnumSmeltType.Fire:
+                    // A pit kiln holds 4 items (fuel is paid per firing, so planning charges it per item: a cautious overestimate).
+                    var inputs = new List<Ingredient> { new(K(c), ratio) };
+                    inputs.AddRange(kilnFuel.Select(f => f with { Quantity = Math.Max(1, (int)Math.Ceiling(f.Quantity / 4.0)) }));
+                    AddWork(new RecipeOption("kiln:" + K(c), K(outStack.Collectible), outStack.StackSize, "kiln", inputs)
+                        { Station = StationKind.Kiln, WaitHours = 20, MaxBatch = 4 }, new() { outStack });
+                    break;
+                case EnumSmeltType.Cook:
+                case EnumSmeltType.Bake:
+                case EnumSmeltType.Convert:
+                    if (cp.RequiresContainer || cp.MeltingPoint > 900) break; // needs a pot or an oven
+                    AddWork(new RecipeOption("roast:" + K(c), K(outStack.Collectible), outStack.StackSize, "roast",
+                        new() { new(K(c), ratio), new("game:firewood", 1) })
+                        { Station = StationKind.Firepit, LabourSeconds = Math.Clamp(cp.MeltingDuration, 5, 60), MaxBatch = 6 }, new() { outStack });
+                    break;
+            }
+        }
+
+        // ---- Metals: what smelts into which ingot, how many units per item.
+        var metalSources = new Dictionary<string, List<(string Item, double Units, float MeltingPoint)>>();
+        foreach (var c in all)
+        {
+            var cp = c.CombustibleProps;
+            var ingot = cp?.SmeltedStack?.ResolvedItemstack;
+            if (cp == null || ingot == null || cp.SmeltingType != EnumSmeltType.Smelt || !ingot.Collectible.Code.Path.StartsWith("ingot-")) continue;
+            string metal = ingot.Collectible.LastCodePart();
+            double units = 100.0 * ingot.StackSize / Math.Max(1, cp.SmeltedRatio);
+            if (!metalSources.TryGetValue(metal, out var l)) metalSources[metal] = l = new();
+            l.Add((K(c), units, cp.MeltingPoint));
+        }
+        string crucible = all.OfType<BlockSmeltingContainer>().Select(K).FirstOrDefault(k => k.Contains("burned") || k.Contains("fired"));
+        // Firepit with charcoal reaches about 1300C (GUESS from game data); iron needs the bloomery.
+        const float firepitMax = 1300;
+        var molds = all.OfType<Block>().Where(b => (b is BlockToolMold || b is BlockIngotMold)
+            && (b.Code.Path.Contains("burned") || b.Code.Path.Contains("fired"))).ToList();
+        foreach (var mold in molds)
+        {
+            int required = mold is BlockIngotMold ? 100 : mold.Attributes?["requiredUnits"].AsInt(100) ?? 100;
+            JsonItemStack drop = mold is BlockIngotMold ? new JsonItemStack { Type = EnumItemClass.Item, Code = new AssetLocation("ingot-{metal}") }
+                : mold.Attributes?["drop"].Exists == true ? mold.Attributes["drop"].AsObject<JsonItemStack>(null, mold.Code.Domain) : null;
+            if (drop == null || crucible == null) continue;
+            foreach (var (metal, sources) in metalSources)
+            {
+                var src = sources.Where(s => s.MeltingPoint <= firepitMax).OrderBy(s => s.Item.Contains("nugget") ? 0 : 1).FirstOrDefault();
+                if (src.Item == null) continue;
+                var outStack = ResolveDrop(drop, metal);
+                if (outStack == null) continue;
+                int qty = (int)Math.Ceiling(required / src.Units);
+                AddWork(new RecipeOption($"cast:{K(mold)}:{metal}", K(outStack.Collectible), outStack.StackSize, "foundry", new()
+                    {
+                        new(src.Item, qty), new(crucible, 1, IsTool: true), new(K(mold), 1, IsTool: true), new("game:charcoal", Math.Max(1, required / 50))
+                    }) { Station = StationKind.Firepit, LabourSeconds = 40 + required / 10.0, MaxBatch = 1 }, new() { outStack });
+            }
+            // Alloys: mix the cheapest sources at the middle of each allowed ratio.
+            foreach (var alloy in api.GetMetalAlloys().Where(a => a.Enabled && a.Output?.ResolvedItemstack != null))
+            {
+                string metal = alloy.Output.ResolvedItemstack.Collectible.LastCodePart();
+                var inputs = new List<Ingredient>();
+                bool ok = true;
+                foreach (var part in alloy.Ingredients)
+                {
+                    string partMetal = part.ResolvedItemstack?.Collectible.LastCodePart();
+                    var src = partMetal != null && metalSources.TryGetValue(partMetal, out var l) ? l.Where(s => s.MeltingPoint <= firepitMax).OrderBy(s => s.Item.Contains("nugget") ? 0 : 1).FirstOrDefault() : default;
+                    if (src.Item == null) { ok = false; break; }
+                    double share = (part.MinRatio + part.MaxRatio) / 2;
+                    inputs.Add(new(src.Item, (int)Math.Ceiling(required * share / src.Units)));
+                }
+                var outStack = ok ? ResolveDrop(drop, metal) : null;
+                if (outStack == null) continue;
+                inputs.Add(new(crucible, 1, IsTool: true));
+                inputs.Add(new(K(mold), 1, IsTool: true));
+                inputs.Add(new("game:charcoal", Math.Max(1, required / 50)));
+                AddWork(new RecipeOption($"alloy:{K(mold)}:{metal}", K(outStack.Collectible), outStack.StackSize, "foundry", inputs)
+                    { Station = StationKind.Firepit, LabourSeconds = 50 + required / 10.0, MaxBatch = 1 }, new() { outStack });
+            }
+        }
+
+        // ---- Bloomery: iron ore + charcoal -> iron bloom, smithed into an ingot on the anvil. Quantities are a GUESS.
+        var bloom = world.GetItem(new AssetLocation("ironbloom"));
+        if (bloom != null && metalSources.TryGetValue("iron", out var ironSrc))
+        {
+            var src = ironSrc.OrderBy(s => s.Item.Contains("nugget") ? 0 : 1).First();
+            AddWork(new RecipeOption("bloomery:" + src.Item, K(bloom), 1, "bloomery",
+                new() { new(src.Item, (int)Math.Ceiling(100 / src.Units)), new("game:charcoal", 8) })
+                { Station = StationKind.Bloomery, WaitHours = 10, MaxBatch = 1 }, new() { new ItemStack(bloom) });
+        }
+
+        // ---- Smithing on the anvil: one ingot is 42 voxels; a hit moves about one voxel (about 0.4 s, GUESS).
+        foreach (var r in api.GetSmithingRecipes())
+        {
+            var outStack = r.Output?.ResolvedItemstack;
+            var ing = r.Ingredient;
+            if (!r.Enabled || outStack == null || ing == null) continue;
+            int voxels = CountVoxels(r.Voxels);
+            int work = Math.Max(1, (int)Math.Ceiling(voxels / 42.0));
+            AddWork(new RecipeOption("smith:" + K(outStack.Collectible) + ":" + r.RecipeId, K(outStack.Collectible), outStack.StackSize, "smith",
+                new() { new(ing.Code.ToString(), work), new("game:hammer-*", 1, IsTool: true), new("game:charcoal", 1) })
+                { Station = StationKind.Anvil, LabourSeconds = voxels * 0.4, MaxBatch = 1 }, new() { outStack });
+        }
+
+        // ---- Barrels: soaking, tanning, brewing. Water is drawn by the worker with a bucket; other liquids come from the cellar.
+        foreach (var r in api.GetBarrelRecipes())
+        {
+            if (!r.Enabled || r.Output?.ResolvedItemstack == null || r.Ingredients == null) continue;
+            var outStack = r.Output.ResolvedItemstack.Clone();
+            bool liquidOut = Liquids.Contains(K(outStack.Collectible));
+            var inputs = new List<Ingredient>();
+            int water = 0;
+            float perLitre = 100;
+            bool ok = true;
+            foreach (var ing in r.Ingredients)
+            {
+                var rs = ing.ResolvedItemStack;
+                if (rs == null) { ok = false; break; }
+                string key = ing.Code.ToString();
+                bool liquid = Liquids.Contains(K(rs.Collectible)) || ing.Litres > 0;
+                if (liquid)
+                {
+                    perLitre = rs.Collectible.Attributes?["waterTightContainerProps"]["itemsPerLitre"].AsFloat(100) ?? 100;
+                    float litres = ing.Litres > 0 ? ing.Litres : ing.Quantity / perLitre;
+                    if (key.Contains("waterportion")) { water = (int)Math.Ceiling(litres); continue; }
+                    inputs.Add(new(key, (int)Math.Ceiling(litres * perLitre)));
+                }
+                else inputs.Add(new(key, ing.ConsumeQuantity ?? ing.Quantity));
+            }
+            if (!ok) continue;
+            if (water > 0) inputs.Add(new("game:woodbucket*", 1, IsTool: true));
+            if (liquidOut && r.Output.Litres > 0)
+                outStack.StackSize = (int)Math.Ceiling(r.Output.Litres * (outStack.Collectible.Attributes?["waterTightContainerProps"]["itemsPerLitre"].AsFloat(100) ?? 100));
+            AddWork(new RecipeOption("barrel:" + (r.Code ?? K(outStack.Collectible)) + ":" + r.RecipeId, K(outStack.Collectible), outStack.StackSize, "barrel", inputs)
+                { Station = StationKind.Barrel, WaitHours = Math.Max(0.1, r.SealHours), MaxBatch = 1 }, new() { outStack }, liquidOut ? K(outStack.Collectible) : null, water, perLitre);
+        }
+
+        // ---- Quern: grinding (grain to flour and the like).
+        foreach (var c in all)
+        {
+            var gp = c.GrindingProps;
+            var outStack = gp?.GroundStack?.ResolvedItemstack;
+            if (outStack == null) continue;
+            AddWork(new RecipeOption("quern:" + K(c), K(outStack.Collectible), outStack.StackSize, "quern", new() { new(K(c), 1) })
+                { Station = StationKind.Quern, LabourSeconds = 4, MaxBatch = 16 }, new() { outStack });
+        }
+
+        // ---- Charcoal pit: firewood stacked, covered, burned. About 1 charcoal per firewood at good efficiency (game: firewood/4*efficiency per column-height, GUESS).
+        var charcoal = world.GetItem(new AssetLocation("charcoal"));
+        if (charcoal != null)
+            AddWork(new RecipeOption("charcoal", K(charcoal), 6, "charcoal", new() { new("game:firewood", 8), new("game:soil-*", 4) })
+                { Station = StationKind.Charcoal, WaitHours = 18, MaxBatch = 4 }, new() { new ItemStack(charcoal, 6) });
+
+        // ---- Ships: the sailed boat's construction stages, plus 5 rollers to build it on.
+        foreach (var et in world.EntityTypes.Where(e => e.Code.Path.StartsWith("boatconstruction-")))
+        {
+            var stages = et.Attributes?["stages"].AsArray<ConstructionStage>();
+            if (stages == null) continue;
+            var inputs = new List<Ingredient> { new("game:roller", 5) };
+            foreach (var stage in stages)
+                foreach (var req in stage.RequireStacks ?? Array.Empty<ConstructionIngredient>())
+                {
+                    string key = req.Code?.ToString();
+                    if (key == null) continue;
+                    var prev = inputs.FindIndex(i => i.MatchKey == key);
+                    if (prev >= 0) inputs[prev] = inputs[prev] with { Quantity = inputs[prev].Quantity + req.Quantity };
+                    else inputs.Add(new(key, req.Quantity));
+                }
+            string kind = et.Code.Path.Replace("boatconstruction-", "").Split('-')[0];
+            AddWork(new RecipeOption("ship:" + et.Code, "holyorder:ship-" + kind, 1, "ship", inputs)
+                { Station = StationKind.Dock, LabourSeconds = 120, MaxBatch = 1 }, new());
+            break; // one ship design is enough
+        }
+    }
+
+    private ItemStack ResolveDrop(JsonItemStack drop, string metal)
+    {
+        var j = drop.Clone();
+        j.Code = j.Code.Clone();
+        j.Code.Path = j.Code.Path.Replace("{metal}", metal);
+        return j.Resolve(api.World, "holyorder mold drop", false) ? j.ResolvedItemstack : null;
+    }
+
+    private static int CountVoxels(bool[,,] v)
+    {
+        if (v == null) return 64;
+        int n = 0;
+        foreach (bool b in v) if (b) n++;
+        return Math.Max(1, n);
+    }
+
+    public string StationItem(string station) => cfg.Stations.TryGetValue(station, out var item) ? item.Item : null;
+    public IEnumerable<RecipeOption> ByMethod(string method) => options.Where(o => o.Method == method);
+
+    // The planner asks the same keys thousands of times a second; scanning all ~15,000 options per call was the
+    // other half of the startup freeze. The registry doesn't change after load, so cache per key.
+    private readonly Dictionary<string, List<RecipeOption>> waysCache = new();
+    public IEnumerable<RecipeOption> WaysToMake(string matchKey)
+    {
+        if (!waysCache.TryGetValue(matchKey, out var list))
+            waysCache[matchKey] = list = options.Where(o => Glob.Match(matchKey, o.OutputKey)).ToList();
+        return list;
+    }
 
     public string GatherKindFor(string matchKey)
     {
@@ -71,6 +329,15 @@ public class VsRecipeBook : IRecipeBook
     public bool Matches(string matchKey, string itemKey) => Glob.Match(matchKey, itemKey);
 }
 
+/// <summary>A workshop recipe with the real output stacks (with attributes) the mod hands out when it is done.</summary>
+public class WorkRecipe
+{
+    public RecipeOption Option;
+    public List<ItemStack> Outputs = new();
+    public int WaterLitres;
+    public float WaterPortionsPerLitre = 100;
+}
+
 public class VsMaterialCatalog : IMaterialCatalog
 {
     private readonly HolyOrderConfig cfg;
@@ -78,6 +345,13 @@ public class VsMaterialCatalog : IMaterialCatalog
     public VsMaterialCatalog(HolyOrderConfig cfg) { this.cfg = cfg; }
 
     /// <summary>Picks the first acceptable item the Order already has, else the first (preferred) option.</summary>
+    public (string MatchKey, int Quantity)? ItemForPlacement(Placement p)
+    {
+        if (p.Material == Material.Station && p.StationKind != null)
+            return cfg.Stations.TryGetValue(StationKind.Family(p.StationKind), out var st) && st.Item != null ? (st.Item, st.Quantity) : null;
+        return ItemFor(p.Material);
+    }
+
     public (string MatchKey, int Quantity)? ItemFor(Material m)
     {
         if (!cfg.Materials.TryGetValue(m.ToString(), out var opts) || opts.Count == 0) return null;

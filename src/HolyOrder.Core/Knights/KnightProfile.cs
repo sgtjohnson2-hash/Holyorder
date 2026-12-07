@@ -4,10 +4,27 @@ using System.Collections.Generic;
 namespace HolyOrder.Core.Knights;
 
 /// <summary>
-/// The estates of the Order. Serfs work the land and flee from battle, squires labour and train in the rear rank,
-/// knights fight and lead, nobles hold land (the castle, an outpost or a village) and command.
+/// The estates of the Order. Serfs work the land, flee from battle and are raised as a levy only when home is in danger.
+/// Men-at-arms are the professional soldiers, sworn to a knight's lance; sergeants lead them and pass on orders.
+/// Squires serve one knight, train at his side and are the usual road to knighthood. Knights fight and lead a lance;
+/// nobles hold land (the castle, a fief, an outpost or the village) and command.
+/// The numbers are stored in saves, so new estates go at the end. Use <see cref="EstateRank.Rank"/> to compare.
 /// </summary>
-public enum Estate { Serf, Squire, Knight, Noble }
+public enum Estate { Serf, Squire, Knight, Noble, ManAtArms, Sergeant }
+
+/// <summary>Holy orders of the Ashen Sun: acolytes learn the rites, priests keep a church, the bishop holds the cathedral.</summary>
+public enum ClergyRank { None, Acolyte, Priest, Bishop }
+
+public static class EstateRank
+{
+    /// <summary>Standing in the Order: serf 0, man-at-arms 1, sergeant 2, squire 3, knight 4, noble 5.</summary>
+    public static int Rank(this Estate e) => e switch
+    {
+        Estate.Serf => 0, Estate.ManAtArms => 1, Estate.Sergeant => 2, Estate.Squire => 3, Estate.Knight => 4, Estate.Noble => 5, _ => 0
+    };
+    public static bool IsLord(this Estate e) => e is Estate.Knight or Estate.Noble;
+    public static bool IsRetainer(this Estate e) => e is Estate.ManAtArms or Estate.Sergeant or Estate.Squire;
+}
 
 /// <summary>
 /// Household and manor offices (after the English castle household: steward, marshal, chaplain; and the manor's reeve).
@@ -45,7 +62,7 @@ public sealed class KnightProfile
     /// <summary>Noble title, e.g. "Grand Master", "Lord of the Eastern March". Null for commoners.</summary>
     public string? Title { get; set; }
     public Office Office { get; set; }
-    /// <summary>The knight this squire serves (follows to battle, learns from).</summary>
+    /// <summary>The knight this squire, man-at-arms or sergeant is sworn to: together they are his lance.</summary>
     public long? ServesKnightId { get; set; }
     public double EstateSinceDays { get; set; }
     public Traits Traits { get; set; } = new();
@@ -58,35 +75,111 @@ public sealed class KnightProfile
     public int PracticeIn(string key) => Practice.TryGetValue(key, out int v) ? v : 0;
     public void AddPractice(string key, int n = 1) => Practice[key] = PracticeIn(key) + n;
 
-    public bool IsFighter => Estate != Estate.Serf;
+    public bool IsFighter => Estate != Estate.Serf && Adult && Clergy == ClergyRank.None;
 
-    /// <summary>Name as others call him: "Serf Odo", "Squire Odo", "Sir Odo the Stern", "Lord Odo the Stern, Grand Master".</summary>
-    public string Styled => Estate switch
+    // ---------------- faith and standing (see Faith, Social)
+    public ClergyRank Clergy { get; set; }
+    public double ClergySinceDays { get; set; }
+    /// <summary>What the Order calls him for his deeds or temper ("the Bold"), earned with renown.</summary>
+    public string? Epithet { get; set; }
+    /// <summary>Reputation: deeds, battles, ceremonies, works. Feeds epithets, marriages and grants; never stats.</summary>
+    public int Renown { get; set; }
+    /// <summary>Friendship (+) and grudges (-) toward other members, -100..100. Only the strongest few are kept.</summary>
+    public Dictionary<long, int> Bonds { get; set; } = new();
+    public int BondWith(long other) => Bonds.TryGetValue(other, out int b) ? b : 0;
+    public bool IsAdult => Adult;
+    public string FirstName => Given1;
+
+    // ---------------- family (see Family)
+    public bool Female { get; set; }
+    /// <summary>Family name, from the father. Noble houses are named after it.</summary>
+    public string Surname { get; set; } = "";
+    public long? FatherId { get; set; }
+    public long? MotherId { get; set; }
+    public long? SpouseId { get; set; }
+    /// <summary>Day of birth for those born in the Order; null for those who came to it grown.</summary>
+    public double? BornDays { get; set; }
+    /// <summary>Children don't fight, take service or marry, and only do light work.</summary>
+    public bool Adult { get; set; } = true;
+    public double? PregnantSinceDays { get; set; }
+    /// <summary>The fief this member lives and works on; null = the motherhouse.</summary>
+    public string? FiefName { get; set; }
+    /// <summary>A man of the motherhouse posted to hold a waystation on a road (in rotation).</summary>
+    public string? PostedAt { get; set; }
+    /// <summary>Where this member's work is: a waystation post, a fief, or (null) the motherhouse.</summary>
+    public string? Seat => PostedAt != null ? "post:" + PostedAt : FiefName;
+
+    /// <summary>What he fights with, set each think from his gear: "archer", "crossbowman", "gunner", "pikeman" or null (sword and shield).</summary>
+    public string? Arm { get; set; }
+
+    /// <summary>Name as others call him: "Serf Odo", "Archer Odo", "Sergeant Odo", "Squire Odo", "Sir Odo the Stern", "Lord Odo the Stern, Grand Master".</summary>
+    /// <summary>A Ranger of the Order: any birth, chosen for proven bow, woodcraft and sword.</summary>
+    public bool Ranger { get; set; }
+    public double RangerSinceDays { get; set; }
+    /// <summary>Set when he has left the Order as a rebel or brigand: how he is now known.</summary>
+    public string? OutlawTitle { get; set; }
+
+    public string Styled => OutlawTitle ?? (!Adult ? $"Young {Given1}" : Ranger && Estate.Rank() < Estate.Knight.Rank() && Clergy == ClergyRank.None ? $"Ranger {Given1}" : Clergy switch
+    {
+        ClergyRank.Acolyte => $"Acolyte {Given1}",
+        ClergyRank.Priest => $"{(Female ? "Mother" : "Father")} {Given1}{(Title != null ? ", " + Title : "")}",
+        ClergyRank.Bishop => $"Bishop {Given1}{(Title != null ? ", " + Title : "")}",
+        _ => LayStyle + (Ranger ? ", Ranger" : "")
+    });
+
+    private string Ep => Epithet != null ? " " + Epithet : "";
+
+    private string LayStyle => Estate switch
     {
         Estate.Serf => $"Serf {Given1}",
+        Estate.ManAtArms => Arm switch { "archer" => "Archer", "crossbowman" => "Crossbowman", "gunner" => "Gunner", "pikeman" => "Pikeman", _ => "Man-at-arms" } + " " + Given1,
+        Estate.Sergeant => $"Sergeant {Given1}",
         Estate.Squire => $"Squire {Given1}",
-        Estate.Knight => $"Sir {Name}",
-        _ => $"Lord {Name}{(Title != null ? ", " + Title : "")}"
+        Estate.Knight => $"{(Female ? "Dame" : "Sir")} {Name}{Ep}",
+        _ => $"{(Female ? "Lady" : "Lord")} {Name}{Ep}{(Title != null ? ", " + Title : "")}"
     };
     private string Given1 => Name.Split(' ')[0];
 
+    public static readonly string[] GivenFemale =
+    {
+        "Adela","Matilda","Isolde","Agnes","Edith","Hildegard","Beatrix","Cecily","Emma","Gisela",
+        "Ida","Juliana","Margery","Rohesia","Sibyl","Alys","Ermengarde","Heloise","Wynflaed","Osanna"
+    };
+    public static readonly string[] Surnames =
+    {
+        "Varne","Ashdown","Coldwell","Thornby","Marrow","Greyholt","Stonebridge","Hallow","Wexley","Brand",
+        "Candlemoor","Morrow","Penwick","Ravel","Saltmarsh","Tollen","Underhill","Wyck","Yarrow","Fenn",
+        "Blackmere","Dunholt","Emberley","Gall","Harrowgate","Ironside","Kell","Lorne","Mottram","Quarry"
+    };
     private static readonly string[] Given =
     {
         "Aldric","Baldwin","Cedric","Godfrey","Hugh","Tancred","Raymond","Odo","Bertrand","Everard",
         "Gerard","Amalric","Roger","Walter","Geoffrey","Arnulf","Reynald","Thierry","Lothar","Anselm",
         "Benedikt","Konrad","Hermann","Ulrich","Gunther","Matthias","Osric","Leofric","Edmund","Wystan"
     };
-    private static readonly string[] Epithet =
+    private static readonly string[] Epithets =
     {
         "the Pious","the Stern","of the Ashen Vale","the Unbending","the Watchful","of the Iron Psalm",
         "the Pure","Oathkeeper","the Grey","the Penitent","Flamebearer","of the Seventh Bell"
     };
 
-    public static KnightProfile Create(long entityId, Rng rng, double nowDays) => new()
+    /// <summary>A grown newcomer: given name by sex, a family name of his own.</summary>
+    public static KnightProfile Create(long entityId, Rng rng, double nowDays, bool female = false, string? surname = null)
     {
-        EntityId = entityId,
-        Name = $"{rng.Pick(Given)} {rng.Pick(Epithet)}",
-        Traits = Traits.Random(rng),
-        JoinedTotalDays = nowDays
-    };
+        string sn = surname ?? rng.Pick(Surnames);
+        return new KnightProfile
+        {
+            EntityId = entityId,
+            Female = female,
+            Surname = sn,
+            Name = $"{rng.Pick(female ? GivenFemale : Given)} {sn}",
+            Traits = Traits.Random(rng),
+            JoinedTotalDays = nowDays
+        };
+    }
+
+    public static string PickGiven(Rng rng, bool female) => rng.Pick(female ? GivenFemale : Given);
+
+    /// <summary>An epithet the Order gives a man for his deeds or temper (used at the accolade).</summary>
+    public static string PickEpithet(Rng rng) => rng.Pick(Epithets);
 }

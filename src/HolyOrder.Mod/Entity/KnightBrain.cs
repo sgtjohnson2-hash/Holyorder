@@ -21,7 +21,7 @@ namespace HolyOrder.Mod;
 /// breaking blocks at the speed the tool allows, placing blocks taken from the pack, striking through the
 /// normal attack code. This is the only place a knight touches the world.
 /// </summary>
-public class EntityBehaviorKnightBrain : EntityBehavior
+public partial class EntityBehaviorKnightBrain : EntityBehavior
 {
     private EntityKnight K => (EntityKnight)entity;
     private HolyOrderSystem Sys => HolyOrderSystem.Instance;
@@ -29,6 +29,8 @@ public class EntityBehaviorKnightBrain : EntityBehavior
     private WaypointsTraverser path;
 
     public Order Order { get; private set; }
+    private const float CloseQuarters = 3.5f;
+    public bool ShieldUp => Order?.Kind == OrderKind.Fight && Order.Combat?.Stance == CombatStance.HoldSlot;
     public bool Finished { get; private set; }
     public string Failure { get; private set; }
 
@@ -78,33 +80,52 @@ public class EntityBehaviorKnightBrain : EntityBehavior
         waypointIndex = 0;
         placementIndex = 0;
         workPos = null;
+        mountTries = 0;
+        fetchedA = fetchedB = false;
+        ropeAttached = false;
+        consumed.Clear();
         StopMoving();
     }
 
     private void Done() { Finished = true; StopMoving(); Sys?.OnJobDone(K, Order); }
-    private void Fail(string why) { Finished = true; Failure = why; StopMoving(); if (Cfg.DebugChat) Sys?.Say(K, $"[{Order?.Kind}] failed: {why}"); }
+    private void Fail(string why) { Finished = true; Failure = why; StopMoving(); if (Cfg.DebugChat) { Sys?.Say(K, $"[{Order?.Kind}] failed: {why}"); entity.World.Logger.Notification("[HolyOrder] knight {0} {1} failed: {2}", entity.EntityId, Order, why); } }
+
+    private float throttledDt;
+    private int throttleCount;
 
     public override void OnGameTick(float dt)
     {
         if (entity.World.Side != EnumAppSide.Server || !entity.Alive || Sys == null || path == null) return;
+        // Load valve: on a struggling server, members far from players and not fighting act every Nth tick.
+        if (Sys.MayThrottle(K, Finished ? null : Order))
+        {
+            throttledDt += dt;
+            if (++throttleCount % Math.Max(1, Cfg.ThrottleEveryNthTick) != 0) return;
+            dt = throttledDt;
+        }
+        throttledDt = 0;
         attackCooldown -= dt;
         Body(dt);
 
         scanTimer -= dt;
         if (scanTimer <= 0)
         {
-            scanTimer = 6 + (float)entity.World.Rand.NextDouble() * 3;
+            scanTimer = (6 + (float)entity.World.Rand.NextDouble() * 3) * (Sys.ServerSlow ? Math.Max(1, Cfg.ThrottleEveryNthTick) : 1);
+            Watchdog.Enter($"knight {entity.EntityId} scanning resources");
             Sys.NoteResources(Sys.Sense.ScanResources(K, entity.World.Calendar.TotalDays));
+            Watchdog.Exit();
         }
 
         if (Order == null || Finished) { Animate(null); return; }
+        Watchdog.Enter($"knight {entity.EntityId} executing {Order}");
         try { Execute(dt); }
         catch (Exception e)
         {
             entity.World.Logger.Warning("[HolyOrder] {0} failed executing {1}: {2}", entity.EntityId, Order, e);
             Fail("exception");
         }
-        Animate(moving ? (Order.Kind == OrderKind.Fight || Order.Kind == OrderKind.Hunt ? "run" : "walk") : null);
+        finally { Watchdog.Exit(); }
+        Animate(Riding || InBoat ? null : moving ? (Order.Kind == OrderKind.Fight || Order.Kind == OrderKind.Hunt ? "run" : "walk") : null);
     }
 
     // ------------------------------------------------------------------ hunger and healing, like a player's
@@ -130,6 +151,7 @@ public class EntityBehaviorKnightBrain : EntityBehavior
 
     private void Execute(float dt)
     {
+        if (!PrepareMount()) return;
         switch (Order.Kind)
         {
             case OrderKind.Idle: break;
@@ -151,6 +173,14 @@ public class EntityBehaviorKnightBrain : EntityBehavior
             case OrderKind.Build: Build(dt); break;
             case OrderKind.Farm: Farm(dt); break;
             case OrderKind.Fight: Fight(dt); break;
+            case OrderKind.Collect: Collect(dt); break;
+            case OrderKind.Tend: Tend(dt); break;
+            case OrderKind.Fish: Fish(dt); break;
+            case OrderKind.Sail: Sail(dt); break;
+            case OrderKind.Explore: Explore(); break;
+            case OrderKind.Burn: Burn(dt); break;
+            case OrderKind.Haul: Haul(); break;
+            case OrderKind.Trade: Trade(); break;
             default: Done(); break;
         }
     }
@@ -162,6 +192,8 @@ public class EntityBehaviorKnightBrain : EntityBehavior
     private void MoveTo(V3 t, float speed, float targetDist)
     {
         var target = WorldSense.Vd(t);
+        if (Riding) { RideTo(target, Math.Max(1.5f, targetDist)); return; }
+        if (InBoat) return;
         if (moving && moveTarget != null && moveTarget.SquareDistanceTo(target) < 1 && path.Active) return;
         moveTarget = target;
         moving = true;
@@ -170,12 +202,15 @@ public class EntityBehaviorKnightBrain : EntityBehavior
             () => { moving = false; stuckCount++; if (stuckCount > 4) { stuckCount = 0; Fail("stuck"); } },
             onNoPath: () => { moving = false; Fail("no path"); },
             giveUpWhenNoPath: true);
-        if (!ok) { moving = false; path.WalkTowards(target, speed, targetDist, () => moving = false, () => moving = false); moving = true; }
+        if (!ok) { moving = false; path.WalkTowards(target, speed, targetDist, () => moving = false, () => moving = false); moving = true; }        if (Cfg.DebugChat) entity.World.Logger.Notification("[HolyOrder] knight {0} ({1}) at {2} navigate to {3} speed {4} dist {5}: NavigateTo={6} active={7}",
+            entity.EntityId, Order?.Kind, K.Pos.XYZ.ToString(), target, speed, targetDist, ok, path.Active);
     }
 
     /// <summary>Short-range direct movement for combat footwork.</summary>
     private void StepTo(Vec3d target, float speed, float dist)
     {
+        if (Riding) { RideTo(target, Math.Max(1.2f, dist)); return; }
+        if (InBoat) return;
         moveTarget = target;
         moving = true;
         path.WalkTowards(target, speed, dist, () => moving = false, () => moving = false);
@@ -183,7 +218,8 @@ public class EntityBehaviorKnightBrain : EntityBehavior
 
     private void StopMoving()
     {
-        if (moving) path?.Stop();
+        if (Riding) RideStop();
+        else if (moving) path?.Stop();
         moving = false;
         moveTarget = null;
     }
@@ -226,7 +262,7 @@ public class EntityBehaviorKnightBrain : EntityBehavior
         var inv = K.KnightInv;
         if (inv.FreeCarrySlots() == 0 || gathered >= Math.Max(1, Order.Quantity))
         {
-            if (Sys.HomeChest != null && phase != 9) { phase = 9; }
+            if (Sys.ChestFor(K) != null && phase != 9) { phase = 9; }
             if (phase == 9) { AtChest(() => { DepositAll(); Done(); }); return; }
             Done();
             return;
@@ -287,7 +323,7 @@ public class EntityBehaviorKnightBrain : EntityBehavior
             "fiber" => EnumTool.Knife,
             _ => null
         };
-        if (tool != null) SwapIntoHand(s => s.Collectible.Tool == tool);
+        if (tool != null) SwapIntoHand(s => Weapons.ToolOf(s) == tool);
     }
 
     /// <summary>Seconds to break a block, same formula as the player: resistance / tool mining speed (trees scale with size).</summary>
@@ -338,7 +374,7 @@ public class EntityBehaviorKnightBrain : EntityBehavior
         }
 
         var sel = new BlockSelection { Position = pos.Copy(), Face = BlockFacing.UP, HitPosition = new Vec3d(0.5, 0.5, 0.5) };
-        if (slot?.Itemstack?.Collectible is ItemAxe axe && block.BlockMaterial == EnumBlockMaterial.Wood)
+        if (slot?.Itemstack?.Collectible is ItemAxe axe && block.BlockMaterial == EnumBlockMaterial.Wood && block.Code.Path.StartsWith("log"))
         {
             axe.OnBlockBrokenWith(world, K, slot, sel); // fells the tree exactly like for a player; drops land as items
             slot.MarkDirty();
@@ -423,6 +459,28 @@ public class EntityBehaviorKnightBrain : EntityBehavior
                 if (target == null || !target.Alive) break;
                 Shoot(target, dt);
                 break;
+            case CombatStance.Charge:
+                // Knee to knee at the gallop into the pinned enemy; on foot it is a running charge.
+                if (target == null || !target.Alive) { StopMoving(); break; }
+                Attack(target, dt, chase: true);
+                break;
+            case CombatStance.Rally:
+            {
+                // Ride clear, re-form at the rally point, then charge again (the commander decides when).
+                var at = c.FallBackTo ?? c.SlotWorld;
+                if (!Reached(at, 3)) MoveTo(at, Cfg.RunSpeed, 2); else { StopMoving(); Face(WorldSense.Vd(c.Anchor + c.Facing * 10)); }
+                break;
+            }
+            case CombatStance.Reload:
+            {
+                // Countermarch: this rank reloads behind the one firing. Stand in the slot, weapon down.
+                var slot = WorldSense.Vd(c.SlotWorld);
+                if (K.Pos.XYZ.HorizontalSquareDistanceTo(slot.X, slot.Z) > 1.2 * 1.2) StepTo(slot, Cfg.RunSpeed, 0.6f);
+                else { StopMoving(); Face(WorldSense.Vd(c.Anchor + c.Facing * 10)); }
+                drawTimer = 0;
+                if (Weapons.For(K.RightHandItemSlot?.Itemstack) is FirearmAdapter gun) gun.Reload(K, K.RightHandItemSlot);
+                break;
+            }
             case CombatStance.FallBack:
                 if (c.FallBackTo is V3 fb) { if (!Reached(fb, 2)) MoveTo(fb, Cfg.RunSpeed, 1.5f); else StopMoving(); }
                 break;
@@ -432,7 +490,9 @@ public class EntityBehaviorKnightBrain : EntityBehavior
     private void Attack(Entity target, float dt, bool chase)
     {
         // Melee needs a melee weapon in hand: put the bow away if needed.
-        if (K.RightHandItemSlot?.Itemstack?.Collectible is ItemBow) SwapIntoHand(s => Weapons.IsWeapon(s) && s.Collectible is not ItemBow);
+        if (K.RightHandItemSlot?.Itemstack?.Collectible is ItemBow || Weapons.IsFirearm(K.RightHandItemSlot?.Itemstack))
+            SwapIntoHand(s => Weapons.IsWeapon(s) && s.Collectible is not ItemBow && !Weapons.IsFirearm(s));
+        PreferFireAgainst(target);
         var w = Weapons.Profile(K, K.RightHandItemSlot);
         double dist = K.Pos.XYZ.DistanceTo(target.Pos.XYZ);
         double reach = w.Reach + target.SelectionBox.XSize / 2;
@@ -452,6 +512,16 @@ public class EntityBehaviorKnightBrain : EntityBehavior
 
     private void Shoot(Entity target, float dt)
     {
+        // The enemy at arm's length: no time to draw. Sidearm out and fight him (Attack swaps the bow away).
+        // With no sidearm, keep shooting point-blank rather than punching with a bow.
+        if (K.Pos.XYZ.DistanceTo(target.Pos.XYZ) < CloseQuarters
+            && Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry).Concat(new[] { K.RightHandItemSlot })
+                .Any(s => s != null && !s.Empty && Weapons.IsWeapon(s.Itemstack) && s.Itemstack.Collectible is not ItemBow && !Weapons.IsFirearm(s.Itemstack)))
+        {
+            drawTimer = 0;
+            Attack(target, dt, chase: false);
+            return;
+        }
         var slot = K.RightHandItemSlot;
         if (slot?.Itemstack == null || Weapons.For(slot.Itemstack) is MeleeAdapter)
             if (!SwapIntoHand(s => Weapons.For(s) is BowAdapter or FirearmAdapter)) { Attack(target, dt, true); return; }
@@ -469,7 +539,8 @@ public class EntityBehaviorKnightBrain : EntityBehavior
         if (drawTimer < (w.Class == WeaponClass.Firearm ? 0.4f : Cfg.BowDrawSeconds)) return;
         drawTimer = 0;
         attackCooldown = w.CooldownSeconds;
-        Weapons.For(slot.Itemstack)?.Fire(K, slot, target);
+        bool fired = Weapons.For(slot.Itemstack)?.Fire(K, slot, target) ?? false;
+        if (!fired && w.Class == WeaponClass.Firearm) attackCooldown = 0.5f; // still loading: check again shortly
     }
 
     /// <summary>Swap the first pack item matching into the right hand. Returns true if the hand holds a match afterwards.</summary>
@@ -490,7 +561,7 @@ public class EntityBehaviorKnightBrain : EntityBehavior
 
     private void AtChest(Action whenThere)
     {
-        var chest = Sys.HomeChest;
+        var chest = Sys.ChestFor(K);
         if (chest == null) { Fail("no chest"); return; }
         var c = chest.ToVec3d().Add(0.5, 0, 0.5);
         if (K.Pos.XYZ.SquareDistanceTo(c) > 3 * 3) { MoveTo(WorldSense.V(c), Cfg.WalkSpeed, 2); return; }
@@ -499,7 +570,8 @@ public class EntityBehaviorKnightBrain : EntityBehavior
         whenThere();
     }
 
-    private IInventory ChestInv => Sys.HomeChest == null ? null : Items.ContainerAt(entity.World, Sys.HomeChest);
+    /// <summary>His chest: his fief's, once it has one, else the motherhouse's.</summary>
+    private IInventory ChestInv => Sys.ChestFor(K) is BlockPos c ? Items.ContainerAt(entity.World, c) : null;
 
     /// <summary>Everything into the chest except the tools and weapons this knight uses.</summary>
     public void DepositAll()
@@ -511,8 +583,9 @@ public class EntityBehaviorKnightBrain : EntityBehavior
         {
             if (s.Empty) continue;
             var st = s.Itemstack;
-            if (st.Collectible.Tool is EnumTool t && keepTools.Add(t)) continue;           // keep one of each tool
+            if (Weapons.ToolOf(st) is EnumTool t && keepTools.Add(t)) continue;           // keep one of each tool
             if (st.Collectible is ItemBow) continue;
+            if (Cfg.LiveryItems().Contains(st.Collectible.Code.ToString())) continue;        // his livery stays with him
             if (st.Collectible.Code.Path.StartsWith("arrow-") && Items.Count(K.KnightInv.Inventory.Take(2), "game:bow-*") > 0) continue;
             var left = Items.Give(Items.Slots(chest), st, entity.World);
             s.Itemstack = left;
@@ -547,14 +620,21 @@ public class EntityBehaviorKnightBrain : EntityBehavior
         }
 
         var inv = K.KnightInv.Inventory;
+        // Livery: take the piece he was sent for, if he hasn't one (carried in the pack; worn as his outfit).
+        if (Order?.ResourceKind is string rk && rk.StartsWith("livery:"))
+        {
+            string code = rk["livery:".Length..];
+            if (!Items.Slots(inv).Any(s => !s.Empty && s.Itemstack.Collectible.Code.ToString() == code))
+                foreach (var st in Items.Take(Items.Slots(chest), code, 1)) Items.Give(pack, st, entity.World);
+        }
         TakeBest(GearSlot.Weapon, inv[KnightSlots.RightHand]);
         TakeBest(GearSlot.Shield, inv[KnightSlots.LeftHand]);
         TakeBest(GearSlot.Head, inv[KnightSlots.Head]);
         TakeBest(GearSlot.Body, inv[KnightSlots.Body]);
         TakeBest(GearSlot.Legs, inv[KnightSlots.Legs]);
         foreach (var t in new[] { (GearSlot.Axe, EnumTool.Axe), (GearSlot.Pickaxe, EnumTool.Pickaxe), (GearSlot.Knife, EnumTool.Knife), (GearSlot.Shovel, EnumTool.Shovel) })
-            if (!inv.Any(s => !s.Empty && s.Itemstack.Collectible.Tool == t.Item2)) TakeBest(t.Item1, null);
-        bool hasBow = inv.Any(s => !s.Empty && s.Itemstack.Collectible is ItemBow);
+            if (!inv.Any(s => !s.Empty && Weapons.ToolOf(s.Itemstack) == t.Item2)) TakeBest(t.Item1, null);
+        bool hasBow = inv.Any(s => !s.Empty && (s.Itemstack.Collectible is ItemBow || Weapons.For(s.Itemstack) is FirearmAdapter));
         if (!hasBow && Sys.WantsArcher(K)) TakeBest(GearSlot.Bow, null);
         if (inv.Any(s => !s.Empty && s.Itemstack.Collectible is ItemBow))
         {
@@ -563,7 +643,12 @@ public class EntityBehaviorKnightBrain : EntityBehavior
         }
         foreach (var f in Cfg.Firearms)
             if (inv.Any(s => Items.Matches(s.Itemstack, f.Gun)) && f.Ammo != null)
-                foreach (var st in Items.Take(Items.Slots(chest), f.Ammo, 20)) Items.Give(pack, st, entity.World);
+            {
+                int have = Items.Count(pack, f.Ammo);
+                if (have < 20) foreach (var st in Items.Take(Items.Slots(chest), f.Ammo, 20 - have)) Items.Give(pack, st, entity.World);
+                if (f.Wadding != null && Items.Count(pack, f.Wadding) < 20)
+                    foreach (var st in Items.Take(Items.Slots(chest), f.Wadding, 20 - Items.Count(pack, f.Wadding))) Items.Give(pack, st, entity.World);
+            }
     }
 
     private void Eat()
@@ -596,6 +681,7 @@ public class EntityBehaviorKnightBrain : EntityBehavior
 
     private void Craft(float dt)
     {
+        if (Sys.Recipes.WorkById.TryGetValue(Order.RecipeId ?? "", out var workshop)) { WorkCraft(workshop, dt); return; }
         if (phase == 0) { AtChest(() => phase = 1); return; }
         if (phase == 1)
         {
@@ -671,16 +757,16 @@ public class EntityBehaviorKnightBrain : EntityBehavior
         var pack = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry);
 
         bool digOnly = list.All(p => MaterialRules.IsDig(p.Material));
-        if (phase == 0 && (digOnly || Sys.HomeChest == null)) phase = 1;
+        if (phase == 0 && (digOnly || Sys.ChestFor(K) == null)) phase = 1;
         if (phase == 0)
         {
             // Fetch materials from the chest for as many placements as fit in the pack.
             AtChest(() =>
             {
                 var chest = ChestInv;
-                foreach (var grp in list.Skip(placementIndex).GroupBy(p => p.Material))
+                foreach (var grp in list.Skip(placementIndex).GroupBy(p => (p.Material, p.StationKind)))
                 {
-                    if (Sys.Materials.ItemFor(grp.Key) is not (string key, int q)) continue;
+                    if (Sys.Materials.ItemForPlacement(grp.First()) is not (string key, int q)) continue;
                     int need = grp.Count() * q - Items.Count(pack, key);
                     if (need <= 0) continue;
                     foreach (var st in Items.Take(Items.Slots(chest), key, need))
@@ -700,6 +786,7 @@ public class EntityBehaviorKnightBrain : EntityBehavior
         var ba = entity.World.BlockAccessor;
         var existing = ba.GetBlock(pos);
         if (MaterialRules.IsDig(pl.Material)) { Dig(pl, pos, existing, dt); return; }
+        if (pl.Material == Material.Road && RoadSurface(pl, pos, existing, dt)) return;
         if (existing.Id != 0 && existing.Replaceable < 5000)
         {
             // Something solid is already there (terrain, an earlier wall): count it, it does the job of a wall.
@@ -714,6 +801,16 @@ public class EntityBehaviorKnightBrain : EntityBehavior
         timer -= dt;
         if (timer > 0) return;
         timer = Cfg.PlaceSeconds;
+
+        if (pl.Material == Material.Station)
+        {
+            if (!PlaceStation(pl, pos, pack.ToList())) { Done(); return; } // no station item: back to the Grand Master
+            Face(c);
+            K.AnimManager.StartAnimation("hit");
+            Sys.Master.ReportPlaced(pl.Pos);
+            placementIndex++;
+            return;
+        }
 
         if (Sys.Materials.ItemFor(pl.Material) is not (string matKey, int qty)) { placementIndex++; return; }
         var slot = Items.Find(pack, matKey);
@@ -737,6 +834,157 @@ public class EntityBehaviorKnightBrain : EntityBehavior
         placementIndex++;
     }
 
+    /// <summary>
+    /// A road cell: already a road surface (or rock, or a log) counts as done; turf, soil and sand are cut with a
+    /// shovel first (the spoil kept); then the surface is laid by the ordinary placement below. Returns true while
+    /// it is busy with this cell.
+    /// </summary>
+    private bool RoadSurface(Placement pl, BlockPos pos, Block existing, float dt)
+    {
+        string path = existing.Code?.Path ?? "";
+        if (existing.Id == 0 || existing.Replaceable >= 5000 || existing.IsLiquid()) return false; // a hollow: fill it
+        if (Sys.Materials.ItemFor(Material.Road) is (string key, _) && HolyOrder.Core.Knowledge.Glob.Match(key, existing.Code.ToString())) { Sys.Master.ReportPlaced(pl.Pos); placementIndex++; return true; }
+        bool turf = path.StartsWith("soil") || path.StartsWith("forestfloor") || path.StartsWith("sand") || path.StartsWith("gravel") || path.StartsWith("peat") || path.StartsWith("clay");
+        if (!turf) { Sys.Master.ReportPlaced(pl.Pos); placementIndex++; return true; } // rock or something built: leave it, walk on it
+        var c = pos.ToVec3d().Add(0.5, 0, 0.5);
+        if (K.Pos.XYZ.HorizontalSquareDistanceTo(c.X, c.Z) > 3 * 3 || Math.Abs(K.Pos.Y - pos.Y) > 3) { MoveTo(WorldSense.V(c), Cfg.WalkSpeed, 2); return true; }
+        StopMoving();
+        if (workPos == null || !workPos.Equals(pos))
+        {
+            if (!SwapIntoHand(s => Weapons.ToolOf(s) == EnumTool.Shovel)) { Fail("no shovel"); return true; }
+            workPos = pos.Copy();
+            timer = BreakSeconds(pos);
+            if (timer < 0) { Sys.Master.ReportPlaced(pl.Pos); placementIndex++; workPos = null; return true; }
+            Face(c);
+        }
+        K.AnimManager.StartAnimation("hit");
+        timer -= dt;
+        if (timer > 0) return true;
+        Harvest(pos, existing);
+        workPos = null;
+        timer = 0;
+        return false; // now air: lay the surface
+    }
+
+    /// <summary>
+    /// Trading as a player would: take the goods (or the gears) from the chest, walk to the trader, and deal at his
+    /// listed price while he still has stock or demand and money. Gears paid go into his till; gears earned come out
+    /// of it. The proceeds go back to the chest.
+    /// </summary>
+    private void Trade()
+    {
+        var pack = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry);
+        string money = Sys.Master.TradeSettings.Money;
+        bool selling = Order.RecipeId == "sell";
+        string code = Order.ResourceKind;
+        if (phase == 0)
+        {
+            AtChest(() =>
+            {
+                var chest = ChestInv;
+                if (chest != null)
+                {
+                    int want = selling ? Order.Quantity : 64;
+                    foreach (var st in Items.Take(Items.Slots(chest), selling ? code : money, want))
+                    {
+                        var left = Items.Give(pack, st, entity.World);
+                        if (left != null) { Items.Give(Items.Slots(chest), left, entity.World); break; }
+                    }
+                }
+                phase = 1;
+            });
+            return;
+        }
+        if (phase == 1)
+        {
+            var trader = entity.World.GetEntityById(Order.TargetEntityId ?? 0) as EntityTradingHumanoid;
+            if (trader == null || !trader.Alive) { phase = 2; return; }
+            var at = WorldSense.V(trader.Pos);
+            if (!Reached(at, 3)) { MoveTo(at, Cfg.WalkSpeed, 2); return; }
+            StopMoving();
+            Face(trader.Pos.XYZ);
+            var inv = trader.Inventory;
+            int done = 0;
+            if (selling)
+            {
+                var slot = inv.BuyingSlots.FirstOrDefault(s => s?.TradeItem?.Stack != null && s.TradeItem.Stack.Collectible.Code.ToString() == code);
+                while (slot != null && done < Order.Quantity && slot.TradeItem.Stock > 0 && inv.GetTraderAssets() >= slot.TradeItem.Price)
+                {
+                    var mine = Items.Take(pack, code, 1);
+                    if (mine.Count == 0) break;
+                    slot.TradeItem.Stock--;
+                    inv.DeductFromTrader(slot.TradeItem.Price);
+                    var coins = entity.World.GetItem(new AssetLocation(money));
+                    if (coins != null) GiveOrDrop(new ItemStack(coins, slot.TradeItem.Price));
+                    done++;
+                }
+            }
+            else
+            {
+                var slot = inv.SellingSlots.FirstOrDefault(s => s?.TradeItem?.Stack != null && s.TradeItem.Stack.Collectible.Code.ToString() == code);
+                while (slot != null && done < Order.Quantity && slot.TradeItem.Stock > 0 && Items.Count(pack, money) >= slot.TradeItem.Price)
+                {
+                    Items.Take(pack, money, slot.TradeItem.Price);
+                    inv.GiveToTrader(slot.TradeItem.Price);
+                    slot.TradeItem.Stock--;
+                    GiveOrDrop(slot.TradeItem.Stack.Clone());
+                    done++;
+                }
+            }
+            inv.MarkSlotDirty(0);
+            K.AnimManager.StartAnimation("hit");
+            if (done > 0) Sys.Master.State.Doctrine.Note($"{(selling ? "Sold" : "Bought")} {done} {code.Split(':').Last()} {(selling ? "to" : "from")} a trader.");
+            phase = 2;
+            return;
+        }
+        AtChest(() => { DepositAll(); Done(); });
+    }
+
+    /// <summary>Porter: take goods from one chest, carry them to another (a fief's), unload them there.</summary>
+    private void Haul()
+    {
+        var pack = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry);
+        if (phase == 0)
+        {
+            if (Order.Waypoints is not { Count: > 0 } || Order.Target is not V3) { Done(); return; }
+            var from = Order.Waypoints[0];
+            if (!Reached(from, 3)) { MoveTo(from, Cfg.WalkSpeed, 2); return; }
+            StopMoving();
+            var inv = Items.ContainerAt(entity.World, WorldSense.B(from.ToBlock()));
+            if (inv == null) { Fail("no chest to load from"); return; }
+            int left = Math.Max(1, Order.Quantity);
+            foreach (var s in Items.Slots(inv).Where(s => !s.Empty).ToList())
+            {
+                if (left <= 0) break;
+                bool want = Order.ResourceKind == "food" ? Items.Satiety(s.Itemstack, entity.World, entity) > 0 : Items.Matches(s.Itemstack, Order.ResourceKind);
+                if (!want) continue;
+                int n = Math.Min(left, s.StackSize);
+                var taken = s.TakeOut(n);
+                s.MarkDirty();
+                var rest = Items.Give(pack, taken, entity.World);
+                if (rest != null) { Items.Give(Items.Slots(inv), rest, entity.World); break; }
+                left -= n;
+            }
+            K.AnimManager.StartAnimation("hit");
+            phase = 1;
+            return;
+        }
+        var to = Order.Target.Value;
+        if (!Reached(to, 3)) { MoveTo(to, Cfg.WalkSpeed, 2); return; }
+        StopMoving();
+        var dest = Items.ContainerAt(entity.World, WorldSense.B(to.ToBlock()));
+        if (dest == null) { Fail("no chest to unload into"); return; }
+        foreach (var s in pack.Where(s => !s.Empty).ToList())
+        {
+            bool cargo = Order.ResourceKind == "food" ? Items.Satiety(s.Itemstack, entity.World, entity) > 0 : Items.Matches(s.Itemstack, Order.ResourceKind);
+            if (!cargo) continue;
+            s.Itemstack = Items.Give(Items.Slots(dest), s.Itemstack, entity.World);
+            s.MarkDirty();
+        }
+        K.AnimManager.StartAnimation("hit");
+        Done();
+    }
+
     /// <summary>Digging the ditch: break the block with a shovel at player speed, keep the spoil (it becomes the motte).</summary>
     private void Dig(Placement pl, BlockPos pos, Block existing, float dt)
     {
@@ -752,7 +1000,10 @@ public class EntityBehaviorKnightBrain : EntityBehavior
         StopMoving();
         if (workPos == null || !workPos.Equals(pos))
         {
-            if (!SwapIntoHand(s => s.Collectible.Tool == EnumTool.Shovel)) { Fail("no shovel"); return; }
+            var want = pl.Material == Material.Breach ? ToolForBlock(existing, pos) : EnumTool.Shovel;
+            if (!SwapIntoHand(s => Weapons.ToolOf(s) == want)
+                && !(want != EnumTool.Shovel && SwapIntoHand(s => Weapons.ToolOf(s) is EnumTool.Pickaxe or EnumTool.Axe)))
+            { Fail("no " + want.ToString().ToLowerInvariant()); return; }
             workPos = pos.Copy();
             timer = BreakSeconds(pos);
             if (timer < 0) { Sys.Master.ReportPlaced(pl.Pos); placementIndex++; workPos = null; return; } // too hard (rock): leave it
@@ -825,7 +1076,7 @@ public class EntityBehaviorKnightBrain : EntityBehavior
                 break;
             case "till":
             {
-                SwapIntoHand(s => s.Collectible.Tool == EnumTool.Hoe);
+                SwapIntoHand(s => Weapons.ToolOf(s) == EnumTool.Hoe);
                 string fertility = ground.LastCodePart(1);
                 var farmland = entity.World.GetBlock(new AssetLocation("farmland-dry-" + fertility));
                 if (farmland == null) { placementIndex++; return; }
@@ -855,7 +1106,7 @@ public class EntityBehaviorKnightBrain : EntityBehavior
         placementIndex++;
     }
 
-    private bool HasTool(EnumTool t) => Items.Slots(K.KnightInv.Inventory).Any(s => !s.Empty && s.Itemstack.Collectible.Tool == t);
+    private bool HasTool(EnumTool t) => Items.Slots(K.KnightInv.Inventory).Any(s => !s.Empty && Weapons.ToolOf(s.Itemstack) == t);
 
     private ItemSlot SeedSlot()
     {
@@ -879,8 +1130,7 @@ public class EntityBehaviorKnightBrain : EntityBehavior
     public override void OnEntityReceiveDamage(DamageSource src, ref float damage)
     {
         if (entity.World.Side != EnumAppSide.Server || Sys == null) return;
-        bool shieldUp = Order?.Kind == OrderKind.Fight && Order.Combat?.Stance == CombatStance.HoldSlot;
-        damage = Armor.Apply(K, damage, src, shieldUp);
+        // Armour and shield were already taken off in EntityKnight.ReceiveDamage, before the health behaviour runs.
         var attacker = src.GetCauseEntity();
         Sys.OnKnightDamaged(K, attacker, damage);
     }

@@ -46,11 +46,19 @@ public static class Weapons
         return For(slot.Itemstack)?.Profile(k, slot) ?? WeaponProfile.Unarmed;
     }
 
+    /// <summary>A gun, configured or not. Guns are never tools and never clubs.</summary>
+    public static bool IsFirearm(ItemStack s) =>
+        s != null && (Adapters.OfType<FirearmAdapter>().Any(a => a.Handles(s)) || (cfg?.FirearmPatterns?.Any(p => Items.Matches(s, p)) ?? false));
+
+    /// <summary>The tool kind of an item, ignoring guns that a mod marks as pickaxes.</summary>
+    public static EnumTool? ToolOf(ItemStack s) => s == null || IsFirearm(s) ? null : s.Collectible.Tool;
+
     /// <summary>Is this item something worth holding as a weapon?</summary>
     public static bool IsWeapon(ItemStack s)
     {
         if (s == null) return false;
         if (Adapters.OfType<FirearmAdapter>().Any(a => a.Handles(s))) return true;
+        if (IsFirearm(s)) return false; // a gun the Order doesn't know how to load is not a club
         if (s.Collectible is ItemBow) return true;
         var t = s.Collectible.Tool;
         return t is EnumTool.Sword or EnumTool.Spear or EnumTool.Club or EnumTool.Axe || s.Collectible.GetAttackPower(s) >= 2.5f;
@@ -93,6 +101,8 @@ public static class Weapons
         return true;
     }
 
+    internal static double GaussPublic() => Gauss();
+
     private static double Gauss()
     {
         double u1 = 1.0 - rand.NextDouble(), u2 = rand.NextDouble();
@@ -111,6 +121,7 @@ public class MeleeAdapter : IWeaponAdapter
     {
         var s = slot.Itemstack;
         var c = s.Collectible;
+        if (Weapons.IsFirearm(s)) return WeaponProfile.Unarmed with { CooldownSeconds = cfg.MeleeCooldown }; // an unloaded gun is no club
         var cls = c.Tool == EnumTool.Spear ? WeaponClass.Polearm : WeaponClass.Melee;
         return new WeaponProfile(cls, Items.Key(s), c.GetAttackPower(s), Math.Max(1.5f, c.GetAttackRange(s)), 0, cfg.MeleeCooldown, false, 0);
     }
@@ -124,9 +135,26 @@ public class MeleeAdapter : IWeaponAdapter
     public static float Strike(EntityKnight k, Entity target)
     {
         var slot = k.RightHandItemSlot;
+        // A gun used in melee hits like a bare fist: its attack power is its shot, not a butt stroke. (cautious; the gun mod may differ)
+        if (Weapons.IsFirearm(slot?.Itemstack)) slot = null;
         float before = target.WatchedAttributes.GetTreeAttribute("health")?.GetFloat("currenthealth") ?? 0;
         var hit = target.SelectionBox != null ? new Vec3d(0, target.SelectionBox.Y2 * 0.6, 0) : new Vec3d(0, 1, 0);
-        target.OnInteract(k, slot ?? new DummySlot(), hit, EnumInteractMode.Attack);
+        // Vanilla EntityAgent.OnInteract(Attack) in 1.22.7 does "(byEntity as EntityPlayer).Player" without a null check,
+        // so it throws for any non-player attacker (seen live: every knight swing failed with a NullReferenceException).
+        // This is the same attack code path (damage, tier, stat multipliers, item hooks), minus the player-only parts.
+        var stack = slot?.Itemstack;
+        float damage = stack == null ? 0.5f : stack.Collectible.GetAttackPower(stack);
+        int tier = stack == null ? 0 : stack.Collectible.GetToolTier(slot);
+        damage *= k.Stats.GetBlended("meleeWeaponsDamage");
+        if (target.Properties.Attributes?["isMechanical"].AsBool() == true) damage *= k.Stats.GetBlended("mechanicalsDamage");
+        bool crit = false;
+        if (stack != null) damage = stack.Collectible.GetDamageToEntity(damage, target, stack, ref crit);
+        var src = new DamageSource
+        {
+            Source = EnumDamageSource.Entity, SourceEntity = k, CauseEntity = k, Type = EnumDamageType.BluntAttack, // as vanilla 1.22.7
+            HitPosition = hit, DamageTier = tier
+        };
+        if (target.ReceiveDamage(src, damage) && target is EntityAgent victim) k.DidAttack(src, victim);
         if (slot != null && !slot.Empty)
         {
             slot.Itemstack.Collectible.OnAttackingWith(k.World, k, target, slot);
@@ -190,6 +218,8 @@ public class FirearmAdapter : IWeaponAdapter
     public bool Handles(ItemStack stack) => f.Gun != null && Items.Matches(stack, f.Gun);
 
     private int Ammo(EntityKnight k) => Items.Count(Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry), f.Ammo ?? "-");
+    private int Wadding(EntityKnight k) => f.Wadding == null ? int.MaxValue : Items.Count(Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry), f.Wadding);
+    private static int Loaded(ItemStack gun) => gun.Attributes.GetBool("isLoaded") ? Math.Max(1, gun.Attributes.GetInt("shotsRemaining", 1)) : 0;
 
     private float DamageOf(ItemStack gun, ItemStack ammo)
     {
@@ -199,15 +229,28 @@ public class FirearmAdapter : IWeaponAdapter
         return d;
     }
 
+    private float ShotDamage(EntityKnight k, ItemStack gun)
+    {
+        float stat = k.Stats.GetBlended("rangedWeaponsDamage");
+        return DamageOf(gun, null) * (stat > 0 ? stat : 1);
+    }
+
     public WeaponProfile Profile(EntityKnight k, ItemSlot slot)
     {
         var ammoSlot = Items.Find(Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry), f.Ammo ?? "-");
+        if (f.Hitscan)
+        {
+            int rounds = Loaded(slot.Itemstack) + (Wadding(k) > 0 ? Ammo(k) * f.ShotsPerLoad : 0);
+            return new WeaponProfile(WeaponClass.Firearm, Items.Key(slot.Itemstack), ShotDamage(k, slot.Itemstack),
+                1.5f, f.EffectiveRange, f.ReloadSeconds / Math.Max(1, f.ShotsPerLoad), rounds > 0, rounds);
+        }
         return new WeaponProfile(WeaponClass.Firearm, Items.Key(slot.Itemstack), DamageOf(slot.Itemstack, ammoSlot?.Itemstack),
             1.5f, f.EffectiveRange, f.ReloadSeconds, true, Ammo(k));
     }
 
     public bool Fire(EntityKnight k, ItemSlot slot, Entity target)
     {
+        if (f.Hitscan) return FireHitscan(k, slot, target);
         var taken = Items.Take(Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry), f.Ammo ?? "-", 1);
         if (taken.Count == 0) return false;
         var ammo = taken[0];
@@ -217,5 +260,75 @@ public class FirearmAdapter : IWeaponAdapter
         slot.Itemstack.Collectible.DamageItem(k.World, k, slot);
         slot.MarkDirty();
         return ok;
+    }
+
+    /// <summary>
+    /// Gearlock-style guns: loading is a player-only GUI, so the knight does what it does: one cartridge and one wad of
+    /// dry grass per load, the reload time spent (GUESS), then the gun's own isLoaded/shotsRemaining set. A shot hits
+    /// instantly along the line of fire, with the same aim error as the bow, the gun's own damage times the
+    /// rangedWeaponsDamage stat, and line of sight required.
+    /// </summary>
+    private bool FireHitscan(EntityKnight k, ItemSlot slot, Entity target)
+    {
+        var gun = slot.Itemstack;
+        if (Loaded(gun) == 0) { Reload(k, slot); return false; }
+        return Discharge(k, slot, target);
+    }
+
+    /// <summary>Work the loading: start (paying cartridge and wad), wait, then mark the gun loaded. Safe to call every tick.</summary>
+    public void Reload(EntityKnight k, ItemSlot slot)
+    {
+        var gun = slot?.Itemstack;
+        if (gun == null || !f.Hitscan || Loaded(gun) > 0) return;
+        long now = k.World.ElapsedMilliseconds;
+        {
+            long until = gun.Attributes.GetLong("holyorder:reloadUntil");
+            if (until == 0)
+            {
+                var pack = Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry).ToList();
+                if (Ammo(k) == 0 || Wadding(k) == 0) return;
+                Items.Take(pack, f.Ammo, 1);
+                if (f.Wadding != null) Items.Take(pack, f.Wadding, 1);
+                gun.Attributes.SetLong("holyorder:reloadUntil", now + (long)(f.ReloadSeconds * 1000));
+                slot.MarkDirty();
+                if (cfg.DebugChat) k.Api.Logger.Notification("[HolyOrder] knight {0} reloading {1} ({2} + {3}, {4}s)", k.EntityId, gun.Collectible.Code, f.Ammo, f.Wadding, f.ReloadSeconds);
+                return;
+            }
+            if (now < until) return;
+            int shots = gun.Collectible.Attributes?["MaxShots"].AsInt(f.ShotsPerLoad) ?? f.ShotsPerLoad;
+            gun.Attributes.RemoveAttribute("holyorder:reloadUntil");
+            gun.Attributes.SetBool("isLoaded", true);
+            gun.Attributes.SetInt("shotsRemaining", Math.Max(1, shots));
+            slot.MarkDirty();
+            if (cfg.DebugChat) k.Api.Logger.Notification("[HolyOrder] knight {0} loaded {1}: {2} shot(s)", k.EntityId, gun.Collectible.Code, Math.Max(1, shots));
+        }
+    }
+
+    private bool Discharge(EntityKnight k, ItemSlot slot, Entity target)
+    {
+        var gun = slot.Itemstack;
+        int left = Loaded(gun) - 1;
+        gun.Attributes.SetInt("shotsRemaining", left);
+        gun.Attributes.SetBool("isLoaded", left > 0);
+        k.World.PlaySoundAt(new AssetLocation("sounds/effect/explosion"), k, null, false, 32, 0.4f);
+        gun.Collectible.DamageItem(k.World, k, slot);
+        slot.MarkDirty();
+
+        Vec3d from = k.Pos.XYZ.Add(0, k.LocalEyePos.Y, 0);
+        Vec3d to = target.Pos.XYZ.Add(0, target.LocalEyePos.Y * 0.7, 0);
+        double dist = from.DistanceTo(to);
+        void Log(string what) { if (cfg.DebugChat) k.Api.Logger.Notification("[HolyOrder] knight {0} fired {1} at {2} ({3:0.0} blocks): {4}", k.EntityId, gun.Collectible.Code, target.Code, dist, what); }
+        if (dist > f.EffectiveRange * 1.5) { Log("out of range"); return true; } // out of range: the ball falls short
+        // Aim error as an angle; the target is hit if the error is inside its silhouette seen from here.
+        double err = Math.Abs(Weapons.GaussPublic()) * cfg.AimErrorDegrees * GameMath.DEG2RAD;
+        double halfWidth = Math.Max(0.3, (target.SelectionBox?.XSize ?? 0.6) / 2);
+        if (Math.Atan2(halfWidth, dist) < err) { Log("missed"); return true; } // missed
+        target.ReceiveDamage(new DamageSource
+        {
+            Source = EnumDamageSource.Entity, SourceEntity = k, CauseEntity = k, SourcePos = k.Pos.XYZ,
+            Type = EnumDamageType.PiercingAttack, DamageTier = f.DamageTier
+        }, ShotDamage(k, gun));
+        Log($"hit for {ShotDamage(k, gun):0.0}, target health now {target.GetBehavior<Vintagestory.GameContent.EntityBehaviorHealth>()?.Health:0.0}");
+        return true;
     }
 }
