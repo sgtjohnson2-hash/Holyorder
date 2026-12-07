@@ -92,7 +92,13 @@ public static class CastlePlanner
         bool barracks = r >= 12;
         // The long side wall opposite the workshops, running from front to back of the bailey.
         (int sx, int sz) = (fz2(gx, gz), fx2(gx, gz)); // left of the gate direction
-        if (barracks) camp.AddRange(Barracks(center, groundY, r, gx, gz, sx, sz, brothers));
+        if (barracks)
+        {
+            // The dormitory, designed for the band and fitted to the ground, against the side wall of the bailey, door to the yard.
+            int bx = center.X + sx * (r - 5), bz = center.Z + sz * (r - 5);
+            camp.AddRange(Architect.Design(new ArchRequest { Purpose = "barracks", At = new BlockPos3(bx, 0, bz), Front = (-sx, -sz), Occupants = Math.Clamp(brothers, 2, 2 * (r - 2)),
+                Wealth = 0.3, Seed = center.X * 31 + center.Z, Stage = 0 }, groundY).Placements);
+        }
         stages.Add(new CastleStage(0, StageNames[0], camp.GroupBy(p => p.Pos).Select(g => g.Last()).ToList()));
 
         // 1 Ringwork: ditch two wide, two deep, at r+2..r+3 (causeway left at the gate), palisade at r.
@@ -247,7 +253,8 @@ public static class CastlePlanner
     }
 
     /// <summary>A serf's cottage: 3x3 inside, log walls two high, plank roof, an opening for a door.</summary>
-    public static CastleStage Cottage(int index, BlockPos3 center, Func<int, int, int> groundY, V3 gateDir, int brothers)
+    public static CastleStage Cottage(int index, BlockPos3 center, Func<int, int, int> groundY, V3 gateDir, int brothers,
+        int occupants = 4, double wealth = 0.25, string culture = "order", bool stone = false)
     {
         int r = Math.Clamp(7 + brothers / 2, 7, 14) + 4;
         var gd = gateDir.HorizontalNormalized();
@@ -257,9 +264,9 @@ public static class CastlePlanner
         int along = r + 20 + (index / 2) * 7;
         int hx = center.X + gx * along + (gz != 0 ? side * 5 : 0);
         int hz = center.Z + gz * along + (gx != 0 ? side * 5 : 0);
-        var list = new List<Placement>();
-        BuildBox(list, hx, groundY(hx, hz), hz, 2, 2, 2, Material.WoodWall, Material.Roof, 10 + index, doorDir: (gz != 0 ? -side : 0, gx != 0 ? -side : 0));
-        return new CastleStage(10 + index, $"Cottage {index + 1}", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
+        // Each house is designed for its household (Architect): size, form and walls by who lives there, on its own plot.
+        return Architect.Design(new ArchRequest { Purpose = "house", At = new BlockPos3(hx, 0, hz), Front = (gz != 0 ? -side : 0, gx != 0 ? -side : 0),
+            Occupants = occupants, Wealth = wealth, Culture = culture, Stone = stone, Seed = index * 7919 + center.X * 31 + center.Z, Stage = 10 + index, Name = $"Cottage {index + 1}" }, groundY);
     }
 
     /// <summary>

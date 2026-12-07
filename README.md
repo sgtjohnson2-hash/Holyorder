@@ -654,6 +654,24 @@ is set by reflection. All of this compiles but is UNTESTED in a live game.
 - Still not physical: grid crafting takes 3 s with the ingredients taken from the chest he is standing at (a player does
   the same in the crafting grid).
 
+## 0.8.2: speed fixes from the 0.8.0 live run, and the first designed buildings
+
+**Planning speed.** In the 0.8.0 run, PlanConstruction and PlanVillage cost 80 to 170 ms each per think. They re-checked every block of every finished cottage, and they looked up each block's item by globbing the whole stockpile. Two changes fix this:
+- A finished building is skipped until one of its blocks is reported destroyed.
+- Item lookups are made once per think for each kind of block.
+
+**Governor.** When headroom is under 0.25, members near players act every second tick instead of every tick. When headroom is under 0.3, the brains think every other second, unless a battle is on.
+
+**Designed buildings (start of 0.9).** Cottages and the founding barracks now come from the Architect (`Building/Architect.cs`), in four steps:
+1. **Program.** The rooms come from the household: its size and wealth.
+2. **Form.** The rooms are massed as a range, an L-plan, a long-house with a byre, or a tower house.
+3. **Modules.** These are the walls (sod or cob, log, or stone), windows, a pitched roof with gables, beds and a chest.
+4. **Plot fit.** The floor sits at the median ground height. The high side is dug out with shovels, and the low side is built up into a plinth.
+
+Each house has its own seed, so neighbours differ. Castles still use the fixed stages until 0.10.
+
+**`testmurmur seed`.** The command now fills the TryCreateHeart arguments by type, so it works across Murmur versions.
+
 ## The opening: shelter first (0.8.1)
 
 **Shelter first.** The founders don't plant a banner on the first flat ground they find. They first look for shelter: a cave or the ruins of an older people.

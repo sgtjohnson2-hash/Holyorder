@@ -189,6 +189,7 @@ public sealed partial class GrandMaster
     public ThinkResult Think(WorldSnapshot snap, ITerrain terrain)
     {
         chestExists = snap.HomeChestExists;
+        itemFor.Clear();
         lastAlive = snap.Knights;
         campPool = new();
         if (!chestExists && HomeV is V3 campAt)
@@ -587,11 +588,15 @@ public sealed partial class GrandMaster
     private bool PlanPlacements(List<Placement> placements, string name, double pri, WorldSnapshot snap, List<Job> jobs, string label,
         Dictionary<string, int>? stockFrom = null)
     {
+        // A finished building stays finished until a block of it is reported destroyed (the 0.8.0 live run spent
+        // 80-170 ms a think re-checking 27 finished cottages block by block).
+        if (finishedLists.Contains(placements)) return false;
         var have = stockFrom ?? snap.Stockpile;
-        foreach (var p in placements.Where(p => !MaterialRules.IsDig(p.Material) && materials.ItemForPlacement(p) == null))
-            state.Placed.Add(FactionState.Key(p.Pos)); // openings (doors in v0.1)
         var todo = placements.Where(p => !state.Placed.Contains(FactionState.Key(p.Pos))).ToList();
-        if (todo.Count == 0) return false;
+        foreach (var p in todo.Where(p => !MaterialRules.IsDig(p.Material) && ItemFor(p) == null))
+            state.Placed.Add(FactionState.Key(p.Pos)); // openings (doors in v0.1), and things this server has no item for
+        todo.RemoveAll(p => state.Placed.Contains(FactionState.Key(p.Pos)));
+        if (todo.Count == 0) { finishedLists.Add(placements); return false; }
 
         // Dig first: the ditch comes before the bank and the motte is made of its spoil.
         var digs = todo.Where(p => MaterialRules.IsDig(p.Material)).OrderByDescending(p => p.Pos.Y).ToList();
@@ -610,11 +615,11 @@ public sealed partial class GrandMaster
 
         var need = new Dictionary<string, int>();
         foreach (var p in todo.Where(p => !MaterialRules.IsDig(p.Material)))
-            if (materials.ItemForPlacement(p) is (string key, int q)) need[key] = (need.TryGetValue(key, out int v) ? v : 0) + q;
+            if (ItemFor(p) is (string key, int q)) need[key] = (need.TryGetValue(key, out int v) ? v : 0) + q;
 
         var stock = new Dictionary<string, int>(have);
         var buildable = todo.Where(p => !MaterialRules.IsDig(p.Material)).OrderBy(p => p.Pos.Y)
-            .Where(p => materials.ItemForPlacement(p) is (string key, int q) && TakeVirtual(stock, key, q)).ToList();
+            .Where(p => ItemFor(p) is (string key, int q) && TakeVirtual(stock, key, q)).ToList();
         if (buildable.Count > 0)
         {
             int crews = Math.Clamp(buildable.Count / 12 + 1, 1, 4);
@@ -973,8 +978,19 @@ public sealed partial class GrandMaster
     }
 
     public void ReportPlaced(BlockPos3 pos) => state.Placed.Add(FactionState.Key(pos));
+    /// <summary>Placement lists known to be complete (by reference); cleared when anything is destroyed.</summary>
+    private readonly HashSet<List<Placement>> finishedLists = new(ReferenceEqualityComparer.Instance);
+    /// <summary>The item a placement needs, looked up once per think per kind (the mod's lookup globs the whole stockpile).</summary>
+    private readonly Dictionary<(Material, string?), (string, int)?> itemFor = new();
+    private (string MatchKey, int Quantity)? ItemFor(Placement p)
+    {
+        var key = (p.Material, p.StationKind);
+        if (!itemFor.TryGetValue(key, out var v)) itemFor[key] = v = materials.ItemForPlacement(p);
+        return v;
+    }
     public void ReportDestroyed(BlockPos3 pos)
     {
+        finishedLists.Clear();
         if (!state.Placed.Remove(FactionState.Key(pos))) return;
         int stage = state.Layout.FindIndex(s => s.Placements.Any(p => p.Pos.Equals(pos)));
         if (stage >= 0 && stage <= state.CompletedStage) state.CompletedStage = stage - 1; // rebuild from there

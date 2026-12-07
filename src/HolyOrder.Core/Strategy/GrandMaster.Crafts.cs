@@ -64,7 +64,7 @@ public sealed partial class GrandMaster
             // Second copies only once the first is standing and busy.
             if (kind != fam && (!stationsBuilt.Contains(fam) || !StationBusy(fam))) continue;
             var placement = new Placement(spot, Material.Station, 30) { StationKind = kind };
-            if (materials.ItemForPlacement(placement) is not (string key, int qty)) continue;
+            if (ItemFor(placement) is not (string key, int qty)) continue;
             bool Has(string k, int q) => CountMatching(snap.ChestStock, k) >= q || CountMatching(snap.Stockpile, k) >= q;
             bool have = Has(key, qty);
             var missingExtra = materials.ExtrasForPlacement(placement).FirstOrDefault(e => !Has(e.MatchKey, e.Quantity));

@@ -278,8 +278,11 @@ public class HolyOrderSystem : ModSystem
     private IEnumerable<EntityKnight> LoadedKnights() =>
         sapi.World.LoadedEntities.Values.OfType<EntityKnight>().Where(k => k.Alive);
 
+    private int thinkCount;
     private void Think(float dt)
     {
+        // With no headroom, the brains think every other second unless a battle is on.
+        if (Gov.Factor < 0.3 && ++thinkCount % 2 == 1 && AllFactions().All(f => f.Master?.Marshal.Current == null)) return;
         Watchdog.Enter("Think (snapshot)");
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         try { RefreshPlayerDistances(); HearTheMurmur(); ThinkInner(); }
@@ -1002,7 +1005,8 @@ public class HolyOrderSystem : ModSystem
         if (!Config.ThrottleWhenSlow) return 1;
         if (o != null && o.Kind is OrderKind.Fight or OrderKind.Hunt or OrderKind.Sail or OrderKind.Burn) return 1;
         double d = PlayerDistance(k), f = Gov.Factor;
-        if (d < Config.LodNear) return 1;
+        // Near a player too, once the server has no headroom left (the 0.8.0 run sat at 0 with everyone acting every tick).
+        if (d < Config.LodNear) return f < 0.25 ? 2 : 1;
         bool quiet = o == null || o.Kind is OrderKind.Rest or OrderKind.Idle;
         int n = d < Config.LodFar ? 1 + (int)Math.Round((1 - f) * 3) : 2 + (int)Math.Round((1 - f) * 10);
         return quiet ? n * 2 : n;
@@ -1588,9 +1592,24 @@ public class HolyOrderSystem : ModSystem
                         if (state.Home is not BlockPos3 h) return TextCommandResult.Error("No home.");
                         var g = new BlockPos(h.X + (int)args[1], 0, h.Z + (int)args[2]);
                         g.Y = api.World.BlockAccessor.GetTerrainMapheightAt(g);
-                        var a = new object[] { g, true, null };
-                        bool ok = (bool)t.GetMethod("TryCreateHeart").Invoke(ms, a);
-                        return ok ? TextCommandResult.Success($"Heart planted at {g}") : TextCommandResult.Error("Could not plant: " + a[2]);
+                        // Murmur changes this signature between versions (0.3.0 broke the fixed 3-argument call): fill
+                        // each parameter by type, so any version works. BlockPos -> the spot, bool -> true (force), the rest default.
+                        var m = t.GetMethods().Where(x => x.Name == "TryCreateHeart").OrderByDescending(x => x.GetParameters().Length).FirstOrDefault();
+                        if (m == null) return TextCommandResult.Error("This Murmur has no TryCreateHeart.");
+                        var ps = m.GetParameters();
+                        var a = ps.Select(pp =>
+                        {
+                            var pt = pp.ParameterType.IsByRef ? pp.ParameterType.GetElementType() : pp.ParameterType;
+                            if (pt == typeof(BlockPos)) return (object)g;
+                            if (pt == typeof(Vec3d)) return new Vec3d(g.X + 0.5, g.Y, g.Z + 0.5);
+                            if (pt == typeof(bool) && !pp.IsOut) return true;
+                            if (pp.HasDefaultValue) return pp.DefaultValue;
+                            return pt.IsValueType ? Activator.CreateInstance(pt) : null;
+                        }).ToArray();
+                        var res = m.Invoke(ms, a);
+                        bool ok = res is bool rb ? rb : res != null;
+                        string why = string.Join(" ", a.Where((v, i) => ps[i].IsOut && v != null));
+                        return ok ? TextCommandResult.Success($"Heart planted at {g}") : TextCommandResult.Error("Could not plant: " + why);
                     }
                     var hearts = (System.Collections.ICollection)t.GetProperty("Hearts").GetValue(ms);
                     var knights = LoadedKnights().Select(k => $"{k.EntityId}:{(float?)t.GetMethod("InfectionOf").Invoke(null, new object[] { k }):0.00}");

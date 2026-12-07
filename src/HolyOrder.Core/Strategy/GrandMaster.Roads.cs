@@ -137,7 +137,7 @@ public sealed partial class GrandMaster
             if (next >= f.Layout.Count) continue;
             var need = new Dictionary<string, int>();
             foreach (var p in f.Layout[next].Placements.Where(p => !MaterialRules.IsDig(p.Material) && !state.Placed.Contains(FactionState.Key(p.Pos))))
-                if (materials.ItemForPlacement(p) is (string key, int q)) need[key] = need.GetValueOrDefault(key) + q;
+                if (ItemFor(p) is (string key, int q)) need[key] = need.GetValueOrDefault(key) + q;
             foreach (var (key, q) in need)
             {
                 int short_ = q - CountMatching(stock, key);
