@@ -10,6 +10,7 @@ using HolyOrder.Core.Strategy;
 using HolyOrder.Core.Tactics;
 using Newtonsoft.Json;
 using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
@@ -643,6 +644,10 @@ public class HolyOrderSystem : ModSystem
             EnumDamageType.Fire => "fire",
             _ => killer != null ? "battle" : "unknown"
         };
+        // Fully taken by the Murmur (it kills at about 0.99 infection and raises a thrall): nothing here stops that death.
+        var inf = k.WatchedAttributes.GetAttribute("murmur:infection");
+        double infection = inf is FloatAttribute fa ? fa.value : inf is DoubleAttribute da ? da.value : 0;
+        if (infection >= 0.9) cause = "the Murmur";
         string playerName = (killer as EntityPlayer)?.Player?.PlayerName;
         var f = FactionOf(k.EntityId);
         string group = killer is EntityKnight kk && FactionOf(kk.EntityId) is var kf && kf != f ? kf.State.Name
@@ -956,7 +961,15 @@ public class HolyOrderSystem : ModSystem
                 type = sapi.World.EntityTypes.FirstOrDefault(t => Glob.Match(pat, t.Code.ToString()) && !t.Code.Path.Split('-').Any(seg => BabyWords.Contains(seg)));
                 if (type != null) break;
             }
-            if (type == null) { sapi.Logger.Warning("[HolyOrder] No founding animal matches {0} on this server; skipped.", string.Join(", ", a.Patterns)); continue; }
+            type ??= LooseAnimalMatch(a.Patterns);
+            if (type == null)
+            {
+                var species = a.Patterns.Select(SpeciesOf).Where(s => s != null).Distinct().ToList();
+                var near = sapi.World.EntityTypes.Where(t => species.Any(s => t.Code.Path.Contains(s))).Select(t => t.Code.ToString()).Take(12).ToList();
+                sapi.Logger.Warning("[HolyOrder] No founding animal matches {0} on this server; skipped. Entity codes here with that name: {1}",
+                    string.Join(", ", a.Patterns), near.Count > 0 ? string.Join(", ", near) : "none");
+                continue;
+            }
             for (int i = 0; i < a.Count; i++)
             {
                 var e = sapi.World.ClassRegistry.CreateEntity(type);
@@ -967,6 +980,42 @@ public class HolyOrderSystem : ModSystem
             }
         }
         return (rations, beasts);
+    }
+
+    /// <summary>The animal named in a pattern ("game:goat-*-female-adult" -> "goat").</summary>
+    private static string SpeciesOf(string pattern)
+    {
+        string path = pattern.Contains(':') ? pattern[(pattern.IndexOf(':') + 1)..] : pattern;
+        string s = path.Split('-')[0];
+        return s.Length == 0 || s.Contains('*') ? null : s;
+    }
+
+    private static readonly string[] FemaleWords = { "female", "hen", "ewe", "sow", "doe", "mare", "cow", "nanny" };
+    private static readonly string[] MaleWords = { "male", "rooster", "ram", "boar", "buck", "stallion", "bull", "billy" };
+
+    /// <summary>
+    /// When the exact codes don't exist (the game renames its animals between versions): any grown animal of the same
+    /// kind and sex, whatever the order of the parts of its code.
+    /// </summary>
+    private EntityProperties LooseAnimalMatch(List<string> patterns)
+    {
+        foreach (var pat in patterns)
+        {
+            string species = SpeciesOf(pat);
+            if (species == null) continue;
+            var parts = pat.Split('-');
+            bool female = parts.Contains("female"), male = parts.Contains("male");
+            var hit = sapi.World.EntityTypes.Where(t =>
+            {
+                var segs = t.Code.Path.Split('-');
+                if (segs[0] != species || segs.Any(BabyWords.Contains)) return false;
+                if (female && !segs.Any(FemaleWords.Contains)) return false;
+                if (male && !segs.Any(MaleWords.Contains)) return false;
+                return true;
+            }).OrderBy(t => t.Code.Domain == "game" ? 0 : 1).ThenBy(t => t.Code.Path.Length).FirstOrDefault();
+            if (hit != null) { sapi.Logger.Notification("[HolyOrder] Founding animal {0}: using {1}.", pat, hit.Code); return hit; }
+        }
+        return null;
     }
 
     private static readonly string[] BabyWords = { "baby", "calf", "lamb", "kid", "foal", "piglet", "chick", "pup", "cub" };

@@ -174,3 +174,26 @@ public class CultTests
         Assert.Equal("the Keepers of the Dragon", c.Name);
     }
 }
+
+/// <summary>From the 0.5.0 live retest: the Order sat on the rot at home and nearly all of it was taken.</summary>
+public class RotAtHomeTests
+{
+    [Fact]
+    public void NobodyRestsOnTheRot()
+    {
+        var s = new FactionState { Name = "Order of the Ashen Sun", Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = 2 };
+        s.Layout = CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(1));
+        for (int i = 1; i <= 6; i++) gm.RegisterKnight(i, 0);
+        s.Blight["h"] = new BlightSite { Pos = new BlockPos3(3, 100, 3), Heart = true, LastSeenDays = 0 };
+        var r = gm.Think(new WorldSnapshot
+        {
+            TotalDays = 1, HourOfDay = 23, HomeChestExists = true, Blight = { new BlightSighting { Pos = new BlockPos3(3, 100, 3), Heart = true } }, Stockpile = new() { [EquipmentPolicy.FoodKey] = 100000 },
+            Knights = Enumerable.Range(1, 6).Select(i => new KnightState { EntityId = i, Pos = new V3(i, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8, JobFinishedOrFailed = true, Infection = i == 6 ? 0.5 : 0,
+                Weapon = new WeaponProfile(WeaponClass.Melee, "game:blade-falx-iron", 6, 2.5f, 0, 1, false, 0) }).ToList()
+        }, new FlatTerrain());
+        foreach (var o in gm.CurrentOrders.Values.Where(o => o.Kind == OrderKind.Rest))
+            Assert.True(o.Target is V3 t && t.HorizontalDistanceTo(new V3(3, 100, 3)) >= GrandMaster.RotBerth, $"{o} at {o.Target}");
+        Assert.Contains(gm.CurrentOrders.Values, o => o.Kind == OrderKind.Rest);
+    }
+}

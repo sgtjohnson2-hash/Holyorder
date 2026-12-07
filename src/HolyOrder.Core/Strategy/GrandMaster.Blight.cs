@@ -135,6 +135,52 @@ public sealed partial class GrandMaster
         if (state.Blight.Count == 0 && alive.All(k => k.Infection <= 0)) return;
         foreach (var k in alive.Where(k => k.Infection >= 0.4))
             if (!current.TryGetValue(k.EntityId, out var o) || o.Reason != "the rot is in him")
-                Assign(result, k.EntityId, new Order { Kind = OrderKind.Rest, Target = HomeV ?? k.Pos, Reason = "the rot is in him" }, force: true);
+                Assign(result, k.EntityId, new Order { Kind = OrderKind.Rest, Target = ClearOfRot(HomeV ?? k.Pos), Reason = "the rot is in him" }, force: true);
+    }
+
+    /// <summary>How far from the rot a man must lie down to be clear of it.</summary>
+    public const double RotBerth = 14;
+
+    /// <summary>
+    /// A place near this one that is clear of the rot: the place itself if nothing is near, else the point around it
+    /// (out to 60 blocks) furthest from any known blight. Nobody is sent to rest on the rot, even at home.
+    /// </summary>
+    private V3 ClearOfRot(V3 p)
+    {
+        if (state.Blight.Count == 0) return p;
+        double Near(V3 q) => state.Blight.Values.Min(b => b.Pos.Center.HorizontalDistanceTo(q));
+        if (Near(p) >= RotBerth) return p;
+        V3 best = p; double bestD = Near(p);
+        foreach (double r in new[] { 20.0, 35, 50, 60 })
+            for (int i = 0; i < 12; i++)
+            {
+                double a = i * Math.PI / 6;
+                var q = p + new V3(Math.Cos(a), 0, Math.Sin(a)) * r;
+                if (Unreachable(q)) continue;
+                double d = Near(q) - r * 0.05; // a little nearer home is better
+                if (d > bestD) { bestD = d; best = q; }
+            }
+        if (!notedRotAtHome && p.HorizontalDistanceTo(HomeV ?? p) < 1)
+        {
+            notedRotAtHome = true;
+            D.Note("The rot has come to our very door. The people are bidden to sleep clear of it until it is burned.");
+        }
+        return best;
+    }
+    private bool notedRotAtHome;
+
+    /// <summary>
+    /// The Murmur near home and no fire to burn it with: the hearth, torches and firewood come before everything but
+    /// food and war. (Without this the camp went on knapping spears while the rot crept in.)
+    /// </summary>
+    private void FireBeforeTheRot(WorldSnapshot snap, List<Job> jobs)
+    {
+        if (HomeV is not V3 home || !state.Blight.Values.Any(b => b.Pos.Center.HorizontalDistanceTo(home) < NightBurnRange)) return;
+        bool hearth = stationsBuilt.Contains(StationKind.Firepit);
+        foreach (var j in jobs)
+        {
+            if (!hearth && (j.Label.StartsWith("Hearth") || j.Label == $"Set up the {StationKind.Firepit}")) j.Priority = Math.Max(j.Priority, 7.5);
+            if (j.Label.StartsWith("Torches for the burning")) j.Priority = Math.Max(j.Priority, 7);
+        }
     }
 }

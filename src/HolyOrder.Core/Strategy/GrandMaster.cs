@@ -354,7 +354,13 @@ public sealed partial class GrandMaster
             {
                 var seat = SeatOf(state.Knights[k.EntityId]);
                 if (watchers.Contains(k)) Assign(result, k.EntityId, PatrolOrder("night watch", center: seat));
-                else if (!IsBusyWith(k, OrderKind.Rest)) Assign(result, k.EntityId, new Order { Kind = OrderKind.Rest, Target = seat, Reason = "night" });
+                else if (!IsBusyWith(k, OrderKind.Rest))
+                {
+                    // No way to his bed (walled in, a ravine, a door he can't open): he sleeps where he stands rather than
+                    // set out for it again every second (387 such failures in ten minutes in the 0.5.0 live test).
+                    bool noWay = k.JobFinishedOrFailed && k.LastJobFailure?.Contains("no path") == true && current.TryGetValue(k.EntityId, out var lastRest) && lastRest.Kind == OrderKind.Rest;
+                    Assign(result, k.EntityId, new Order { Kind = OrderKind.Rest, Target = noWay ? ClearOfRot(k.Pos) : ClearOfRot(seat), Reason = noWay ? "night (no way home)" : "night" });
+                }
             }
             result.Focus = "Night watch";
             return result;
@@ -403,6 +409,7 @@ public sealed partial class GrandMaster
 
         LastJobs = jobs.Select(j => (j.Label, j.Priority, j.Make)).ToList();
         if (state.Rule != null) foreach (var j in jobs) j.Priority *= PolityPriority(j.Label);
+        FireBeforeTheRot(snap, jobs);
         var fleeing = AvoidSporeClouds(snap, alive, result);
         needOrders.RemoveAll(k => fleeing.Contains(k.EntityId));
         AssignJobs(result, needOrders, jobs);
@@ -462,6 +469,10 @@ public sealed partial class GrandMaster
         int noShovel = alive.Count(k => !k.HasShovel);
         int noBow = alive.Count(k => !(k.Weapon.IsRanged || (k.Sidearm?.IsRanged ?? false)));
         double threat = Math.Min(3, state.Intel.Values.Sum(i => i.MaxSeenTogether * 0.2 + i.RaidsOnUs * 0.5));
+        // Before the camp stands (a chest to keep things in, a fire), spears wait unless the enemy is actually at hand:
+        // in the 0.5.0 live test the founders knapped weapons for ten minutes against thralls seen far off.
+        if (state.CompletedStage < 0 && HomeV is V3 hv && !snap.Sightings.Any(s => s.Stance == Stance.Unclean && s.Pos.HorizontalDistanceTo(hv) < 40))
+            threat = Math.Min(threat, 0.5);
 
         void Want(GearSlot slot, int missing, double basePriority)
         {
@@ -945,6 +956,13 @@ public sealed partial class GrandMaster
             if (p.SpouseId is long sp && state.Knights.TryGetValue(sp, out var widow)) widow.SpouseId = null;
             if (p.Estate.IsLord()) OnLordDied(p, snap.TotalDays);
             NoteVenerable(p, d.KillerGroup, snap.TotalDays);
+            if (d.Cause == "the Murmur")
+            {
+                // What rises is not our brother: the thrall is fought like any other (it is Unclean by its code).
+                D.Danger.Add(d.Pos, 1.0, snap.TotalDays);
+                D.Note($"{p.Name} was taken by the Murmur. What rises from the body is not our brother. Burn it.");
+                foreach (var c in state.Cults.Where(c => !c.Ended && c.Kind == "blight" && c.Members.Contains(d.KnightId))) c.History.Add($"day {snap.TotalDays:0}: {p.Name} went into the Choir.");
+            }
             Mourn(p, d.KillerGroup != null ? "slain by the " + d.KillerGroup : "");
             state.Knights.Remove(d.KnightId);
             current.Remove(d.KnightId);

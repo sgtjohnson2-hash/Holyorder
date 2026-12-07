@@ -7,6 +7,24 @@ No stat buffs, no conjured items. The only advantage they get is knowledge.
 **Status: compiles against the 1.22.7 API, core logic has 50 passing unit tests, NOT yet run inside a live game.**
 Expect a first round of in-game bugs.
 
+## Fixes from the 0.5.0 live retest (v0.6.1)
+
+- **Nobody rests on the rot.** Night rest and the sick bay move to the nearest place at least 14 blocks clear of any
+  known blight, even when that means sleeping outside the camp.
+- **Fire before the rot.** With the Murmur within 80 blocks of home and no firepit, the hearth and its materials go
+  to priority 7.5 and torches to 7, ahead of everything but food and war.
+- **Camp before spears.** Until the camp stands, the weapon-making priority ignores threat unless an enemy is within
+  40 blocks of home.
+- **No way home.** A man whose rest order fails with "no path" sleeps where he stands instead of trying again every
+  second.
+- **Founding animals.** If the configured codes don't exist, any grown animal of the same kind and sex is used,
+  whatever the order of the parts of its code. If none matches, the log lists the entity codes that contain the
+  animal's name so the config can be fixed. Horse patterns fall back to elk as a last resort; that is a guess (vanilla
+  1.22.7 may have no horse).
+- **Taken by the Murmur.** A knight at 0.9 infection or more who dies is recorded as taken by the Murmur. Nothing in
+  this mod blocks that death (the armour code only touches weapon damage). The thrall that rises is fought like any
+  other.
+
 ## Cults and the Church's inquiry (v0.6.0, config `Cults`)
 
 Cults form among the Order's own people when their cause is there, never on a timer. Each is a small secret faction

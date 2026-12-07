@@ -66,7 +66,7 @@ public class HolyOrderConfig
     /// </summary>
     public List<AnimalConfig> FoundingAnimals = new()
     {
-        new() { Patterns = new() { "game:horse-*", "equusferus:*", "equus:*", "feverstonehorses:*" }, Count = 4 },
+        new() { Patterns = new() { "game:horse-*", "equusferus:*", "equus:*", "feverstonehorses:*", "game:elk-*-female-adult", "game:elk-*" }, Count = 4 },
         new() { Patterns = new() { "game:goat-nubian-female-adult", "game:goat-*-female-adult" }, Count = 3 },
         new() { Patterns = new() { "game:goat-nubian-male-adult", "game:goat-*-male-adult" }, Count = 1 },
         new() { Patterns = new() { "game:sheep-bighorn-female" }, Count = 3 },
