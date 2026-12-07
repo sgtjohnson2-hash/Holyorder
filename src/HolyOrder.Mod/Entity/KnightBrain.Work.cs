@@ -179,6 +179,13 @@ public partial class EntityBehaviorKnightBrain
                     stationPos = FindBlockNear(K.Pos.AsBlockPos, 4, b => Glob.Match(sc.Block, b.Code.ToString()) && !(b is BlockFirepit fpc && fpc.Stage < 5));
                     if (stationPos == null) { Fail("no " + station); return; }
                 }
+                if (o.Method is "kiln" or "charcoal" or "bloomery")
+                {
+                    // Built and lit at the real pit or furnace; the game's block burns it; someone collects later.
+                    StartFurnace();
+                    phase = 8;
+                    return;
+                }
                 if (o.Method is "roast" or "foundry")
                 {
                     // Done at the real firepit: the game's hearth cooks and melts, the knight feeds it, lights it, pours.
@@ -232,6 +239,12 @@ public partial class EntityBehaviorKnightBrain
                 }
                 Face(stationPos?.ToVec3d().Add(0.5, 0.5, 0.5) ?? K.Pos.XYZ.AheadCopy(1, 0, K.Pos.Yaw));
                 phase = 3;
+                return;
+            }
+            case 8:
+            {
+                bool done = o.Method switch { "kiln" => PitKiln(w, dt), "charcoal" => CharcoalPit(w, dt), _ => Bloomery(w, dt) };
+                if (done && !Finished) phase = 4;
                 return;
             }
             case 7:
@@ -334,7 +347,14 @@ public partial class EntityBehaviorKnightBrain
             if (!Reached(at, 3)) { MoveTo(at, Cfg.WalkSpeed, 2); return; }
             StopMoving();
             K.AnimManager.StartAnimation("hit");
-            Deliver(proc.Outputs.Select(Restore).Where(s => s != null));
+            if (proc.Outputs.Count == 0)
+            {
+                // A real fire: take what the game's kiln, pit or bloomery made, once it has finished.
+                var r = CollectFromFire(proc, dt);
+                if (r == null) return;
+                if (r == false) { proc.ReadyDays = entity.World.Calendar.TotalDays + 2 / 24.0; Fail("not finished yet"); return; }
+            }
+            else Deliver(proc.Outputs.Select(Restore).Where(s => s != null)); // older saves: what was recorded then
             proc.Collected = true;
             phase = 1;
             return;
@@ -799,6 +819,12 @@ public partial class EntityBehaviorKnightBrain
         if (fromItem) ba.SetBlock(block.Id, pos, placed); else ba.SetBlock(block.Id, pos);
         ba.TriggerNeighbourBlockUpdate(pos);
         if (block.Sounds != null) entity.World.PlaySoundAt(block.Sounds.Place, pos, 0);
+        if (block is BlockBloomery && Items.Find(pack, "game:bloomerychimney*") is ItemSlot ch && ba.GetBlock(pos.UpCopy()).Replaceable >= 6000)
+        {
+            // Its chimney on top, as a player sets it.
+            var chimney = ch.TakeOut(1); ch.MarkDirty();
+            ba.SetBlock(chimney.Block.Id, pos.UpCopy());
+        }
         return true;
     }
 

@@ -125,7 +125,9 @@ public class VsRecipeBook : IRecipeBook
                 case EnumSmeltType.Fire:
                     // A pit kiln holds 4 items (fuel is paid per firing, so planning charges it per item: a cautious overestimate).
                     var inputs = new List<Ingredient> { new(K(c), ratio) };
+                    // Fuel is laid per firing (a whole kiln's worth); planning charges it per item, a cautious overestimate.
                     inputs.AddRange(kilnFuel.Select(f => f with { Quantity = Math.Max(1, (int)Math.Ceiling(f.Quantity / 4.0)) }));
+                    inputs.Add(new("game:firestarter", 1, IsTool: true));
                     AddWork(new RecipeOption("kiln:" + K(c), K(outStack.Collectible), outStack.StackSize, "kiln", inputs)
                         { Station = StationKind.Kiln, WaitHours = 20, MaxBatch = 4 }, new() { outStack });
                     break;
@@ -206,8 +208,9 @@ public class VsRecipeBook : IRecipeBook
         if (bloom != null && metalSources.TryGetValue("iron", out var ironSrc))
         {
             var src = ironSrc.OrderBy(s => s.Item.Contains("nugget") ? 0 : 1).First();
+            int oreQ = (int)Math.Ceiling(100 / src.Units);
             AddWork(new RecipeOption("bloomery:" + src.Item, K(bloom), 1, "bloomery",
-                new() { new(src.Item, (int)Math.Ceiling(100 / src.Units)), new("game:charcoal", 8) })
+                new() { new(src.Item, oreQ), new("game:charcoal", Math.Clamp((oreQ + 1) / 2, 1, 6)), new("game:firestarter", 1, IsTool: true) })
                 { Station = StationKind.Bloomery, WaitHours = 10, MaxBatch = 1 }, new() { new ItemStack(bloom) });
         }
 
@@ -270,8 +273,10 @@ public class VsRecipeBook : IRecipeBook
         // ---- Charcoal pit: firewood stacked, covered, burned. About 1 charcoal per firewood at good efficiency (game: firewood/4*efficiency per column-height, GUESS).
         var charcoal = world.GetItem(new AssetLocation("charcoal"));
         if (charcoal != null)
-            AddWork(new RecipeOption("charcoal", K(charcoal), 6, "charcoal", new() { new("game:firewood", 8), new("game:soil-*", 4) })
-                { Station = StationKind.Charcoal, WaitHours = 18, MaxBatch = 4 }, new() { new ItemStack(charcoal, 6) });
+            // A pile of firewood in a pit two deep, a firepit over it (dry grass + 4 firewood) turned into the pit with one more,
+            // lit and sealed with the spoil. The game decides the yield (about firewood / 4 x 0.5-1); 6 is the planning estimate.
+            AddWork(new RecipeOption("charcoal", K(charcoal), 6, "charcoal", new() { new("game:firewood", 37), new("game:drygrass", 1), new("game:firestarter", 1, IsTool: true) })
+                { Station = StationKind.Charcoal, WaitHours = 19, MaxBatch = 1 }, new() { new ItemStack(charcoal, 6) });
 
         // ---- Ships: the sailed boat's construction stages, plus 5 rollers to build it on.
         foreach (var et in world.EntityTypes.Where(e => e.Code.Path.StartsWith("boatconstruction-")))
@@ -359,7 +364,9 @@ public class VsMaterialCatalog : IMaterialCatalog
 
     public IReadOnlyList<(string MatchKey, int Quantity)> ExtrasForPlacement(Placement p) =>
         p.Material == Material.Station && StationKind.Family(p.StationKind ?? "") == StationKind.Firepit
-            ? new[] { ("game:drygrass", 1) } : Array.Empty<(string, int)>();
+            ? new[] { ("game:drygrass", 1) }
+            : p.Material == Material.Station && StationKind.Family(p.StationKind ?? "") == StationKind.Bloomery
+            ? new[] { ("game:bloomerychimney", 1) } : Array.Empty<(string, int)>();
 
     public (string MatchKey, int Quantity)? ItemFor(Material m)
     {
