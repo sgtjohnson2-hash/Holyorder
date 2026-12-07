@@ -26,6 +26,19 @@ public class EntityKnight : EntityDressedHumanoid
     /// (config KnightsAlwaysActive, default on).
     /// </summary>
     public override bool AlwaysActive => HolyOrderSystem.Instance?.Config?.KnightsAlwaysActive ?? true;
+
+    public override bool ReceiveDamage(DamageSource damageSource, float damage)
+    {
+        bool hurt = base.ReceiveDamage(damageSource, damage);
+        if (World.Side == EnumAppSide.Server && HolyOrderSystem.Instance?.Config?.DebugChat == true)
+        {
+            var by = damageSource.SourceEntity ?? damageSource.CauseEntity;
+            World.Logger.Notification("[HolyOrder] knight {0} took {1:0.0} {2} from {3} (hurt {4}, hp now {5:0.0})",
+                EntityId, damage, damageSource.Type, by?.Code?.ToString() ?? damageSource.Source.ToString(), hurt,
+                GetBehavior<EntityBehaviorHealth>()?.Health ?? -1);
+        }
+        return hurt;
+    }
 }
 
 public static class KnightSlots

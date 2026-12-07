@@ -425,6 +425,7 @@ public class HolyOrderSystem : ModSystem
     public void Say(EntityKnight k, string text)
     {
         string name = state != null && state.Knights.TryGetValue(k.EntityId, out var p) ? p.Styled : "A knight";
+        if (Config.DebugChat) sapi.Logger.Notification("[HolyOrder] SAYS {0} ({1}): {2}", name, k.EntityId, text);
         foreach (var plr in sapi.World.AllOnlinePlayers.OfType<IServerPlayer>())
             if (plr.Entity != null && plr.Entity.Pos.DistanceTo(k.Pos) < 48)
                 plr.SendMessage(GlobalConstants.GeneralChatGroup, $"<strong>{name}:</strong> {text}", EnumChatType.Notification);
@@ -526,19 +527,38 @@ public class HolyOrderSystem : ModSystem
                 .HandleWith(_ => TextCommandResult.Success(DoctrineText()))
             .EndSubCommand()
             .BeginSubCommand("testgive")
-                .WithDescription("TEST ONLY (breaks the no-free-items rule): put items in a knight's pack. /holyorder testgive <code> [qty] [knightEntityId]")
-                .WithArgs(p.Word("code"), p.OptionalInt("qty", 1), p.OptionalLong("knight", 0))
+                .WithDescription("TEST ONLY (breaks the no-free-items rule): give items to knights. /holyorder testgive <code> [qty] [knightId: 0 first, -1 all] [slot: pack|hand|left|head|body|legs]")
+                .WithArgs(p.Word("code"), p.OptionalInt("qty", 1), p.OptionalLong("knight", 0), p.OptionalWord("slot"))
                 .HandleWith(args =>
                 {
                     var code = new AssetLocation((string)args[0]);
                     CollectibleObject c = (CollectibleObject)api.World.GetItem(code) ?? api.World.GetBlock(code);
                     if (c == null) return TextCommandResult.Error("No such item or block: " + code);
                     long id = (long)args[2];
-                    var k = LoadedKnights().FirstOrDefault(x => id == 0 || x.EntityId == id);
-                    if (k == null) return TextCommandResult.Error("No loaded knight" + (id != 0 ? " with id " + id : ""));
-                    var left = Items.Give(Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry), new ItemStack(c, (int)args[1]), api.World);
-                    api.Logger.Notification("[HolyOrder] TEST: gave {0}x {1} to knight {2}", args[1], code, k.EntityId);
-                    return TextCommandResult.Success($"Gave {args[1]}x {code} to knight {k.EntityId}" + (left != null ? $" ({left.StackSize} didn't fit)" : ""));
+                    string slotName = (args[3] as string) ?? "pack";
+                    var targets = LoadedKnights().Where(x => id <= 0 || x.EntityId == id).ToList();
+                    if (id == 0) targets = targets.Take(1).ToList();
+                    if (targets.Count == 0) return TextCommandResult.Error("No loaded knight" + (id > 0 ? " with id " + id : ""));
+                    int slotIdx = slotName switch { "hand" => KnightSlots.RightHand, "left" => KnightSlots.LeftHand, "head" => KnightSlots.Head, "body" => KnightSlots.Body, "legs" => KnightSlots.Legs, _ => -1 };
+                    foreach (var k in targets)
+                    {
+                        var st = new ItemStack(c, (int)args[1]);
+                        if (slotIdx >= 0) { k.KnightInv.Inventory[slotIdx].Itemstack = st; k.KnightInv.Inventory[slotIdx].MarkDirty(); }
+                        else Items.Give(Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry), st, api.World);
+                        api.Logger.Notification("[HolyOrder] TEST: gave {0}x {1} to knight {2} ({3})", args[1], code, k.EntityId, slotName);
+                    }
+                    return TextCommandResult.Success($"Gave {args[1]}x {code} to {targets.Count} knight(s) ({slotName})");
+                })
+            .EndSubCommand()
+            .BeginSubCommand("testkill")
+                .WithDescription("TEST ONLY: kill an entity by id (e.g. the commander). /holyorder testkill <entityId>")
+                .WithArgs(p.Long("id"))
+                .HandleWith(args =>
+                {
+                    if (!api.World.LoadedEntities.TryGetValue((long)args[0], out var e)) return TextCommandResult.Error("Not loaded");
+                    e.Die(EnumDespawnReason.Death, new DamageSource { Source = EnumDamageSource.Unknown, Type = EnumDamageType.PiercingAttack });
+                    api.Logger.Notification("[HolyOrder] TEST: killed {0} {1}", e.Code, e.EntityId);
+                    return TextCommandResult.Success($"Killed {e.Code} {e.EntityId}");
                 })
             .EndSubCommand()
             .BeginSubCommand("testspawn")

@@ -1,0 +1,266 @@
+[
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasksByType/ork-*/1/entityCodes/-",
+  "value": "knight*",
+  "file": "fantasycreatures:entities/land/ork.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasksByType/ork-*/1/entityCodes/-",
+  "value": "holyorder:knight",
+  "file": "fantasycreatures:entities/land/ork.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasksByType/ork-*/2/entityCodes/-",
+  "value": "knight*",
+  "file": "fantasycreatures:entities/land/ork.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasksByType/ork-*/2/entityCodes/-",
+  "value": "holyorder:knight",
+  "file": "fantasycreatures:entities/land/ork.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasksByType/surfacegoblin-hunter/1/entityCodes/-",
+  "value": "knight*",
+  "file": "fantasycreatures:entities/land/surfacegoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasksByType/surfacegoblin-hunter/1/entityCodes/-",
+  "value": "holyorder:knight",
+  "file": "fantasycreatures:entities/land/surfacegoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasksByType/surfacegoblin-hunter/2/entityCodes/-",
+  "value": "knight*",
+  "file": "fantasycreatures:entities/land/surfacegoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasksByType/surfacegoblin-hunter/2/entityCodes/-",
+  "value": "holyorder:knight",
+  "file": "fantasycreatures:entities/land/surfacegoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasksByType/surfacegoblin-pelted/1/entityCodes/-",
+  "value": "knight*",
+  "file": "fantasycreatures:entities/land/surfacegoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasksByType/surfacegoblin-pelted/1/entityCodes/-",
+  "value": "holyorder:knight",
+  "file": "fantasycreatures:entities/land/surfacegoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasksByType/surfacegoblin-pelted/2/entityCodes/-",
+  "value": "knight*",
+  "file": "fantasycreatures:entities/land/surfacegoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasksByType/surfacegoblin-pelted/2/entityCodes/-",
+  "value": "holyorder:knight",
+  "file": "fantasycreatures:entities/land/surfacegoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasksByType/surfacegoblin-*/1/entityCodes/-",
+  "value": "knight*",
+  "file": "fantasycreatures:entities/land/surfacegoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasksByType/surfacegoblin-*/1/entityCodes/-",
+  "value": "holyorder:knight",
+  "file": "fantasycreatures:entities/land/surfacegoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasksByType/surfacegoblin-*/2/entityCodes/-",
+  "value": "knight*",
+  "file": "fantasycreatures:entities/land/surfacegoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasksByType/surfacegoblin-*/2/entityCodes/-",
+  "value": "holyorder:knight",
+  "file": "fantasycreatures:entities/land/surfacegoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasks/2/entityCodes/-",
+  "value": "knight*",
+  "file": "fantasycreatures:entities/land/cavegoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasks/2/entityCodes/-",
+  "value": "holyorder:knight",
+  "file": "fantasycreatures:entities/land/cavegoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasks/3/entityCodes/-",
+  "value": "knight*",
+  "file": "fantasycreatures:entities/land/cavegoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasks/3/entityCodes/-",
+  "value": "holyorder:knight",
+  "file": "fantasycreatures:entities/land/cavegoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasks/1/entityCodes/-",
+  "value": "knight*",
+  "file": "fantasycreatures:entities/land/lonehuntergoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasks/1/entityCodes/-",
+  "value": "holyorder:knight",
+  "file": "fantasycreatures:entities/land/lonehuntergoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasks/2/entityCodes/-",
+  "value": "knight*",
+  "file": "fantasycreatures:entities/land/lonehuntergoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ },
+ {
+  "op": "add",
+  "path": "/server/behaviors/6/aitasks/2/entityCodes/-",
+  "value": "holyorder:knight",
+  "file": "fantasycreatures:entities/land/lonehuntergoblin.json",
+  "dependsOn": [
+   {
+    "modid": "fantasycreaturesupdate"
+   }
+  ]
+ }
+]
