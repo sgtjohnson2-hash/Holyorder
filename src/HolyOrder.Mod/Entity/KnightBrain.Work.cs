@@ -179,6 +179,13 @@ public partial class EntityBehaviorKnightBrain
                     stationPos = FindBlockNear(K.Pos.AsBlockPos, 4, b => Glob.Match(sc.Block, b.Code.ToString()));
                     if (stationPos == null) { Fail("no " + station); return; }
                 }
+                if (Sys.Recipes.ClayById.ContainsKey(o.Id))
+                {
+                    // Clay is shaped by hand on a clay form beside him, voxel by voxel; the clay comes out of his pack as he presses it on.
+                    clayMade = 0;
+                    phase = 6;
+                    return;
+                }
                 // Check everything is there before taking anything.
                 foreach (var ing in o.Inputs)
                 {
@@ -220,6 +227,12 @@ public partial class EntityBehaviorKnightBrain
                 phase = 3;
                 return;
             }
+            case 6:
+                StopMoving();
+                if (!ClayForm(Sys.Recipes.ClayById[o.Id], dt, out var shaped)) return;
+                Deliver(new[] { shaped });
+                if (++clayMade >= workTimes) phase = 4;
+                return;
             case 3:
                 timer -= dt;
                 if ((int)(timer * 2) % 3 == 0) K.AnimManager.StartAnimation("hit");
@@ -233,6 +246,8 @@ public partial class EntityBehaviorKnightBrain
                 return;
         }
     }
+
+    private int clayMade;
 
     private void Finish(WorkRecipe w)
     {

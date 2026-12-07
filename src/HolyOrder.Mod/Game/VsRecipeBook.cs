@@ -21,6 +21,8 @@ public class VsRecipeBook : IRecipeBook
     private readonly List<RecipeOption> options = new();
     public readonly Dictionary<string, GridRecipe> GridById = new();
     public readonly Dictionary<string, KnappingRecipe> KnapById = new();
+    /// <summary>Clay forming recipes by option id, worked voxel by voxel on a real clay form.</summary>
+    public readonly Dictionary<string, ClayFormingRecipe> ClayById = new();
     /// <summary>Workshop recipes (everything that is not grid or knapping), by id.</summary>
     public readonly Dictionary<string, WorkRecipe> WorkById = new();
     /// <summary>Codes of liquids (anything stored in a barrel/bucket rather than a chest slot).</summary>
@@ -86,7 +88,7 @@ public class VsRecipeBook : IRecipeBook
         var all = world.Collectibles.Where(c => c?.Code != null).ToList();
         foreach (var c in all) if (c.Attributes?["waterTightContainerProps"].Exists == true) Liquids.Add(K(c));
 
-        // ---- Clay forming: clay voxels, 25 per clay item, about 0.12 s per voxel by hand (GUESS from play).
+        // ---- Clay forming: clay voxels, 25 per clay item. The labour estimate is only for planning; the knight shapes each voxel on a real clay form.
         foreach (var r in api.GetClayformingRecipes())
         {
             var outStack = r.Output?.ResolvedItemstack;
@@ -95,6 +97,7 @@ public class VsRecipeBook : IRecipeBook
             int voxels = CountVoxels(r.Voxels);
             int clay = Math.Max(1, (int)Math.Ceiling(voxels / 25.0));
             string clayKey = ing.Code.ToString();
+            ClayById["clay:" + K(outStack.Collectible) + ":" + r.RecipeId] = r;
             AddWork(new RecipeOption("clay:" + K(outStack.Collectible) + ":" + r.RecipeId, K(outStack.Collectible), outStack.StackSize, "clayform",
                 new() { new Ingredient(clayKey, clay) }) { LabourSeconds = voxels * 0.12 }, new() { outStack });
         }

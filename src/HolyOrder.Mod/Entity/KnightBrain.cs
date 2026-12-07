@@ -75,6 +75,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         Finished = false;
         Failure = null;
         phase = 0;
+        handworkPos = null; // a half-knapped stone or half-formed pot is left where it lies, as a player would leave it
         timer = 0;
         gathered = 0;
         waypointIndex = 0;
