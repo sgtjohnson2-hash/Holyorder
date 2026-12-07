@@ -228,6 +228,23 @@ Nobody knows everything at once. Each seat (the motherhouse and each fief) acts 
 - Fixed on the way: before this, the Grand Master's enemy intelligence never filled in game, because sightings were
   recorded before they were classified. Crusades and sieges could never be called. Now they can.
 
+## Local chat: knights talk and listen in range
+
+Knights speak aloud to players near them and can ask a player a yes/no question and act on the answer.
+
+- **With [The BASICs](https://mods.vintagestory.at/thebasics) installed** (recommended for RP servers), knights hear players through
+  its proximity chat (say, whisper and yell ranges) and speak in its Proximity tab. If that BASICs version has
+  `SendEntitySpeech` (proposed upstream), knight lines get its full treatment: ranges, wall muffling, language
+  scrambling, speech verbs and an overhead bubble. Older versions: holyorder sends the line itself to players in range.
+- **Without it**, knights listen to General chat and speak there, but only players within range see the line.
+- Holyorder only talks to The BASICs through reflection. It loads fine without it and copies none of its code.
+- Answers are read by plain word matching ("aye", "I will not", "never", ...). A question back ("yes?"), mixed or
+  unclear lines get "Answer plainly. Yes or no." once; silence for 30 s or walking away counts as no answer.
+- Config (`ModConfig/holyorder.json`): `UseTheBasicsChat`, `ChatRangeWhisper/Say/Yell` (5/35/90), `KnightSpeechLanguage`
+  (a BASICs language the knights speak; null = everyone understands), `KnightLanguages` (languages they understand;
+  empty = all), `KnightNameColor`.
+- Test it: stand near a knight and run `/holyorder ask` (or `/holyorder ask <your question>`), then answer in local chat.
+
 ## New in v0.2
 - **Workshops.** Hearths, anvil, forge, barrels, quern, trough, pit kiln, charcoal pit, bloomery and a dock, laid out
   inside and outside the bailey. The planner chains backwards through the game's own clayforming, kiln, cooking,

@@ -30,6 +30,8 @@ public class HolyOrderSystem : ModSystem
 
     public HolyOrderConfig Config { get; private set; }
     public WorldSense Sense { get; private set; }
+    /// <summary>Range-limited speech both ways (The BASICs when installed, vanilla otherwise).</summary>
+    public HolyOrder.Mod.Game.LocalChat Chat { get; private set; }
     public VsRecipeBook Recipes { get; private set; }
     public VsMaterialCatalog Materials { get; private set; }
     public GrandMaster Master { get; private set; }
@@ -113,6 +115,8 @@ public class HolyOrderSystem : ModSystem
         api.Event.ServerRunPhase(EnumServerRunPhase.RunGame, () =>
         {
             Recipes = new VsRecipeBook(api, Config);
+            Chat = new HolyOrder.Mod.Game.LocalChat(api, Config);
+            Chat.Start();
             Master = NewMaster();
             Watchdog.Start(api.Logger);
             if (Config.KeepWorldRunningWhenEmpty) KeepWorldRunning(api);
@@ -490,10 +494,10 @@ public class HolyOrderSystem : ModSystem
     {
         string name = state != null && state.Knights.TryGetValue(k.EntityId, out var p) ? p.Styled : "A knight";
         if (Config.DebugChat) sapi.Logger.Notification("[HolyOrder] SAYS {0} ({1}): {2}", name, k.EntityId, text);
-        foreach (var plr in sapi.World.AllOnlinePlayers.OfType<IServerPlayer>())
-            if (plr.Entity != null && plr.Entity.Pos.DistanceTo(k.Pos) < 48)
-                plr.SendMessage(GlobalConstants.GeneralChatGroup, $"<strong>{name}:</strong> {text}", EnumChatType.Notification);
+        Chat?.Speak(k, name, text, text.EndsWith("!") ? HolyOrder.Mod.Game.Volume.Yell : HolyOrder.Mod.Game.Volume.Say);
     }
+
+    private string StyledName(EntityKnight k) => state != null && state.Knights.TryGetValue(k.EntityId, out var p) ? p.Styled : "A knight";
 
     // ------------------------------------------------------------------ growth
 
@@ -692,6 +696,27 @@ public class HolyOrderSystem : ModSystem
                     }
                     state.Doctrine.Note($"The {state.Name} is founded with {Config.FoundingKnights} brothers and nothing else.");
                     return TextCommandResult.Success($"Founded with {Config.FoundingKnights} knights.");
+                })
+            .EndSubCommand()
+            .BeginSubCommand("ask")
+                .WithDescription("Test local chat: the nearest knight within 30 blocks asks you a yes/no question and says what he understood.")
+                .RequiresPlayer()
+                .WithArgs(p.OptionalAll("question"))
+                .HandleWith(args =>
+                {
+                    if (Chat == null) return TextCommandResult.Error("Local chat is not running yet.");
+                    var plr = (IServerPlayer)args.Caller.Player;
+                    var k = LoadedKnights().Where(x => x.Alive && x.Pos.DistanceTo(plr.Entity.Pos) < 30).OrderBy(x => x.Pos.DistanceTo(plr.Entity.Pos)).FirstOrDefault();
+                    if (k == null) return TextCommandResult.Error("No knight within 30 blocks.");
+                    string q = args.Parsers[0].IsMissing ? $"{plr.PlayerName}, will you swear to keep the peace on these lands?" : (string)args[0];
+                    string name = StyledName(k);
+                    Chat.Ask(k, name, plr, q, a => Chat.Speak(k, name, a switch
+                    {
+                        HolyOrder.Core.Speech.Answer.Yes => "So be it. I heard you say yes.",
+                        HolyOrder.Core.Speech.Answer.No => "Then I heard you say no.",
+                        _ => "No answer, then.",
+                    }));
+                    return TextCommandResult.Success($"Asked. Hearing via {(Chat.BasicsHearing ? "The BASICs" : "vanilla chat")}, speech via {(Chat.BasicsSpeech ? "The BASICs entity speech" : "holyorder")}. Answer in local chat within 30 s.");
                 })
             .EndSubCommand()
             .BeginSubCommand("status")

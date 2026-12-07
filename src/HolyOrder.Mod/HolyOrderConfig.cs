@@ -277,6 +277,20 @@ public class HolyOrderConfig
     /// <summary>Clothing per estate/office (cosmetic only). Null = built-in defaults from base game villager clothes.</summary>
     public Dictionary<string, Dictionary<string, string[]>>? OutfitsByRank = null;
 
+    // ---------------- local chat (knights talk and listen in range; uses The BASICs when installed)
+    /// <summary>Use The BASICs proximity chat when it is installed. False = always vanilla General chat, filtered by distance.</summary>
+    public bool UseTheBasicsChat = true;
+    /// <summary>Ranges in blocks for our own speech and for which knights hear a player. With The BASICs entity speech, its own ranges decide who hears a knight.</summary>
+    public int ChatRangeWhisper = 5;
+    public int ChatRangeSay = 35;
+    public int ChatRangeYell = 90;
+    /// <summary>The BASICs language the knights speak (name or prefix). Null = no language: everyone understands them.</summary>
+    public string? KnightSpeechLanguage = null;
+    /// <summary>The BASICs languages the knights understand. Empty = all. A line in any other language gets no answer.</summary>
+    public List<string> KnightLanguages = new();
+    /// <summary>Colour of knight names in local chat, e.g. "#c0a060". Null = plain.</summary>
+    public string? KnightNameColor = null;
+
     public bool DebugChat = false;
 }
 
