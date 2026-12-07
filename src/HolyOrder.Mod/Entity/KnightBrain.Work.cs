@@ -179,6 +179,18 @@ public partial class EntityBehaviorKnightBrain
                     stationPos = FindBlockNear(K.Pos.AsBlockPos, 4, b => Glob.Match(sc.Block, b.Code.ToString()) && !(b is BlockFirepit fpc && fpc.Stage < 5));
                     if (stationPos == null) { Fail("no " + station); return; }
                 }
+                if (o.Method == "quern")
+                {
+                    quernWork = 0;
+                    phase = 11;
+                    return;
+                }
+                if (o.Method == "barrel")
+                {
+                    StartBarrel();
+                    phase = 10;
+                    return;
+                }
                 if (o.Method == "smith" && Sys.Recipes.SmithById.ContainsKey(o.Id))
                 {
                     StartSmithy();
@@ -223,17 +235,7 @@ public partial class EntityBehaviorKnightBrain
                         continue;
                     }
                     int need = ing.Quantity * workTimes;
-                    if (IsLiquid(ing.MatchKey))
-                    {
-                        foreach (var key in Cellar.Keys.Where(k => Glob.Match(ing.MatchKey, k)).ToList())
-                        {
-                            int n = Math.Min(need, Cellar[key]);
-                            Cellar[key] -= n; need -= n;
-                            if (Cellar[key] <= 0) Cellar.Remove(key);
-                            if (need <= 0) break;
-                        }
-                        continue;
-                    }
+                    if (IsLiquid(ing.MatchKey)) { Fail("liquids are only worked in a barrel"); return; }
                     consumed.AddRange(Items.Take(Pack, ing.MatchKey, need));
                 }
                 timer = (float)Math.Max(3, o.LabourSeconds * workTimes);
@@ -247,6 +249,13 @@ public partial class EntityBehaviorKnightBrain
                 phase = 3;
                 return;
             }
+            case 11:
+                StopMoving();
+                if (Quern(w, dt) && !Finished) phase = 4;
+                return;
+            case 10:
+                if (Barrel(w, dt) && !Finished) phase = 4;
+                return;
             case 9:
                 StopMoving();
                 if (Smith(w, dt) && !Finished) phase = 4;
@@ -318,7 +327,7 @@ public partial class EntityBehaviorKnightBrain
         foreach (var st in outputs)
         {
             string key = Items.Key(st);
-            if (LiquidCodes.Contains(key)) Cellar[key] = (Cellar.TryGetValue(key, out int v) ? v : 0) + st.StackSize;
+            if (LiquidCodes.Contains(key)) continue; // liquids only live in barrels now
             else GiveOrDrop(st);
         }
     }

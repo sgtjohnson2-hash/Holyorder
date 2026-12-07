@@ -221,6 +221,7 @@ public class HolyOrderSystem : ModSystem
         try
         {
             if (surveyTick % 5 == 0) stationsBuilt = survey.StationsBuilt(state);
+            if (surveyTick % 5 == 3) state.Cellar = survey.Cellar(state);
             if (surveyTick % 5 == 1) animals = survey.Animals(knights, state.Home);
             if (surveyTick % 30 == 7 && Config.TradeWithTraders) traders = survey.Traders(state.Home);
             if (surveyTick % 5 == 2) boats = survey.Boats(knights, state.Home);

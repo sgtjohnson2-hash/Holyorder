@@ -373,6 +373,7 @@ public partial class EntityBehaviorKnightBrain
         var world = entity.World; var ba = world.BlockAccessor;
         var pos = WorldSense.B(proc.Pos);
         string family = StationKind.Family(proc.Station);
+        if (family == StationKind.Barrel) return CollectFromBarrel(proc);
         if (family == StationKind.Kiln)
         {
             if (ba.GetBlockEntity(pos) is BlockEntityPitKiln) return false; // still burning (or never lit)

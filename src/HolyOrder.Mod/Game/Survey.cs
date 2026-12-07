@@ -23,6 +23,28 @@ public class Survey
 
     private IBlockAccessor Ba => api.World.BlockAccessor;
 
+    /// <summary>The cellar is the barrels themselves: what liquid stands in each of the Order's barrels, counted as items.</summary>
+    public Dictionary<string, int> Cellar(FactionState state)
+    {
+        var cellar = new Dictionary<string, int>();
+        foreach (var (kind, spot) in state.StationSpots)
+        {
+            if (StationKind.Family(kind) != StationKind.Barrel) continue;
+            var p = new BlockPos(0);
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dz = -1; dz <= 1; dz++)
+                    {
+                        p.Set(spot.X + dx, spot.Y + dy, spot.Z + dz);
+                        if (Ba.GetBlockEntity(p) is not BlockEntityBarrel be || be.Inventory[1].Empty) continue;
+                        var st = be.Inventory[1].Itemstack;
+                        string key = st.Collectible.Code.ToString();
+                        cellar[key] = cellar.GetValueOrDefault(key) + st.StackSize;
+                    }
+        }
+        return cellar;
+    }
+
     public HashSet<string> StationsBuilt(FactionState state)
     {
         var built = new HashSet<string>();
