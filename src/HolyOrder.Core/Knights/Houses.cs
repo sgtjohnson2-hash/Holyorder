@@ -23,6 +23,8 @@ public sealed class NobleHouse
     public string? ParentHouse { get; set; }
     /// <summary>A house the Order knows only through a wife who came from it (no members of its own here).</summary>
     public bool Abroad { get; set; }
+    /// <summary>What the name is known for: deed kind (valour, treachery, ...) -> how much is told of it. Fades with time.</summary>
+    public Dictionary<string, double> Fame { get; set; } = new();
 }
 
 /// <summary>A promise of marriage between two houses, made by their heads, with the bride's dowry pledged.</summary>

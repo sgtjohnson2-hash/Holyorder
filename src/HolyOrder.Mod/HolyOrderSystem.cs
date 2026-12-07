@@ -1134,7 +1134,8 @@ public class HolyOrderSystem : ModSystem
                 {
                     string Who(long? id) => id is long i && state.Knights.TryGetValue(i, out var p) ? p.Styled : "none";
                     var lines = state.Houses.Values.OrderByDescending(h => h.Prestige).Select(h =>
-                        $"{h.Name}{(h.ParentHouse != null ? $" (cadet of House {h.ParentHouse})" : "")}{(h.Abroad ? " (abroad, kin by marriage)" : "")}: {h.Arms}. Head {Who(h.HeadId)}, heir {Who(h.HeirId)}, prestige {h.Prestige}, lands {(h.Fiefs.Count > 0 ? string.Join(", ", h.Fiefs) : "none")}").ToList();
+                        $"{h.Name}{(h.ParentHouse != null ? $" (cadet of House {h.ParentHouse})" : "")}{(h.Abroad ? " (abroad, kin by marriage)" : "")}: {h.Arms}. Head {Who(h.HeadId)}, heir {Who(h.HeirId)}, prestige {h.Prestige}, lands {(h.Fiefs.Count > 0 ? string.Join(", ", h.Fiefs) : "none")}; {Master.KnownFor(h)} (worth {Master.NameWorth(h):0.#})").ToList();
+                    foreach (var p in state.Knights.Values.Where(p => p.Upbringing is "driven to redeem the name" or "bitter at the name" or "raised proud")) lines.Add($"{p.Styled}: {p.Upbringing}");
                     foreach (var (key, v) in state.HouseRelations.Where(kv => Math.Abs(kv.Value) >= 30)) lines.Add($"{key.Replace("|", " and ")}: {(v > 0 ? "allied" : "rivals")} ({v})");
                     foreach (var b in state.Betrothals) lines.Add($"Betrothed: {Who(b.ManId)} and {Who(b.WomanId)}, dowry {b.DowryMarks} marks pledged");
                     return TextCommandResult.Success(lines.Count > 0 ? string.Join("\n", lines) : "No noble houses yet.");
@@ -1264,7 +1265,10 @@ public class HolyOrderSystem : ModSystem
                     return $"{ks.Name} (broke from {ks.ParentFaction}): {ruler}; seat {ks.Home?.ToString() ?? "none"}; {ks.Knights.Count} people " +
                         $"({string.Join(", ", ks.Knights.Values.GroupBy(p => p.Estate).Select(g => $"{g.Count()} {g.Key}"))}); " +
                         $"{(ks.CompletedStage >= 0 && ks.CompletedStage < ks.Layout.Count ? ks.Layout[ks.CompletedStage].Name : "no works")}; fiefs {ks.Fiefs.Count}; " +
-                        $"chest {(k.HomeChest != null ? "yes" : "no")}; focus: {k.LastFocus}";
+                        $"chest {(k.HomeChest != null ? "yes" : "no")}; focus: {k.LastFocus}" +
+                        (ks.Rule is Polity pol ? $"\n  {GrandMaster.Describe(pol.Form)}, succession by {GrandMaster.Describe(pol.Law)}; the ruler is {pol.Style}; legitimacy {pol.Legitimacy:0}" +
+                            (pol.RegentId != null ? "; a regency" : "") + (pol.WelcomesStrangers ? "; strangers welcome" : "") +
+                            string.Concat(pol.History.TakeLast(4).Select(h => "\n  " + h)) : "");
                 }))))
             .EndSubCommand()
             .BeginSubCommand("fiefs")

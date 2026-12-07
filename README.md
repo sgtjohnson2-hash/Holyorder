@@ -7,6 +7,58 @@ No stat buffs, no conjured items. The only advantage they get is knowledge.
 **Status: compiles against the 1.22.7 API, core logic has 50 passing unit tests, NOT yet run inside a live game.**
 Expect a first round of in-game bugs.
 
+## Kinds of realm (v0.5.0, kingdoms only)
+
+A realm that breaks from the Order does not have to become a copy of it. At its founding its form of rule is drawn,
+weighted by its founder's temper and by who followed him (a weighted draw, so similar founders can still differ):
+
+| Form | Drawn toward by | What it changes |
+|---|---|---|
+| Feudal monarchy | many lords | the default; the king leads a council of barons |
+| Absolute monarchy | a disciplined, diligent founder, few lords | the ruler's vote outweighs the council; works and roads first |
+| Elective monarchy (Holy Roman Empire, Poland) | many lords, a founder without great renown | the lords elect the next king; becomes hereditary if one house wins 3 times running |
+| Monarchy bound by charter (Magna Carta) | many lords, a lax founder | extra counsellors, higher wages, lower rents, fewer revolts |
+| Prince-bishopric | a priest founder, or a very pious one, clergy among the people | the chapter elects; faith works first |
+| Merchant republic (Venice, Genoa) | burghers, a trader founder; a town that seized its own land | an assembly elects a doge; trade first; strangers welcome |
+| Tyranny (signori, usurpers) | a zealous, impious, undisciplined founder | rule by fear: harsh, more revolts; legitimacy shrinks; becomes a dynasty if it lasts |
+| Warrior kingdom (Viking, steppe) | a brave, zealous founder with many kills | war first; the strongest or the tanist succeeds; settles into a feudal realm in time |
+| Tolerant crown (Sicily under Roger II, al-Andalus) | a curious founder of low piety | strangers and other peoples are tolerated, not met with suspicion (orcs still are not) |
+| League of free peasants (Swiss, Dithmarschen) | serfs who seized their land | an assembly picks an elder |
+
+**Succession laws:** male-preference primogeniture, Salic law (no women, no inheritance through them), the eldest
+child (queens regnant), tanistry (the kin pick a tanist in the king's life), the strongest, election by the lords, the
+chapter, or an assembly. Each ruler gets a style (just, cruel, pious, warlike, builder, learned, weak) from their
+traits, and an epithet with it.
+
+**Crises:** no lawful heir, or two near-equal champions, means the council chooses between claimants; a losing claimant
+who holds a fief may rise in arms (England's Anarchy). A child heir gets a regency (the mother, else the father, else
+the first lord); an ambitious regent may refuse to hand over at majority and make the realm a tyranny. The barons
+force a charter on a ruler whose council refused him 3 times while at least 2 lords hate him (Runnymede).
+
+`/holyorder kingdoms` shows each realm's form, law, ruler's style, legitimacy and the last lines of its history.
+The Order itself stays the Order: none of this applies to it.
+
+## The name of a house (v0.5.0)
+
+Deeds become part of a house's name: valour (won battles), piety (priests and almoners of the house), justice (a just
+ruler), and on the other side treachery (rebellion, desertion, a regent's usurpation), cowardice (timid men who came
+home from a lost field), cruelty (hanging beaten men, a cruel ruler) and rebellion. A deed far from home travels as
+news, carried by those who saw it, and becomes part of the name only when it reaches the seat. Names are remembered:
+glory fades by half in about 200 days, treachery in about 400.
+
+Others judge by the name. A good name makes a better match and wins council votes and elections; a stained one is
+refused more often, and a proud house will hardly give a daughter to it. A betrothal can be broken when the groom's
+name is disgraced. A proud house (worth 5 or more) insults stained ones; if the insulted head is brave and zealous, a
+feud follows between all the grown members of both houses. Good names draw together.
+
+The name shapes the children who grow up under it, as a tendency, not a sentence. Under a shamed name about two in
+three become driven to redeem it (more zeal, discipline and courage; they seek war and the burning of the blight),
+the rest bitter (less discipline and piety, a grudge against the Grand Master). Under a glorious name about half are
+raised proud (zeal up, discipline down, renown) and half raised to be worthy of it. A house known for piety, cruelty or
+valour passes a little of it on. `/holyorder houses` shows what each name is known for.
+
+Fame is in the `Fame` field of each house in the save; renown and prestige work as before.
+
 ## Server load fixes (v0.4.1, from the first live test of 0.3.0)
 
 The first live test showed about 400 "Server overloaded" ticks in the first ten minutes after founding (median

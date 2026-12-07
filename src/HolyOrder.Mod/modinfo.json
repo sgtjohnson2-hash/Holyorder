@@ -2,7 +2,7 @@
   "type": "code",
   "modid": "holyorder",
   "name": "The Holy Order (AI knight faction)",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "side": "universal",
   "requiredOnClient": true,
   "requiredOnServer": true,

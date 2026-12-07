@@ -46,7 +46,7 @@ public sealed partial class GrandMaster
     };
 
     /// <summary>The Grand Master's mercy, 0..1: piety tempers, zeal hardens.</summary>
-    private double Mercy(KnightProfile? p) => p == null ? 0.5 : Math.Clamp(0.3 + p.Traits.Piety * 0.7 - p.Traits.Zeal * 0.4, 0, 1);
+    private double Mercy(KnightProfile? p) => p == null ? 0.5 : Math.Clamp(0.3 + p.Traits.Piety * 0.7 - p.Traits.Zeal * 0.4 + PolityMercyShift(p), 0, 1);
 
     /// <summary>Twice a day while a rising stands: is it broken, does the Order offer terms, or do the serfs take the land?</summary>
     private void Reckon(OutlawBand band, WorldSnapshot snap, List<KnightState> fighters, ThinkResult result)
@@ -94,6 +94,8 @@ public sealed partial class GrandMaster
         var ringleaders = all.Where(p => p.Adult).OrderBy(p => p.BondWith(state.GrandMasterId ?? 0)).ThenByDescending(p => p.Traits.Courage)
             .Take(Math.Clamp(all.Count / 4, 1, 3)).ToList();
         foreach (var p in ringleaders) band.Members.Remove(p.EntityId);
+        // The lord who orders the hanging of beaten men is remembered for it.
+        if (state.GrandMasterId is long gm && state.Knights.TryGetValue(gm, out var ruler)) NoteDeed(ruler, "cruelty", 1 + ringleaders.Count * 0.5, null, null, now);
         Submit(band, now);
         // Fear, and bitterness: every serf's bond with the Grand Master sours, the pardoned most.
         if (state.GrandMasterId is long gid)

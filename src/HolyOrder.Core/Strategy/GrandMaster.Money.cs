@@ -167,7 +167,7 @@ public sealed partial class GrandMaster
             int paid = 0, unpaid = 0; double total = 0;
             foreach (var p in state.Knights.Values.ToList())
             {
-                double w = Math.Round(WageOf(p) * index, 1);
+                double w = Math.Round(WageOf(p) * index * PolityWageFactor, 1);
                 if (w <= 0) continue;
                 var acc = AccountOf(Member(p.EntityId));
                 if (PayFromTreasury(acc.Holder, w)) { paid++; total += w; acc.Arrears = 0; if (state.GrandMasterId is long g) p.Bonds[g] = Math.Min(100, p.BondWith(g) + 2); }
@@ -183,7 +183,7 @@ public sealed partial class GrandMaster
             foreach (var p in state.Knights.Values.Where(p => p.Estate == Estate.Burgher && p.Adult))
             {
                 var acc = AccountOf(Member(p.EntityId));
-                if (Transfer(acc.Holder, null, m.BurgherRent)) rents++;
+                if (Transfer(acc.Holder, null, m.BurgherRent * PolityRentFactor)) rents++;
                 else { acc.Arrears++; if (state.Town != null) state.Town.Grievance = Math.Min(100, state.Town.Grievance + 1); }
             }
             Log($"Payday: {paid} paid {total:0.#} pennies (bread at {index:0.00}), {unpaid} unpaid; {rents} burgher rents taken. Treasury {Treasury:0.#}, held for others {Owed:0.#}.", now);

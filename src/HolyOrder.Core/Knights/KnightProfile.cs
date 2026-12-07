@@ -94,6 +94,8 @@ public sealed class KnightProfile
     public string? Epithet { get; set; }
     /// <summary>Reputation: deeds, battles, ceremonies, works. Feeds epithets, marriages and grants; never stats.</summary>
     public int Renown { get; set; }
+    /// <summary>How the name of his house shaped him as he grew up ("driven to redeem the name", "raised proud"...).</summary>
+    public string? Upbringing { get; set; }
     /// <summary>Friendship (+) and grudges (-) toward other members, -100..100. Only the strongest few are kept.</summary>
     public Dictionary<long, int> Bonds { get; set; } = new();
     public int BondWith(long other) => Bonds.TryGetValue(other, out int b) ? b : 0;

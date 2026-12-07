@@ -123,13 +123,16 @@ public sealed partial class GrandMaster
             {
                 if (!state.Knights.TryGetValue(fief.LordId!.Value, out var lord) || !lord.Adult) continue;
                 double d = Discontent(lord, master, fief);
-                if (rng.NextDouble() < sr.RebellionChancePerDay * d * d * (1 - fear)) Rebel(fief, lord, master, snap, alive, result);
+                if (rng.NextDouble() < sr.RebellionChancePerDay * d * d * (1 - fear) * RebellionFactor()) Rebel(fief, lord, master, snap, alive, result);
             }
 
         // Deserters: men who have come to hate their lord.
         foreach (var p in state.Knights.Values.Where(p => p.Adult && p.Estate is Estate.Serf or Estate.ManAtArms && p.ServesKnightId is long l && p.BondWith(l) <= -40).ToList())
             if (rng.NextDouble() < sr.DesertionChancePerDay * (1 - fear * 0.5) && alive.FirstOrDefault(k => k.EntityId == p.EntityId) is KnightState k)
+            {
+                NoteDeed(p, "treachery", 0.5, k.Pos, null, now); // a deserter's kin hear of it at once: the lord sends word
                 Outlaw(new[] { p }, JoinOrFoundBand(k.Pos, snap, $"{p.Styled} deserts his lord and takes to the woods"), now, "Brigand");
+            }
 
         // Serfs: strike, flee, rise.
         var serfs = state.Knights.Values.Where(p => p.Estate == Estate.Serf && p.Adult && p.Clergy == ClergyRank.None).ToList();
@@ -187,6 +190,9 @@ public sealed partial class GrandMaster
     {
         double now = snap.TotalDays;
         var band = new OutlawBand { Name = fief.Name, Kind = "kingdom", LeaderId = lord.EntityId, Camp = fief.Center.Center, Hold = fief, FormedDays = now };
+        // An oath broken: the whole realm will speak of it.
+        NoteDeed(lord, "rebellion", 2, null, null, now);
+        NoteDeed(lord, "treachery", 1, null, null, now);
         state.Bands.Add(band);
         var rebels = new List<KnightProfile> { lord };
         var loyal = new List<KnightProfile>();

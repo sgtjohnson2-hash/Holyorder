@@ -151,6 +151,7 @@ public sealed partial class GrandMaster
         var known = KnownAt(seat);
         if (known.TryGetValue(n.Id, out var old) && old.Seen >= h.Seen && old.Hops <= h.Hops && old.Count >= h.Count) return;
         known[n.Id] = h.Copy(now);
+        if (seat == Motherhouse && n.Kind == "deed" && old == null) { OnDeedNewsArrived(n); return; }
         if (seat != Motherhouse || n.Kind != "enemy") return;
         if (!state.Intel.TryGetValue(n.Group, out var intel)) state.Intel[n.Group] = intel = new EnemyIntel { Group = n.Group };
         if (n.SeenDays >= intel.LastSeenDays - 0.01)

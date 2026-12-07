@@ -179,6 +179,7 @@ public sealed partial class GrandMaster
         foreach (var s in snap.Sightings)
             s.Stance = relations.Classify(s.Code, s.PlayerName, state.Knights.ContainsKey(s.EntityId));
         // Men of the mod's other factions (the Order, a rival kingdom) are enemies, known by their realm's name.
+        PolityStances(snap);
         foreach (var s in snap.Sightings.Where(s => s.Faction != null && s.Faction != state.Name)) { s.GroupKey = s.Faction!; s.Stance = Stance.Unclean; }
         MarkOutlaws(snap);
         ReportSightings(snap); // after the stances are known (before, the mod's sightings were never classified in time)
@@ -193,6 +194,8 @@ public sealed partial class GrandMaster
         Strife(snap, alive, result);
         Towns(snap, alive, result);
         Money(snap, alive);
+        PolityDaily(snap, alive, result);
+        Repute(snap, alive);
         alive = alive.Where(k => state.Knights.ContainsKey(k.EntityId)).ToList(); // rebels and deserters have gone
         ChooseRangers(snap.TotalDays, alive.Count);
         OutlawOrders(snap, result);
@@ -393,6 +396,7 @@ public sealed partial class GrandMaster
         foreach (var k in free.Where(k => k.JobFinishedOrFailed && k.LastJobFailure != null)) { LearnFromJobFailure(k); LearnUnreachable(k); }
 
         LastJobs = jobs.Select(j => (j.Label, j.Priority, j.Make)).ToList();
+        if (state.Rule != null) foreach (var j in jobs) j.Priority *= PolityPriority(j.Label);
         var fleeing = AvoidSporeClouds(snap, alive, result);
         needOrders.RemoveAll(k => fleeing.Contains(k.EntityId));
         AssignJobs(result, needOrders, jobs);
@@ -802,7 +806,7 @@ public sealed partial class GrandMaster
                 double noise = 0.9 + rng.NextDouble() * 0.2; // brothers are not identical machines
                 double office = Society.OfficeAffinity(prof.Office, j.Label);
                 row[ji] = j.Priority * j.Affinity(traits) * EstateWorkAffinity(prof, j) * GangFactor(prof, j) * Society.WeekWorkFactor(prof.Estate, currentDay, j.Label)
-                          * office * practice * GuildFactor(prof, j) * FailureFactor(j.Label) * noise - dist / 80.0;
+                          * office * practice * GuildFactor(prof, j) * FailureFactor(j.Label) * HonourFactor(prof, j.Label) * noise - dist / 80.0;
             }
             baseScore[k.EntityId] = row;
         }
@@ -934,6 +938,15 @@ public sealed partial class GrandMaster
             Mourn(p, d.KillerGroup != null ? "slain by the " + d.KillerGroup : "");
             state.Knights.Remove(d.KnightId);
             current.Remove(d.KnightId);
+            if (state.GrandMasterId == d.KnightId && state.Rule != null) { Succession(p, snap); continue; }
+            if (state.Rule?.RegentId == d.KnightId && state.Rule.HeirMinorId is long minor && state.Knights.TryGetValue(minor, out var child))
+            {
+                // The regent is dead: the realm's first lord takes the regency.
+                var next = state.Knights.Values.Where(c => c.Adult && c.Clergy == ClergyRank.None).OrderByDescending(c => c.Estate.Rank() * 10 + c.Renown).FirstOrDefault();
+                state.Rule.RegentId = next?.EntityId; state.GrandMasterId = next?.EntityId;
+                if (next != null) { next.Title = $"Regent of {RealmName}"; D.Note($"{next.Name} takes up the regency for young {child.FirstName}."); }
+                continue;
+            }
             if (state.GrandMasterId == d.KnightId)
             {
                 var successor = state.Knights.Values.Where(k => k.Adult && k.Clergy == ClergyRank.None).OrderByDescending(k => k.BattlesSurvived * 3 + k.Kills + k.Traits.Piety).FirstOrDefault();
@@ -960,6 +973,16 @@ public sealed partial class GrandMaster
                 // A house gains prestige from its members' victories.
                 if (o.Won && state.Houses.TryGetValue(p.Surname, out var house)) house.Prestige++;
             }
+        // What is told of it: a won field is valour for the houses that stood in it; a lost one, cowardice for the
+        // timid who came home whole. Those who fought carry the tale home.
+        var fought = o.Participants.Where(state.Knights.ContainsKey).ToList();
+        foreach (var g in fought.Select(id => state.Knights[id]).Where(p => p.Adult).GroupBy(p => (BirthHouseOf(p) ?? HouseOf(p))?.Surname).Where(g => g.Key != null))
+        {
+            var bravest = g.OrderByDescending(p => p.Traits.Courage).First();
+            if (o.Won) NoteDeed(bravest, "valour", Math.Min(2, 0.5 + 0.25 * g.Count()) * (o.WeInitiated && !o.NearHome ? 1.5 : 1), o.Where, fought, currentDayExact);
+            else if (g.Where(p => p.Traits.Courage < 0.3).OrderBy(p => p.Traits.Courage).FirstOrDefault() is KnightProfile timid && rng.NextDouble() < 0.5)
+                NoteDeed(timid, "cowardice", 1, o.Where, fought, currentDayExact);
+        }
         // A won crusade far from home: plant an outpost on the taken ground.
         if (o.Won && o.WeInitiated && !o.NearHome && lastTerrain != null && o.Where is V3 w && state.Outposts.Count < 4
             && state.Outposts.All(p => p.Center.Center.HorizontalDistanceTo(w) > 48))

@@ -128,7 +128,7 @@ public sealed partial class GrandMaster
     private double TownLean(KnightProfile c) => TownLean(c, 0);
 
     /// <summary>bias: a charter itself pays (rents, market dues) and is easier to grant than each liberty after it.</summary>
-    private double TownLean(KnightProfile c, double bias) => bias +
+    private double TownLean(KnightProfile c, double bias) => bias + PolityTownBias +
         (c.Office == Office.Steward || c.Office == Office.Chamberlain ? 0.35 : 0)
         + Mercy(c) * 0.6 - 0.25
         - (c.Clergy != ClergyRank.None || c.Office == Office.Chaplain ? 0.3 : 0)

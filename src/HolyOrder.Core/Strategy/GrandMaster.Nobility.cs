@@ -109,7 +109,9 @@ public sealed partial class GrandMaster
                 continue;
             }
             bool broken = m.SpouseId != null || w.SpouseId != null || m.Clergy != ClergyRank.None || w.Clergy != ClergyRank.None
-                          || HouseStanding(m, w) <= -30 || m.BondWith(w.EntityId) <= -40;
+                          || HouseStanding(m, w) <= -30 || m.BondWith(w.EntityId) <= -40
+                          // His name was stained since the promise, and her proud kin will not have it.
+                          || (NameWorth(HouseOf(m)) <= -6 && NameWorth(BirthHouseOf(w)) >= 0 && HeadFor(w).Traits.Zeal > 0.6);
             if (broken)
             {
                 state.Betrothals.Remove(b);
@@ -133,12 +135,17 @@ public sealed partial class GrandMaster
             var choices = free.Where(w => w.Female && !promised.Contains(w.EntityId) && Math.Abs(w.Estate.Rank() - suitor.Estate.Rank()) <= 1
                                           && !Knights.Family.Kin(suitor, w) && (w.MaidenSurname ?? w.Surname) != suitor.Surname).ToList();
             if (choices.Count == 0) continue;
-            var bride = choices.OrderByDescending(w => PrestigeOf(BirthHouseOf(w)) * 0.05 + HouseStanding(suitor, w) * 0.03 + suitor.BondWith(w.EntityId) * 0.02 + rng.NextDouble()).First();
+            var bride = choices.OrderByDescending(w => PrestigeOf(BirthHouseOf(w)) * 0.05 + NameWorth(BirthHouseOf(w)) * 0.05 + HouseStanding(suitor, w) * 0.03 + suitor.BondWith(w.EntityId) * 0.02 + rng.NextDouble()).First();
             lastSuit[suitor.EntityId] = now;
             var hisHead = HeadFor(suitor);
             var herHead = HeadFor(bride);
             int his = PrestigeOf(HouseOf(suitor)), hers = PrestigeOf(BirthHouseOf(bride));
             double p = 0.45 + (his - hers) / 200.0 + HouseStanding(suitor, bride) / 150.0 + herHead.BondWith(suitor.EntityId) / 200.0 + bride.BondWith(suitor.EntityId) / 150.0;
+            // A name is judged: a good one opens doors, a stained one closes them, and a proud house will hardly
+            // give a daughter to a name it despises.
+            double hisName = NameWorth(HouseOf(suitor)), herName = NameWorth(BirthHouseOf(bride));
+            p += Math.Clamp(hisName / 40.0, -0.25, 0.15);
+            if (herName >= 5 && hisName <= -3) p *= 0.3;
             int dowry = 10 + Math.Max(0, hers) / 4;
             string asker = hisHead.EntityId == suitor.EntityId ? suitor.Styled : $"{hisHead.Styled}, for {suitor.FirstName},";
             string answerer = herHead.EntityId == bride.EntityId ? bride.FirstName : herHead.Styled;
@@ -184,7 +191,8 @@ public sealed partial class GrandMaster
     {
         var great = new[] { Office.Seneschal, Office.Marshal, Office.Steward, Office.Constable, Office.Chamberlain, Office.Chaplain };
         var heads = state.Houses.Values.Where(h => !h.Abroad && h.HeadId != null).Select(h => h.HeadId!.Value).ToHashSet();
-        return state.Knights.Values.Where(p => p.Adult && (p.EntityId == state.GrandMasterId || great.Contains(p.Office) || heads.Contains(p.EntityId))
+        var extra = ExtraCounsellors().Select(p => p.EntityId).ToHashSet();
+        return state.Knights.Values.Where(p => p.Adult && (p.EntityId == state.GrandMasterId || great.Contains(p.Office) || heads.Contains(p.EntityId) || extra.Contains(p.EntityId))
                                                && (aliveIds == null || aliveIds.Contains(p.EntityId)))
             .OrderByDescending(p => p.EntityId == state.GrandMasterId).ThenByDescending(p => p.Estate.Rank()).ToList();
     }
@@ -202,11 +210,12 @@ public sealed partial class GrandMaster
         foreach (var c in council)
         {
             double v = lean(c) + (rng.NextDouble() - 0.5) * 0.4;
-            double w = c.EntityId == state.GrandMasterId ? 2 : 1;
+            double w = c.EntityId == state.GrandMasterId ? RulerVoice : 1;
             score += Math.Sign(v) * w;
             (v > 0 ? ayes : nays).Add(c.FirstName);
         }
         bool carried = score > 0;
+        NoteCouncilVerdict(carried, lean);
         Log($"Council on {question}: for {(ayes.Count > 0 ? string.Join(", ", ayes) : "none")}; against {(nays.Count > 0 ? string.Join(", ", nays) : "none")}. {(carried ? "Carried." : "Refused.")}", now);
         return carried;
     }
@@ -221,8 +230,9 @@ public sealed partial class GrandMaster
         foreach (var m in council.Where(m => !candidates.Contains(m))) // no man votes on his own claim
         {
             var pick = candidates.OrderByDescending(c => merit(c) + (c.Surname == m.Surname ? 3 : 0) + m.BondWith(c.EntityId) / 25.0
+                                                         + Math.Clamp(NameWorth(BirthHouseOf(c) ?? HouseOf(c)) / 20.0, -1, 1) // a good name is trusted
                                                          + HouseStanding(m, c) / 25.0 + rng.NextDouble()).First();
-            votes[pick.EntityId] += m.EntityId == state.GrandMasterId ? 2 : 1;
+            votes[pick.EntityId] += m.EntityId == state.GrandMasterId ? Math.Min(RulerVoice, 4) : 1;
             backers[pick.EntityId].Add(m.FirstName);
         }
         var won = candidates.OrderByDescending(c => votes[c.EntityId]).ThenByDescending(merit).First();

@@ -44,7 +44,7 @@ public sealed partial class GrandMaster
             ks.Knights[p.EntityId] = p;
             if (state.People.TryGetValue(p.EntityId, out var rec)) ks.People[p.EntityId] = rec;
             if (state.Houses.TryGetValue(p.Surname, out var h) && !ks.Houses.ContainsKey(p.Surname))
-                ks.Houses[p.Surname] = new NobleHouse { Surname = h.Surname, Arms = h.Arms, HeadId = h.HeadId, FoundedDays = h.FoundedDays, Prestige = h.Prestige, Honour = h.Honour, HeirId = h.HeirId, ParentHouse = h.ParentHouse };
+                ks.Houses[p.Surname] = new NobleHouse { Surname = h.Surname, Arms = h.Arms, HeadId = h.HeadId, FoundedDays = h.FoundedDays, Prestige = h.Prestige, Honour = h.Honour, HeirId = h.HeirId, ParentHouse = h.ParentHouse, Fame = new Dictionary<string, double>(h.Fame) };
         }
         ks.GrandMasterId = band.LeaderId;
         if (band.LeaderId is long l && ks.Knights.TryGetValue(l, out var king))
@@ -52,13 +52,14 @@ public sealed partial class GrandMaster
             if (band.Kind == "commune") king.Title = $"Elder of {band.Name}"; // chosen by the commoners, not born to it
             else { king.Estate = Estate.Noble; king.Title = $"{(king.Female ? "Queen" : "King")} of {band.Name}"; }
         }
+        ChoosePolity(ks, band, rng);
         // What they knew of the land, and the Order now as an enemy.
         ks.Resources = state.Resources.Select(r => new ResourceMemory { Kind = r.Kind, Pos = r.Pos, SeenDays = r.SeenDays, Failures = r.Failures }).ToList();
         if (HomeV is V3 home)
             ks.Intel[state.Name] = new EnemyIntel { Group = state.Name, LastSeen = home, LastSeenDays = now, Sightings = 3, MaxSeenTogether = Math.Max(1, state.Knights.Values.Count(p => p.IsFighter)) };
         foreach (var (key, v) in state.HouseRelations)
             if (key.Split('|').All(ks.Houses.ContainsKey)) ks.HouseRelations[key] = v;
-        D.Note($"{band.Name} is a realm of its own now, ruled from its hold by {ks.Knights.GetValueOrDefault(band.LeaderId ?? 0)?.Name ?? "a usurper"}. It will grow, or be put down.");
+        D.Note($"{band.Name} is {Describe(ks.Rule!.Form)} now, under {Describe(ks.Rule.Law)}, ruled from its hold by {ks.Knights.GetValueOrDefault(band.LeaderId ?? 0)?.Name ?? "a usurper"}. It will grow, or be put down.");
         return ks;
     }
 

@@ -14,6 +14,8 @@ public sealed class FactionState
     public string? BandName { get; set; }
     /// <summary>"order", "kingdom" (a rebel baron's realm) or "commune" (serfs who seized land and rule themselves).</summary>
     public string Polity { get; set; } = "order";
+    /// <summary>A breakaway realm's form of rule, succession law and ruler's temper (null for the Order).</summary>
+    public Polity? Rule { get; set; }
     /// <summary>Terms won by risen serfs, if any; may be torn up later.</summary>
     public Charter? Charter { get; set; }
     /// <summary>When ringleaders were last hanged (terror that fades, like a ruin's).</summary>
@@ -27,6 +29,7 @@ public sealed class FactionState
     public Dictionary<string, Account> Ledger { get; set; } = new();
     public double MoneyStartedDays { get; set; } = -1;
     public double LastPaydayDays { get; set; } = -1;
+    public double LastReputeDays { get; set; } = -1;
     public Dictionary<long, KnightProfile> Knights { get; set; } = new();
     public long? GrandMasterId { get; set; }
 
