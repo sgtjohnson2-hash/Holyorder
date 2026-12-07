@@ -93,12 +93,17 @@ public class HolyOrderConfig
         new() { Gun = "forgottenfirearms:gearlock-doublebarrel*", Ammo = "forgottenfirearms:paper-cartridge-medium", Hitscan = true, ShotsPerLoad = 2, ReloadSeconds = 9, EffectiveRange = 25 },
         new() { Gun = "forgottenfirearms:gearlock-repeater*", Ammo = "forgottenfirearms:paper-cartridge-*", Hitscan = true, ShotsPerLoad = 4, ReloadSeconds = 12, EffectiveRange = 30 },
         new() { Gun = "forgottenfirearms:gearlock-pistol*", Ammo = "forgottenfirearms:paper-cartridge-small", Hitscan = true, ShotsPerLoad = 1, ReloadSeconds = 6, EffectiveRange = 20 },
+        // Smoke and Powder (riflemod), from the 1.20.4 fork's assets: damage = 1 + gun + ammo, with a lead ball. Load times are
+        // the mod's own. Fired as hitscan with ball cartridges only (buckshot is 6 pellets, not modelled). Ranges are GUESSES.
+        new() { Gun = "riflemod:rifle-*", Ammo = "riflemod:cartridge-ball-*", Hitscan = true, Wadding = null, ShotsPerLoad = 1, ReloadSeconds = 0.85f, Damage = 10f, EffectiveRange = 45 },
+        new() { Gun = "riflemod:musket-*", Ammo = "riflemod:cartridge-ball-*", Hitscan = true, Wadding = null, ShotsPerLoad = 1, ReloadSeconds = 2.25f, Damage = 8.5f, EffectiveRange = 35 },
+        new() { Gun = "riflemod:pistol-*", Ammo = "riflemod:cartridge-ball-*", Hitscan = true, Wadding = null, ShotsPerLoad = 1, ReloadSeconds = 1.5f, Damage = 5.5f, EffectiveRange = 15 },
     };
     /// <summary>
     /// Items that are guns even when not configured above (some gun mods mark guns as pickaxes). These are never used as
     /// tools or clubs. Gearlock Firearms 2.0.0 guns are listed by default.
     /// </summary>
-    public List<string> FirearmPatterns = new() { "forgottenfirearms:gearlock-rifle*", "forgottenfirearms:gearlock-doublebarrel*", "forgottenfirearms:gearlock-pistol*", "forgottenfirearms:gearlock-repeater*" };
+    public List<string> FirearmPatterns = new() { "riflemod:rifle-*", "riflemod:musket-*", "riflemod:pistol-*", "forgottenfirearms:gearlock-rifle*", "forgottenfirearms:gearlock-doublebarrel*", "forgottenfirearms:gearlock-pistol*", "forgottenfirearms:gearlock-repeater*" };
 
     // ---------------- world mapping
     /// <summary>Block code pattern -> resource kind the planner understands.</summary>

@@ -54,8 +54,10 @@ public sealed class EquipmentPolicy
             .Concat(new[] { "game:armor-legs-*" }).ToList(),
         // Guns from the server's gun mod are put at the top of this list by the mod from its Firearms config.
         // Gearlock Firearms 2.0.0 guns first (they only come from traders or loot: the rifle needs a bought schematic).
-        [GearSlot.Bow] = new() { "forgottenfirearms:gearlock-rifle*", "forgottenfirearms:gearlock-repeater*", "forgottenfirearms:gearlock-doublebarrel*",
-            "forgottenfirearms:gearlock-pistol*", "game:bow-recurve", "game:bow-long", "game:bow-simple", "game:bow-*" },
+        [GearSlot.Bow] = new() {
+            "riflemod:rifle-steel*", "riflemod:rifle-meteoriciron*", "riflemod:rifle-iron*", "riflemod:musket-steel*", "riflemod:musket-meteoriciron*", "riflemod:musket-iron*",
+            "forgottenfirearms:gearlock-rifle*", "forgottenfirearms:gearlock-repeater*", "forgottenfirearms:gearlock-doublebarrel*",
+            "forgottenfirearms:gearlock-pistol*", "riflemod:pistol-*", "game:bow-recurve", "game:bow-long", "game:bow-simple", "game:bow-*" },
         [GearSlot.Ammo] = ByMetal("game:arrow-{m}").Concat(new[] { "game:arrow-flint", "game:arrow-*" }).ToList(),
     };
 
@@ -68,6 +70,7 @@ public sealed class EquipmentPolicy
         ["forgottenfirearms:gearlock-doublebarrel*"] = "forgottenfirearms:paper-cartridge-medium",
         ["forgottenfirearms:gearlock-repeater*"] = "forgottenfirearms:paper-cartridge-*",
         ["forgottenfirearms:gearlock-pistol*"] = "forgottenfirearms:paper-cartridge-small",
+        ["riflemod:*"] = "riflemod:cartridge-ball-*",
     };
 
     /// <summary>Second consumable per shot: Gearlock guns take a wad of dry grass with each cartridge.</summary>
