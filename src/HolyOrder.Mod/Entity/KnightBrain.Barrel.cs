@@ -140,7 +140,7 @@ public partial class EntityBehaviorKnightBrain
     private BlockPos SourceBarrel(string key, BlockPos notThis)
     {
         var ba = entity.World.BlockAccessor;
-        foreach (var spot in Sys.Master.State.StationSpots.Where(kv => StationKind.Family(kv.Key) == StationKind.Barrel).Select(kv => WorldSense.B(kv.Value)))
+        foreach (var spot in Master.State.StationSpots.Where(kv => StationKind.Family(kv.Key) == StationKind.Barrel).Select(kv => WorldSense.B(kv.Value)))
         {
             var p = FindBlockNear(spot, 1, b => b is BlockBarrel);
             if (p == null || p.Equals(notThis)) continue;

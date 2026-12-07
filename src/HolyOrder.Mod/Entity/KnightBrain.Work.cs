@@ -50,7 +50,7 @@ public partial class EntityBehaviorKnightBrain
             return true;
         }
         if (K.MountedOn != null || mountTries > 3) return true;
-        if (Sys.Master.MountOf(K.EntityId) is not long mid || entity.World.GetEntityById(mid) is not EntityAgent mount || !mount.Alive) return true;
+        if (Master.MountOf(K.EntityId) is not long mid || entity.World.GetEntityById(mid) is not EntityAgent mount || !mount.Alive) return true;
         double d = K.Pos.XYZ.DistanceTo(mount.Pos.XYZ);
         if (d > (Order.Kind == OrderKind.Fight ? 12 : 40)) return true; // the horse is too far: go on foot rather than fetch it
         if (d > 2.5) { MoveTo(WorldSense.V(mount.Pos), Cfg.WalkSpeed, 1.5f); return false; }
@@ -135,7 +135,7 @@ public partial class EntityBehaviorKnightBrain
     private readonly List<ItemStack> consumed = new();
 
     private HashSet<string> LiquidCodes => Sys.Recipes.Liquids;
-    private Dictionary<string, int> Cellar => Sys.Master.State.Cellar;
+    private Dictionary<string, int> Cellar => Master.State.Cellar;
     private IEnumerable<ItemSlot> Pack => Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry);
 
     private bool IsLiquid(string key) => LiquidCodes.Contains(key) || LiquidCodes.Any(l => Glob.Match(key, l));
@@ -303,7 +303,7 @@ public partial class EntityBehaviorKnightBrain
         if (o.WaitHours > 0)
         {
             // Left to fire / soak / burn; someone collects it later.
-            var state = Sys.Master.State;
+            var state = Master.State;
             string spotKey = state.StationSpots.Where(kv => StationKind.Family(kv.Key) == StationKind.Family(o.Station ?? ""))
                 .OrderBy(kv => K.Pos.XYZ.SquareDistanceTo(kv.Value.X, kv.Value.Y, kv.Value.Z)).Select(kv => kv.Key).FirstOrDefault() ?? o.Station ?? "";
             var spot = state.StationSpots.TryGetValue(spotKey, out var sp) ? sp : WorldSense.B3(K.Pos.AsBlockPos);
@@ -354,7 +354,7 @@ public partial class EntityBehaviorKnightBrain
     private void Collect(float dt)
     {
         if (Order.ResourceKind == "tithe") { CollectTithe(); return; }
-        var proc = Sys.Master.State.Processes.FirstOrDefault(p => p.Id == Order.RecipeId);
+        var proc = Master.State.Processes.FirstOrDefault(p => p.Id == Order.RecipeId);
         if (phase == 0)
         {
             if (proc == null || proc.Collected) { Done(); return; }
@@ -469,7 +469,7 @@ public partial class EntityBehaviorKnightBrain
         if (boat.WatchedAttributes.GetInt("sailPosition") != sail) boat.WatchedAttributes.SetInt("sailPosition", sail);
         seat.Controls.Forward = sail == 0;
         Steer(seat.Controls, boat, Math.Atan2(dx, dz));
-        Sys.Master.State.Explored[$"{Math.Floor(boat.Pos.X / 64)},{Math.Floor(boat.Pos.Z / 64)}"] = entity.World.Calendar.TotalDays;
+        Master.State.Explored[$"{Math.Floor(boat.Pos.X / 64)},{Math.Floor(boat.Pos.Z / 64)}"] = entity.World.Calendar.TotalDays;
     }
 
     /// <summary>Ride or walk a list of waypoints. What is seen along the way reaches the Grand Master through perception.</summary>
@@ -931,7 +931,7 @@ public partial class EntityBehaviorKnightBrain
             {
                 // An extinct torch is lit at the nearest burning hearth.
                 if (Items.Slots(K.KnightInv.Inventory).Any(s => IsLitTorch(s.Itemstack))) { phase = 2; return; }
-                var spot = Sys.Master.State.StationSpots.Where(kv => StationKind.Family(kv.Key) == StationKind.Firepit).Select(kv => kv.Value).Cast<BlockPos3?>().FirstOrDefault();
+                var spot = Master.State.StationSpots.Where(kv => StationKind.Family(kv.Key) == StationKind.Firepit).Select(kv => kv.Value).Cast<BlockPos3?>().FirstOrDefault();
                 if (spot is not BlockPos3 sp) { Fail("no lit torch"); return; }
                 if (!Reached(sp.Center, 3)) { MoveTo(sp.Center, Cfg.WalkSpeed, 2); return; }
                 StopMoving();

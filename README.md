@@ -238,12 +238,26 @@ Every chance here is driven by what's already in the simulation, and every rate 
   Each of his men chooses a side: men who love the Grand Master more than their lord, and pious men, stay true and ride for the motherhouse.
   Rebels leave the Order's roster, tear off the tabard and are enemies. Loyal and rebel arrows hurt each other now.
   Members of a band don't hurt each other with arrows.
+- **A realm of its own (v0.3.1, config `RebelKingdoms`, on by default).** The moment he breaks away, the rebel's hold
+  becomes a separate faction with its own Grand Master: the King. It runs on exactly the same code and rules as the
+  Order. It farms, gathers, crafts, builds on from the fief's works toward keep and curtain, grants fiefs to its own
+  lords, holds councils, courts and breeds, and makes war (the Order is its enemy from day one). It gets nothing new:
+  - the people who went with him,
+  - the hold's stores, which are its chest now,
+  - what they knew of the land (resource sightings),
+  - the Order's doctrine as it stood that day (what its men had learned).
+
+  It takes no recruits. It grows by births only, like the Order. A kingdom's own barons can rebel against it in turn.
+  Each realm sees the other's men as enemies. The Order keeps its kingdom's people on its roll of rebels, updated every second.
+  `/holyorder kingdoms` lists each realm: ruler, seat, people, works, fiefs, chest and focus.
 - **The response.** The Grand Master learns of it only when the news arrives (a loyal rider, or anyone who sees rebels).
   He then declares the baron a traitor. The rebel castle becomes a siege target, ahead of everything except the hated.
   The host invests, digs a siege camp, breaches the wall and storms it with the existing siege system, when the odds allow.
   Rebels defend their walls and attack any loyal man who comes near.
 - **Submission.** When the King falls, or two thirds of the rebels are dead, with the host at the gates, the rest throw
   down their arms. They are taken back as serfs, and the usurper (if alive) is "the Attainted" and a serf.
+  A crowned heir counts as a King, so a realm with a living ruler yields only after losing two thirds of its people.
+  When a realm submits, it is dissolved. Anyone the Order never knew, such as a child born after the last word reached it, takes to the woods as a brigand.
 - **Slighting.** The fallen castle is slighted. Only the blocks of the fief's own layout are touched, never anyone else's work:
   - the wall breached in 2-block gaps every 8 blocks along its circuit,
   - every gate and door torn out,

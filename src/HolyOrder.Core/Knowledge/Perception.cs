@@ -64,6 +64,8 @@ public sealed class Sighting
     public WeaponClass WeaponClass { get; init; } = WeaponClass.Melee;
     public float WeaponDamage { get; init; } = 2;
     public Stance Stance { get; set; }
+    /// <summary>For a man of another of the mod's factions (the Order, a rebel kingdom): that faction's name.</summary>
+    public string? Faction { get; set; }
     /// <summary>Faction key used for remembering grudges: "player:Name" or the entity code family ("orc", "drifter").</summary>
     public string GroupKey { get; set; } = "";
     public long? TargetingEntityId { get; init; }

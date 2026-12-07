@@ -50,6 +50,8 @@ public sealed class OutlawBand
     public double FormedDays { get; set; }
     public int StartCount { get; set; }
     public bool WarDeclared { get; set; }
+    /// <summary>A kingdom that runs itself (its own Grand Master in the mod); this faction only watches it and fights it.</summary>
+    public bool Independent { get; set; }
     public int Robberies { get; set; }
     public string GroupKey => Kind switch { "kingdom" => "rebels of " + Name, "rising" => "risen serfs", _ => Name };
 }
@@ -182,6 +184,7 @@ public sealed partial class GrandMaster
         string king = $"{lord.Name}, self-styled {(lord.Female ? "Queen" : "King")} of {fief.Name}";
         Outlaw(rebels, band, now, "Rebel");
         lord.OutlawTitle = king;
+        result.NewKingdoms.Add(band.Name);
         D.Note($"Treason! {lord.Name} renounces his fealty and proclaims himself {(lord.Female ? "Queen" : "King")} of {fief.Name}. {rebels.Count - 1} follow him; {loyal.Count} stay true.");
 
         // The news: those who stay true ride for the motherhouse with it.
@@ -256,7 +259,7 @@ public sealed partial class GrandMaster
         foreach (var d in snap.Deaths.Where(d => state.Outlaws.ContainsKey(d.KnightId)))
         {
             var p = state.Outlaws[d.KnightId];
-            D.Note($"{p.Styled} is dead.");
+            if (!state.Bands.Any(b => b.Independent && b.Members.Contains(d.KnightId))) D.Note($"{p.Styled} is dead.");
             state.Outlaws.Remove(d.KnightId);
             foreach (var b in state.Bands) b.Members.Remove(d.KnightId);
         }
@@ -264,7 +267,7 @@ public sealed partial class GrandMaster
         {
             var men = snap.Knights.Where(k => k.Alive && band.Members.Contains(k.EntityId)).ToList();
             if (band.Members.Count == 0) { EndBand(band, now, "scattered"); continue; }
-            foreach (var k in men)
+            foreach (var k in band.Independent ? new List<KnightState>() : men)
             {
                 var near = loyal.Where(l => l.Pos.HorizontalDistanceTo(k.Pos) < 20).OrderBy(l => l.Pos.HorizontalDistanceTo(k.Pos)).ToList();
                 Order o;

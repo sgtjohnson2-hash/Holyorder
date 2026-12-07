@@ -9,6 +9,9 @@ namespace HolyOrder.Core.Strategy;
 public sealed class FactionState
 {
     public string Name { get; set; } = "Order of the Ashen Sun";
+    /// <summary>For a realm that broke away: the faction it broke from, and the name of the band it is there.</summary>
+    public string? ParentFaction { get; set; }
+    public string? BandName { get; set; }
     public Dictionary<long, KnightProfile> Knights { get; set; } = new();
     public long? GrandMasterId { get; set; }
 

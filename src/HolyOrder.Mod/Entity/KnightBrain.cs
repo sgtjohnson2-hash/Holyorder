@@ -25,6 +25,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
 {
     private EntityKnight K => (EntityKnight)entity;
     private HolyOrderSystem Sys => HolyOrderSystem.Instance;
+    /// <summary>The Grand Master this man answers to: the Order's, or his king's.</summary>
+    private GrandMaster Master => Sys.MasterOf(K.EntityId);
     private HolyOrderConfig Cfg => Sys.Config;
     private WaypointsTraverser path;
 
@@ -268,7 +270,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         // Choose the way up: towards home if he can, else whichever side he can actually dig.
         if (digOutDir < 0)
         {
-            var home = Sys.HomeCenter;
+            var home = Sys.HomeCenterOf(K.EntityId);
             var order = Enumerable.Range(0, 4).OrderBy(i => home == null ? i : -(Dirs[i, 0] * (home.X - K.Pos.X) + Dirs[i, 1] * (home.Z - K.Pos.Z))).ToList();
             digOutDir = order.FirstOrDefault(i => CanDigStep(x, y, z, i), -1);
             if (digOutDir < 0)
@@ -860,7 +862,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (Sys.Recipes.WorkById.TryGetValue(Order.RecipeId ?? "", out var workshop)) { WorkCraft(workshop, dt); return; }
         // A player crafts knives and axes in his own inventory grid; so does a knight with no chest yet (the chest
         // itself needs tools, so requiring one deadlocked a new Order at "no chest").
-        if (phase == 0) { if (Sys.HomeChest == null) { StopMoving(); phase = 1; } else AtChest(() => phase = 1); return; }
+        if (phase == 0) { if (Sys.HomeChestOf(K.EntityId) == null) { StopMoving(); phase = 1; } else AtChest(() => phase = 1); return; }
         if (phase == 1)
         {
             var chest = ChestInv;
@@ -982,7 +984,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (existing.Id != 0 && existing.Replaceable < 5000 && !(existing is BlockFirepit half && half.Stage < 5))
         {
             // Something solid is already there (terrain, an earlier wall): count it, it does the job of a wall.
-            Sys.Master.ReportPlaced(pl.Pos);
+            Master.ReportPlaced(pl.Pos);
             placementIndex++;
             return;
         }
@@ -1002,7 +1004,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             Face(c);
             K.AnimManager.StartAnimation("hit");
             if (stage < 5) return;
-            Sys.Master.ReportPlaced(pl.Pos);
+            Master.ReportPlaced(pl.Pos);
             placementIndex++;
             return;
         }
@@ -1011,7 +1013,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             if (!PlaceStation(pl, pos, pack.ToList())) { Done(); return; } // no station item: back to the Grand Master
             Face(c);
             K.AnimManager.StartAnimation("hit");
-            Sys.Master.ReportPlaced(pl.Pos);
+            Master.ReportPlaced(pl.Pos);
             placementIndex++;
             return;
         }
@@ -1041,7 +1043,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             if (head.Sounds != null) entity.World.PlaySoundAt(head.Sounds.Place, pos, 0);
             Face(c);
             K.AnimManager.StartAnimation("hit");
-            Sys.Master.ReportPlaced(pl.Pos);
+            Master.ReportPlaced(pl.Pos);
             placementIndex++;
             return;
         }
@@ -1052,7 +1054,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (stack.Block.Sounds != null) entity.World.PlaySoundAt(stack.Block.Sounds.Place, pos, 0);
         Face(c);
         K.AnimManager.StartAnimation("hit");
-        Sys.Master.ReportPlaced(pl.Pos);
+        Master.ReportPlaced(pl.Pos);
         if (pl.Material == Material.Chest) Sys.OnChestPlaced(pos);
         placementIndex++;
     }
@@ -1066,9 +1068,9 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     {
         string path = existing.Code?.Path ?? "";
         if (existing.Id == 0 || existing.Replaceable >= 5000 || existing.IsLiquid()) return false; // a hollow: fill it
-        if (Sys.Materials.ItemFor(Material.Road) is (string key, _) && HolyOrder.Core.Knowledge.Glob.Match(key, existing.Code.ToString())) { Sys.Master.ReportPlaced(pl.Pos); placementIndex++; return true; }
+        if (Sys.Materials.ItemFor(Material.Road) is (string key, _) && HolyOrder.Core.Knowledge.Glob.Match(key, existing.Code.ToString())) { Master.ReportPlaced(pl.Pos); placementIndex++; return true; }
         bool turf = path.StartsWith("soil") || path.StartsWith("forestfloor") || path.StartsWith("sand") || path.StartsWith("gravel") || path.StartsWith("peat") || path.StartsWith("clay");
-        if (!turf) { Sys.Master.ReportPlaced(pl.Pos); placementIndex++; return true; } // rock or something built: leave it, walk on it
+        if (!turf) { Master.ReportPlaced(pl.Pos); placementIndex++; return true; } // rock or something built: leave it, walk on it
         var c = pos.ToVec3d().Add(0.5, 0, 0.5);
         if (K.Pos.XYZ.HorizontalSquareDistanceTo(c.X, c.Z) > 3 * 3 || Math.Abs(K.Pos.Y - pos.Y) > 3) { MoveTo(WorldSense.V(c), Cfg.WalkSpeed, 2); return true; }
         StopMoving();
@@ -1077,7 +1079,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             if (!SwapIntoHand(s => Weapons.ToolOf(s) == EnumTool.Shovel)) { Fail("no shovel"); return true; }
             workPos = pos.Copy();
             timer = BreakSeconds(pos);
-            if (timer < 0) { Sys.Master.ReportPlaced(pl.Pos); placementIndex++; workPos = null; return true; }
+            if (timer < 0) { Master.ReportPlaced(pl.Pos); placementIndex++; workPos = null; return true; }
             Face(c);
         }
         K.AnimManager.StartAnimation("hit");
@@ -1097,7 +1099,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private void Trade()
     {
         var pack = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry);
-        string money = Sys.Master.TradeSettings.Money;
+        string money = Master.TradeSettings.Money;
         bool selling = Order.RecipeId == "sell";
         string code = Order.ResourceKind;
         if (phase == 0)
@@ -1156,7 +1158,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             }
             inv.MarkSlotDirty(0);
             K.AnimManager.StartAnimation("hit");
-            if (done > 0) Sys.Master.State.Doctrine.Note($"{(selling ? "Sold" : "Bought")} {done} {code.Split(':').Last()} {(selling ? "to" : "from")} a trader.");
+            if (done > 0) Master.State.Doctrine.Note($"{(selling ? "Sold" : "Bought")} {done} {code.Split(':').Last()} {(selling ? "to" : "from")} a trader.");
             phase = 2;
             return;
         }
@@ -1213,7 +1215,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     {
         if (existing.Id == 0 || existing.Replaceable >= 5000 || existing.IsLiquid())
         {
-            Sys.Master.ReportPlaced(pl.Pos);
+            Master.ReportPlaced(pl.Pos);
             placementIndex++; workPos = null;
             return;
         }
@@ -1229,14 +1231,14 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             { Fail("no " + want.ToString().ToLowerInvariant()); return; }
             workPos = pos.Copy();
             timer = BreakSeconds(pos);
-            if (timer < 0) { Sys.Master.ReportPlaced(pl.Pos); placementIndex++; workPos = null; return; } // too hard (rock): leave it
+            if (timer < 0) { Master.ReportPlaced(pl.Pos); placementIndex++; workPos = null; return; } // too hard (rock): leave it
             Face(c);
         }
         K.AnimManager.StartAnimation("hit");
         timer -= dt;
         if (timer > 0) return;
         Harvest(pos, existing);
-        Sys.Master.ReportPlaced(pl.Pos);
+        Master.ReportPlaced(pl.Pos);
         placementIndex++;
         workPos = null;
     }
@@ -1336,7 +1338,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         var own = Items.Find(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry), "game:seeds-*");
         if (own != null) return own;
         // Fetch seed from the chest if we're near it on the way; otherwise sow what we carry only.
-        if (ChestInv != null && Sys.HomeChest != null && K.Pos.XYZ.SquareDistanceTo(Sys.HomeChest.ToVec3d()) < 6 * 6)
+        if (ChestInv != null && Sys.HomeChestOf(K.EntityId) != null && K.Pos.XYZ.SquareDistanceTo(Sys.HomeChestOf(K.EntityId).ToVec3d()) < 6 * 6)
             foreach (var st in Items.Take(Items.Slots(ChestInv), "game:seeds-*", 16)) GiveOrDrop(st);
         return Items.Find(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry), "game:seeds-*");
     }

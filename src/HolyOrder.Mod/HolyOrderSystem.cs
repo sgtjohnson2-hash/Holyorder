@@ -5,6 +5,7 @@ using HolyOrder.Core;
 using HolyOrder.Core.Building;
 using HolyOrder.Core.Knights;
 using HolyOrder.Core.Knowledge;
+using HolyOrder.Core.Learning;
 using HolyOrder.Core.Strategy;
 using HolyOrder.Core.Tactics;
 using Newtonsoft.Json;
@@ -26,40 +27,92 @@ public class HolyOrderSystem : ModSystem
 {
     public static HolyOrderSystem Instance { get; private set; }
     private const string SaveKey = "holyorder-state";
+    private const string KingdomsKey = "holyorder-kingdoms";
     private const string KnightCode = "holyorder:knight";
 
     public HolyOrderConfig Config { get; private set; }
     public WorldSense Sense { get; private set; }
     public VsRecipeBook Recipes { get; private set; }
     public VsMaterialCatalog Materials { get; private set; }
-    public GrandMaster Master { get; private set; }
-    public BlockPos HomeChest { get; private set; }
+    /// <summary>
+    /// One realm the mod runs: the Order, or a rebel kingdom that broke away from it (or from another kingdom). Each
+    /// has its own state, Grand Master, chest and senses; all run on the same rules.
+    /// </summary>
+    public sealed class Faction
+    {
+        public FactionState State;
+        public GrandMaster Master;
+        public BlockPos HomeChest;
+        public Tithe Tithe;
+        public readonly List<DeathReport> Deaths = new();
+        public readonly List<KillReport> Kills = new();
+        public readonly List<ResourceSighting> NewResources = new();
+        public readonly Dictionary<long, (long knightId, double at)> Attackers = new();
+        public List<SiteSurvey> SiteCandidates = new();
+        public float DamageDealt, DamageTaken;
+        public Dictionary<string, int> LastStock = new();
+        public string LastFocus = "";
+        public int FieldTimer, SurveyTick;
+        public HashSet<string> StationsBuilt = new();
+        public List<AnimalSighting> Animals = new();
+        public List<TraderSighting> Traders = new();
+        public List<BoatSighting> Boats = new();
+        public List<StructureSighting> Structures = new();
+        public List<V3> WaterSeen = new();
+        public BlockPos3? Shore;
+        public List<BlightSighting> Blight = new();
+        public (int untilled, int empty, int ripe) FieldStatus;
+        public double BirdFeedOwed;
+    }
+
+    private readonly Faction order = new();
+    private readonly List<Faction> kingdoms = new();
+    private Faction curField;
+    /// <summary>The faction being thought for right now; the Order outside a think.</summary>
+    private Faction cur { get => curField ?? order; set => curField = value; }
+    private IEnumerable<Faction> AllFactions() { yield return order; foreach (var k in kingdoms) yield return k; }
+    /// <summary>The realm a person belongs to (a kingdom's own people, else the Order, which also tracks outlaws).</summary>
+    public Faction FactionOf(long id) => kingdoms.FirstOrDefault(f => f.State?.Knights.ContainsKey(id) == true) ?? order;
+    private KnightProfile ProfileOf(long id)
+    {
+        foreach (var f in AllFactions())
+            if (f.State != null && (f.State.Knights.TryGetValue(id, out var p) || f.State.Outlaws.TryGetValue(id, out p))) return p;
+        return null;
+    }
+
+    public GrandMaster Master { get => cur.Master; private set => cur.Master = value; }
+    public BlockPos HomeChest { get => cur.HomeChest; private set => cur.HomeChest = value; }
     public Vec3d HomeCenter => state.Home is BlockPos3 h ? new Vec3d(h.X + 0.5, Sense.GroundY(h.X, h.Z), h.Z + 0.5) : null;
-    private Tithe tithe;
+    public GrandMaster MasterOf(long id) => FactionOf(id).Master;
+    public BlockPos HomeChestOf(long id) => FactionOf(id).HomeChest;
+    public Vec3d HomeCenterOf(long id) => FactionOf(id).State?.Home is BlockPos3 h ? new Vec3d(h.X + 0.5, Sense.GroundY(h.X, h.Z), h.Z + 0.5) : null;
 
     private ICoreServerAPI sapi;
-    private FactionState state;
     private readonly Rng rng = new();
-    private readonly List<DeathReport> deaths = new();
-    private readonly List<KillReport> kills = new();
-    private readonly List<ResourceSighting> newResources = new();
-    private readonly Dictionary<long, (long knightId, double at)> attackers = new();
-    private List<SiteSurvey> siteCandidates = new();
-    private float damageDealt, damageTaken;
-    private Dictionary<string, int> lastStock = new();
-    private string lastFocus = "";
-    private int fieldTimer;
+    private FactionState state { get => cur.State; set => cur.State = value; }
+    private Tithe tithe => cur.Tithe;
+    private List<DeathReport> deaths => cur.Deaths;
+    private List<KillReport> kills => cur.Kills;
+    private List<ResourceSighting> newResources => cur.NewResources;
+    private Dictionary<long, (long knightId, double at)> attackers => cur.Attackers;
+    private List<SiteSurvey> siteCandidates { get => cur.SiteCandidates; set => cur.SiteCandidates = value; }
+    private float damageDealt { get => cur.DamageDealt; set => cur.DamageDealt = value; }
+    private float damageTaken { get => cur.DamageTaken; set => cur.DamageTaken = value; }
+    private Dictionary<string, int> lastStock { get => cur.LastStock; set => cur.LastStock = value; }
+    private string lastFocus { get => cur.LastFocus; set => cur.LastFocus = value; }
+    private int fieldTimer { get => cur.FieldTimer; set => cur.FieldTimer = value; }
     private Survey survey;
-    private int surveyTick;
-    private HashSet<string> stationsBuilt = new();
-    private List<AnimalSighting> animals = new();
-    private List<TraderSighting> traders = new();
-    private List<BoatSighting> boats = new();
-    private List<StructureSighting> structures = new();
-    private List<V3> waterSeen = new();
-    private BlockPos3? shore;
-    private List<BlightSighting> blight = new();
-    private (int untilled, int empty, int ripe) fieldStatus;
+    private int surveyTick { get => cur.SurveyTick; set => cur.SurveyTick = value; }
+    private HashSet<string> stationsBuilt { get => cur.StationsBuilt; set => cur.StationsBuilt = value; }
+    private List<AnimalSighting> animals { get => cur.Animals; set => cur.Animals = value; }
+    private List<TraderSighting> traders { get => cur.Traders; set => cur.Traders = value; }
+    private List<BoatSighting> boats { get => cur.Boats; set => cur.Boats = value; }
+    private List<StructureSighting> structures { get => cur.Structures; set => cur.Structures = value; }
+    private List<V3> waterSeen { get => cur.WaterSeen; set => cur.WaterSeen = value; }
+    private BlockPos3? shore { get => cur.Shore; set => cur.Shore = value; }
+    private List<BlightSighting> blight { get => cur.Blight; set => cur.Blight = value; }
+    private (int untilled, int empty, int ripe) fieldStatus { get => cur.FieldStatus; set => cur.FieldStatus = value; }
+    private double birdFeedOwed { get => cur.BirdFeedOwed; set => cur.BirdFeedOwed = value; }
 
     private Dictionary<string, int> ChestStock()
     {
@@ -105,7 +158,7 @@ public class HolyOrderSystem : ModSystem
         Weapons.Init(Config);
         Sense = new WorldSense(api, Config);
         survey = new Survey(api, Config);
-        tithe = new Tithe(api, Config, () => Master);
+        order.Tithe = new Tithe(api, Config, () => order.Master);
         Materials = new VsMaterialCatalog(Config) { Stock = () => lastStock };
 
         api.Event.SaveGameLoaded += OnLoaded;
@@ -115,7 +168,8 @@ public class HolyOrderSystem : ModSystem
         api.Event.ServerRunPhase(EnumServerRunPhase.RunGame, () =>
         {
             Recipes = new VsRecipeBook(api, Config);
-            Master = NewMaster();
+            foreach (var f in AllFactions()) { cur = f; Master = NewMaster(); }
+            cur = order;
             Watchdog.Start(api.Logger);
             if (Config.KeepWorldRunningWhenEmpty) KeepWorldRunning(api);
             api.Event.RegisterGameTickListener(Think, 1000, 2000);
@@ -169,6 +223,21 @@ public class HolyOrderSystem : ModSystem
         }
         state ??= new FactionState();
         if (state.Home is BlockPos3 h) FindHomeChest();
+        kingdoms.Clear();
+        var kb = sapi.WorldManager.SaveGame.GetData(KingdomsKey);
+        if (kb != null)
+        {
+            try
+            {
+                foreach (var ks in JsonConvert.DeserializeObject<List<FactionState>>(System.Text.Encoding.UTF8.GetString(kb), JsonSettings) ?? new())
+                {
+                    var f = NewFaction(ks);
+                    kingdoms.Add(f);
+                    cur = f; FindHomeChest(); cur = order;
+                }
+            }
+            catch (Exception e) { sapi.Logger.Error("[HolyOrder] Could not read the rebel kingdoms ({0}); they are lost.", e.Message); }
+        }
 
         // Re-force the columns kept loaded last session, otherwise knights out of player range never load again.
         var forced = sapi.WorldManager.SaveGame.GetData(SaveKey + "-forced");
@@ -184,6 +253,7 @@ public class HolyOrderSystem : ModSystem
     {
         if (state == null) return;
         sapi.WorldManager.SaveGame.StoreData(SaveKey, System.Text.Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(state, JsonSettings)));
+        sapi.WorldManager.SaveGame.StoreData(KingdomsKey, System.Text.Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(kingdoms.Select(k => k.State).ToList(), JsonSettings)));
         sapi.WorldManager.SaveGame.StoreData(SaveKey + "-forced", System.Text.Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(forcedColumns.ToArray())));
     }
 
@@ -201,8 +271,22 @@ public class HolyOrderSystem : ModSystem
 
     private void ThinkInner()
     {
-        if (Master == null || state == null) return;
-        var knights = LoadedKnights().ToList();
+        if (order.Master == null || order.State == null) return;
+        var all = LoadedKnights().ToList();
+        var kingdomIds = kingdoms.SelectMany(f => f.State.Knights.Keys).ToHashSet();
+        foreach (var f in AllFactions().ToList())
+        {
+            if (f.Master == null) continue;
+            cur = f;
+            try { ThinkFaction(f == order ? all.Where(k => !kingdomIds.Contains(k.EntityId)).ToList() : all.Where(k => f.State.Knights.ContainsKey(k.EntityId)).ToList()); }
+            catch (Exception e) when (f != order) { sapi.Logger.Error("[HolyOrder] {0} could not think: {1}", f.State.Name, e); }
+            finally { cur = order; }
+        }
+        SyncKingdoms();
+    }
+
+    private void ThinkFaction(List<EntityKnight> knights)
+    {
         if (knights.Count == 0 && state.Knights.Count == 0) return;
         if (Config.KeepLoadedRadius > 0)
         {
@@ -211,7 +295,7 @@ public class HolyOrderSystem : ModSystem
         }
 
         // Knights whose chunk is unloaded keep their profile; we only command loaded ones.
-        foreach (var k in knights) if (!state.Knights.ContainsKey(k.EntityId) && !state.Outlaws.ContainsKey(k.EntityId)) Master.RegisterKnight(k.EntityId, sapi.World.Calendar.TotalDays, IsFemale(k));
+        if (cur == order) foreach (var k in knights) if (!state.Knights.ContainsKey(k.EntityId) && !state.Outlaws.ContainsKey(k.EntityId)) Master.RegisterKnight(k.EntityId, sapi.World.Calendar.TotalDays, IsFemale(k));
 
         var stock = CountStock(knights);
         lastStock = stock;
@@ -240,7 +324,7 @@ public class HolyOrderSystem : ModSystem
             DaysPerMonth = sapi.World.Calendar.DaysPerMonth,
             RealSeconds = sapi.World.ElapsedMilliseconds / 1000.0,
             Knights = knights.Select(KnightStateOf).ToList(),
-            Sightings = Sense.Perceive(knights, new HashSet<long>(state.Knights.Keys), attackers, sapi.World.ElapsedMilliseconds / 1000.0),
+            Sightings = TagFactions(Sense.Perceive(knights, new HashSet<long>(state.Knights.Keys), attackers, sapi.World.ElapsedMilliseconds / 1000.0)),
             NewResources = newResources.ToList(),
             SiteCandidates = siteCandidates,
             Stockpile = stock,
@@ -285,7 +369,8 @@ public class HolyOrderSystem : ModSystem
         foreach (var (id, _, text) in result.Talk)
             if (knights.FirstOrDefault(x => x.EntityId == id) is EntityKnight asker) Say(asker, text, Config.TalkHearRange, GlobalConstants.GeneralChatGroup);
 
-        if (result.WantsRecruit) TryRecruit(knights, stock);
+        if (result.WantsRecruit && cur == order) TryRecruit(knights, stock);
+        foreach (var name in result.NewKingdoms) FoundKingdom(cur, name);
         foreach (var birth in result.Births) TryBirth(knights, birth);
         if (result.Feast.Count > 0) GiveFeast(knights, result.Feast);
         // Dovecotes eat real food from the stores (paid in lumps; unfed for long, the birds are lost).
@@ -300,6 +385,66 @@ public class HolyOrderSystem : ModSystem
         foreach (var k in knights) UpdateNameTag(k);
         if (result.Focus != lastFocus && Config.DebugChat) sapi.Logger.Notification("[HolyOrder] {0} focus: {1}", state.Name, result.Focus);
         lastFocus = result.Focus;
+    }
+
+    /// <summary>Marks what is seen of another realm's people (the Order's men to a kingdom, a kingdom's to the Order).</summary>
+    private List<Sighting> TagFactions(List<Sighting> seen)
+    {
+        if (kingdoms.Count == 0) return seen;
+        foreach (var s in seen)
+        {
+            var f = FactionOf(s.EntityId);
+            if (f == cur) continue;
+            if (f != order || order.State.Knights.ContainsKey(s.EntityId)) s.Faction = f.State.Name;
+        }
+        return seen;
+    }
+
+    private Faction NewFaction(FactionState s)
+    {
+        var f = new Faction { State = s };
+        f.Tithe = new Tithe(sapi, Config, () => f.Master);
+        return f;
+    }
+
+    /// <summary>
+    /// A band broke away as a kingdom: from now on it is a realm of its own with its own Grand Master. It takes what
+    /// its founders knew (their realm's doctrine as it stood) and nothing else.
+    /// </summary>
+    private void FoundKingdom(Faction parent, string bandName)
+    {
+        if (!Config.RebelKingdoms) return;
+        var ks = parent.Master.FoundKingdom(bandName, sapi.World.Calendar.TotalDays);
+        if (ks == null) return;
+        try { ks.Doctrine = JsonConvert.DeserializeObject<Doctrine>(JsonConvert.SerializeObject(parent.State.Doctrine, JsonSettings), JsonSettings) ?? new(); }
+        catch (Exception) { ks.Doctrine = new(); }
+        var f = NewFaction(ks);
+        var prev = cur;
+        cur = f;
+        try { Master = NewMaster(); FindHomeChest(); }
+        finally { cur = prev; }
+        kingdoms.Add(f);
+        sapi.Logger.Notification("[HolyOrder] {0} broke from {1} with {2} people.", ks.Name, parent.State.Name, ks.Knights.Count);
+    }
+
+    /// <summary>
+    /// After every think: each kingdom's people are told to the realm it broke from (who are its rebels now). A
+    /// kingdom whose band is gone there (it submitted, or was destroyed) dissolves; whoever is left takes to the woods.
+    /// </summary>
+    private void SyncKingdoms()
+    {
+        double now = sapi.World.Calendar.TotalDays;
+        foreach (var f in kingdoms.ToList())
+        {
+            var parent = AllFactions().FirstOrDefault(p => p != f && p.State?.Name == f.State.ParentFaction);
+            if (parent?.Master == null || f.State.BandName == null) continue; // its old liege is gone: it simply goes on
+            var seat = f.State.Home is BlockPos3 h ? new V3(h.X, h.Y, h.Z) : default;
+            if (parent.Master.SyncKingdom(f.State.BandName, f.State.Knights.Values.ToList(), seat, f.State.GrandMasterId, now)) continue;
+            kingdoms.Remove(f);
+            parent.Master.TakeRemnants(f.State.BandName, f.State.Knights.Values.ToList(), seat, now);
+            foreach (var sub in kingdoms.Where(x => x.State.ParentFaction == f.State.Name)) sub.State.ParentFaction = parent.State.Name;
+            sapi.Logger.Notification("[HolyOrder] {0} is no more.", f.State.Name);
+        }
     }
 
     private KnightState KnightStateOf(EntityKnight k)
@@ -364,6 +509,8 @@ public class HolyOrderSystem : ModSystem
     /// <summary>The chest a member fetches from and stores into: his fief's own chest once it stands, else the motherhouse's.</summary>
     public BlockPos ChestFor(EntityKnight k)
     {
+        var realm = FactionOf(k.EntityId);
+        var state = realm.State;
         if (state != null && state.Knights.TryGetValue(k.EntityId, out var p) && p.FiefName != null
             && state.Fiefs.FirstOrDefault(f => f.Name == p.FiefName) is Fief f
             && f.Layout.FirstOrDefault()?.Placements.FirstOrDefault(x => x.Material == Material.Chest) is Placement c
@@ -381,7 +528,7 @@ public class HolyOrderSystem : ModSystem
             var hp = new BlockPos(hc.Pos.X, hc.Pos.Y, hc.Pos.Z, 0);
             return Items.ContainerAt(sapi.World, hp) != null ? hp : null;
         }
-        return HomeChest;
+        return realm.HomeChest;
     }
 
     private Dictionary<string, Dictionary<string, int>> FiefStock(List<EntityKnight> knights)
@@ -433,14 +580,22 @@ public class HolyOrderSystem : ModSystem
     {
         // Only the motherhouse's own chest (the camp's) becomes the home chest; the tithe chest and fief chests don't.
         if (sapi.World.BlockAccessor.GetBlockEntity(pos) is not BlockEntityContainer) return;
-        var homeSpot = state?.Layout.FirstOrDefault()?.Placements.FirstOrDefault(p => p.Material == Material.Chest)?.Pos;
-        if (homeSpot is BlockPos3 hs && (hs.X != pos.X || hs.Y != pos.Y || hs.Z != pos.Z)) return;
-        HomeChest = pos.Copy();
+        foreach (var f in AllFactions())
+        {
+            var homeSpot = f.State?.Layout.FirstOrDefault()?.Placements.FirstOrDefault(p => p.Material == Material.Chest)?.Pos;
+            if (homeSpot is BlockPos3 hs && (hs.X != pos.X || hs.Y != pos.Y || hs.Z != pos.Z)) continue;
+            if (homeSpot == null && f != order) continue;
+            f.HomeChest = pos.Copy();
+            return;
+        }
     }
 
     /// <summary>Both in the Order, or both in the same outlaw band.</summary>
     public bool SameSide(long a, long b)
     {
+        var fa = FactionOf(a);
+        if (fa != FactionOf(b)) return false;
+        var state = fa.State;
         if (state == null) return true;
         if (state.Knights.ContainsKey(a) && state.Knights.ContainsKey(b)) return true;
         return state.Bands.Any(x => x.Members.Contains(a) && x.Members.Contains(b));
@@ -448,6 +603,7 @@ public class HolyOrderSystem : ModSystem
 
     public bool WantsArcher(EntityKnight k)
     {
+        var state = FactionOf(k.EntityId).State;
         if (state != null && state.Knights.TryGetValue(k.EntityId, out var rp) && rp.Ranger) return true; // a Ranger always carries his bow
         if (state != null && state.Outlaws.ContainsKey(k.EntityId)) return false;
         // Roughly a third of the Order carries a bow as a second weapon; the more disciplined ones.
@@ -458,17 +614,22 @@ public class HolyOrderSystem : ModSystem
 
     // ------------------------------------------------------------------ events from knights
 
-    public void NoteResources(List<ResourceSighting> list) { lock (newResources) newResources.AddRange(list); }
+    public void NoteResources(List<ResourceSighting> list)
+    {
+        foreach (var g in list.GroupBy(r => FactionOf(r.SeenBy ?? 0)))
+            lock (g.Key.NewResources) g.Key.NewResources.AddRange(g);
+    }
 
-    public void OnJobDone(EntityKnight k, Order o) => Master?.ReportJobDone(k.EntityId, o);
+    public void OnJobDone(EntityKnight k, Order o) => MasterOf(k.EntityId)?.ReportJobDone(k.EntityId, o);
 
-    public void OnDamageDealt(EntityKnight k, Entity target, float amount) => damageDealt += amount;
+    public void OnDamageDealt(EntityKnight k, Entity target, float amount) => FactionOf(k.EntityId).DamageDealt += amount;
 
     public void OnKnightDamaged(EntityKnight k, Entity attacker, float amount)
     {
-        damageTaken += amount;
-        if (attacker != null && attacker is not EntityKnight)
-            attackers[attacker.EntityId] = (k.EntityId, sapi.World.ElapsedMilliseconds / 1000.0);
+        var f = FactionOf(k.EntityId);
+        f.DamageTaken += amount;
+        if (attacker != null && (attacker is not EntityKnight || !SameSide(k.EntityId, attacker.EntityId)))
+            f.Attackers[attacker.EntityId] = (k.EntityId, sapi.World.ElapsedMilliseconds / 1000.0);
     }
 
     public void OnKnightDied(EntityKnight k, DamageSource src)
@@ -483,17 +644,25 @@ public class HolyOrderSystem : ModSystem
             _ => killer != null ? "battle" : "unknown"
         };
         string playerName = (killer as EntityPlayer)?.Player?.PlayerName;
-        deaths.Add(new DeathReport(k.EntityId, WorldSense.V(k.Pos), killer?.Code.ToString(), killer != null ? Relations.GroupKeyFor(killer.Code.ToString(), playerName) : null, cause));
+        var f = FactionOf(k.EntityId);
+        string group = killer is EntityKnight kk && FactionOf(kk.EntityId) is var kf && kf != f ? kf.State.Name
+            : killer != null ? Relations.GroupKeyFor(killer.Code.ToString(), playerName) : null;
+        f.Deaths.Add(new DeathReport(k.EntityId, WorldSense.V(k.Pos), killer?.Code.ToString(), group, cause));
     }
 
     private void OnAnyEntityDeath(Entity e, DamageSource src)
     {
-        if (e is EntityKnight) return;
-        if (src?.GetCauseEntity() is EntityKnight k)
+        if (src?.GetCauseEntity() is not EntityKnight k) return;
+        var f = FactionOf(k.EntityId);
+        if (e is EntityKnight victim)
         {
-            string playerName = (e as EntityPlayer)?.Player?.PlayerName;
-            kills.Add(new KillReport(k.EntityId, e.EntityId, e.Code.ToString(), Relations.GroupKeyFor(e.Code.ToString(), playerName)));
+            // A man of another realm (a kingdom against the Order, or the other way): a kill in that war.
+            var vf = FactionOf(victim.EntityId);
+            if (vf != f) f.Kills.Add(new KillReport(k.EntityId, e.EntityId, e.Code.ToString(), vf.State.Name));
+            return;
         }
+        string playerName = (e as EntityPlayer)?.Player?.PlayerName;
+        f.Kills.Add(new KillReport(k.EntityId, e.EntityId, e.Code.ToString(), Relations.GroupKeyFor(e.Code.ToString(), playerName)));
     }
 
     private void UpdateNameTag(EntityKnight k)
@@ -528,9 +697,13 @@ public class HolyOrderSystem : ModSystem
         text = text.Trim();
         if (text.Length == 0 || text.StartsWith("/")) return;
         var pos = WorldSense.V(byPlayer.Entity.Pos);
-        var near = LoadedKnights().Where(k => k.Pos.DistanceTo(byPlayer.Entity.Pos) < Config.TalkRange + 2).Select(k => (k.EntityId, WorldSense.V(k.Pos))).ToList();
-        if (near.Count == 0) return;
-        var said = Master.Hear(name, pos, text, near, sapi.World.ElapsedMilliseconds / 1000.0, sapi.World.Calendar.TotalDays);
+        var close = LoadedKnights().Where(k => k.Pos.DistanceTo(byPlayer.Entity.Pos) < Config.TalkRange + 2).OrderBy(k => k.Pos.DistanceTo(byPlayer.Entity.Pos)).ToList();
+        if (close.Count == 0) return;
+        // Whoever stands nearest answers for his own realm; a king's man knows his king's news, not the Order's.
+        var realm = FactionOf(close[0].EntityId);
+        if (realm.Master == null) return;
+        var near = close.Where(k => FactionOf(k.EntityId) == realm).Select(k => (k.EntityId, WorldSense.V(k.Pos))).ToList();
+        var said = realm.Master.Hear(name, pos, text, near, sapi.World.ElapsedMilliseconds / 1000.0, sapi.World.Calendar.TotalDays);
         if (said is not (long id, string reply) || reply.Length == 0) return;
         int channel = channelId;
         sapi.Event.RegisterCallback(_ =>
@@ -543,7 +716,7 @@ public class HolyOrderSystem : ModSystem
     public void Debug(EntityKnight k, string text)
     {
         if (!Config.DebugChat) return;
-        string name = state != null && state.Knights.TryGetValue(k.EntityId, out var p) ? p.Styled : "knight";
+        string name = ProfileOf(k.EntityId)?.Styled ?? "knight";
         sapi.Logger.Notification("[HolyOrder] {0} ({1}): {2}", name, k.EntityId, text);
     }
 
@@ -555,7 +728,7 @@ public class HolyOrderSystem : ModSystem
 
     public void Say(EntityKnight k, string text, double range, int channel, bool reply = false)
     {
-        string name = state != null && (state.Knights.TryGetValue(k.EntityId, out var p) || state.Outlaws.TryGetValue(k.EntityId, out p)) ? p.Styled : "A knight";
+        string name = ProfileOf(k.EntityId)?.Styled ?? "A knight";
         double now = sapi.World.ElapsedMilliseconds;
         // Rate limit: one line per knight per SpeechCooldownSeconds, and one line from the whole Order every few
         // seconds, except a direct reply to a player who spoke to him.
@@ -645,8 +818,6 @@ public class HolyOrderSystem : ModSystem
         foreach (var k in present)
             if (k.GetBehavior<EntityBehaviorKnightBrain>() is { } b) b.Satiety += Config.FeastSatietyPerHead;
     }
-
-    private double birdFeedOwed;
 
     private static bool IsFemale(Entity e) => e.Code.Path.EndsWith("female");
 
@@ -1003,16 +1174,17 @@ public class HolyOrderSystem : ModSystem
                         $"Grudges: {string.Join(", ", k.Bonds.Where(b => b.Value <= Social.Grudge).Select(b => N(b.Key)))}.")));
                 })
             .EndSubCommand()
-            .BeginSubCommand("houses")
-                .WithDescription("The noble houses of the Order: arms, head, fiefs, prestige.")
-                .HandleWith(_ =>
+            .BeginSubCommand("kingdoms")
+                .WithDescription("The rebel kingdoms run as realms of their own: ruler, seat, people, works, focus.")
+                .HandleWith(_ => TextCommandResult.Success(kingdoms.Count == 0 ? "No realm has broken away." : string.Join("\n", kingdoms.Select(k =>
                 {
-                    if (state.Houses.Count == 0) return TextCommandResult.Success("No noble houses yet.");
-                    return TextCommandResult.Success(string.Join("\n", state.Houses.Values.OrderByDescending(h => h.Prestige).Select(h =>
-                        $"{h.Name} ({h.Arms}). Head: {(h.HeadId is long id && state.Knights.TryGetValue(id, out var hp) ? hp.Styled : "none")}. " +
-                        $"Fiefs: {(h.Fiefs.Count > 0 ? string.Join(", ", h.Fiefs) : "none")}. Prestige {h.Prestige}.")
-                        .Concat(state.HouseRelations.Where(r => Math.Abs(r.Value) >= 30).Select(r => $"{r.Key.Replace("|", " and ")}: {(r.Value > 0 ? "allied" : "rivals")} ({r.Value})"))));
-                })
+                    var ks = k.State;
+                    string ruler = ks.GrandMasterId is long id && ks.Knights.TryGetValue(id, out var r) ? r.Styled : "no ruler";
+                    return $"{ks.Name} (broke from {ks.ParentFaction}): {ruler}; seat {ks.Home?.ToString() ?? "none"}; {ks.Knights.Count} people " +
+                        $"({string.Join(", ", ks.Knights.Values.GroupBy(p => p.Estate).Select(g => $"{g.Count()} {g.Key}"))}); " +
+                        $"{(ks.CompletedStage >= 0 && ks.CompletedStage < ks.Layout.Count ? ks.Layout[ks.CompletedStage].Name : "no works")}; fiefs {ks.Fiefs.Count}; " +
+                        $"chest {(k.HomeChest != null ? "yes" : "no")}; focus: {k.LastFocus}";
+                }))))
             .EndSubCommand()
             .BeginSubCommand("fiefs")
                 .WithDescription("The fiefs: lord, place, works, household.")
@@ -1168,6 +1340,7 @@ public class HolyOrderSystem : ModSystem
                     state = new FactionState();
                     Master = NewMaster();
                     HomeChest = null;
+                    kingdoms.Clear();
                     return TextCommandResult.Success("The Order is no more.");
                 })
             .EndSubCommand();

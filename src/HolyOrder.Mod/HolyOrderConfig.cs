@@ -199,6 +199,8 @@ public class HolyOrderConfig
     public double SerfsFleeChancePerDay = 0.35;
     public double SerfsRiseAfterHungryDays = 4;
     public int MaxOutlawBands = 3;
+    /// <summary>A rebel baron's band becomes a realm of its own with its own Grand Master, stores and works (false: the Order runs it as a band, as before 0.3.1).</summary>
+    public bool RebelKingdoms = true;
     /// <summary>A fresh ruin makes rebellion this much less likely, fading over RuinsMemoryDays.</summary>
     public double RuinsDeterrence = 0.8;
     public double RuinsMemoryDays = 60;

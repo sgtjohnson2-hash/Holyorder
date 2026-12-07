@@ -18,6 +18,8 @@ public sealed class ThinkResult
     public bool WantsRecruit { get; set; }
     /// <summary>Lines the knights say out loud (warnings to outsiders, battle cries). knightId -> text.</summary>
     public List<(long KnightId, string Text)> Speech { get; } = new();
+    /// <summary>Bands that just broke away as kingdoms: the mod gives each its own Grand Master (see FoundKingdom).</summary>
+    public List<string> NewKingdoms { get; } = new();
     /// <summary>Ask the mod to survey candidate castle sites around this point.</summary>
     public V3? RequestSiteSurveyAround { get; set; }
     public string Focus { get; set; } = "";
@@ -175,6 +177,8 @@ public sealed partial class GrandMaster
         foreach (var sub in state.Subjects.Values) if (sub.IsProtected(snap.TotalDays)) relations.Subjects.Add(sub.Name);
         foreach (var s in snap.Sightings)
             s.Stance = relations.Classify(s.Code, s.PlayerName, state.Knights.ContainsKey(s.EntityId));
+        // Men of the mod's other factions (the Order, a rival kingdom) are enemies, known by their realm's name.
+        foreach (var s in snap.Sightings.Where(s => s.Faction != null && s.Faction != state.Name)) { s.GroupKey = s.Faction!; s.Stance = Stance.Unclean; }
         MarkOutlaws(snap);
         ReportSightings(snap); // after the stances are known (before, the mod's sightings were never classified in time)
 

@@ -36,7 +36,7 @@ public partial class EntityBehaviorKnightBrain
     /// <summary>The planned spot of this family nearest to him (the ground cell over a dug spot).</summary>
     private BlockPos SpotOf(string family)
     {
-        var spots = Sys.Master.State.StationSpots.Where(kv => StationKind.Family(kv.Key) == family).Select(kv => kv.Value).ToList();
+        var spots = Master.State.StationSpots.Where(kv => StationKind.Family(kv.Key) == family).Select(kv => kv.Value).ToList();
         if (spots.Count == 0) return null;
         var s = spots.OrderBy(v => K.Pos.XYZ.SquareDistanceTo(v.X + 0.5, v.Y, v.Z + 0.5)).First();
         return WorldSense.B(s);
@@ -98,7 +98,7 @@ public partial class EntityBehaviorKnightBrain
 
     private void LeaveBurning(WorkRecipe w, BlockPos at, double hours)
     {
-        var state = Sys.Master.State;
+        var state = Master.State;
         string family = StationKind.Family(w.Option.Station ?? "");
         string spotKey = state.StationSpots.Where(kv => StationKind.Family(kv.Key) == family)
             .OrderBy(kv => K.Pos.XYZ.SquareDistanceTo(kv.Value.X, kv.Value.Y, kv.Value.Z)).Select(kv => kv.Key).FirstOrDefault() ?? family;
