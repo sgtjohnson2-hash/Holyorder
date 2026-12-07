@@ -51,6 +51,27 @@ public class Survey
 
     private static readonly string[] BabyWords = { "baby", "calf", "lamb", "kid", "foal", "piglet", "chick", "pup", "cub" };
 
+    /// <summary>Traders within 150 blocks of home: their buy and sell lists, prices and stock, as a player would see them.</summary>
+    public List<TraderSighting> Traders(BlockPos3? home)
+    {
+        var list = new List<TraderSighting>();
+        if (home is not BlockPos3 h) return list;
+        foreach (var e in api.World.GetEntitiesAround(new Vec3d(h.X + 0.5, h.Y, h.Z + 0.5), 150, 40, e => e is EntityTradingHumanoid && e.Alive))
+        {
+            var tr = (EntityTradingHumanoid)e;
+            var inv = tr.Inventory;
+            if (inv == null) continue;
+            var buys = new Dictionary<string, (int, int)>();
+            var sells = new Dictionary<string, (int, int)>();
+            foreach (var s in inv.BuyingSlots) if (s?.TradeItem?.Stack != null) buys[s.TradeItem.Stack.Collectible.Code.ToString()] = (s.TradeItem.Price, s.TradeItem.Stock);
+            foreach (var s in inv.SellingSlots) if (s?.TradeItem?.Stack != null) sells[s.TradeItem.Stack.Collectible.Code.ToString()] = (s.TradeItem.Price, s.TradeItem.Stock);
+            int assets = 0;
+            try { assets = inv.GetTraderAssets(); } catch (Exception) { }
+            list.Add(new TraderSighting { EntityId = e.EntityId, Pos = WorldSense.V(e.Pos), Assets = assets, Buys = buys, Sells = sells });
+        }
+        return list;
+    }
+
     public List<AnimalSighting> Animals(IEnumerable<EntityKnight> knights, BlockPos3? home)
     {
         var seen = new Dictionary<long, AnimalSighting>();

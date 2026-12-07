@@ -119,7 +119,11 @@ public static class FormationGeometry
     /// Assigns knights to slots. Front slots get the healthiest, best-armoured melee fighters; ranged go to back slots.
     /// Wounded knights rotate to the rear, as a real line would.
     /// </summary>
-    public static Dictionary<long, FormationSlot> Assign(IReadOnlyList<Knowledge.KnightState> knights, List<FormationSlot> slots)
+    /// <summary>
+    /// Fills the slots: the healthy, armoured and shielded to the front rank, the bows behind. With lanceOf, each
+    /// rank is then reordered from left to right so the men of one lance stand together beside their knight.
+    /// </summary>
+    public static Dictionary<long, FormationSlot> Assign(IReadOnlyList<Knowledge.KnightState> knights, List<FormationSlot> slots, Func<long, long>? lanceOf = null)
     {
         var result = new Dictionary<long, FormationSlot>();
         double FrontScore(Knowledge.KnightState k) =>
@@ -135,6 +139,14 @@ public static class FormationGeometry
             if (wantsFront && fi < frontSlots.Count) result[k.EntityId] = frontSlots[fi++];
             else if (bi < backSlots.Count) result[k.EntityId] = backSlots[bi++];
             else if (fi < frontSlots.Count) result[k.EntityId] = frontSlots[fi++];
+        }
+        if (lanceOf == null) return result;
+        // Same slots, same ranks; only who stands where along each rank changes.
+        foreach (var rank in result.GroupBy(kv => Math.Round(kv.Value.Offset.Z, 1)).ToList())
+        {
+            var rankSlots = rank.Select(kv => kv.Value).OrderBy(s => s.Offset.X).ToList();
+            var men = rank.Select(kv => kv.Key).OrderBy(id => lanceOf(id)).ThenBy(id => lanceOf(id) == id ? 0 : 1).ThenBy(id => id).ToList();
+            for (int i = 0; i < men.Count; i++) result[men[i]] = rankSlots[i];
         }
         return result;
     }

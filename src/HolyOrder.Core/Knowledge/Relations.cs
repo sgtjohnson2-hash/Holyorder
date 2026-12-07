@@ -24,11 +24,15 @@ public sealed class Relations
     /// <summary>If true, unknown players are Suspect (attacked inside walls). If false they are Unclean (attacked on sight).</summary>
     public bool OutsiderPlayersAreSuspects { get; set; } = true;
 
+    /// <summary>Players who pay the tithe: protected subjects, treated as friends. Filled by the Grand Master each think.</summary>
+    public HashSet<string> Subjects { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     public Stance Classify(string entityCode, string? playerName, bool isOrderMember)
     {
         if (isOrderMember) return Stance.Brother;
         if (playerName != null)
         {
+            if (Subjects.Contains(playerName)) return Stance.Tolerated;
             if (BrotherPlayers.Contains(playerName, StringComparer.OrdinalIgnoreCase)) return Stance.Brother;
             if (ToleratedPlayers.Contains(playerName, StringComparer.OrdinalIgnoreCase)) return Stance.Tolerated;
             return OutsiderPlayersAreSuspects ? Stance.Suspect : Stance.Unclean;

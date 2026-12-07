@@ -43,16 +43,26 @@ public sealed partial class BattleCommander
     public const double LeaderlessSeconds = 4;
     public const double ReviewSeconds = 8;
 
+    private IReadOnlyDictionary<long, KnightProfile> tickProfiles = new Dictionary<long, KnightProfile>();
+
+    /// <summary>The lance a man stands with: his lord's id, or his own if he is a lord or sworn to no one.</summary>
+    public static long LanceOf(long id, IReadOnlyDictionary<long, KnightProfile> profiles) =>
+        profiles.GetValueOrDefault(id)?.ServesKnightId is long lord && profiles.ContainsKey(lord) ? lord : id;
+
     /// <summary>What the commander shouted this tick (speaker id, words). The Grand Master hands these to the mod.</summary>
     public List<(long Speaker, string Text)> Shouts { get; } = new();
 
     private static double Seniority(KnightProfile? p, long id, long? grandMasterId) =>
         p == null ? 0 :
         (p.Office == Office.Marshal ? 1000 : 0) + (id == grandMasterId ? 800 : 0)
-        + p.Estate switch { Estate.Noble => 300, Estate.Knight => 200, Estate.Squire => 50, _ => 0 }
+        + p.Estate switch { Estate.Noble => 300, Estate.Knight => 200, Estate.Sergeant => 80, Estate.Squire => 50, Estate.ManAtArms => 20, _ => 0 }
         + p.BattlesSurvived * 5 + p.Kills;
 
-    private static bool IsOfficer(KnightProfile? p) => p != null && p.Estate is Estate.Knight or Estate.Noble;
+    /// <summary>Who passes orders on: knights, nobles and sergeants.</summary>
+    private static bool IsOfficer(KnightProfile? p) => p != null && p.Estate is Estate.Knight or Estate.Noble or Estate.Sergeant;
+
+    /// <summary>A man follows his own lord's banner further than he can hear a stranger's shout.</summary>
+    public const double BannerRange = 2 * VoiceRange;
 
     private void Shout(Battle b, long speaker, string key, string text, double now, double every = 8)
     {
@@ -103,7 +113,10 @@ public sealed partial class BattleCommander
         c.PendingSuccessionCall = null;
     }
 
-    /// <summary>Who hears the commander, and through how many relays. Only knights and nobles relay orders.</summary>
+    /// <summary>
+    /// Who hears the commander, and through how many relays. Knights, nobles and sergeants relay orders. A man of a
+    /// lance whose lord is in touch follows his lord's banner from further off (BannerRange), as if his lord had relayed it.
+    /// </summary>
     private static void ComputeReach(Battle b, KnightState commander, List<KnightState> fighters, IReadOnlyDictionary<long, KnightProfile> profiles, double now)
     {
         var c = b.Command;
@@ -120,6 +133,13 @@ public sealed partial class BattleCommander
                 if (c.Hops[f.EntityId] >= 0 || f.Pos.HorizontalDistanceTo(r.Pos) > VoiceRange) continue;
                 c.Hops[f.EntityId] = h;
                 if (IsOfficer(profiles.GetValueOrDefault(f.EntityId))) relays.Add((f, h + 1));
+            }
+            if (!IsOfficer(profiles.GetValueOrDefault(r.EntityId))) continue;
+            foreach (var f in fighters)
+            {
+                if (c.Hops[f.EntityId] >= 0 || profiles.GetValueOrDefault(f.EntityId)?.ServesKnightId != r.EntityId) continue;
+                if (f.Pos.HorizontalDistanceTo(r.Pos) > BannerRange) continue;
+                c.Hops[f.EntityId] = h; // he hears what his lord heard, passed on by his lord
             }
         }
     }
@@ -160,13 +180,14 @@ public sealed partial class BattleCommander
                 result[f.EntityId] = heard;
                 continue;
             }
-            result[f.EntityId] = OwnJudgement(b, f, commander, hostiles, now);
+            var lord = tickProfiles.GetValueOrDefault(f.EntityId)?.ServesKnightId is long lid ? fighters.FirstOrDefault(x => x.EntityId == lid) : null;
+            result[f.EntityId] = OwnJudgement(b, f, commander, hostiles, now, lord);
         }
         return result;
     }
 
-    /// <summary>Out of touch: keep the last order for a while (fight back if struck at), then fight the nearest or rally on the commander.</summary>
-    private Order OwnJudgement(Battle b, KnightState f, KnightState commander, List<Sighting> hostiles, double now)
+    /// <summary>Out of touch: keep the last order for a while (fight back if struck at), then fight the nearest or rally on his own lord (else the commander).</summary>
+    private Order OwnJudgement(Battle b, KnightState f, KnightState commander, List<Sighting> hostiles, double now, KnightState? lord = null)
     {
         var c = b.Command;
         var nearest = hostiles.OrderBy(s => s.Pos.HorizontalDistanceTo(f.Pos)).FirstOrDefault();
@@ -177,6 +198,7 @@ public sealed partial class BattleCommander
             return last;
         if (nearest != null && d < 10)
             return Make(b, f.Weapon.CanShoot ? CombatStance.Shoot : CombatStance.Engage, f, nearest.EntityId, null, V3.Zero, "no orders: engaging the nearest");
+        if (lord != null) return Make(b, CombatStance.FallBack, f, null, lord.Pos, V3.Zero, "out of touch: rallying on my lord's banner");
         return Make(b, CombatStance.FallBack, f, null, commander.Pos, V3.Zero, "out of touch: rallying on the commander");
     }
 

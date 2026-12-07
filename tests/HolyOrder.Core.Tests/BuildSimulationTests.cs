@@ -51,7 +51,7 @@ public class BuildSimulationTests
             }).ToList();
             var r = gm.Think(new WorldSnapshot
             {
-                TotalDays = day, HourOfDay = hour, RealSeconds = tick, Knights = knights, Stockpile = new(stock), ChestStock = new(stock), HomeChestExists = true
+                TotalDays = day, DayOfYear = 20 + (int)day, HourOfDay = hour, RealSeconds = tick, Knights = knights, Stockpile = new(stock), ChestStock = new(stock), HomeChestExists = true
             }, new FlatTerrain());
             foreach (var o in r.Orders.Values)
             {

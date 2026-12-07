@@ -112,6 +112,7 @@ public sealed partial class BattleCommander
         Doctrine doctrine, V3? home, bool haveKeep, V3? gatePos, Action<BattleOutcome> onFinished, long? grandMasterId = null)
     {
         Shouts.Clear();
+        tickProfiles = profiles;
         var orders = new Dictionary<long, Order>();
         var aliveKnights = snap.Knights.Where(k => k.Alive).ToList();
         V3 refPoint = home ?? (aliveKnights.Count > 0 ? Centroid(aliveKnights.Select(k => k.Pos)) : V3.Zero);
@@ -257,7 +258,7 @@ public sealed partial class BattleCommander
         if (pikeAndShot) rangedCount = mainBody.Count(f => f.Weapon.CanShoot);
 
         var slots = FormationGeometry.Slots(b.Formation, mainBody.Count, rangedCount);
-        var assignment = FormationGeometry.Assign(mainBody, slots);
+        var assignment = FormationGeometry.Assign(mainBody, slots, id => LanceOf(id, profiles));
 
         double lineHalfWidth = Math.Max(2, mainBody.Count * 0.6 * FormationGeometry.Spacing / 2);
         var horseOrders = HorseOrders(b, horse, hostiles, mainBody, enemyCentre, lineHalfWidth, snap.RealSeconds);

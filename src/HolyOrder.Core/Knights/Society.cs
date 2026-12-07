@@ -13,7 +13,7 @@ namespace HolyOrder.Core.Knights;
 /// </summary>
 public static class Society
 {
-    /// <summary>Wanted share of fighters (squires + knights + nobles) given the threat level. The rest work the land.</summary>
+    /// <summary>Wanted share of fighters (men-at-arms, sergeants, squires, knights, nobles) given the threat level. The rest work the land.</summary>
     public static double DesiredFighterShare(double threat) => Math.Clamp(0.35 + 0.1 * threat, 0.35, 0.7);
 
     public const int BattlesForAccolade = 2;
@@ -38,36 +38,69 @@ public static class Society
             master.EstateSinceDays = nowDays;
         }
 
-        // Serf -> Squire: when the Order needs more fighting men, take the boldest serf into service under a knight.
+        // Serf -> Man-at-arms: when the Order needs more fighting men, the boldest serf is taken into paid service.
         int fighters = members.Values.Count(m => m.IsFighter);
         double want = DesiredFighterShare(threat) * members.Count;
         if (fighters < want)
         {
-            var serf = members.Values.Where(m => m.Estate == Estate.Serf)
+            var serf = members.Values.Where(m => m.Estate == Estate.Serf && m.IsAdult)
                 .OrderByDescending(m => m.Traits.Courage + m.Traits.Zeal + m.Traits.Discipline * 0.5 + m.Kills * 0.3).FirstOrDefault();
             if (serf != null)
             {
-                serf.Estate = Estate.Squire;
+                serf.Estate = Estate.ManAtArms;
                 serf.EstateSinceDays = nowDays;
-                var lord = members.Values.Where(m => m.Estate is Estate.Knight or Estate.Noble)
-                    .OrderBy(k => members.Values.Count(s => s.ServesKnightId == k.EntityId)).FirstOrDefault();
-                serf.ServesKnightId = lord?.EntityId;
-                chronicle.Note($"{serf.Name.Split(' ')[0]} is taken from the fields to serve as squire{(lord != null ? " to " + lord.Styled : "")}.");
+                serf.ServesKnightId = LordWithRoom(members, serf.FiefName)?.EntityId;
+                var lord = serf.ServesKnightId is long l ? members[l] : null;
+                chronicle.Note($"{serf.FirstName} leaves the plough and takes up arms{(lord != null ? " in the lance of " + lord.Styled : "")}.");
+            }
+        }
+
+        // Each knight takes one squire: a promising man-at-arms (or, failing that, a serf lad).
+        foreach (var knight in members.Values.Where(m => m.Estate.IsLord()).ToList())
+        {
+            if (members.Values.Any(s => s.Estate == Estate.Squire && s.ServesKnightId == knight.EntityId)) continue;
+            var lad = members.Values.Where(m => m.Estate == Estate.ManAtArms && m.IsAdult)
+                          .OrderByDescending(m => (m.ServesKnightId == knight.EntityId ? 2 : 0) + m.Traits.Discipline + m.Traits.Piety + m.BattlesSurvived * 0.5).FirstOrDefault();
+            if (lad == null) break;
+            lad.Estate = Estate.Squire;
+            lad.EstateSinceDays = nowDays;
+            lad.ServesKnightId = knight.EntityId;
+            chronicle.Note($"{lad.FirstName} is made squire to {knight.Styled}.");
+        }
+
+        // Man-at-arms -> Sergeant: one for every four men-at-arms, the steadiest veteran. Sergeants pass on orders.
+        int men = members.Values.Count(m => m.Estate == Estate.ManAtArms);
+        int sergeants = members.Values.Count(m => m.Estate == Estate.Sergeant);
+        if (men >= 3 && sergeants < (men + 3) / 4)
+        {
+            var vet = members.Values.Where(m => m.Estate == Estate.ManAtArms && m.BattlesSurvived >= 1)
+                .OrderByDescending(m => m.Traits.Discipline * 3 + m.BattlesSurvived + m.Kills * 0.5).FirstOrDefault();
+            if (vet != null)
+            {
+                vet.Estate = Estate.Sergeant;
+                vet.EstateSinceDays = nowDays;
+                chronicle.Note($"{vet.FirstName} is made sergeant. The men will hear the orders through him.");
             }
         }
 
         // Squire -> Knight: the accolade, after proving himself, and only if there are arms to give him.
+        // A man-at-arms or sergeant of great deeds may be knighted on the field, but the bar is higher.
         if (armouryCanEquip)
         {
             var worthy = members.Values.Where(m => m.Estate == Estate.Squire && nowDays - m.EstateSinceDays >= DaysAsSquireForAccolade
                                                    && (m.BattlesSurvived >= BattlesForAccolade || m.Kills >= KillsForAccolade))
+                .OrderByDescending(m => m.BattlesSurvived * 2 + m.Kills).FirstOrDefault()
+                ?? members.Values.Where(m => m.Estate is Estate.ManAtArms or Estate.Sergeant
+                                             && m.BattlesSurvived >= BattlesForAccolade * 2 && m.Kills >= KillsForAccolade * 2)
                 .OrderByDescending(m => m.BattlesSurvived * 2 + m.Kills).FirstOrDefault();
             if (worthy != null)
             {
+                bool squire = worthy.Estate == Estate.Squire;
                 worthy.Estate = Estate.Knight;
                 worthy.EstateSinceDays = nowDays;
                 worthy.ServesKnightId = null;
-                chronicle.Note($"{worthy.Name.Split(' ')[0]} kneels a squire and rises Sir {worthy.Name}. Deus vult.");
+                chronicle.Note(squire ? $"{worthy.FirstName} kneels a squire and rises Sir {worthy.Name}. Deus vult."
+                                      : $"For his deeds, {worthy.FirstName} of the common soldiers is knighted on the field: Sir {worthy.Name}.");
             }
         }
 
@@ -83,10 +116,40 @@ public static class Society
             chronicle.Note($"Sir {veteran.Name} is raised to the nobility as Lord of {holding}.");
         }
 
-        // Orphaned squires find a new knight.
-        foreach (var sq in members.Values.Where(m => m.Estate == Estate.Squire && (m.ServesKnightId == null || !members.ContainsKey(m.ServesKnightId.Value))))
-            sq.ServesKnightId = members.Values.Where(m => m.Estate is Estate.Knight or Estate.Noble).Select(m => (long?)m.EntityId).FirstOrDefault();
+        // Retainers whose lord is gone (dead, or himself raised) swear to a lord with room in his lance.
+        foreach (var r in members.Values.Where(m => m.Estate.IsRetainer() && (m.ServesKnightId is not long sk || !members.TryGetValue(sk, out var lk) || !lk.Estate.IsLord())))
+        {
+            var lord = r.Estate == Estate.Squire
+                ? members.Values.Where(m => m.Estate.IsLord() && m.FiefName == r.FiefName && !members.Values.Any(s => s.Estate == Estate.Squire && s.ServesKnightId == m.EntityId)).FirstOrDefault()
+                : LordWithRoom(members, r.FiefName);
+            if (lord == null && r.Estate == Estate.Squire) lord = LordWithRoom(members, r.FiefName);
+            r.ServesKnightId = lord?.EntityId;
+        }
+        // Serfs owe no lance service; sworn lords that vanished are cleared.
+        foreach (var m in members.Values.Where(m => m.Estate == Estate.Serf || m.Estate.IsLord())) m.ServesKnightId = null;
     }
+
+    /// <summary>Men-at-arms and sergeants in one knight's lance, besides his squire.</summary>
+    public const int LanceSize = 4;
+
+    /// <summary>The lord whose lance has the most room (ties: the senior). Null if every lance is full or there are no lords.</summary>
+    public static KnightProfile? LordWithRoom(Dictionary<long, KnightProfile> members, string? fief = null)
+    {
+        int Sworn(KnightProfile k) => members.Values.Count(s => s.ServesKnightId == k.EntityId && s.Estate is Estate.ManAtArms or Estate.Sergeant);
+        // A man swears to a lord who lives where he does; if there is none there, to any lord.
+        var here = members.Values.Where(m => m.Estate.IsLord() && m.FiefName == fief).ToList();
+        if (here.Count == 0) here = members.Values.Where(m => m.Estate.IsLord()).ToList();
+        return here
+            .Select(k => (k, n: Sworn(k))).Where(x => x.n < LanceSize)
+            .OrderBy(x => x.n).ThenByDescending(x => x.k.Estate.Rank()).Select(x => x.k).FirstOrDefault()
+            // every lance full: the overflow serves in the Grand Master's (or senior lord's) household
+            ?? here.OrderByDescending(m => m.Estate.Rank()).FirstOrDefault();
+    }
+
+    /// <summary>Lances as the brain sees them: lord id -> sworn men (squire first).</summary>
+    public static Dictionary<long, List<KnightProfile>> Lances(Dictionary<long, KnightProfile> members) =>
+        members.Values.Where(m => m.Estate.IsLord()).ToDictionary(l => l.EntityId,
+            l => members.Values.Where(m => m.ServesKnightId == l.EntityId).OrderByDescending(m => m.Estate == Estate.Squire).ThenByDescending(m => m.Estate.Rank()).ToList());
 
     /// <summary>Fills empty offices with the best-suited member of the right estate.</summary>
     public static void AssignOffices(Dictionary<long, KnightProfile> members, long? grandMasterId, Doctrine chronicle)
@@ -103,7 +166,8 @@ public static class Society
         }
         Fill(Office.Marshal, m => m.Estate is Estate.Knight or Estate.Noble, m => m.BattlesSurvived * 2 + m.Kills + m.Traits.Courage * 3, "{0} is named Marshal of the host.");
         Fill(Office.Steward, m => m.Estate is Estate.Knight or Estate.Noble or Estate.Squire, m => m.Traits.Diligence * 3 + m.Traits.Discipline, "{0} is named Steward and keeps the castle when the Grand Master rides out.");
-        Fill(Office.Chaplain, m => m.Estate != Estate.Serf, m => m.Traits.Piety * 4, "{0} is named Chaplain and keeps the hours.");
+        bool priests = members.Values.Any(x => x.Clergy >= ClergyRank.Priest);
+        Fill(Office.Chaplain, m => priests ? m.Clergy >= ClergyRank.Priest : m.Estate != Estate.Serf && m.Adult, m => m.Traits.Piety * 4 + (int)m.Clergy, "{0} is named Chaplain and keeps the hours.");
         Fill(Office.Reeve, m => m.Estate == Estate.Serf, m => m.Traits.Diligence * 3 + m.PracticeIn("farm") * 0.05, "The serfs choose {0} as their reeve.");
     }
 
@@ -136,6 +200,8 @@ public static class Society
         return e switch
         {
             Estate.Serf => labour ? 1.5 : craft ? 1.1 : martial ? (jobLabel.StartsWith("Hunt") ? 0.6 : 0.15) : 1,
+            Estate.ManAtArms => labour ? 0.8 : craft ? 0.9 : martial ? 1.4 : 1,
+            Estate.Sergeant => labour ? 0.6 : craft ? 0.8 : martial ? 1.5 : 1,
             Estate.Squire => labour ? 1.0 : craft ? 1.0 : martial ? 1.1 : 1,
             Estate.Knight => labour ? 0.45 : craft ? 0.8 : martial ? 1.6 : 1,
             Estate.Noble => labour ? 0.2 : craft ? 0.5 : martial ? 1.3 : 1,

@@ -32,9 +32,9 @@ public class EntityKnight : EntityDressedHumanoid
     {
         if (src.SourceEntity is EntityKnight) return false; // a blow, not a shot
         var shooter = src.CauseEntity ?? (src.SourceEntity as IProjectile)?.FiredBy ?? (src.SourceEntity as EntityProjectile)?.FiredBy;
-        return shooter is EntityKnight && shooter != this
-            || src.SourceEntity is IProjectile pr && pr.FiredBy is EntityKnight
-            || src.SourceEntity is EntityProjectile ep && ep.FiredBy is EntityKnight;
+        var by = shooter as EntityKnight ?? (src.SourceEntity as IProjectile)?.FiredBy as EntityKnight ?? (src.SourceEntity as EntityProjectile)?.FiredBy as EntityKnight;
+        // Only a shot from his own side glances off: rebels and brigands are fair game, and so are we to them.
+        return by != null && by != this && (HolyOrderSystem.Instance?.SameSide(by.EntityId, EntityId) ?? true);
     }
 
     public override bool ReceiveDamage(DamageSource damageSource, float damage)

@@ -433,7 +433,7 @@ public class FarmingTests
         foreach (var p in gm.State.Knights.Values) p.Estate = Estate.Serf;
         var snap = new WorldSnapshot
         {
-            HourOfDay = 9, HomeChestExists = true, FieldsRipe = 20,
+            HourOfDay = 9, DayOfYear = 20, HomeChestExists = true, FieldsRipe = 20,
             Knights = Enumerable.Range(1, 4).Select(i => Make.Knight(i, axe: true, knife: true)).ToList(),
             Stockpile = { [EquipmentPolicy.FoodKey] = 2000 }
         };
@@ -466,7 +466,7 @@ public class HistoryTests
         for (int i = 1; i <= 9; i++) gm.RegisterKnight(i, 0);
         HashSet<long> Guards(double dayTime)
         {
-            var r = gm.Think(new WorldSnapshot { TotalDays = dayTime, HourOfDay = 10, HomeChestExists = true,
+            var r = gm.Think(new WorldSnapshot { TotalDays = dayTime, DayOfYear = 20 + (int)dayTime, HourOfDay = 10, HomeChestExists = true,
                 Knights = Enumerable.Range(1, 9).Select(i => Make.Knight(i, axe: true, knife: true)).ToList(),
                 Stockpile = { [EquipmentPolicy.FoodKey] = 100000 } }, new FlatTerrain());
             return gm.CurrentOrders.Where(o => o.Value.Reason == "castle-guard duty").Select(o => o.Key).ToHashSet();

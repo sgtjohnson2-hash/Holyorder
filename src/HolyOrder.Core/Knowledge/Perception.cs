@@ -16,6 +16,8 @@ public enum Stance
 /// <summary>Live state of one of our knights, filled in by the mod each think tick.</summary>
 public sealed class KnightState
 {
+    /// <summary>Livery items (crafted surcoats, mantles, robes, coifs) this member carries: he wears what he has.</summary>
+    public HashSet<string> Livery { get; init; } = new();
     public long EntityId { get; init; }
     public V3 Pos { get; init; }
     public float Health { get; init; }
@@ -41,6 +43,8 @@ public sealed class KnightState
     public bool InBoat { get; init; }
     /// <summary>Murmur blight infection 0..1 (at 1 he dies and rises as a thrall).</summary>
     public double Infection { get; init; }
+    /// <summary>Entity variant is female (the mod reads it from the entity code).</summary>
+    public bool Female { get; init; }
     public string? CurrentJobId { get; init; }
     public bool JobFinishedOrFailed { get; init; }
     public string? LastJobFailure { get; init; }
@@ -61,9 +65,20 @@ public sealed class Sighting
     public float WeaponDamage { get; init; } = 2;
     public Stance Stance { get; set; }
     /// <summary>Faction key used for remembering grudges: "player:Name" or the entity code family ("orc", "drifter").</summary>
-    public string GroupKey { get; init; } = "";
+    public string GroupKey { get; set; } = "";
     public long? TargetingEntityId { get; init; }
     public bool IsMounted { get; init; }
+}
+
+/// <summary>A trader (vanilla or modded) near home: what he buys and sells, at his own prices, in rusty gears.</summary>
+public sealed class TraderSighting
+{
+    public long EntityId { get; init; }
+    public V3 Pos { get; init; }
+    public int Assets { get; init; }
+    /// <summary>Item code -> (price each, how many he will still take/give).</summary>
+    public Dictionary<string, (int Price, int Stock)> Buys { get; init; } = new();
+    public Dictionary<string, (int Price, int Stock)> Sells { get; init; } = new();
 }
 
 /// <summary>An animal near home or seen by a knight.</summary>
@@ -142,6 +157,9 @@ public sealed class WorldSnapshot
     public double TotalDays { get; init; }
     public double HourOfDay { get; init; }
     public int Year { get; init; }
+    /// <summary>Day of the year from 0, and days per month, from the server's calendar (for the holy days).</summary>
+    public int DayOfYear { get; init; }
+    public int DaysPerMonth { get; init; } = 9;
     /// <summary>Server uptime in real seconds, for short timeouts.</summary>
     public double RealSeconds { get; init; }
     public List<KnightState> Knights { get; init; } = new();
@@ -172,6 +190,13 @@ public sealed class WorldSnapshot
     /// <summary>Water cells (centers of 32-block cells) a knight has seen, for coastal exploration.</summary>
     public List<V3> WaterSeen { get; init; } = new();
     public List<BlightSighting> Blight { get; init; } = new();
+    public List<TraderSighting> Traders { get; init; } = new();
+    /// <summary>What sits in each fief's own chest (by fief name), once it has one.</summary>
+    public Dictionary<string, Dictionary<string, int>> FiefStock { get; init; } = new();
+    /// <summary>Items waiting in the tithe chest (to be carried to the stores).</summary>
+    public int TitheChestItems { get; init; }
+    /// <summary>Online players' camps (their spawn point, a bed if they set one), by player name.</summary>
+    public Dictionary<string, V3> PlayerCamps { get; init; } = new();
     public float DamageDealt { get; init; }
     public float DamageTaken { get; init; }
 }

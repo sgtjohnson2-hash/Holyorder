@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using HolyOrder.Core.Knowledge;
 using HolyOrder.Core.Strategy;
@@ -23,10 +24,135 @@ public class HolyOrderConfig
     /// <summary>Recruiting a brother costs this much satiety worth of food taken from the Order's chests. GUESS.</summary>
     public float RecruitFoodCost = 3000;
     public double RecruitIntervalDays = 2;
-    /// <summary>Population the castle can house: base + perStage * completed stages.</summary>
+    /// <summary>
+    /// Newcomers who take the vows (recruits from outside): base + perStage * completed stages, never above the hard cap.
+    /// Children born in the Order don't count and have no cap: births are limited by food, cottages and a chaplain.
+    /// </summary>
     public int PopulationBase = 4;
     public int PopulationPerStage = 2;
     public int PopulationHardCap = 30;
+
+    // ---------------- families (in-game days; a vanilla month is 9 days, a year 108)
+    /// <summary>Conception to birth. GUESS: a month, so growth is visible; a real nine months would be ~80 days.</summary>
+    public double GestationDays = 9;
+    /// <summary>Birth to coming of age. GUESS.</summary>
+    public double ChildhoodDays = 27;
+    public double ConceptionChancePerDay = 0.2;
+    public double BirthSpacingDays = 6;
+    /// <summary>Food (satiety) taken from the chest when a child is born: the mother's extra keep. 0 = none. GUESS.</summary>
+    public float BirthFoodCost = 1500;
+
+    // ---------------- fiefs
+    /// <summary>
+    /// Most fiefs the Grand Master will grant. Each fief is a lord's household working and pathing far from the
+    /// motherhouse, so this is the main CPU knob for a small server. 0 = no fiefs.
+    /// </summary>
+    public int MaxFiefs = 3;
+    /// <summary>The Order must number this many before it grants land.</summary>
+    public int FiefMinPopulation = 12;
+    public int FiefRetinueMenAtArms = 2;
+    public int FiefRetinueSerfs = 2;
+    /// <summary>Blocks from the motherhouse where fiefs are planted.</summary>
+    public int FiefDistance = 90;
+
+    // ---------------- territory and tithe
+    /// <summary>Lands claimed around the motherhouse: base + perStage * finished castle stages, up to max. Blocks.</summary>
+    public int TerritoryHomeBase = 48, TerritoryHomePerStage = 12, TerritoryHomeMax = 128;
+    public int TerritoryFiefBase = 32, TerritoryFiefPerStage = 12;
+    /// <summary>Tithe worth this much buys TithePeriodDays of protection (pro rata). GUESS: agree it with your players.</summary>
+    public double TitheValue = 20;
+    public double TithePeriodDays = 9;
+    /// <summary>Days a non-payer may stay in the lands after first being told before knights call him unwelcome.</summary>
+    public double TitheGraceDays = 2;
+    /// <summary>How the tithe is reckoned: food by satiety (this much satiety = 1), listed goods by value each, anything else at the default.</summary>
+    public float TitheSatietyPerValue = 100;
+    public double TitheDefaultItemValue = 0.25;
+    public Dictionary<string, double> TitheItemValues = new()
+    {
+        ["game:ingot-*"] = 5, ["game:metalbit-*"] = 0.5, ["game:gear-rusty"] = 10, ["game:gear-temporal"] = 25,
+        ["game:nugget-*"] = 0.5, ["game:gem-*"] = 8, ["game:leather-*"] = 2, ["game:log-*"] = 0.5, ["game:plank-*"] = 0.1,
+        ["game:stone-*"] = 0.05, ["game:arrow-*"] = 0.3, ["game:bread-*"] = 1, ["game:flaxtwine"] = 0.5
+    };
+    /// <summary>How far knights ride to the aid of a paying subject who is attacked inside the Order's lands.</summary>
+    public int SubjectAidDistance = 96;
+
+    // ---------------- faith and feasts
+    /// <summary>Food (satiety) per guest at a feast, taken from the chest and eaten. GUESS.</summary>
+    public float FeastSatietyPerHead = 400;
+
+    // ---------------- roads and logistics
+    public int WaystationEvery = 40;
+    public int MaxWaystationsPerRoad = 2;
+    /// <summary>Days a man holds a waystation before he is relieved.</summary>
+    public double WaystationPostDays = 3;
+    /// <summary>Days of food porters keep in each fief's chest.</summary>
+    public double FiefFoodDays = 3;
+
+    // ---------------- trade
+    /// <summary>Knights sell surplus to traders near home and buy arms and armour they lack, at the traders' own prices, in rusty gears.</summary>
+    public bool TradeWithTraders = true;
+    /// <summary>The Order keeps at least this many of anything before selling it.</summary>
+    public int TradeKeepAtLeast = 48;
+
+    // ---------------- news
+    /// <summary>News travels by word of mouth, riders and birds; the Grand Master and lords act only on what has reached them. Off: all-knowing.</summary>
+    public bool NewsTravels = true;
+    /// <summary>Dovecotes at seats with a motte; birds are trapped wild, bred, fed from the stores and carried between seats by riders.</summary>
+    public bool MessengerBirds = true;
+    public double RumourGarbleChance = 0.2;
+    public double BirdLossChance = 0.1;
+
+    // ---------------- livery (Regalia of the Ashen Sun, modid ashenregalia; does nothing if that mod isn't installed)
+    /// <summary>Members wear their rank's livery once they carry the crafted item; the Order crafts it from cloth and twine.</summary>
+    public bool Livery = true;
+    public Dictionary<string, List<LiveryPiece>> LiveryByRank = new()
+    {
+        ["Knight"] = new() { new("ashenregalia:surcoat-knight", "upperbodyover", "upperbodyover-{sex}-ashen-surcoat-knight"), new("ashenregalia:mantle-knight", "neck", "neck-ashen-mantle-knight") },
+        ["Noble"] = new() { new("ashenregalia:surcoat-noble", "upperbodyover", "upperbodyover-{sex}-ashen-surcoat-noble"), new("ashenregalia:mantle-noble", "neck", "neck-ashen-mantle-noble") },
+        ["GrandMaster"] = new() { new("ashenregalia:surcoat-noble", "upperbodyover", "upperbodyover-{sex}-ashen-surcoat-noble"), new("ashenregalia:mantle-grandmaster", "neck", "neck-ashen-mantle-grandmaster") },
+        ["Sergeant"] = new() { new("ashenregalia:surcoat-sergeant", "upperbodyover", "upperbodyover-{sex}-ashen-surcoat-sergeant"), new("ashenregalia:mantle-sergeant", "neck", "neck-ashen-mantle-sergeant") },
+        ["ManAtArms"] = new() { new("ashenregalia:surcoat-manatarms", "upperbodyover", "upperbodyover-{sex}-ashen-surcoat-manatarms") },
+        ["Squire"] = new() { new("ashenregalia:surcoat-squire", "upperbodyover", "upperbodyover-{sex}-ashen-surcoat-squire") },
+        ["Chaplain"] = new() { new("ashenregalia:robe-chaplain", "upperbodyover", "upperbodyover-{sex}-ashen-robe-chaplain"), new("ashenregalia:coif-white", "head", "head-ashen-coif-white") },
+    };
+    private HashSet<string> liveryItems;
+    public HashSet<string> LiveryItems() => liveryItems ??= LiveryByRank.Values.SelectMany(v => v).Select(v => v.Item).ToHashSet();
+
+    // ---------------- conversations (local chat, rule-based)
+    /// <summary>Members answer players who speak near them and ask them simple yes/no questions.</summary>
+    public bool Conversations = true;
+    /// <summary>Blocks: how close a player must stand to talk to a member.</summary>
+    public double TalkRange = 8;
+    /// <summary>Blocks: players this close hear the member's answer.</summary>
+    public double TalkHearRange = 16;
+    /// <summary>Real seconds between questions a member puts to the same player.</summary>
+    public double AskPlayersEverySeconds = 600;
+
+    // ---------------- strife: rebels, brigands, risings, Rangers
+    public bool Strife = true;
+    /// <summary>No baron rebels until the Order holds at least this many fiefs.</summary>
+    public int MinFiefsForRebellion = 2;
+    /// <summary>Daily chance for a wholly discontented baron; a content one is near zero (it scales with discontent squared).</summary>
+    public double RebellionChancePerDay = 0.04;
+    public double DesertionChancePerDay = 0.03;
+    public double StrikeAfterHungryDays = 1.5;
+    public double SerfsFleeChancePerDay = 0.35;
+    public double SerfsRiseAfterHungryDays = 4;
+    public int MaxOutlawBands = 3;
+    /// <summary>A fresh ruin makes rebellion this much less likely, fading over RuinsMemoryDays.</summary>
+    public double RuinsDeterrence = 0.8;
+    public double RuinsMemoryDays = 60;
+    public double RangerShare = 0.15;
+
+    // ---------------- load valve (no population cap, so this is what protects a slow server)
+    /// <summary>When the server falls behind, members far from players and not fighting think and scan less often.</summary>
+    public bool ThrottleWhenSlow = true;
+    /// <summary>Smoothed lateness of a 1-second timer, in seconds, above which the server counts as slow.</summary>
+    public double SlowServerLagSeconds = 0.15;
+    /// <summary>Members within this distance of a player are never throttled.</summary>
+    public double ThrottleBeyondPlayerDistance = 96;
+    /// <summary>Throttled members act on every Nth game tick (with the time added up), and scan resources N times less often.</summary>
+    public int ThrottleEveryNthTick = 4;
     /// <summary>
     /// Chunk columns (radius, in chunks) kept loaded around every knight, so the Order keeps living with no player
     /// nearby. 0 = off (vanilla behaviour: knights freeze when nobody is around). Costs server memory/CPU.
@@ -99,12 +225,17 @@ public class HolyOrderConfig
         new() { Gun = "forgottenfirearms:gearlock-doublebarrel*", Ammo = "forgottenfirearms:paper-cartridge-medium", Hitscan = true, ShotsPerLoad = 2, ReloadSeconds = 9, EffectiveRange = 25 },
         new() { Gun = "forgottenfirearms:gearlock-repeater*", Ammo = "forgottenfirearms:paper-cartridge-*", Hitscan = true, ShotsPerLoad = 4, ReloadSeconds = 12, EffectiveRange = 30 },
         new() { Gun = "forgottenfirearms:gearlock-pistol*", Ammo = "forgottenfirearms:paper-cartridge-small", Hitscan = true, ShotsPerLoad = 1, ReloadSeconds = 6, EffectiveRange = 20 },
+        // Smoke and Powder (riflemod), from the 1.20.4 fork's assets: damage = 1 + gun + ammo, with a lead ball. Load times are
+        // the mod's own. Fired as hitscan with ball cartridges only (buckshot is 6 pellets, not modelled). Ranges are GUESSES.
+        new() { Gun = "riflemod:rifle-*", Ammo = "riflemod:cartridge-ball-*", Hitscan = true, Wadding = null, ShotsPerLoad = 1, ReloadSeconds = 0.85f, Damage = 10f, EffectiveRange = 45 },
+        new() { Gun = "riflemod:musket-*", Ammo = "riflemod:cartridge-ball-*", Hitscan = true, Wadding = null, ShotsPerLoad = 1, ReloadSeconds = 2.25f, Damage = 8.5f, EffectiveRange = 35 },
+        new() { Gun = "riflemod:pistol-*", Ammo = "riflemod:cartridge-ball-*", Hitscan = true, Wadding = null, ShotsPerLoad = 1, ReloadSeconds = 1.5f, Damage = 5.5f, EffectiveRange = 15 },
     };
     /// <summary>
     /// Items that are guns even when not configured above (some gun mods mark guns as pickaxes). These are never used as
     /// tools or clubs. Gearlock Firearms 2.0.0 guns are listed by default.
     /// </summary>
-    public List<string> FirearmPatterns = new() { "forgottenfirearms:gearlock-rifle*", "forgottenfirearms:gearlock-doublebarrel*", "forgottenfirearms:gearlock-pistol*", "forgottenfirearms:gearlock-repeater*" };
+    public List<string> FirearmPatterns = new() { "riflemod:rifle-*", "riflemod:musket-*", "riflemod:pistol-*", "forgottenfirearms:gearlock-rifle*", "forgottenfirearms:gearlock-doublebarrel*", "forgottenfirearms:gearlock-pistol*", "forgottenfirearms:gearlock-repeater*" };
 
     // ---------------- world mapping
     /// <summary>Block code pattern -> resource kind the planner understands.</summary>
@@ -157,6 +288,8 @@ public class HolyOrderConfig
         ["Altar"] = new() { new("game:cobblestone-*", 1), new("game:rock-*", 1) },
         // Earthworks: the motte is heaped from the soil dug out of the ditch.
         ["Earth"] = new() { new("game:soil-*", 1), new("game:gravel-*", 1), new("game:sand-*", 1) },
+        // Roads: the turf is cut and the surface laid in gravel (or cobble if there is no gravel). GUESS: change to a path block if you have one.
+        ["Road"] = new() { new("game:gravel-*", 1), new("game:cobblestone-*", 1) },
         // Doors, gates and beds are multi-block or orientation-sensitive. v0.1 leaves an opening instead.
     };
 
