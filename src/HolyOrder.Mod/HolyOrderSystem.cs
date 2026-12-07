@@ -111,9 +111,27 @@ public class HolyOrderSystem : ModSystem
             Recipes = new VsRecipeBook(api, Config);
             Master = new GrandMaster(state, Config.Relations, Config.Equipment, Recipes, Config.CraftMethods, Materials, rng);
             Watchdog.Start(api.Logger);
+            if (Config.KeepWorldRunningWhenEmpty) KeepWorldRunning(api);
             api.Event.RegisterGameTickListener(Think, 1000, 2000);
         });
         RegisterCommands(api);
+    }
+
+    /// <summary>PassTimeWhenEmpty isn't in the public API (IServerConfig), so set it on the server's config object by name.</summary>
+    private static void KeepWorldRunning(ICoreServerAPI api)
+    {
+        try
+        {
+            var cfg = api.Server.Config;
+            var prop = cfg?.GetType().GetProperty("PassTimeWhenEmpty");
+            if (prop == null) { api.Logger.Warning("[HolyOrder] Can't find PassTimeWhenEmpty; set it to true in serverconfig.json or the Order freezes while the server is empty."); return; }
+            if (!(bool)prop.GetValue(cfg))
+            {
+                prop.SetValue(cfg, true);
+                api.Logger.Notification("[HolyOrder] PassTimeWhenEmpty switched on so the Order keeps living while nobody is online (config KeepWorldRunningWhenEmpty).");
+            }
+        }
+        catch (Exception e) { api.Logger.Warning("[HolyOrder] Could not switch on PassTimeWhenEmpty: {0}", e.Message); }
     }
 
     private static HolyOrderConfig LoadConfig(ICoreAPI api)

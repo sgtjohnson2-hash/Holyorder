@@ -139,7 +139,22 @@ public class MeleeAdapter : IWeaponAdapter
         if (Weapons.IsFirearm(slot?.Itemstack)) slot = null;
         float before = target.WatchedAttributes.GetTreeAttribute("health")?.GetFloat("currenthealth") ?? 0;
         var hit = target.SelectionBox != null ? new Vec3d(0, target.SelectionBox.Y2 * 0.6, 0) : new Vec3d(0, 1, 0);
-        target.OnInteract(k, slot ?? new DummySlot(), hit, EnumInteractMode.Attack);
+        // Vanilla EntityAgent.OnInteract(Attack) in 1.22.7 does "(byEntity as EntityPlayer).Player" without a null check,
+        // so it throws for any non-player attacker (seen live: every knight swing failed with a NullReferenceException).
+        // This is the same attack code path (damage, tier, stat multipliers, item hooks), minus the player-only parts.
+        var stack = slot?.Itemstack;
+        float damage = stack == null ? 0.5f : stack.Collectible.GetAttackPower(stack);
+        int tier = stack == null ? 0 : stack.Collectible.GetToolTier(slot);
+        damage *= k.Stats.GetBlended("meleeWeaponsDamage");
+        if (target.Properties.Attributes?["isMechanical"].AsBool() == true) damage *= k.Stats.GetBlended("mechanicalsDamage");
+        bool crit = false;
+        if (stack != null) damage = stack.Collectible.GetDamageToEntity(damage, target, stack, ref crit);
+        var src = new DamageSource
+        {
+            Source = EnumDamageSource.Entity, SourceEntity = k, CauseEntity = k, Type = EnumDamageType.BluntAttack, // as vanilla 1.22.7
+            HitPosition = hit, DamageTier = tier
+        };
+        if (target.ReceiveDamage(src, damage) && target is EntityAgent victim) k.DidAttack(src, victim);
         if (slot != null && !slot.Empty)
         {
             slot.Itemstack.Collectible.OnAttackingWith(k.World, k, target, slot);

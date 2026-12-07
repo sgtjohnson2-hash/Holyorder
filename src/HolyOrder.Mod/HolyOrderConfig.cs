@@ -34,6 +34,12 @@ public class HolyOrderConfig
     public int KeepLoadedRadius = 0;
     /// <summary>Knights keep moving and working when no player is within simulation range (vanilla freezes them).</summary>
     public bool KnightsAlwaysActive = true;
+    /// <summary>
+    /// The Order always runs: on startup the mod switches the server's PassTimeWhenEmpty on (in memory, not written
+    /// to serverconfig.json), because with it off the server pauses time and physics while nobody is online.
+    /// Set false to leave the server setting alone.
+    /// </summary>
+    public bool KeepWorldRunningWhenEmpty = true;
 
     // ---------------- body (player-equivalent, never higher)
     /// <summary>Vanilla player max health is 15. Knights get exactly the same.</summary>
