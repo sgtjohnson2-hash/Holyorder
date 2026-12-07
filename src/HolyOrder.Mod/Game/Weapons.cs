@@ -276,6 +276,7 @@ public class FirearmAdapter : IWeaponAdapter
                 if (f.Wadding != null) Items.Take(pack, f.Wadding, 1);
                 gun.Attributes.SetLong("holyorder:reloadUntil", now + (long)(f.ReloadSeconds * 1000));
                 slot.MarkDirty();
+                if (cfg.DebugChat) k.Api.Logger.Notification("[HolyOrder] knight {0} reloading {1} ({2} + {3}, {4}s)", k.EntityId, gun.Collectible.Code, f.Ammo, f.Wadding, f.ReloadSeconds);
                 return;
             }
             if (now < until) return;
@@ -284,6 +285,7 @@ public class FirearmAdapter : IWeaponAdapter
             gun.Attributes.SetBool("isLoaded", true);
             gun.Attributes.SetInt("shotsRemaining", Math.Max(1, shots));
             slot.MarkDirty();
+            if (cfg.DebugChat) k.Api.Logger.Notification("[HolyOrder] knight {0} loaded {1}: {2} shot(s)", k.EntityId, gun.Collectible.Code, Math.Max(1, shots));
         }
     }
 
@@ -300,16 +302,18 @@ public class FirearmAdapter : IWeaponAdapter
         Vec3d from = k.Pos.XYZ.Add(0, k.LocalEyePos.Y, 0);
         Vec3d to = target.Pos.XYZ.Add(0, target.LocalEyePos.Y * 0.7, 0);
         double dist = from.DistanceTo(to);
-        if (dist > f.EffectiveRange * 1.5) return true; // out of range: the ball falls short
+        void Log(string what) { if (cfg.DebugChat) k.Api.Logger.Notification("[HolyOrder] knight {0} fired {1} at {2} ({3:0.0} blocks): {4}", k.EntityId, gun.Collectible.Code, target.Code, dist, what); }
+        if (dist > f.EffectiveRange * 1.5) { Log("out of range"); return true; } // out of range: the ball falls short
         // Aim error as an angle; the target is hit if the error is inside its silhouette seen from here.
         double err = Math.Abs(Weapons.GaussPublic()) * cfg.AimErrorDegrees * GameMath.DEG2RAD;
         double halfWidth = Math.Max(0.3, (target.SelectionBox?.XSize ?? 0.6) / 2);
-        if (Math.Atan2(halfWidth, dist) < err) return true; // missed
+        if (Math.Atan2(halfWidth, dist) < err) { Log("missed"); return true; } // missed
         target.ReceiveDamage(new DamageSource
         {
             Source = EnumDamageSource.Entity, SourceEntity = k, CauseEntity = k, SourcePos = k.Pos.XYZ,
             Type = EnumDamageType.PiercingAttack, DamageTier = f.DamageTier
         }, ShotDamage(k, gun));
+        Log($"hit for {ShotDamage(k, gun):0.0}, target health now {target.GetBehavior<Vintagestory.GameContent.EntityBehaviorHealth>()?.Health:0.0}");
         return true;
     }
 }

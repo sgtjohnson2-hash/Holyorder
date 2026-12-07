@@ -19,6 +19,13 @@ public class EntityKnight : EntityDressedHumanoid
 
     /// <summary>Knights never despawn: they are a faction, not wildlife.</summary>
     public override bool ShouldDespawn => !Alive && base.ShouldDespawn;
+
+    /// <summary>
+    /// Vanilla only runs physics and path-following for entities within SimulationRange of a player; outside it the
+    /// knights hung in place and every path failed. The Order has to live while nobody watches, so stay active
+    /// (config KnightsAlwaysActive, default on).
+    /// </summary>
+    public override bool AlwaysActive => HolyOrderSystem.Instance?.Config?.KnightsAlwaysActive ?? true;
 }
 
 public static class KnightSlots

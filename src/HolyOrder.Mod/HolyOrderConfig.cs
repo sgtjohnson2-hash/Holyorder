@@ -32,6 +32,8 @@ public class HolyOrderConfig
     /// nearby. 0 = off (vanilla behaviour: knights freeze when nobody is around). Costs server memory/CPU.
     /// </summary>
     public int KeepLoadedRadius = 0;
+    /// <summary>Knights keep moving and working when no player is within simulation range (vanilla freezes them).</summary>
+    public bool KnightsAlwaysActive = true;
 
     // ---------------- body (player-equivalent, never higher)
     /// <summary>Vanilla player max health is 15. Knights get exactly the same.</summary>

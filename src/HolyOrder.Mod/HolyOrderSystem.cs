@@ -90,6 +90,7 @@ public class HolyOrderSystem : ModSystem
         api.RegisterEntity("EntityHolyKnight", typeof(EntityKnight));
         api.RegisterEntityBehaviorClass("holyorder.knightinventory", typeof(EntityBehaviorKnightInventory));
         api.RegisterEntityBehaviorClass("holyorder.knightbrain", typeof(EntityBehaviorKnightBrain));
+        api.RegisterEntityBehaviorClass("holyorder.physics", typeof(EntityBehaviorKnightPhysics));
     }
 
     public override void StartServerSide(ICoreServerAPI api)
@@ -502,6 +503,50 @@ public class HolyOrderSystem : ModSystem
                 .WithDescription("Learned tactical preferences.")
                 .HandleWith(_ => TextCommandResult.Success(DoctrineText()))
             .EndSubCommand()
+            .BeginSubCommand("testgive")
+                .WithDescription("TEST ONLY (breaks the no-free-items rule): put items in a knight's pack. /holyorder testgive <code> [qty] [knightEntityId]")
+                .WithArgs(p.Word("code"), p.OptionalInt("qty", 1), p.OptionalLong("knight", 0))
+                .HandleWith(args =>
+                {
+                    var code = new AssetLocation((string)args[0]);
+                    CollectibleObject c = (CollectibleObject)api.World.GetItem(code) ?? api.World.GetBlock(code);
+                    if (c == null) return TextCommandResult.Error("No such item or block: " + code);
+                    long id = (long)args[2];
+                    var k = LoadedKnights().FirstOrDefault(x => id == 0 || x.EntityId == id);
+                    if (k == null) return TextCommandResult.Error("No loaded knight" + (id != 0 ? " with id " + id : ""));
+                    var left = Items.Give(Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry), new ItemStack(c, (int)args[1]), api.World);
+                    api.Logger.Notification("[HolyOrder] TEST: gave {0}x {1} to knight {2}", args[1], code, k.EntityId);
+                    return TextCommandResult.Success($"Gave {args[1]}x {code} to knight {k.EntityId}" + (left != null ? $" ({left.StackSize} didn't fit)" : ""));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("testspawn")
+                .WithDescription("TEST ONLY: spawn an entity a few blocks from the first knight. /holyorder testspawn <entitycode> [distance]")
+                .WithArgs(p.Word("code"), p.OptionalInt("distance", 12), p.OptionalInt("lift", 0))
+                .HandleWith(args =>
+                {
+                    var type = api.World.GetEntityType(new AssetLocation((string)args[0]));
+                    if (type == null) return TextCommandResult.Error("No such entity type: " + args[0]);
+                    var k = LoadedKnights().FirstOrDefault();
+                    if (k == null) return TextCommandResult.Error("No loaded knight");
+                    int d = (int)args[1];
+                    var e = api.World.ClassRegistry.CreateEntity(type);
+                    double x = k.Pos.X + d, z = k.Pos.Z;
+                    e.Pos.SetPos(new Vec3d(x, Sense.GroundY((int)x, (int)z) + (int)args[2], z));
+                    e.Pos.SetFrom(e.Pos);
+                    api.World.SpawnEntity(e);
+                    api.Logger.Notification("[HolyOrder] TEST: spawned {0} id {1} {2} blocks from knight {3}", type.Code, e.EntityId, d, k.EntityId);
+                    return TextCommandResult.Success($"Spawned {type.Code} ({e.EntityId}) {d} blocks east of knight {k.EntityId}");
+                })
+            .EndSubCommand()
+            .BeginSubCommand("testwatch")
+                .WithDescription("TEST ONLY: position and physics state of any loaded entity. /holyorder testwatch <entityId>")
+                .WithArgs(p.Long("id"))
+                .HandleWith(args =>
+                {
+                    if (!api.World.LoadedEntities.TryGetValue((long)args[0], out var e)) return TextCommandResult.Error("Not loaded");
+                    return TextCommandResult.Success($"{e.Code} {e.EntityId}: pos {e.Pos.XYZ}, state {e.State}, onGround {e.OnGround}, motion {e.Pos.Motion}");
+                })
+            .EndSubCommand()
             .BeginSubCommand("debug")
                 .WithDescription("Toggle chat debug output.")
                 .HandleWith(_ => { Config.DebugChat = !Config.DebugChat; return TextCommandResult.Success("Debug " + Config.DebugChat); })
@@ -560,7 +605,16 @@ public class HolyOrderSystem : ModSystem
         {
             var o = k.GetBehavior<EntityBehaviorKnightBrain>()?.Order;
             string name = state.Knights.TryGetValue(k.EntityId, out var p) ? p.Styled + (p.Office != Office.None ? $" [{p.Office}]" : "") : k.EntityId.ToString();
-            sb.AppendLine($" - {name}: {o?.ToString() ?? "idle"}");
+            var br = k.GetBehavior<EntityBehaviorKnightBrain>();
+            string st = br == null ? "" : br.Finished ? (br.Failure != null ? $" [failed: {br.Failure}]" : " [done]") : "";
+            var held = k.RightHandItemSlot?.Itemstack?.Collectible.Code.ToString() ?? "empty hand";
+            int carried = Items.Slots(k.KnightInv.Inventory).Count(s => !s.Empty);
+            sb.AppendLine($" - {name}: {o?.ToString() ?? "idle"}{st} at {(int)k.Pos.X},{(int)k.Pos.Y},{(int)k.Pos.Z}, holding {held}, {carried} stacks, hp {k.GetBehavior<EntityBehaviorHealth>()?.Health:0.0}");
+            if (Config.DebugChat)
+            {
+                var ba = sapi.World.BlockAccessor; var bp = k.Pos.AsBlockPos;
+                sb.AppendLine($"     debug: state {k.State}, alwaysActive {k.AlwaysActive}, onGround {k.OnGround}, motion {k.Pos.Motion}, feet {ba.GetBlock(bp).Code}, below {ba.GetBlock(bp.DownCopy()).Code}, head {ba.GetBlock(bp.UpCopy()).Code}, pathActive {k.GetBehavior<EntityBehaviorTaskAI>()?.PathTraverser?.Active}, physicsTicks {k.GetBehavior<EntityBehaviorKnightPhysics>()?.PhysicsTicks.ToString() ?? "n/a"}");
+            }
         }
         foreach (var i in state.Intel.Values) sb.AppendLine($" Intel: {i.Group} seen {i.Sightings}x, max {i.MaxSeenTogether} together, raids on us {i.RaidsOnUs}");
         return sb.ToString();

@@ -903,7 +903,7 @@
         "code": "repulseagents"
       },
       {
-        "code": "controlledphysics",
+        "code": "holyorder.physics",
         "stepHeight": 1.1
       },
       {

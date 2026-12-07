@@ -86,7 +86,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     }
 
     private void Done() { Finished = true; StopMoving(); Sys?.OnJobDone(K, Order); }
-    private void Fail(string why) { Finished = true; Failure = why; StopMoving(); if (Cfg.DebugChat) Sys?.Say(K, $"[{Order?.Kind}] failed: {why}"); }
+    private void Fail(string why) { Finished = true; Failure = why; StopMoving(); if (Cfg.DebugChat) { Sys?.Say(K, $"[{Order?.Kind}] failed: {why}"); entity.World.Logger.Notification("[HolyOrder] knight {0} {1} failed: {2}", entity.EntityId, Order, why); } }
 
     public override void OnGameTick(float dt)
     {
@@ -186,7 +186,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             () => { moving = false; stuckCount++; if (stuckCount > 4) { stuckCount = 0; Fail("stuck"); } },
             onNoPath: () => { moving = false; Fail("no path"); },
             giveUpWhenNoPath: true);
-        if (!ok) { moving = false; path.WalkTowards(target, speed, targetDist, () => moving = false, () => moving = false); moving = true; }
+        if (!ok) { moving = false; path.WalkTowards(target, speed, targetDist, () => moving = false, () => moving = false); moving = true; }        if (Cfg.DebugChat) entity.World.Logger.Notification("[HolyOrder] knight {0} ({1}) at {2} navigate to {3} speed {4} dist {5}: NavigateTo={6} active={7}",
+            entity.EntityId, Order?.Kind, K.Pos.XYZ.ToString(), target, speed, targetDist, ok, path.Active);
     }
 
     /// <summary>Short-range direct movement for combat footwork.</summary>
