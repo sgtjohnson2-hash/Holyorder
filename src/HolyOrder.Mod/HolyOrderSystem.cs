@@ -507,6 +507,16 @@ public class HolyOrderSystem : ModSystem
                         return TextCommandResult.Error("That area isn't loaded yet; loading it now. Run the command again in a few seconds.");
                     }
                     at = new Vec3d(at.X, Sense.GroundY((int)at.X, (int)at.Z), at.Z);
+                    if (state.FoundedDays >= 0)
+                    {
+                        // The old Order died out. A new one is founded by knights, not by the serfs a living Order
+                        // recruits; it keeps the chronicle and the lessons of the old one, nothing else.
+                        var lessons = state.Doctrine;
+                        state = new FactionState { Doctrine = lessons };
+                        Master = new GrandMaster(state, Config.Relations, Config.Equipment, Recipes, Config.CraftMethods, Materials, rng);
+                        HomeChest = null;
+                        lessons.Note("The Order had died out. It is founded anew.");
+                    }
                     for (int i = 0; i < Config.FoundingKnights; i++)
                     {
                         var k = Spawn(at.AddCopy(rng.NextDouble() * 3 - 1.5, 0, rng.NextDouble() * 3 - 1.5));

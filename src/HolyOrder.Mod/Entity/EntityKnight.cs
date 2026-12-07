@@ -27,11 +27,24 @@ public class EntityKnight : EntityDressedHumanoid
     /// </summary>
     public override bool AlwaysActive => HolyOrderSystem.Instance?.Config?.KnightsAlwaysActive ?? true;
 
+    /// <summary>An arrow or ball loosed by a knight (vanilla sets CauseEntity, but read the projectile too).</summary>
+    private bool FromABrothersShot(DamageSource src)
+    {
+        if (src.SourceEntity is EntityKnight) return false; // a blow, not a shot
+        var shooter = src.CauseEntity ?? (src.SourceEntity as IProjectile)?.FiredBy ?? (src.SourceEntity as EntityProjectile)?.FiredBy;
+        return shooter is EntityKnight && shooter != this
+            || src.SourceEntity is IProjectile pr && pr.FiredBy is EntityKnight
+            || src.SourceEntity is EntityProjectile ep && ep.FiredBy is EntityKnight;
+    }
+
     public override bool ReceiveDamage(DamageSource damageSource, float damage)
     {
-        if (World.Side == EnumAppSide.Server && damageSource.GetCauseEntity() is EntityKnight shooter && shooter != this
-            && damageSource.SourceEntity != shooter && HolyOrderSystem.Instance?.Config?.FriendlyFire != true)
-            return false; // a brother's arrow or ball (melee between knights never happens)
+        if (World.Side == EnumAppSide.Server && HolyOrderSystem.Instance?.Config?.FriendlyFire != true && FromABrothersShot(damageSource))
+        {
+            if (HolyOrderSystem.Instance?.Config?.DebugChat == true)
+                World.Logger.Notification("[HolyOrder] knight {0}: a brother's shot glanced off ({1:0.0} ignored)", EntityId, damage);
+            return false;
+        }
         // Armour must come off before the health behaviour subtracts hp, which runs before the brain behaviour.
         if (World.Side == EnumAppSide.Server && Alive)
             damage = Armor.Apply(this, damage, damageSource, GetBehavior<EntityBehaviorKnightBrain>()?.ShieldUp ?? false);
