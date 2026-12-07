@@ -11,6 +11,11 @@
   "item-robe-chaplain": "Chaplain's black robe of the Ashen Sun",
   "item-coif-white": "White linen coif",
   "item-coif-black": "Black linen coif",
+  "item-rangercloak": "Ranger's hooded cloak of the Ashen Sun",
+  "item-rangerjerkin": "Ranger's leather jerkin",
+  "item-quiver-ranger": "Ranger's back quiver (cosmetic, holds no arrows)",
+  "block-orderbanner-ranger-ground-*": "Ranger pennon (Ashen Sun pierced by an arrow)",
+  "block-orderbanner-ranger-wall-*": "Hanging Ranger banner",
   "block-orderbanner-beauseant-ground-*": "War standard of the Ashen Sun (black over white)",
   "block-orderbanner-cross-ground-*": "Cross gonfanon of the Ashen Sun",
   "block-orderbanner-sun-ground-*": "Ashen Sun standard",
@@ -28,5 +33,8 @@
   "itemdesc-mantle-sergeant": "Livery of the Order of the Ashen Sun. Cosmetic only.",
   "itemdesc-robe-chaplain": "Livery of the Order of the Ashen Sun. Cosmetic only.",
   "itemdesc-coif-white": "Livery of the Order of the Ashen Sun. Cosmetic only.",
-  "itemdesc-coif-black": "Livery of the Order of the Ashen Sun. Cosmetic only."
+  "itemdesc-coif-black": "Livery of the Order of the Ashen Sun. Cosmetic only.",
+  "itemdesc-rangercloak": "Livery of the Order of the Ashen Sun. Cosmetic only.",
+  "itemdesc-rangerjerkin": "Livery of the Order of the Ashen Sun. Cosmetic only.",
+  "itemdesc-quiver-ranger": "Livery of the Order of the Ashen Sun. Cosmetic only."
 }

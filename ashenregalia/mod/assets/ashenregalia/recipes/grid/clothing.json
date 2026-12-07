@@ -297,5 +297,76 @@
       "code": "ashenregalia:coif-black",
       "quantity": 1
     }
+  },
+  {
+    "ingredientPattern": "EEE,ENE,_T_",
+    "ingredients": {
+      "E": {
+        "type": "item",
+        "code": "game:cloth-green",
+        "quantity": 1
+      },
+      "N": {
+        "type": "item",
+        "code": "game:cloth-brown",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:rangercloak",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "L_L,LLL,_T_",
+    "ingredients": {
+      "L": {
+        "type": "item",
+        "code": "game:leather-normal-plain",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:rangerjerkin",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "LT,L_",
+    "ingredients": {
+      "L": {
+        "type": "item",
+        "code": "game:leather-normal-plain",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 2,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:quiver-ranger",
+      "quantity": 1
+    }
   }
 ]

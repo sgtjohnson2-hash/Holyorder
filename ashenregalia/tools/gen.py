@@ -287,3 +287,138 @@ if __name__ == '__main__':
     for name, col in (('red', RED), ('white', WHITE), ('black', BLACK), ('gold', GOLD)):
         field(col, 13).save(f'{T}/block/banner/plain-{name}.png')
     print('textures ok')
+
+# ================================================================ Rangers (v0.2)
+FOREST = (56, 74, 44)
+MOSS = (88, 98, 62)
+LEATHER = (112, 80, 50)
+DARKLEATHER = (72, 52, 36)
+FEATHER = (226, 222, 210)
+
+def recolor(src_path, col, contrast=0.9, seed=21):
+    src = np.asarray(Image.open(src_path).convert('RGBA')).astype(np.float32)
+    cv = Canvas(src.shape[1], src.shape[0], seed)
+    a = src[..., 3] > 64
+    lum = src[..., :3].mean(-1)
+    m = lum[a].mean() if a.any() else 128
+    for y, x in zip(*np.nonzero(a)):
+        f = 0.72 if lum[y, x] < m * 0.55 else 1.0
+        cv.px(x, y, col, f * (0.985 if (x + y) % 2 else 1.012))
+    return cv
+
+def sigil(cv, cx, cy, small=False):
+    """Ranger sigil: the Order's ash sun pierced upward by a green-fletched arrow."""
+    r = 2.2 if small else 3.2
+    sun(cv, cx, cy, ASH, r=r, rays=8, rl=1.6 if small else 2.4)
+    top, bot = int(cy - r - 3), int(cy + r + 3)
+    for y in range(top + 2, bot + 1): cv.px(int(cx), y, DARKLEATHER)
+    cv.px(int(cx), top + 1, (190, 190, 195)); cv.px(int(cx), top, (210, 210, 215))
+    cv.px(int(cx) - 1, top + 2, (190, 190, 195)); cv.px(int(cx) + 1, top + 2, (190, 190, 195))
+    for dx in (-1, 1):
+        cv.px(int(cx) + dx, bot, MOSS); cv.px(int(cx) + dx, bot - 1, MOSS)
+
+def find_face(shape, parent, face):
+    for top, sp, name, fn, uv, rot in faces_of(shape):
+        if sp == parent and fn == face and name == top: return rect(uv)
+
+def jerkin():
+    p = PACK + 'shp/seraph/clothing/upperbodyover/shortsleeve.json'
+    sh = jload(p); src = Image.open(PACK + 'tex/seraphclothes/upperbodyover/hunter-coat.png')
+    cv = Canvas(*src.size, seed=23)
+    fl = faces_of(sh)
+    for v in ('male', 'female'):
+        fl += faces_of(jload(PACK + f'vshp/villageraccessories/upperbodyover/{v}/shortsleeve.json'))
+    for top, sp, name, fn, uv, rot in fl:
+        x0, y0, x1, y1 = rect(uv)
+        if name == 'Blackout': cv.cloth(x0, y0, x1, y1, (30, 22, 16), seam=False); continue
+        if 'Arm' in sp: continue
+        cv.cloth(x0, y0, x1, y1, LEATHER if not sp.startswith(('UpperFoot', 'LowerFoot')) else DARKLEATHER)
+    x0, y0, x1, y1 = find_face(sh, 'UpperTorso', 'west')
+    for y in range(int(y0) + 1, int(y1)):               # front lacing
+        cv.px((x0 + x1) / 2, y, DARKLEATHER, 0.8)
+        if y % 2: cv.px((x0 + x1) / 2 - 1, y, DARKLEATHER, 0.9)
+    lx0, ly0, lx1, ly1 = find_face(sh, 'LowerTorso', 'west')
+    for x in range(int(lx0), int(lx1)): cv.px(x, ly0 + 1, DARKLEATHER, 0.7); cv.px(x, ly0 + 2, DARKLEATHER, 0.7)  # belt line
+    bx0, by0, bx1, by1 = find_face(sh, 'UpperTorso', 'east')
+    sigil(cv, (bx0 + bx1) / 2, (by0 + by1) / 2)
+    return cv
+
+def pack_uv(E, TW, TH, key):
+    x = y = rowh = 0
+    q = lambda v: max(0.5, math.ceil(v * 2 - 1e-6) / 2)
+    for e in E:
+        sx, sy, sz = [t - f for f, t in zip(e['from'], e['to'])]
+        dims = {'north': (sx, sy), 'south': (sx, sy), 'east': (sz, sy), 'west': (sz, sy), 'up': (sx, sz), 'down': (sx, sz)}
+        for fn in list(e['faces']):
+            w, h = q(dims[fn][0]), q(dims[fn][1])
+            if x + w > TW: x, y, rowh = 0, y + rowh, 0
+            e['faces'][fn] = {'texture': '#' + key, 'uv': [x, y, x + w, y + h]}
+            x += w; rowh = max(rowh, h)
+        for c in e.get('children', []): pass
+    assert y + rowh <= TH, (y, rowh)
+
+def quiver_shape():
+    E = []
+    F6 = ('north', 'east', 'south', 'west', 'up', 'down')
+    def box(name, parent, frm, to, rot=None, origin=None, faces=F6):
+        e = {'name': name, 'from': frm, 'to': to, 'rotationOrigin': origin or frm, 'faces': {f: {} for f in faces}}
+        if parent: e['stepParentName'] = parent
+        if rot: e.update(rot)
+        E.append(e); return e
+    tilt = {'rotationX': -28}
+    o = [5.9, 2.5, 3.1]
+    box('QuiverBody', 'UpperTorso', [5.15, -2.5, 2.3], [6.75, 6.0, 3.9], tilt, o)
+    box('QuiverRim', 'UpperTorso', [5.05, 5.6, 2.2], [6.85, 6.4, 4.0], tilt, o)
+    for i, (dz, h) in enumerate(((0.3, 8.2), (0.9, 8.6), (0.6, 7.9))):
+        box('Fletch%d' % i, 'UpperTorso', [5.6 + 0.25 * i, 6.4, 2.3 + dz], [5.9 + 0.25 * i, h, 2.9 + dz], tilt, o, ('north', 'east', 'south', 'west', 'up'))
+    box('StrapFront', 'UpperTorso', [-0.2, -0.8, 2.75], [0.0, 6.2, 3.45], {'rotationX': -40}, [-0.1, 2.5, 3.1], ('west', 'up', 'down'))
+    box('StrapBack', 'UpperTorso', [5.0, -0.8, 2.75], [5.15, 6.2, 3.45], {'rotationX': -40}, [5.1, 2.5, 3.1], ('east', 'up', 'down'))
+    box('StrapTop', 'UpperTorso', [-0.2, 5.0, 4.3], [5.15, 5.25, 5.0], None, None, ('up', 'north', 'south'))
+    pack_uv(E, 24, 24, 'quiver')
+    return {'textureWidth': 24, 'textureHeight': 24, 'textureSizes': {'quiver': [24, 24]},
+            'textures': {'quiver': MODID + ':entity/ranger/quiver'}, 'elements': E}
+
+def quiver_tex(shape):
+    cv = Canvas(48, 48, 29)
+    for top, sp, name, fn, uv, rot in faces_of(shape):
+        x0, y0, x1, y1 = rect(uv)
+        col = {'QuiverBody': LEATHER, 'QuiverRim': DARKLEATHER}.get(name, DARKLEATHER)
+        if name.startswith('Fletch'): col = FEATHER if name != 'Fletch1' else MOSS
+        cv.cloth(x0, y0, x1, y1, col, seam=name == 'QuiverBody')
+        if name == 'QuiverBody' and fn in ('east', 'south', 'north'):
+            for x in range(int(x0), int(x1)): cv.px(x, int(y0) + 3, DARKLEATHER); cv.px(x, int(y1) - 3, DARKLEATHER)
+    return cv
+
+def ranger_banner():
+    tall = Canvas(32, 64, 31)
+    tall.cloth(0, 0, 32, 64, FOREST, seam=False)
+    for y in range(64):
+        for x in range(32):
+            if x < 2 or x > 29: tall.px(x, y, MOSS)
+    sun(tall, 16, 24, ASH, r=6, rays=10, rl=5)
+    for y in range(8, 50): tall.px(15, y, DARKLEATHER); tall.px(16, y, DARKLEATHER)       # arrow shaft
+    for dy in range(4):
+        for dx in range(-dy, dy + 2): tall.px(15 + dx, 6 + dy, (200, 200, 205))          # head
+    for y in range(44, 52):
+        for dx in (-2, -1, 2, 3): tall.px(15 + dx, y - abs(dx), FEATHER)                  # fletching
+    for y in range(56, 64):
+        for x in range(32): tall.px(x, y, DARKLEATHER, 0.95)
+    im = tall.img(); return im.crop((0, 0, 32, 32)), im.crop((0, 32, 32, 64))
+
+def build_rangers():
+    T = os.path.join(A, 'textures')
+    ck = recolor(PACK + 'tex/seraphclothes/shoulder/miner.png', FOREST)
+    bx0, by0, bx1, by1 = find_face(jload(PACK + 'shp/seraph/clothing/shoulder/cape-hood.json'), 'UpperTorso', 'east')
+    sigil(ck, (bx0 + bx1) / 2, (by0 + by1) / 2)
+    ck.save(f'{T}/entity/ranger/cloak.png')
+    jerkin().save(f'{T}/entity/ranger/jerkin.png')
+    qs = quiver_shape(); wjson(os.path.join(A, 'shapes/entity/quiver.json'), qs)
+    quiver_tex(qs).save(f'{T}/entity/ranger/quiver.png')
+    top, bot = ranger_banner()
+    top.save(f'{T}/block/banner/ranger-top.png'); bot.save(f'{T}/block/banner/ranger-bottom.png')
+    field(FOREST, 13).save(f'{T}/block/banner/plain-green.png')
+    field(DARKLEATHER, 13).save(f'{T}/block/banner/plain-brown.png')
+    print('ranger textures ok')
+
+if __name__ == '__main__':
+    build_rangers()

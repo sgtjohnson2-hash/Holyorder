@@ -5,6 +5,7 @@ A content-only mod for Vintage Story 1.22.7. It adds Templar-style livery for th
 The arms are a red cross pattée, with an ash-grey sun on banners and on the Grand Master's mantle. The war standard is black over white, like the historical Beauséant. No modern organisation's insignia are used.
 
 ![uniforms](previews/uniforms.png)
+![rangers](previews/rangers.png)
 ![banners](previews/banners.png)
 
 These previews come from a small offline renderer (`tools/render.py`), not from the game. In-game lighting and proportions will differ a little.
@@ -26,6 +27,18 @@ These previews come from a small offline renderer (`tools/render.py`), not from 
 | `ashenregalia:coif-white` | head | `WW,_T` |
 | `ashenregalia:coif-black` | head | `BB,_T` |
 
+## Ranger kit (added in 0.2.0)
+
+The Rangers are scouts and woodsmen, so their kit is distinct from the Templar livery. It uses forest green and leather, and its sigil is the ash sun pierced by an arrow.
+
+| Code | Slot | Recipe |
+|---|---|---|
+| `ashenregalia:rangercloak` | shoulder | `EEE,ENE,_T_` E=cloth-green N=cloth-brown T=flaxtwine. Hooded, 80% rain protection |
+| `ashenregalia:rangerjerkin` | upperbodyover | `L_L,LLL,_T_` L=leather-normal-plain |
+| `ashenregalia:quiver-ranger` | waist | `LT,L_`. Cosmetic back quiver, holds nothing |
+
+Bows and arrows stay vanilla. A new bow would carry stats, which breaks the no-buffs rule.
+
 ## Banner blocks
 
 The output is always the `-north` variant. Placement picks the facing.
@@ -38,6 +51,8 @@ The output is always the `-north` variant. Placement picks the facing.
 | `ashenregalia:orderbanner-beauseant-wall-north` | `_S_,BRW` | hangs on a wall, drapes about 2 blocks down |
 | `ashenregalia:orderbanner-cross-wall-north` | `_S_,WRW` | |
 | `ashenregalia:orderbanner-sun-wall-north` | `_S_,BGR` | |
+| `ashenregalia:orderbanner-ranger-ground-north` | `ES,GS,ES` E=cloth-green | Ranger pennon, 3 blocks tall |
+| `ashenregalia:orderbanner-ranger-wall-north` | `_S_,EGE` | for outposts and hideouts |
 
 ## NPC outfit codes (for holyorder's `OutfitsByRank`)
 
@@ -53,11 +68,15 @@ The mod patches `game:config/villageraccessories-{male,female}.json` to add thes
 | `upperbodyover-{sex}-ashen-robe-chaplain` | upperbodyover | robe-chaplain |
 | `neck-ashen-mantle-knight` / `-noble` / `-grandmaster` / `-sergeant` | neck | mantle-* |
 | `head-ashen-coif-white` / `head-ashen-coif-black` | head | coif-* |
+| `upperbodyover-{sex}-ashen-ranger-jerkin` | upperbodyover | rangerjerkin |
+| `neck-ashen-ranger-cloak` | neck | rangercloak |
+| `waist-ashen-quiver-ranger` | waist | quiver-ranger |
 
 The mantle uses the `neck` slot on NPCs because the villager `shoulder` slot is the shirt layer.
 
 ## What was tested
 
+- 0.2.0: 44/44 patches applied, 1175 grid recipes, no warnings.
 - The server loads it on a real 1.22.7 server build (Linux, fresh world). The mod loads, the JSON patch loader reports 38/38 patches applied with no errors, items, blocks and entities load, and the 1170 grid recipes load with no unresolved-ingredient warnings. The cloud box has no SkiaSharp native library, so the run stopped at the calendar texture step after content loading. It never got to world generation or a client.
 - Nothing has been looked at in the game client yet.
 

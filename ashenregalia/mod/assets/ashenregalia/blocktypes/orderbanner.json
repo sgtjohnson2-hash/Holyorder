@@ -6,7 +6,8 @@
       "states": [
         "beauseant",
         "cross",
-        "sun"
+        "sun",
+        "ranger"
       ]
     },
     {
@@ -234,6 +235,61 @@
       },
       "fringes": {
         "base": "ashenregalia:block/banner/plain-black"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      }
+    },
+    "*-ranger-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/banner/ranger-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/banner/ranger-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/banner/plain-green"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/banner/plain-brown"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/banner/plain-green"
+      }
+    },
+    "*-ranger-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/banner/ranger-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/banner/ranger-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/banner/plain-green"
       },
       "red": {
         "base": "ashenregalia:block/banner/plain-red"

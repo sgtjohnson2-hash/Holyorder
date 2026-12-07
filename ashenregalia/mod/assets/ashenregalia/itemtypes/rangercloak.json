@@ -1,0 +1,97 @@
+{
+  "code": "rangercloak",
+  "storageFlags": 128,
+  "shape": {
+    "base": "game:entity/humanoid/seraph/clothing/shoulder/cape-hood"
+  },
+  "textures": {
+    "seraph": {
+      "base": "game:block/transparent"
+    },
+    "shouldertexture": {
+      "base": "ashenregalia:entity/ranger/cloak"
+    }
+  },
+  "behaviors": [
+    {
+      "name": "Wearable"
+    }
+  ],
+  "attributes": {
+    "clothescategory": "shoulder",
+    "wearableAttachment": true,
+    "wearableTexturePrefixCode": null,
+    "warmth": 1.5,
+    "disableElements": [
+      "ponytailhigh",
+      "hair-uncovered",
+      "sidehigh",
+      "sidelow",
+      "bangs"
+    ],
+    "keepElements": [
+      "hair-covered",
+      "hoodtight"
+    ],
+    "rainProtectionPerc": 0.8
+  },
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "items": [
+      "*"
+    ],
+    "clothing": [
+      "*"
+    ]
+  },
+  "renderAlphaTest": 0.25,
+  "tpHandTransform": {
+    "translation": {
+      "x": -0.3,
+      "y": -0.9,
+      "z": -0.7
+    },
+    "rotation": {
+      "x": -71,
+      "y": 180,
+      "z": 83
+    },
+    "scale": 0.55
+  },
+  "guiTransform": {
+    "rotate": false,
+    "rotation": {
+      "x": -180,
+      "y": -66,
+      "z": 18
+    },
+    "origin": {
+      "x": 0.2,
+      "y": 1.26,
+      "z": 0.4
+    },
+    "scale": 1.35
+  },
+  "groundTransform": {
+    "translation": {
+      "x": 0.05,
+      "y": 0.05,
+      "z": 0
+    },
+    "rotation": {
+      "x": 0,
+      "y": 0,
+      "z": -87
+    },
+    "origin": {
+      "x": 0.5,
+      "y": 0.5,
+      "z": 0.5299
+    },
+    "scale": 2.19
+  },
+  "materialDensity": 400,
+  "maxstacksize": 1
+}

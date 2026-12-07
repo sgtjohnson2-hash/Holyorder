@@ -2,14 +2,14 @@
   "type": "content",
   "modid": "ashenregalia",
   "name": "Regalia of the Ashen Sun",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "side": "universal",
   "requiredOnClient": true,
   "requiredOnServer": true,
   "authors": [
     "Bill"
   ],
-  "description": "Templar-style uniforms, mantles, clergy robes and banners for the Order of the Ashen Sun. Craftable from cloth and twine. Cosmetic only, no stats.",
+  "description": "Templar-style uniforms, mantles, clergy robes, Ranger kit and banners for the Order of the Ashen Sun. Craftable from cloth and twine. Cosmetic only, no stats.",
   "dependencies": {
     "game": "1.22.0"
   }

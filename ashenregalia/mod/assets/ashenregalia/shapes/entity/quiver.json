@@ -1,0 +1,514 @@
+{
+  "textureWidth": 24,
+  "textureHeight": 24,
+  "textureSizes": {
+    "quiver": [
+      24,
+      24
+    ]
+  },
+  "textures": {
+    "quiver": "ashenregalia:entity/ranger/quiver"
+  },
+  "elements": [
+    {
+      "name": "QuiverBody",
+      "from": [
+        5.15,
+        -2.5,
+        2.3
+      ],
+      "to": [
+        6.75,
+        6.0,
+        3.9
+      ],
+      "rotationOrigin": [
+        5.9,
+        2.5,
+        3.1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#quiver",
+          "uv": [
+            0,
+            0,
+            2.0,
+            8.5
+          ]
+        },
+        "east": {
+          "texture": "#quiver",
+          "uv": [
+            2.0,
+            0,
+            4.0,
+            8.5
+          ]
+        },
+        "south": {
+          "texture": "#quiver",
+          "uv": [
+            4.0,
+            0,
+            6.0,
+            8.5
+          ]
+        },
+        "west": {
+          "texture": "#quiver",
+          "uv": [
+            6.0,
+            0,
+            8.0,
+            8.5
+          ]
+        },
+        "up": {
+          "texture": "#quiver",
+          "uv": [
+            8.0,
+            0,
+            10.0,
+            2.0
+          ]
+        },
+        "down": {
+          "texture": "#quiver",
+          "uv": [
+            10.0,
+            0,
+            12.0,
+            2.0
+          ]
+        }
+      },
+      "stepParentName": "UpperTorso",
+      "rotationX": -28
+    },
+    {
+      "name": "QuiverRim",
+      "from": [
+        5.05,
+        5.6,
+        2.2
+      ],
+      "to": [
+        6.85,
+        6.4,
+        4.0
+      ],
+      "rotationOrigin": [
+        5.9,
+        2.5,
+        3.1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#quiver",
+          "uv": [
+            12.0,
+            0,
+            14.0,
+            1.0
+          ]
+        },
+        "east": {
+          "texture": "#quiver",
+          "uv": [
+            14.0,
+            0,
+            16.0,
+            1.0
+          ]
+        },
+        "south": {
+          "texture": "#quiver",
+          "uv": [
+            16.0,
+            0,
+            18.0,
+            1.0
+          ]
+        },
+        "west": {
+          "texture": "#quiver",
+          "uv": [
+            18.0,
+            0,
+            20.0,
+            1.0
+          ]
+        },
+        "up": {
+          "texture": "#quiver",
+          "uv": [
+            20.0,
+            0,
+            22.0,
+            2.0
+          ]
+        },
+        "down": {
+          "texture": "#quiver",
+          "uv": [
+            22.0,
+            0,
+            24.0,
+            2.0
+          ]
+        }
+      },
+      "stepParentName": "UpperTorso",
+      "rotationX": -28
+    },
+    {
+      "name": "Fletch0",
+      "from": [
+        5.6,
+        6.4,
+        2.5999999999999996
+      ],
+      "to": [
+        5.9,
+        8.2,
+        3.1999999999999997
+      ],
+      "rotationOrigin": [
+        5.9,
+        2.5,
+        3.1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#quiver",
+          "uv": [
+            0,
+            8.5,
+            0.5,
+            10.5
+          ]
+        },
+        "east": {
+          "texture": "#quiver",
+          "uv": [
+            0.5,
+            8.5,
+            1.5,
+            10.5
+          ]
+        },
+        "south": {
+          "texture": "#quiver",
+          "uv": [
+            1.5,
+            8.5,
+            2.0,
+            10.5
+          ]
+        },
+        "west": {
+          "texture": "#quiver",
+          "uv": [
+            2.0,
+            8.5,
+            3.0,
+            10.5
+          ]
+        },
+        "up": {
+          "texture": "#quiver",
+          "uv": [
+            3.0,
+            8.5,
+            3.5,
+            9.5
+          ]
+        }
+      },
+      "stepParentName": "UpperTorso",
+      "rotationX": -28
+    },
+    {
+      "name": "Fletch1",
+      "from": [
+        5.85,
+        6.4,
+        3.1999999999999997
+      ],
+      "to": [
+        6.15,
+        8.6,
+        3.8
+      ],
+      "rotationOrigin": [
+        5.9,
+        2.5,
+        3.1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#quiver",
+          "uv": [
+            3.5,
+            8.5,
+            4.0,
+            11.0
+          ]
+        },
+        "east": {
+          "texture": "#quiver",
+          "uv": [
+            4.0,
+            8.5,
+            5.0,
+            11.0
+          ]
+        },
+        "south": {
+          "texture": "#quiver",
+          "uv": [
+            5.0,
+            8.5,
+            5.5,
+            11.0
+          ]
+        },
+        "west": {
+          "texture": "#quiver",
+          "uv": [
+            5.5,
+            8.5,
+            6.5,
+            11.0
+          ]
+        },
+        "up": {
+          "texture": "#quiver",
+          "uv": [
+            6.5,
+            8.5,
+            7.0,
+            9.5
+          ]
+        }
+      },
+      "stepParentName": "UpperTorso",
+      "rotationX": -28
+    },
+    {
+      "name": "Fletch2",
+      "from": [
+        6.1,
+        6.4,
+        2.9
+      ],
+      "to": [
+        6.4,
+        7.9,
+        3.5
+      ],
+      "rotationOrigin": [
+        5.9,
+        2.5,
+        3.1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#quiver",
+          "uv": [
+            7.0,
+            8.5,
+            7.5,
+            10.0
+          ]
+        },
+        "east": {
+          "texture": "#quiver",
+          "uv": [
+            7.5,
+            8.5,
+            8.5,
+            10.0
+          ]
+        },
+        "south": {
+          "texture": "#quiver",
+          "uv": [
+            8.5,
+            8.5,
+            9.0,
+            10.0
+          ]
+        },
+        "west": {
+          "texture": "#quiver",
+          "uv": [
+            9.0,
+            8.5,
+            10.0,
+            10.0
+          ]
+        },
+        "up": {
+          "texture": "#quiver",
+          "uv": [
+            10.0,
+            8.5,
+            10.5,
+            9.5
+          ]
+        }
+      },
+      "stepParentName": "UpperTorso",
+      "rotationX": -28
+    },
+    {
+      "name": "StrapFront",
+      "from": [
+        -0.2,
+        -0.8,
+        2.75
+      ],
+      "to": [
+        0.0,
+        6.2,
+        3.45
+      ],
+      "rotationOrigin": [
+        -0.1,
+        2.5,
+        3.1
+      ],
+      "faces": {
+        "west": {
+          "texture": "#quiver",
+          "uv": [
+            10.5,
+            8.5,
+            11.5,
+            15.5
+          ]
+        },
+        "up": {
+          "texture": "#quiver",
+          "uv": [
+            11.5,
+            8.5,
+            12.0,
+            9.5
+          ]
+        },
+        "down": {
+          "texture": "#quiver",
+          "uv": [
+            12.0,
+            8.5,
+            12.5,
+            9.5
+          ]
+        }
+      },
+      "stepParentName": "UpperTorso",
+      "rotationX": -40
+    },
+    {
+      "name": "StrapBack",
+      "from": [
+        5.0,
+        -0.8,
+        2.75
+      ],
+      "to": [
+        5.15,
+        6.2,
+        3.45
+      ],
+      "rotationOrigin": [
+        5.1,
+        2.5,
+        3.1
+      ],
+      "faces": {
+        "east": {
+          "texture": "#quiver",
+          "uv": [
+            12.5,
+            8.5,
+            13.5,
+            15.5
+          ]
+        },
+        "up": {
+          "texture": "#quiver",
+          "uv": [
+            13.5,
+            8.5,
+            14.0,
+            9.5
+          ]
+        },
+        "down": {
+          "texture": "#quiver",
+          "uv": [
+            14.0,
+            8.5,
+            14.5,
+            9.5
+          ]
+        }
+      },
+      "stepParentName": "UpperTorso",
+      "rotationX": -40
+    },
+    {
+      "name": "StrapTop",
+      "from": [
+        -0.2,
+        5.0,
+        4.3
+      ],
+      "to": [
+        5.15,
+        5.25,
+        5.0
+      ],
+      "rotationOrigin": [
+        -0.2,
+        5.0,
+        4.3
+      ],
+      "faces": {
+        "up": {
+          "texture": "#quiver",
+          "uv": [
+            14.5,
+            8.5,
+            20.0,
+            9.5
+          ]
+        },
+        "north": {
+          "texture": "#quiver",
+          "uv": [
+            0,
+            15.5,
+            5.5,
+            16.0
+          ]
+        },
+        "south": {
+          "texture": "#quiver",
+          "uv": [
+            5.5,
+            15.5,
+            11.0,
+            16.0
+          ]
+        }
+      },
+      "stepParentName": "UpperTorso"
+    }
+  ]
+}

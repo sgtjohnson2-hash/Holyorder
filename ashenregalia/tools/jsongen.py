@@ -12,7 +12,7 @@ def w(rel, obj):
 SURCOATS = ['knight', 'noble', 'sergeant', 'manatarms', 'squire']
 MANTLES = ['knight', 'noble', 'grandmaster', 'sergeant']
 COIFS = ['white', 'black']
-DESIGNS = ['beauseant', 'cross', 'sun']
+DESIGNS = ['beauseant', 'cross', 'sun', 'ranger']
 
 GUI_COAT = {"rotate": False, "rotation": {"x": -180, "y": -66, "z": 18}, "origin": {"x": 0.2, "y": 1.26, "z": 0.4}, "scale": 1.35}
 GROUND = {"translation": {"x": 0.05, "y": 0.05, "z": 0}, "rotation": {"x": 0, "y": 0, "z": -87},
@@ -51,6 +51,19 @@ def items():
          "keepElements": ["hair-covered", "hoodtight"]})
     c["guiTransform"] = {"rotate": False, "rotation": {"x": 174, "y": -42, "z": 17}, "origin": {"x": 0.8, "y": 1.6, "z": 0.9}, "scale": 2.17}
     w('itemtypes/coif.json', c)
+    HOOD = {"disableElements": ["ponytailhigh", "hair-uncovered", "sidehigh", "sidelow", "bangs"], "keepElements": ["hair-covered", "hoodtight"],
+            "rainProtectionPerc": 0.8}
+    k = wearable("rangercloak", [], "shoulder", "game:entity/humanoid/seraph/clothing/shoulder/cape-hood",
+        {"seraph": {"base": "game:block/transparent"}, "shouldertexture": {"base": M + ":entity/ranger/cloak"}}, 1.5, HOOD)
+    del k["variantgroups"]; k["creativeinventory"] = {"general": ["*"], "items": ["*"], "clothing": ["*"]}
+    w('itemtypes/rangercloak.json', k)
+    j = wearable("rangerjerkin", [], "upperbodyover", "game:entity/humanoid/seraph/clothing/upperbodyover/shortsleeve",
+        {"seraph": {"base": "game:block/transparent"}, "uover": {"base": M + ":entity/ranger/jerkin"}}, 1.5)
+    del j["variantgroups"]; w('itemtypes/rangerjerkin.json', j)
+    q = wearable("quiver", [{"code": "corps", "states": ["ranger"]}], "waist", M + ":entity/quiver",
+        {"seraph": {"base": "game:block/transparent"}, "quiver": {"base": M + ":entity/ranger/quiver"}}, 0)
+    q["guiTransform"] = {"rotate": False, "rotation": {"x": -20, "y": 90, "z": 0}, "origin": {"x": 0.4, "y": 1.0, "z": 0.4}, "scale": 2.4}
+    w('itemtypes/quiver.json', q)
 
 ROT = {"*-north": 0, "*-east": 270, "*-south": 180, "*-west": 90}
 
@@ -61,7 +74,7 @@ def banner_textures(design, wall):
          "lead": {"base": "game:block/metal/plate/lead"},
          "aged": {"base": "game:block/wood/bark/aged"},
          "oak2": {"base": "game:block/wood/debarked/oak"}}
-    accent = {"beauseant": ("red", "white", "black"), "cross": ("red", "white", "red"), "sun": ("black", "red", "black")}[design]
+    accent = {"beauseant": ("red", "white", "black"), "cross": ("red", "white", "red"), "sun": ("black", "red", "black"), "ranger": ("green", "brown", "green")}[design]
     if wall:
         t["fringes"] = {"base": f"{M}:block/banner/plain-{accent[0]}"}
         t["red"] = {"base": f"{M}:block/banner/plain-red"}
@@ -127,6 +140,9 @@ def recipes():
         grid("BWB,BRB,BTB", {"B": B, "W": W, "R": R, "T": T}, f"{M}:robe-chaplain"),
         grid("WW,_T", {"W": W, "T": T}, f"{M}:coif-white"),
         grid("BB,_T", {"B": B, "T": T}, f"{M}:coif-black"),
+        grid("EEE,ENE,_T_", {"E": ing("game:cloth-green"), "N": N, "T": T}, f"{M}:rangercloak"),
+        grid("L_L,LLL,_T_", {"L": ing("game:leather-normal-plain"), "T": T}, f"{M}:rangerjerkin"),
+        grid("LT,L_", {"L": ing("game:leather-normal-plain"), "T": T}, f"{M}:quiver-ranger"),
     ]
     w('recipes/grid/clothing.json', r)
     b = [
@@ -136,6 +152,8 @@ def recipes():
         grid("_S_,BRW", {"B": B, "W": W, "R": R, "S": S}, f"{M}:orderbanner-beauseant-wall-north", "block"),
         grid("_S_,WRW", {"W": W, "R": R, "S": S}, f"{M}:orderbanner-cross-wall-north", "block"),
         grid("_S_,BGR", {"B": B, "G": G, "R": R, "S": S}, f"{M}:orderbanner-sun-wall-north", "block"),
+        grid("ES,GS,ES", {"E": ing("game:cloth-green"), "G": G, "S": S}, f"{M}:orderbanner-ranger-ground-north", "block"),
+        grid("_S_,EGE", {"E": ing("game:cloth-green"), "G": G, "S": S}, f"{M}:orderbanner-ranger-wall-north", "block"),
     ]
     w('recipes/grid/banners.json', b)
 
@@ -153,6 +171,11 @@ def lang():
         "item-robe-chaplain": "Chaplain's black robe of the Ashen Sun",
         "item-coif-white": "White linen coif",
         "item-coif-black": "Black linen coif",
+        "item-rangercloak": "Ranger's hooded cloak of the Ashen Sun",
+        "item-rangerjerkin": "Ranger's leather jerkin",
+        "item-quiver-ranger": "Ranger's back quiver (cosmetic, holds no arrows)",
+        "block-orderbanner-ranger-ground-*": "Ranger pennon (Ashen Sun pierced by an arrow)",
+        "block-orderbanner-ranger-wall-*": "Hanging Ranger banner",
         "block-orderbanner-beauseant-ground-*": "War standard of the Ashen Sun (black over white)",
         "block-orderbanner-cross-ground-*": "Cross gonfanon of the Ashen Sun",
         "block-orderbanner-sun-ground-*": "Ashen Sun standard",
@@ -179,6 +202,13 @@ def patches():
         for r in MANTLES:
             add(f"neck-ashen-mantle-{r}", {"base": f"{M}:entity/mantle", "weight": 1,
                 "overrideTextures": {"neck-mantle": f"{M}:entity/mantle/{r}"}})
+        add(f"upperbodyover-{sex}-ashen-ranger-jerkin", {"base": f"entity/humanoid/villageraccessories/upperbodyover/{sex}/shortsleeve",
+            "weight": 1, "overrideTextures": {"upperbodyover-upperbodyover": f"{M}:entity/ranger/jerkin"}})
+        add("neck-ashen-ranger-cloak", {"base": "entity/humanoid/seraph/clothing/shoulder/cape-hood", "weight": 1,
+            "disableElements": ["hair-base-Hair-Upper", "hair-base-Hair-Lower", "hair-base-Ponytail-Low"],
+            "overrideTextures": {"neck-shouldertexture": f"{M}:entity/ranger/cloak", "neck-seraph": "game:block/transparent"}})
+        add("waist-ashen-quiver-ranger", {"base": f"{M}:entity/quiver", "weight": 1,
+            "overrideTextures": {"waist-quiver": f"{M}:entity/ranger/quiver"}})
         for c in COIFS:
             add(f"head-ashen-coif-{c}", {"base": "entity/humanoid/seraph/clothing/head/embroidered-coif", "weight": 1,
                 "disableElements": ["hair-base-Hair-Upper", "hair-base-Hair-Lower", "hair-base-Ponytail-Low"],
@@ -188,9 +218,9 @@ def patches():
 def modinfo():
     w(os.path.join(OUT, 'modinfo.json'), {
         "type": "content", "modid": M, "name": "Regalia of the Ashen Sun",
-        "version": "0.1.0", "side": "universal", "requiredOnClient": True, "requiredOnServer": True,
+        "version": "0.2.0", "side": "universal", "requiredOnClient": True, "requiredOnServer": True,
         "authors": ["Bill"],
-        "description": "Templar-style uniforms, mantles, clergy robes and banners for the Order of the Ashen Sun. Craftable from cloth and twine. Cosmetic only, no stats.",
+        "description": "Templar-style uniforms, mantles, clergy robes, Ranger kit and banners for the Order of the Ashen Sun. Craftable from cloth and twine. Cosmetic only, no stats.",
         "dependencies": {"game": "1.22.0"}})
 
 if __name__ == '__main__':
