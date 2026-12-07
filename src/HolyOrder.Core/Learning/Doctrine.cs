@@ -1,0 +1,203 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace HolyOrder.Core.Learning;
+
+/// <summary>A battle plan the commander can pick. The geometry lives in Formations; this is the intent.</summary>
+public enum BattlePlan
+{
+    LineHold,      // form line, let them come, ranged fire as they approach
+    LineAdvance,   // form line, advance at walking pace keeping ranks
+    WedgeCharge,   // wedge aimed at the weakest/most isolated enemy
+    Schiltron,     // ring, used when outnumbered or facing fast flankers
+    SkirmishKite,  // ranged harass, back off when melee closes
+    FixAndFlank,   // line pins them, a third of the force hits the side
+    FallBackToKeep // withdraw to the castle and hold the gate
+}
+
+/// <summary>Beta posterior for one (context, plan) pair. Thompson sampling picks plans.</summary>
+public sealed class Arm
+{
+    public double Alpha { get; set; } = 1;
+    public double Beta { get; set; } = 1;
+    public int Uses { get; set; }
+    public double Mean => Alpha / (Alpha + Beta);
+}
+
+/// <summary>
+/// Everything the Order has learned. Persisted between server restarts.
+/// Learning only changes decisions (which plan, when to retreat, how scared to be of whom, where not to go),
+/// never stats. A veteran Order is smarter, not stronger.
+/// </summary>
+public sealed class Doctrine
+{
+    public int Version { get; set; } = 1;
+
+    /// <summary>contextKey -> plan -> arm</summary>
+    public Dictionary<string, Dictionary<BattlePlan, Arm>> PlanArms { get; set; } = new();
+
+    /// <summary>Minimum estimated strength ratio (ours/theirs) before we choose to attack rather than hold or avoid.</summary>
+    public double EngageRatio { get; set; } = 1.1;
+    /// <summary>Health fraction at which a knight rotates out of the front rank.</summary>
+    public double RetreatHealth { get; set; } = 0.35;
+    /// <summary>How eagerly the Order invests in walls vs. other work. Rises when the home is attacked.</summary>
+    public double FortifyUrgency { get; set; } = 1.0;
+    /// <summary>Learned multiplier on our estimate of each enemy group's fighting strength. 1 = take stats at face value.</summary>
+    public Dictionary<string, double> ThreatFactor { get; set; } = new();
+    /// <summary>Weights for picking a castle site, adjusted when the chosen site performs badly.</summary>
+    public Dictionary<string, double> SiteWeights { get; set; } = new()
+    {
+        ["flatness"] = 1.0, ["elevation"] = 0.6, ["water"] = 0.8, ["wood"] = 0.7, ["stone"] = 0.7, ["danger"] = 1.2
+    };
+    public DangerMap Danger { get; set; } = new();
+    public List<string> Chronicle { get; set; } = new();
+    public int BattlesFought { get; set; }
+    public int BattlesWon { get; set; }
+
+    public double ThreatOf(string group) => ThreatFactor.TryGetValue(group, out var v) ? v : 1.0;
+
+    public static string ContextKey(string enemyGroup, double ratio, double enemyRangedShare, bool nearHome)
+    {
+        string r = ratio < 0.7 ? "outnumbered" : ratio < 1.3 ? "even" : "superior";
+        string rg = enemyRangedShare > 0.3 ? "ranged" : "melee";
+        return $"{enemyGroup}|{r}|{rg}|{(nearHome ? "home" : "field")}";
+    }
+
+    /// <summary>Plans that make sense at all in a context. Knowledge, not learning: you don't kite without bows.</summary>
+    public static IEnumerable<BattlePlan> Candidates(double ratio, double ourRangedShare, bool nearHome, bool haveKeep)
+    {
+        yield return BattlePlan.LineHold;
+        yield return BattlePlan.LineAdvance;
+        if (ratio >= 0.9) yield return BattlePlan.WedgeCharge;
+        if (ratio >= 1.2) yield return BattlePlan.FixAndFlank;
+        if (ratio < 1.2) yield return BattlePlan.Schiltron;
+        if (ourRangedShare >= 0.3) yield return BattlePlan.SkirmishKite;
+        if (haveKeep && (nearHome || ratio < 0.8)) yield return BattlePlan.FallBackToKeep;
+    }
+
+    /// <summary>Prior knowledge: what a sensible marshal would try first before having any experience.</summary>
+    private static (double a, double b) Prior(BattlePlan plan, double ratio, double ourRangedShare, bool nearHome) => plan switch
+    {
+        BattlePlan.LineHold => (2, 1.5),
+        BattlePlan.LineAdvance => ratio >= 1 ? (2, 1.5) : (1, 2),
+        BattlePlan.WedgeCharge => ratio >= 1.3 ? (2.5, 1.2) : (1, 1.5),
+        BattlePlan.FixAndFlank => (2, 1.2),
+        BattlePlan.Schiltron => ratio < 0.8 ? (2.5, 1.2) : (1, 1.5),
+        BattlePlan.SkirmishKite => ourRangedShare >= 0.5 ? (2.5, 1.2) : (1.2, 1.5),
+        BattlePlan.FallBackToKeep => nearHome ? (2.5, 1) : (1.5, 1.5),
+        _ => (1, 1)
+    };
+
+    public BattlePlan ChoosePlan(Rng rng, string context, double ratio, double ourRangedShare, bool nearHome, bool haveKeep)
+    {
+        if (!PlanArms.TryGetValue(context, out var arms)) PlanArms[context] = arms = new();
+        BattlePlan best = BattlePlan.LineHold;
+        double bestSample = -1;
+        foreach (var plan in Candidates(ratio, ourRangedShare, nearHome, haveKeep))
+        {
+            if (!arms.TryGetValue(plan, out var arm))
+            {
+                var (a, b) = Prior(plan, ratio, ourRangedShare, nearHome);
+                arms[plan] = arm = new Arm { Alpha = a, Beta = b };
+            }
+            double s = rng.Beta(arm.Alpha, arm.Beta);
+            if (s > bestSample) { bestSample = s; best = plan; }
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// Learn from a finished engagement. Reward is in [0,1]: 1 = decisive cheap win, 0 = rout.
+    /// Also updates threat estimates and the willingness to engage.
+    /// </summary>
+    public void LearnFromBattle(BattleOutcome o)
+    {
+        BattlesFought++;
+        if (o.Won) BattlesWon++;
+
+        if (!PlanArms.TryGetValue(o.ContextKey, out var arms)) PlanArms[o.ContextKey] = arms = new();
+        if (!arms.TryGetValue(o.Plan, out var arm)) arms[o.Plan] = arm = new Arm();
+        double r = o.Reward;
+        arm.Alpha += r;
+        arm.Beta += 1 - r;
+        arm.Uses++;
+        // Forget slowly so the Order can adapt if the enemy changes tactics (the orc player will iterate too).
+        if (arm.Alpha + arm.Beta > 40) { arm.Alpha *= 0.9; arm.Beta *= 0.9; }
+
+        // Threat calibration: compare damage actually taken per enemy to what we predicted.
+        if (o.PredictedDamageTaken > 0.5)
+        {
+            double surprise = Math.Clamp(o.DamageTaken / o.PredictedDamageTaken, 0.33, 3.0);
+            double old = ThreatOf(o.EnemyGroup);
+            ThreatFactor[o.EnemyGroup] = Math.Clamp(old * Math.Pow(surprise, 0.25), 0.4, 4.0);
+            if (surprise > 1.6) Note($"The {o.EnemyGroup} fought harder than we judged. We will respect them more.");
+            if (surprise < 0.6) Note($"The {o.EnemyGroup} were weaker than we feared.");
+        }
+
+        // Willingness to engage. Lost after choosing to attack: be more careful. Cheap wins at low odds: be bolder.
+        if (o.WeInitiated && !o.Won) EngageRatio = Math.Min(2.5, EngageRatio + 0.1);
+        else if (o.Won && o.StartRatio < EngageRatio && o.OurDeaths == 0) EngageRatio = Math.Max(0.7, EngageRatio - 0.05);
+
+        // Retreat threshold. Many deaths with no one pulling back: pull back earlier. Lost because men left the line: hold longer.
+        if (o.OurDeaths > 0 && o.RotationsToRear == 0) RetreatHealth = Math.Min(0.6, RetreatHealth + 0.04 * o.OurDeaths);
+        else if (!o.Won && o.RotationsToRear > o.OurFighters / 2) RetreatHealth = Math.Max(0.15, RetreatHealth - 0.03);
+
+        if (o.NearHome && o.OurDeaths > 0) FortifyUrgency = Math.Min(3, FortifyUrgency + 0.25 * o.OurDeaths);
+
+        Note($"Battle vs {o.EnemyGroup} ({o.ContextKey.Split('|')[1]}), plan {o.Plan}: " +
+             $"{(o.Won ? "victory" : "defeat")}, lost {o.OurDeaths}, slew {o.EnemyDeaths}. Plan score now {arm.Mean:0.00}.");
+    }
+
+    public void LearnFromDeath(V3 where, string cause, double nowDays)
+    {
+        Danger.Add(where, 1.0, nowDays);
+        if (cause == "fall") Note("A brother fell to his death. We will keep away from cliffs there.");
+        if (cause == "drown") Note("A brother drowned. Deep water is to be avoided.");
+    }
+
+    public void LearnFromRaidOnHome(string group, int ourDeaths)
+    {
+        FortifyUrgency = Math.Min(3, FortifyUrgency + 0.3 + 0.2 * ourDeaths);
+        SiteWeights["elevation"] = Math.Min(2, SiteWeights["elevation"] + 0.05);
+        Note($"The {group} struck at our home. Walls before comfort.");
+    }
+
+    public void Note(string text)
+    {
+        Chronicle.Add(text);
+        if (Chronicle.Count > 200) Chronicle.RemoveRange(0, Chronicle.Count - 200);
+    }
+}
+
+public sealed class BattleOutcome
+{
+    public string ContextKey { get; init; } = "";
+    public string EnemyGroup { get; init; } = "";
+    public BattlePlan Plan { get; init; }
+    public bool Won { get; init; }
+    public bool WeInitiated { get; init; }
+    public bool NearHome { get; init; }
+    public double StartRatio { get; init; }
+    public int OurFighters { get; init; }
+    public int OurDeaths { get; init; }
+    public int EnemyFighters { get; init; }
+    public int EnemyDeaths { get; init; }
+    public double DamageTaken { get; init; }
+    public double DamageDealt { get; init; }
+    public double PredictedDamageTaken { get; init; }
+    public int RotationsToRear { get; init; }
+    public IReadOnlyCollection<long> Participants { get; init; } = Array.Empty<long>();
+
+    /// <summary>Win matters most, then cost. Kills matter a little: killing is not the goal, holding is.</summary>
+    public double Reward
+    {
+        get
+        {
+            double lossShare = OurFighters == 0 ? 0 : (double)OurDeaths / OurFighters;
+            double killShare = EnemyFighters == 0 ? 0 : (double)EnemyDeaths / EnemyFighters;
+            double r = (Won ? 0.6 : 0.0) + 0.25 * (1 - lossShare) + 0.15 * killShare;
+            return Math.Clamp(r, 0, 1);
+        }
+    }
+}

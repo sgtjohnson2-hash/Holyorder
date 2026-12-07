@@ -1,0 +1,55 @@
+using System.Collections.Generic;
+using HolyOrder.Core.Building;
+
+namespace HolyOrder.Core.Strategy;
+
+public enum OrderKind
+{
+    Idle,
+    MoveTo,
+    Gather,     // harvest blocks of a resource kind, carry to the home chest
+    Hunt,       // kill a prey animal, collect drops
+    Craft,      // execute a known recipe at home using items from the chest
+    Build,      // place blueprint blocks, pulling materials from the chest
+    Deposit,    // put everything carried into the home chest
+    Equip,      // take gear from the chest (weapon, armor, shield, tools)
+    Eat,
+    Scout,
+    Patrol,
+    Rest,
+    Warn,       // tell an outsider to leave
+    Fight       // formation / combat order, see CombatOrder
+}
+
+public enum CombatStance { HoldSlot, Engage, Shoot, FallBack, Pursue }
+
+public sealed class CombatOrder
+{
+    public string BattleId { get; init; } = "";
+    public V3 Anchor { get; init; }
+    public V3 Facing { get; init; }
+    public V3 SlotOffset { get; init; }
+    public CombatStance Stance { get; init; }
+    public long? TargetId { get; init; }
+    public V3? FallBackTo { get; init; }
+    public V3 SlotWorld => Tactics.FormationGeometry.ToWorld(Anchor, Facing, SlotOffset);
+}
+
+/// <summary>One instruction for one knight. The mod's executors turn it into movement and real game actions.</summary>
+public sealed class Order
+{
+    public string Id { get; init; } = System.Guid.NewGuid().ToString("N")[..8];
+    public OrderKind Kind { get; init; }
+    public V3? Target { get; init; }
+    public long? TargetEntityId { get; init; }
+    public string? ResourceKind { get; init; }
+    public int Quantity { get; init; }
+    public string? RecipeId { get; init; }
+    public List<Placement>? Placements { get; init; }
+    public List<V3>? Waypoints { get; init; }
+    public CombatOrder? Combat { get; init; }
+    public string Reason { get; init; } = "";
+    public int Priority { get; init; }
+
+    public override string ToString() => $"{Kind}{(ResourceKind != null ? ":" + ResourceKind : "")}{(RecipeId != null ? ":" + RecipeId : "")} ({Reason})";
+}

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Engine-independent brain of the Holy Order. No Vintage Story references here,
+    so everything in this project can be unit tested without the game.
+    The mod project compiles these sources directly into its own DLL.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>HolyOrder.Core</RootNamespace>
+  </PropertyGroup>
+</Project>
