@@ -42,7 +42,7 @@ public class Survey
                     {
                         p.Set(spot.X + dx, spot.Y + dy, spot.Z + dz);
                         var b = Ba.GetBlock(p);
-                        if (b?.Code != null && Glob.Match(sc.Block, b.Code.ToString())) found = true;
+                        if (b?.Code != null && Glob.Match(sc.Block, b.Code.ToString()) && !(b is Vintagestory.GameContent.BlockFirepit fp && fp.Stage < 5)) found = true;
                     }
             if (found) built.Add(kind);
         }

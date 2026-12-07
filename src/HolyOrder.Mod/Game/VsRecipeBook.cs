@@ -134,7 +134,7 @@ public class VsRecipeBook : IRecipeBook
                 case EnumSmeltType.Convert:
                     if (cp.RequiresContainer || cp.MeltingPoint > 900) break; // needs a pot or an oven
                     AddWork(new RecipeOption("roast:" + K(c), K(outStack.Collectible), outStack.StackSize, "roast",
-                        new() { new(K(c), ratio), new("game:firewood", 1) })
+                        new() { new(K(c), ratio), new("game:firewood", 2), new("game:firestarter", 1, IsTool: true) })
                         { Station = StationKind.Firepit, LabourSeconds = Math.Clamp(cp.MeltingDuration, 5, 60), MaxBatch = 6 }, new() { outStack });
                     break;
             }
@@ -172,7 +172,8 @@ public class VsRecipeBook : IRecipeBook
                 int qty = (int)Math.Ceiling(required / src.Units);
                 AddWork(new RecipeOption($"cast:{K(mold)}:{metal}", K(outStack.Collectible), outStack.StackSize, "foundry", new()
                     {
-                        new(src.Item, qty), new(crucible, 1, IsTool: true), new(K(mold), 1, IsTool: true), new("game:charcoal", Math.Max(1, required / 50))
+                        new(src.Item, qty), new(crucible, 1, IsTool: true), new(K(mold), 1, IsTool: true), new("game:charcoal", Math.Max(4, required / 25)),
+                        new("game:firestarter", 1, IsTool: true)
                     }) { Station = StationKind.Firepit, LabourSeconds = 40 + required / 10.0, MaxBatch = 1 }, new() { outStack });
             }
             // Alloys: mix the cheapest sources at the middle of each allowed ratio.
@@ -193,7 +194,8 @@ public class VsRecipeBook : IRecipeBook
                 if (outStack == null) continue;
                 inputs.Add(new(crucible, 1, IsTool: true));
                 inputs.Add(new(K(mold), 1, IsTool: true));
-                inputs.Add(new("game:charcoal", Math.Max(1, required / 50)));
+                inputs.Add(new("game:charcoal", Math.Max(4, required / 25)));
+                inputs.Add(new("game:firestarter", 1, IsTool: true));
                 AddWork(new RecipeOption($"alloy:{K(mold)}:{metal}", K(outStack.Collectible), outStack.StackSize, "foundry", inputs)
                     { Station = StationKind.Firepit, LabourSeconds = 50 + required / 10.0, MaxBatch = 1 }, new() { outStack });
             }
@@ -354,6 +356,10 @@ public class VsMaterialCatalog : IMaterialCatalog
             return cfg.Stations.TryGetValue(StationKind.Family(p.StationKind), out var st) && st.Item != null ? (st.Item, st.Quantity) : null;
         return ItemFor(p.Material);
     }
+
+    public IReadOnlyList<(string MatchKey, int Quantity)> ExtrasForPlacement(Placement p) =>
+        p.Material == Material.Station && StationKind.Family(p.StationKind ?? "") == StationKind.Firepit
+            ? new[] { ("game:drygrass", 1) } : Array.Empty<(string, int)>();
 
     public (string MatchKey, int Quantity)? ItemFor(Material m)
     {

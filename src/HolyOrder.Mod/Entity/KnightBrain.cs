@@ -922,12 +922,17 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 foreach (var grp in list.Skip(placementIndex).GroupBy(p => (p.Material, p.StationKind)))
                 {
                     if (Sys.Materials.ItemForPlacement(grp.First()) is not (string key, int q)) continue;
-                    int need = grp.Count() * q - Items.Count(pack, key);
-                    if (need <= 0) continue;
-                    foreach (var st in Items.Take(Items.Slots(chest), key, need))
+                    var wants = new List<(string, int)> { (key, q) };
+                    wants.AddRange(((IMaterialCatalog)Sys.Materials).ExtrasForPlacement(grp.First()));
+                    foreach (var (wkey, wq) in wants)
                     {
-                        var left = Items.Give(pack, st, entity.World);
-                        if (left != null) { Items.Give(Items.Slots(chest), left, entity.World); break; }
+                        int need = grp.Count() * wq - Items.Count(pack, wkey);
+                        if (need <= 0) continue;
+                        foreach (var st in Items.Take(Items.Slots(chest), wkey, need))
+                        {
+                            var left = Items.Give(pack, st, entity.World);
+                            if (left != null) { Items.Give(Items.Slots(chest), left, entity.World); break; }
+                        }
                     }
                 }
                 phase = 1;
@@ -942,7 +947,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         var existing = ba.GetBlock(pos);
         if (MaterialRules.IsDig(pl.Material)) { Dig(pl, pos, existing, dt); return; }
         if (pl.Material == Material.Road && RoadSurface(pl, pos, existing, dt)) return;
-        if (existing.Id != 0 && existing.Replaceable < 5000)
+        if (existing.Id != 0 && existing.Replaceable < 5000 && !(existing is BlockFirepit half && half.Stage < 5))
         {
             // Something solid is already there (terrain, an earlier wall): count it, it does the job of a wall.
             Sys.Master.ReportPlaced(pl.Pos);
@@ -957,6 +962,18 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (timer > 0) return;
         timer = Cfg.PlaceSeconds;
 
+        if (pl.Material == Material.Station && StationKind.Family(pl.StationKind ?? "") == StationKind.Firepit)
+        {
+            // As a player builds one: dry grass on the ground, then four firewood laid on it one by one.
+            int? stage = LayFirepit(pos, pack.ToList());
+            if (stage == null) { Done(); return; } // out of grass or wood: back to the Grand Master
+            Face(c);
+            K.AnimManager.StartAnimation("hit");
+            if (stage < 5) return;
+            Sys.Master.ReportPlaced(pl.Pos);
+            placementIndex++;
+            return;
+        }
         if (pl.Material == Material.Station)
         {
             if (!PlaceStation(pl, pos, pack.ToList())) { Done(); return; } // no station item: back to the Grand Master

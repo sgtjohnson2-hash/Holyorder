@@ -318,6 +318,8 @@ public class HolyOrderConfig
     };
     /// <summary>Seconds per voxel stroke when knapping or clay forming, done voxel by voxel on the real work block (GUESS: a player clicks 3-4 a second).</summary>
     public float VoxelStrokeSeconds = 0.3f;
+    /// <summary>Real seconds a knight tends a firepit before giving up on food that won't cook (casting gets twice this).</summary>
+    public float HearthGiveUpSeconds = 600;
     /// <summary>Seconds a knight spends on one grid craft (moving items around).</summary>
     public float GridCraftSeconds = 3;
     /// <summary>Seconds a knight needs to place one block (players place ~3-4 per second when stocked; knights are slower and walk). </summary>

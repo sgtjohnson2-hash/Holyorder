@@ -176,8 +176,15 @@ public partial class EntityBehaviorKnightBrain
                 stationPos = null;
                 if (station != null && Cfg.Stations.TryGetValue(StationKind.Family(station), out var sc) && sc.Block != null)
                 {
-                    stationPos = FindBlockNear(K.Pos.AsBlockPos, 4, b => Glob.Match(sc.Block, b.Code.ToString()));
+                    stationPos = FindBlockNear(K.Pos.AsBlockPos, 4, b => Glob.Match(sc.Block, b.Code.ToString()) && !(b is BlockFirepit fpc && fpc.Stage < 5));
                     if (stationPos == null) { Fail("no " + station); return; }
+                }
+                if (o.Method is "roast" or "foundry")
+                {
+                    // Done at the real firepit: the game's hearth cooks and melts, the knight feeds it, lights it, pours.
+                    StartHearth();
+                    phase = 7;
+                    return;
                 }
                 if (Sys.Recipes.ClayById.ContainsKey(o.Id))
                 {
@@ -227,6 +234,10 @@ public partial class EntityBehaviorKnightBrain
                 phase = 3;
                 return;
             }
+            case 7:
+                StopMoving();
+                if (o.Method == "roast" ? Roast(w, dt) : Cast(w, dt)) { if (!Finished) phase = 4; }
+                return;
             case 6:
                 StopMoving();
                 if (!ClayForm(Sys.Recipes.ClayById[o.Id], dt, out var shaped)) return;
@@ -789,6 +800,36 @@ public partial class EntityBehaviorKnightBrain
         ba.TriggerNeighbourBlockUpdate(pos);
         if (block.Sounds != null) entity.World.PlaySoundAt(block.Sounds.Place, pos, 0);
         return true;
+    }
+
+    /// <summary>
+    /// One step of building a firepit: dry grass makes firepit-construct1, each firewood moves it one stage on,
+    /// the fourth makes it a cold firepit (the game's own stages). Returns the stage now reached (5 = done), or null.
+    /// </summary>
+    private int? LayFirepit(BlockPos pos, List<ItemSlot> pack)
+    {
+        var ba = entity.World.BlockAccessor;
+        var here = ba.GetBlock(pos);
+        if (here is BlockFirepit fp)
+        {
+            if (fp.Stage >= 5) return 5;
+            var wood = Items.Find(pack, "game:firewood");
+            if (wood == null) return null;
+            var next = entity.World.GetBlock(fp.CodeWithParts(fp.NextStageCodePart));
+            if (next == null) return null;
+            wood.TakeOut(1); wood.MarkDirty();
+            ba.ExchangeBlock(next.Id, pos);
+            ba.MarkBlockDirty(pos);
+            if (next.Sounds != null) entity.World.PlaySoundAt(next.Sounds.Place, pos, 0);
+            return (next as BlockFirepit)?.Stage ?? 5;
+        }
+        var grass = Items.Find(pack, "game:drygrass");
+        var first = entity.World.GetBlock(new AssetLocation("firepit-construct1"));
+        if (grass == null || first == null) return null;
+        grass.TakeOut(1); grass.MarkDirty();
+        ba.SetBlock(first.Id, pos);
+        if (first.Sounds != null) entity.World.PlaySoundAt(first.Sounds.Place, pos, 0);
+        return 1;
     }
 
     /// <summary>The right tool for a block: pickaxe for stone, axe for wood, shovel for earth.</summary>

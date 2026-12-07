@@ -65,7 +65,15 @@ public sealed partial class GrandMaster
             if (kind != fam && (!stationsBuilt.Contains(fam) || !StationBusy(fam))) continue;
             var placement = new Placement(spot, Material.Station, 30) { StationKind = kind };
             if (materials.ItemForPlacement(placement) is not (string key, int qty)) continue;
-            bool have = CountMatching(snap.ChestStock, key) >= qty || CountMatching(snap.Stockpile, key) >= qty;
+            bool Has(string k, int q) => CountMatching(snap.ChestStock, k) >= q || CountMatching(snap.Stockpile, k) >= q;
+            bool have = Has(key, qty);
+            var missingExtra = materials.ExtrasForPlacement(placement).FirstOrDefault(e => !Has(e.MatchKey, e.Quantity));
+            if (have && missingExtra.MatchKey != null)
+            {
+                var ep = planner.Plan(missingExtra.MatchKey, missingExtra.Quantity, snap.Stockpile);
+                if (ep != null) AddPlanJobs(ep, 3.0, "Hearth", jobs);
+                continue;
+            }
             if (have)
             {
                 jobs.Add(new Job { Label = $"Set up the {fam}", Priority = 3.6, PracticeKey = "build", Where = spot.Center,
