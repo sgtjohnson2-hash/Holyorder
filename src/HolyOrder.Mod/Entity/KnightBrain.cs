@@ -457,6 +457,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 if (K.Pos.XYZ.HorizontalSquareDistanceTo(slot.X, slot.Z) > 1.2 * 1.2) StepTo(slot, Cfg.RunSpeed, 0.6f);
                 else { StopMoving(); Face(WorldSense.Vd(c.Anchor + c.Facing * 10)); }
                 drawTimer = 0;
+                if (Weapons.For(K.RightHandItemSlot?.Itemstack) is FirearmAdapter gun) gun.Reload(K, K.RightHandItemSlot);
                 break;
             }
             case CombatStance.FallBack:
@@ -506,7 +507,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (drawTimer < (w.Class == WeaponClass.Firearm ? 0.4f : Cfg.BowDrawSeconds)) return;
         drawTimer = 0;
         attackCooldown = w.CooldownSeconds;
-        Weapons.For(slot.Itemstack)?.Fire(K, slot, target);
+        bool fired = Weapons.For(slot.Itemstack)?.Fire(K, slot, target) ?? false;
+        if (!fired && w.Class == WeaponClass.Firearm) attackCooldown = 0.5f; // still loading: check again shortly
     }
 
     /// <summary>Swap the first pack item matching into the right hand. Returns true if the hand holds a match afterwards.</summary>
@@ -591,7 +593,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         TakeBest(GearSlot.Legs, inv[KnightSlots.Legs]);
         foreach (var t in new[] { (GearSlot.Axe, EnumTool.Axe), (GearSlot.Pickaxe, EnumTool.Pickaxe), (GearSlot.Knife, EnumTool.Knife), (GearSlot.Shovel, EnumTool.Shovel) })
             if (!inv.Any(s => !s.Empty && Weapons.ToolOf(s.Itemstack) == t.Item2)) TakeBest(t.Item1, null);
-        bool hasBow = inv.Any(s => !s.Empty && s.Itemstack.Collectible is ItemBow);
+        bool hasBow = inv.Any(s => !s.Empty && (s.Itemstack.Collectible is ItemBow || Weapons.For(s.Itemstack) is FirearmAdapter));
         if (!hasBow && Sys.WantsArcher(K)) TakeBest(GearSlot.Bow, null);
         if (inv.Any(s => !s.Empty && s.Itemstack.Collectible is ItemBow))
         {
@@ -600,7 +602,12 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         }
         foreach (var f in Cfg.Firearms)
             if (inv.Any(s => Items.Matches(s.Itemstack, f.Gun)) && f.Ammo != null)
-                foreach (var st in Items.Take(Items.Slots(chest), f.Ammo, 20)) Items.Give(pack, st, entity.World);
+            {
+                int have = Items.Count(pack, f.Ammo);
+                if (have < 20) foreach (var st in Items.Take(Items.Slots(chest), f.Ammo, 20 - have)) Items.Give(pack, st, entity.World);
+                if (f.Wadding != null && Items.Count(pack, f.Wadding) < 20)
+                    foreach (var st in Items.Take(Items.Slots(chest), f.Wadding, 20 - Items.Count(pack, f.Wadding))) Items.Give(pack, st, entity.World);
+            }
     }
 
     private void Eat()

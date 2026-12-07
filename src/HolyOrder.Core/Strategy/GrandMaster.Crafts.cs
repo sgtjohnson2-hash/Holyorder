@@ -193,7 +193,7 @@ public sealed partial class GrandMaster
         Climb(GearSlot.Hoe, 1.4, false);
 
         // Ammunition for every kind of ranged weapon in use (bows and, on a gun server, the guns).
-        foreach (var (weapon, ammo) in equipment.AmmoFor)
+        foreach (var (weapon, ammo) in equipment.AmmoFor.Concat(equipment.WaddingFor))
         {
             int users = alive.Count(k => k.Carried.Keys.Any(key => Glob.Match(weapon, key)));
             if (users == 0) continue;

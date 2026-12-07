@@ -60,7 +60,15 @@ public class HolyOrderConfig
 
     // ---------------- weapons from other mods
     /// <summary>Firearms. Filled in once the server's gun mod is picked. See README "Guns".</summary>
-    public List<FirearmConfig> Firearms = new();
+    public List<FirearmConfig> Firearms = new()
+    {
+        // Gearlock Firearms 2.0.0 (forgottenfirearms). Damage is read from the gun's own "damage" attribute times the
+        // rangedWeaponsDamage stat, as the mod does. Cartridge sizes per gun and reload times are INFERRED / GUESSES.
+        new() { Gun = "forgottenfirearms:gearlock-rifle*", Ammo = "forgottenfirearms:paper-cartridge-large", Hitscan = true, ShotsPerLoad = 1, ReloadSeconds = 8, EffectiveRange = 40 },
+        new() { Gun = "forgottenfirearms:gearlock-doublebarrel*", Ammo = "forgottenfirearms:paper-cartridge-medium", Hitscan = true, ShotsPerLoad = 2, ReloadSeconds = 9, EffectiveRange = 25 },
+        new() { Gun = "forgottenfirearms:gearlock-repeater*", Ammo = "forgottenfirearms:paper-cartridge-*", Hitscan = true, ShotsPerLoad = 4, ReloadSeconds = 12, EffectiveRange = 30 },
+        new() { Gun = "forgottenfirearms:gearlock-pistol*", Ammo = "forgottenfirearms:paper-cartridge-small", Hitscan = true, ShotsPerLoad = 1, ReloadSeconds = 6, EffectiveRange = 20 },
+    };
     /// <summary>
     /// Items that are guns even when not configured above (some gun mods mark guns as pickaxes). These are never used as
     /// tools or clubs. Gearlock Firearms 2.0.0 guns are listed by default.
@@ -181,5 +189,11 @@ public class FirearmConfig
     public float ReloadSeconds = 8;
     public float MuzzleVelocity = 2.5f;
     public float EffectiveRange = 30;
-    public int DamageTier = 3;
+    public int DamageTier = 4;
+    /// <summary>The gun hits instantly along the line of fire (no projectile entity), like Gearlock.</summary>
+    public bool Hitscan;
+    /// <summary>Wadding consumed with each cartridge on reload (Gearlock: dry grass).</summary>
+    public string Wadding = "game:drygrass";
+    /// <summary>Rounds per load (Gearlock: attribute MaxShots, else 1).</summary>
+    public int ShotsPerLoad = 1;
 }

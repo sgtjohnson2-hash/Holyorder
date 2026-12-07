@@ -101,6 +101,8 @@ public static class Weapons
         return true;
     }
 
+    internal static double GaussPublic() => Gauss();
+
     private static double Gauss()
     {
         double u1 = 1.0 - rand.NextDouble(), u2 = rand.NextDouble();
@@ -201,6 +203,8 @@ public class FirearmAdapter : IWeaponAdapter
     public bool Handles(ItemStack stack) => f.Gun != null && Items.Matches(stack, f.Gun);
 
     private int Ammo(EntityKnight k) => Items.Count(Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry), f.Ammo ?? "-");
+    private int Wadding(EntityKnight k) => f.Wadding == null ? int.MaxValue : Items.Count(Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry), f.Wadding);
+    private static int Loaded(ItemStack gun) => gun.Attributes.GetBool("isLoaded") ? Math.Max(1, gun.Attributes.GetInt("shotsRemaining", 1)) : 0;
 
     private float DamageOf(ItemStack gun, ItemStack ammo)
     {
@@ -210,15 +214,28 @@ public class FirearmAdapter : IWeaponAdapter
         return d;
     }
 
+    private float ShotDamage(EntityKnight k, ItemStack gun)
+    {
+        float stat = k.Stats.GetBlended("rangedWeaponsDamage");
+        return DamageOf(gun, null) * (stat > 0 ? stat : 1);
+    }
+
     public WeaponProfile Profile(EntityKnight k, ItemSlot slot)
     {
         var ammoSlot = Items.Find(Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry), f.Ammo ?? "-");
+        if (f.Hitscan)
+        {
+            int rounds = Loaded(slot.Itemstack) + (Wadding(k) > 0 ? Ammo(k) * f.ShotsPerLoad : 0);
+            return new WeaponProfile(WeaponClass.Firearm, Items.Key(slot.Itemstack), ShotDamage(k, slot.Itemstack),
+                1.5f, f.EffectiveRange, f.ReloadSeconds / Math.Max(1, f.ShotsPerLoad), rounds > 0, rounds);
+        }
         return new WeaponProfile(WeaponClass.Firearm, Items.Key(slot.Itemstack), DamageOf(slot.Itemstack, ammoSlot?.Itemstack),
             1.5f, f.EffectiveRange, f.ReloadSeconds, true, Ammo(k));
     }
 
     public bool Fire(EntityKnight k, ItemSlot slot, Entity target)
     {
+        if (f.Hitscan) return FireHitscan(k, slot, target);
         var taken = Items.Take(Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry), f.Ammo ?? "-", 1);
         if (taken.Count == 0) return false;
         var ammo = taken[0];
@@ -228,5 +245,71 @@ public class FirearmAdapter : IWeaponAdapter
         slot.Itemstack.Collectible.DamageItem(k.World, k, slot);
         slot.MarkDirty();
         return ok;
+    }
+
+    /// <summary>
+    /// Gearlock-style guns: loading is a player-only GUI, so the knight does what it does: one cartridge and one wad of
+    /// dry grass per load, the reload time spent (GUESS), then the gun's own isLoaded/shotsRemaining set. A shot hits
+    /// instantly along the line of fire, with the same aim error as the bow, the gun's own damage times the
+    /// rangedWeaponsDamage stat, and line of sight required.
+    /// </summary>
+    private bool FireHitscan(EntityKnight k, ItemSlot slot, Entity target)
+    {
+        var gun = slot.Itemstack;
+        if (Loaded(gun) == 0) { Reload(k, slot); return false; }
+        return Discharge(k, slot, target);
+    }
+
+    /// <summary>Work the loading: start (paying cartridge and wad), wait, then mark the gun loaded. Safe to call every tick.</summary>
+    public void Reload(EntityKnight k, ItemSlot slot)
+    {
+        var gun = slot?.Itemstack;
+        if (gun == null || !f.Hitscan || Loaded(gun) > 0) return;
+        long now = k.World.ElapsedMilliseconds;
+        {
+            long until = gun.Attributes.GetLong("holyorder:reloadUntil");
+            if (until == 0)
+            {
+                var pack = Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry).ToList();
+                if (Ammo(k) == 0 || Wadding(k) == 0) return;
+                Items.Take(pack, f.Ammo, 1);
+                if (f.Wadding != null) Items.Take(pack, f.Wadding, 1);
+                gun.Attributes.SetLong("holyorder:reloadUntil", now + (long)(f.ReloadSeconds * 1000));
+                slot.MarkDirty();
+                return;
+            }
+            if (now < until) return;
+            int shots = gun.Collectible.Attributes?["MaxShots"].AsInt(f.ShotsPerLoad) ?? f.ShotsPerLoad;
+            gun.Attributes.RemoveAttribute("holyorder:reloadUntil");
+            gun.Attributes.SetBool("isLoaded", true);
+            gun.Attributes.SetInt("shotsRemaining", Math.Max(1, shots));
+            slot.MarkDirty();
+        }
+    }
+
+    private bool Discharge(EntityKnight k, ItemSlot slot, Entity target)
+    {
+        var gun = slot.Itemstack;
+        int left = Loaded(gun) - 1;
+        gun.Attributes.SetInt("shotsRemaining", left);
+        gun.Attributes.SetBool("isLoaded", left > 0);
+        k.World.PlaySoundAt(new AssetLocation("sounds/effect/explosion"), k, null, false, 32, 0.4f);
+        gun.Collectible.DamageItem(k.World, k, slot);
+        slot.MarkDirty();
+
+        Vec3d from = k.Pos.XYZ.Add(0, k.LocalEyePos.Y, 0);
+        Vec3d to = target.Pos.XYZ.Add(0, target.LocalEyePos.Y * 0.7, 0);
+        double dist = from.DistanceTo(to);
+        if (dist > f.EffectiveRange * 1.5) return true; // out of range: the ball falls short
+        // Aim error as an angle; the target is hit if the error is inside its silhouette seen from here.
+        double err = Math.Abs(Weapons.GaussPublic()) * cfg.AimErrorDegrees * GameMath.DEG2RAD;
+        double halfWidth = Math.Max(0.3, (target.SelectionBox?.XSize ?? 0.6) / 2);
+        if (Math.Atan2(halfWidth, dist) < err) return true; // missed
+        target.ReceiveDamage(new DamageSource
+        {
+            Source = EnumDamageSource.Entity, SourceEntity = k, CauseEntity = k, SourcePos = k.Pos.XYZ,
+            Type = EnumDamageType.PiercingAttack, DamageTier = f.DamageTier
+        }, ShotDamage(k, gun));
+        return true;
     }
 }

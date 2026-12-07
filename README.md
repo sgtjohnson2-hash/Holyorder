@@ -108,8 +108,13 @@ and the game's recipe output is handed out:
 
 ## Recommended test mods
 - Orc stand-in: Fantasy Creatures Reborn 0.8.3 (`ork-normal`, `surfacegoblin`, `cavegoblin`, `lonehuntergoblin` match the default hated list).
-- Guns: Gearlock Firearms 2.0.0. Its item codes aren't known yet. Run `/holyorder items *musket*` (and `*bullet*`, `*powder*`)
-  on the server and put the codes in the `Firearms` config list. Until then the knights don't know guns exist.
+- Guns: Gearlock Firearms 2.0.0 (`forgottenfirearms`) is wired in by default: rifle, double barrel, repeater, pistol.
+  Loading is a player-only GUI in that mod, so a knight pays one paper cartridge + one dry grass wad, waits the reload time,
+  then sets the gun's own `isLoaded`/`shotsRemaining`. Shots hit instantly along the line of fire (the mod has no projectile),
+  with the bow's aim error and line of sight, for the gun's own `damage` x the `rangedWeaponsDamage` stat.
+  INFERRED/GUESS: which cartridge size each gun takes (pistol small, double barrel medium, rifle large, repeater any),
+  reload times (6-12 s), range (20-40 blocks). Correct these in `Firearms` in the config once the gun mod's code is read.
+  Guns are never used as pickaxes or clubs. The rifle needs a trader-only schematic, so guns come from trade or loot.
 
 ## Fairness audit
 - Health 15, same as a player. Hunger is simulated and they must eat from stock (config `RequireFood`).
@@ -124,7 +129,7 @@ and the game's recipe output is handed out:
 - Chest recipe may need a saw (metal) for planks. If they can't make a chest the camp stalls; fall back is pack-only work.
 - v0.2 guesses: horse steering sign (left = yaw up), gait choice by distance, boat sail settings, fishing cast strength,
   the voxel times above, kiln/charcoal/bloomery numbers, firepit max temperature 1300 C for what can be cast there.
-- Muskets: the tactics exist (pike and shot, countermarch), but no gun items are configured until the codes are known.
+- Guns: pike and shot with countermarch volleys uses whatever Gearlock guns the Order owns.
 - Siege engines: none, because vanilla has none.
 - Milking isn't done yet. Animals need a trough and feed to breed. Taming over generations is left to the game.
 - Doors are left as openings; ladder orientation may be wrong.

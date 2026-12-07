@@ -53,12 +53,25 @@ public sealed class EquipmentPolicy
         [GearSlot.Legs] = ByMetal("game:armor-legs-plate-{m}", "game:armor-legs-scale-{m}", "game:armor-legs-chain-{m}", "game:armor-legs-brigandine-{m}")
             .Concat(new[] { "game:armor-legs-*" }).ToList(),
         // Guns from the server's gun mod are put at the top of this list by the mod from its Firearms config.
-        [GearSlot.Bow] = new() { "game:bow-recurve", "game:bow-long", "game:bow-simple", "game:bow-*" },
+        // Gearlock Firearms 2.0.0 guns first (they only come from traders or loot: the rifle needs a bought schematic).
+        [GearSlot.Bow] = new() { "forgottenfirearms:gearlock-rifle*", "forgottenfirearms:gearlock-repeater*", "forgottenfirearms:gearlock-doublebarrel*",
+            "forgottenfirearms:gearlock-pistol*", "game:bow-recurve", "game:bow-long", "game:bow-simple", "game:bow-*" },
         [GearSlot.Ammo] = ByMetal("game:arrow-{m}").Concat(new[] { "game:arrow-flint", "game:arrow-*" }).ToList(),
     };
 
     /// <summary>Ranged weapon pattern -> the ammunition it uses. Guns are added by the mod from its config.</summary>
-    public Dictionary<string, string> AmmoFor { get; set; } = new() { ["game:bow-*"] = "game:arrow-*" };
+    public Dictionary<string, string> AmmoFor { get; set; } = new()
+    {
+        ["game:bow-*"] = "game:arrow-*",
+        // INFERRED cartridge sizes; dry grass wadding is fetched with the general supplies.
+        ["forgottenfirearms:gearlock-rifle*"] = "forgottenfirearms:paper-cartridge-large",
+        ["forgottenfirearms:gearlock-doublebarrel*"] = "forgottenfirearms:paper-cartridge-medium",
+        ["forgottenfirearms:gearlock-repeater*"] = "forgottenfirearms:paper-cartridge-*",
+        ["forgottenfirearms:gearlock-pistol*"] = "forgottenfirearms:paper-cartridge-small",
+    };
+
+    /// <summary>Second consumable per shot: Gearlock guns take a wad of dry grass with each cartridge.</summary>
+    public Dictionary<string, string> WaddingFor { get; set; } = new() { ["forgottenfirearms:gearlock-*"] = "game:drygrass" };
 
     /// <summary>Riding tack. Patterns because the codes differ between versions and mods.</summary>
     public List<string> SaddlePatterns { get; set; } = new() { "game:*saddle*" };
