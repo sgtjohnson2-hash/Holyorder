@@ -80,6 +80,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         handworkPos = null; // a half-knapped stone or half-formed pot is left where it lies, as a player would leave it
         timer = 0;
         gathered = 0;
+        scanWait = 0;
         waypointIndex = 0;
         placementIndex = 0;
         workPos = null;
@@ -431,6 +432,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
 
     // ------------------------------------------------------------------ gathering
 
+    private float scanWait;
+
     private void Gather(float dt)
     {
         string kind = Order.ResourceKind;
@@ -447,6 +450,11 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         {
             case 0: // find
             {
+                // On the way to where he was sent, look about him only every few seconds, not every tick.
+                if (Order.Target is V3 far && !Reached(far, 6) && (scanWait -= dt) > 0) { MoveTo(far, Cfg.WalkSpeed, 3); return; }
+                // The searches of all the men share a budget each second; if it is spent he waits a moment.
+                if (!Sys.Sense.TakeScan()) { scanWait = 0.3f + (float)entity.World.Rand.NextDouble() * 0.7f; return; }
+                scanWait = 4;
                 var near = Order.Target is V3 t ? WorldSense.Vd(t) : K.Pos.XYZ;
                 workPos = Sys.Sense.FindNearest(kind, K.Pos.XYZ.SquareDistanceTo(near) < 24 * 24 ? K.Pos.XYZ : near, 20, badBlocks)
                           ?? Sys.Sense.FindNearest(kind, K.Pos.XYZ, 32, badBlocks);

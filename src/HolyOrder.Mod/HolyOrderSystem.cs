@@ -156,7 +156,7 @@ public class HolyOrderSystem : ModSystem
         sapi = api;
         Config = LoadConfig(api);
         Weapons.Init(Config);
-        Sense = new WorldSense(api, Config);
+        Sense = new WorldSense(api, Config) { ScansPerSecond = Math.Max(1, Config.BlockScansPerSecond) };
         survey = new Survey(api, Config);
         order.Tithe = new Tithe(api, Config, () => order.Master);
         Materials = new VsMaterialCatalog(Config) { Stock = () => lastStock };
@@ -886,6 +886,9 @@ public class HolyOrderSystem : ModSystem
     /// <summary>Seconds the 1 s tick listener ran late, smoothed. Above Config.SlowServerLagSeconds the server is struggling.</summary>
     public double ServerLag { get; private set; }
     public bool ServerSlow => Config.ThrottleWhenSlow && ServerLag > Config.SlowServerLagSeconds;
+    private string foundLoadColumn;
+    private int foundLoadTries;
+
     private void MeasureLoad(float dt) => ServerLag = ServerLag * 0.8 + Math.Max(0, dt - 1) * 0.2;
 
     /// <summary>A knight that may think less often: the server is slow, he isn't fighting, and no player is near him.</summary>
@@ -998,19 +1001,36 @@ public class HolyOrderSystem : ModSystem
             .WithDescription("The Holy Order AI faction")
             .RequiresPrivilege(Privilege.controlserver)
             .BeginSubCommand("found")
-                .WithDescription("Found the Order at your position (or at x y z, needed from the server console) with the configured number of knights (empty-handed).")
+                .WithDescription("Found the Order at your position, or at x y z: map coordinates as the in-game map shows them (relative to spawn), or =x =y =z for absolute ones.")
                 .WithArgs(p.OptionalWorldPosition("pos"))
                 .HandleWith(args =>
                 {
                     if (state.Knights.Count > 0) return TextCommandResult.Error("The Order already exists. Use /holyorder reset first.");
                     var at = args.Parsers[0].IsMissing ? args.Caller.Entity?.Pos.XYZ : args[0] as Vec3d;
                     if (at == null) return TextCommandResult.Error("No position. From the console give one: /holyorder found x y z");
+                    // Plain numbers are map coordinates (relative to spawn, as the in-game map shows them); =x =y =z are
+                    // absolute. Absolute numbers typed plain land far outside the world: take them as absolute instead.
+                    var spawn = api.World.DefaultSpawnPosition.XYZ;
+                    bool Inside(Vec3d v) => v.X >= 0 && v.Z >= 0 && v.X < api.WorldManager.MapSizeX && v.Z < api.WorldManager.MapSizeZ;
+                    if (!Inside(at) && !args.Parsers[0].IsMissing)
+                    {
+                        var asAbsolute = new Vec3d(at.X - spawn.X, at.Y, at.Z - spawn.Z);
+                        if (!Inside(asAbsolute))
+                            return TextCommandResult.Error("That position is outside the world. Give map coordinates (as the map shows them) or absolute ones as =x =y =z.");
+                        at = asAbsolute;
+                    }
                     KeepLoaded(at);
                     if (api.World.BlockAccessor.GetChunkAtBlockPos(at.AsBlockPos) == null)
                     {
+                        string col = $"{(int)at.X / GlobalConstants.ChunkSize},{(int)at.Z / GlobalConstants.ChunkSize}";
+                        foundLoadTries = foundLoadColumn == col ? foundLoadTries + 1 : 1;
+                        foundLoadColumn = col;
+                        if (foundLoadTries > 3)
+                            return TextCommandResult.Error($"The area at {at.X - spawn.X:0} {at.Z - spawn.Z:0} (map coordinates) still won't load after {foundLoadTries - 1} tries. Stand there and run /holyorder found without coordinates, or pick another place.");
                         api.WorldManager.LoadChunkColumnPriority((int)at.X / GlobalConstants.ChunkSize, (int)at.Z / GlobalConstants.ChunkSize);
-                        return TextCommandResult.Error("That area isn't loaded yet; loading it now. Run the command again in a few seconds.");
+                        return TextCommandResult.Error($"That area isn't loaded yet; loading it now (try {foundLoadTries} of 3). Run the command again in a few seconds.");
                     }
+                    foundLoadTries = 0;
                     at = new Vec3d(at.X, Sense.GroundY((int)at.X, (int)at.Z), at.Z);
                     if (state.FoundedDays >= 0)
                     {

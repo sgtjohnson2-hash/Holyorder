@@ -195,7 +195,7 @@ public sealed partial class GrandMaster
                 var fc = f.Center.Center; var fname = f.Name;
                 jobs.Add(new Job { Label = $"Forage at {f.Name}", Priority = 2.6, Slots = 2, Fief = f.Name, PracticeKey = "gather:food", Where = fc,
                     Affinity = t => 0.5 + t.Diligence * 0.5,
-                    Make = _ => { gatherOrigin = fc; var o = new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 8, Target = NearestKnown("food") ?? fc, Reason = $"food for {fname}" }; gatherOrigin = null; return o; } });
+                    Make = _ => { gatherOrigin = fc; var o = new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 8, Target = GatherTarget("food") ?? fc, Reason = $"food for {fname}" }; gatherOrigin = null; return o; } });
             }
             // A man of the fief guards it.
             var fiefName = f.Name; var c = f.Center.Center;

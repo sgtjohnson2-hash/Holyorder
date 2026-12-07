@@ -153,20 +153,52 @@ public class WorldSense : ITerrain
     /// <summary>Can a man standing on the ground reach this block (eye ~1.4, reach ~3)?</summary>
     public bool ReachableFromGround(BlockPos pos) => StandBelow(pos) is BlockPos st && pos.Y - st.Y <= 3;
 
+    // Block id -> resource kind. Matching a block code against the glob lists is costly and a search reads tens of
+    // thousands of blocks, so each block type is matched once.
+    private readonly Dictionary<int, string> kindById = new();
+
     public string KindOf(Block block)
     {
+        if (block == null) return null;
+        if (kindById.TryGetValue(block.Id, out var known)) return known;
         string code = block.Code?.ToString();
-        if (code == null) return null;
-        foreach (var (kind, patterns) in cfg.ResourceBlocks)
-            if (patterns.Any(p => Glob.Match(p, code))) return kind;
-        return null;
+        string found = null;
+        if (code != null)
+            foreach (var (kind, patterns) in cfg.ResourceBlocks)
+                if (patterns.Any(p => Glob.Match(p, code))) { found = kind; break; }
+        kindById[block.Id] = found;
+        return found;
     }
 
+    // (kind, 16-block cell, radius) -> real time of a search there that found nothing. Searching the same empty ground
+    // again a moment later is the costliest thing a gatherer can do; for a minute the answer is the same.
+    private readonly Dictionary<(string, int, int, int), long> emptySearches = new();
+
     /// <summary>Finds the closest block of a kind near a point that a knight can reach.</summary>
+    // Block searches allowed per real second across all the Order's men: a hundred souls starting work at dawn must
+    // not all read fifty thousand blocks in the same second. Who finds the budget spent waits a moment.
+    public int ScansPerSecond = 12;
+    private long scanSecond;
+    private int scansThisSecond;
+
+    /// <summary>True (and counted) if a block search may run now.</summary>
+    public bool TakeScan()
+    {
+        long sec = api.World.ElapsedMilliseconds / 1000;
+        if (sec != scanSecond) { scanSecond = sec; scansThisSecond = 0; }
+        if (scansThisSecond >= ScansPerSecond) return false;
+        scansThisSecond++;
+        return true;
+    }
+
     public BlockPos FindNearest(string kind, Vec3d near, int radius, HashSet<string> exclude)
     {
         var ba = api.World.BlockAccessor;
         var c = new BlockPos((int)near.X, (int)near.Y, (int)near.Z);
+        var cell = (kind, c.X >> 4, c.Z >> 4, radius);
+        long nowMs = api.World.ElapsedMilliseconds;
+        if (emptySearches.TryGetValue(cell, out var at) && nowMs - at < 60_000) return null;
+        if (emptySearches.Count > 4096) emptySearches.Clear();
         var pos = new BlockPos(0);
         BlockPos best = null;
         double bestD = double.MaxValue;
@@ -189,6 +221,7 @@ public class WorldSense : ITerrain
                     if (d < bestD) { bestD = d; best = pos.Copy(); }
                 }
             }
+        if (best == null && (exclude == null || exclude.Count == 0)) emptySearches[cell] = nowMs;
         return best;
     }
 

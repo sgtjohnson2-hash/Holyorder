@@ -896,6 +896,8 @@ public partial class EntityBehaviorKnightBrain
     /// Light an extinct torch from a burning hearth, as a player does by touching it to the fire. Needs a lit firepit
     /// (or any fire) within reach. Returns true if a lit torch is now in the pack.
     /// </summary>
+    private float smoulderWait;
+
     private bool LightTorchAt(BlockPos firePos)
     {
         var be = entity.World.BlockAccessor.GetBlockEntity(firePos) as BlockEntityFirepit;
@@ -950,7 +952,16 @@ public partial class EntityBehaviorKnightBrain
                 if (!Reached(sp.Center, 3)) { MoveTo(sp.Center, Cfg.WalkSpeed, 2); return; }
                 StopMoving();
                 var fp = FindBlockNear(K.Pos.AsBlockPos, 4, b => b.Code.Path.StartsWith("firepit") || b.Code.Path == "fire");
-                if (fp != null && entity.World.BlockAccessor.GetBlockEntity(fp) is BlockEntityFirepit f && !f.IsBurning && !f.IsSmoldering)
+                if (fp == null) { Fail("no firepit built at the hearth"); return; }
+                // A smouldering hearth catches again on its own: wait by it a while rather than give up.
+                if (entity.World.BlockAccessor.GetBlockEntity(fp) is BlockEntityFirepit sm && sm.IsSmoldering && !sm.IsBurning)
+                {
+                    smoulderWait += dt;
+                    if (smoulderWait > 30) { smoulderWait = 0; Fail("the hearth only smoulders"); }
+                    return;
+                }
+                smoulderWait = 0;
+                if (entity.World.BlockAccessor.GetBlockEntity(fp) is BlockEntityFirepit f && !f.IsBurning && !f.IsSmoldering)
                 {
                     // Light the hearth as a player does: firewood laid in, a firestarter held to it.
                     if (f.fuelSlot.Empty)
@@ -964,7 +975,7 @@ public partial class EntityBehaviorKnightBrain
                     if (lit == false) { Fail("can't light the hearth"); return; }
                     return; // the game lights the fuel on its next tick
                 }
-                if (fp == null || !LightTorchAt(fp)) { Fail("no fire to light a torch"); return; }
+                if (!LightTorchAt(fp)) { Fail(Items.Slots(K.KnightInv.Inventory).Any(s => !s.Empty && s.Itemstack.Block is BlockTorch) ? "the torch won't take the fire" : "no torch to light"); return; }
                 phase = 2;
                 return;
             }

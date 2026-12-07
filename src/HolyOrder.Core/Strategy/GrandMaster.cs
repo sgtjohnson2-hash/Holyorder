@@ -171,7 +171,8 @@ public sealed partial class GrandMaster
         var alive = snap.Knights.Where(k => k.Alive && state.Knights.ContainsKey(k.EntityId)).ToList();
         if (alive.Count == 0) return result;
         // Fruitless searches are noted whatever else this hour brings (prayer, night), or they'd be missed.
-        foreach (var k in alive.Where(k => k.JobFinishedOrFailed && k.LastJobFailure != null)) NoteFruitlessSearch(k, snap.TotalDays);
+        foreach (var k in alive.Where(k => k.JobFinishedOrFailed && k.LastJobFailure != null)) { NoteFruitlessSearch(k, snap.TotalDays); NoteJobFailure(k, snap.TotalDays); }
+        foreach (var k in alive.Where(k => k.JobFinishedOrFailed && k.LastJobFailure == null)) NoteJobSucceeded(k.EntityId);
 
         relations.Subjects.Clear();
         foreach (var sub in state.Subjects.Values) if (sub.IsProtected(snap.TotalDays)) relations.Subjects.Add(sub.Name);
@@ -297,7 +298,7 @@ public sealed partial class GrandMaster
                 && k.JobFinishedOrFailed && k.LastJobFailure != null)
             {
                 // Nothing in his pack and no stores yet: he finds his own food, then eats it.
-                Assign(result, k.EntityId, new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 4, Target = NearestKnown("food") ?? k.Pos, Reason = "hungry: find food" });
+                Assign(result, k.EntityId, new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 4, Target = GatherTarget("food") ?? k.Pos, Reason = "hungry: find food" });
                 free.Remove(k);
             }
             else if (k.Satiety < hungry && (food > 0 || !snap.HomeChestExists))
@@ -339,6 +340,7 @@ public sealed partial class GrandMaster
                     if (!IsBusyWith(k, OrderKind.MoveTo)) Assign(result, k.EntityId, new Order { Kind = OrderKind.MoveTo, Target = AltarPos() ?? HomeV, Reason = "the vigil of arms" });
                     free.Remove(k);
                 }
+            NightBurning(snap, alive, free, watchers, result);
             foreach (var k in free)
             {
                 var seat = SeatOf(state.Knights[k.EntityId]);
@@ -439,7 +441,7 @@ public sealed partial class GrandMaster
 
         jobs.Add(new Job { Label = "Forage", Priority = pri - 0.5, Slots = Math.Max(1, n / 3), PracticeKey = "gather:food",
             Affinity = t => 0.6 + t.Diligence * 0.6,
-            Make = _ => new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 8, Target = NearestKnown("food"), Reason = "the larder is thin" } });
+            Make = _ => new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 8, Target = GatherTarget("food"), Reason = "the larder is thin" } });
     }
 
     private void PlanEquipment(WorldSnapshot snap, List<KnightState> alive, List<Job> jobs)
@@ -725,7 +727,7 @@ public sealed partial class GrandMaster
                         PracticeKey = "gather:" + kind, Where = NearestKnown(kind),
                         Affinity = t => 0.5 + t.Diligence * 0.7,
                         CanDo = k => ToolOk(kind, k) && k.FreeSlots > 0,
-                        Make = _ => new Order { Kind = OrderKind.Gather, ResourceKind = kind, Quantity = Math.Min(g.Quantity, 16), Target = NearestKnown(kind), Reason = label } });
+                        Make = _ => new Order { Kind = OrderKind.Gather, ResourceKind = kind, Quantity = Math.Min(g.Quantity, 16), Target = GatherTarget(kind), Reason = label } });
                     break;
                 case CraftStep c when !plan.OfType<GatherStep>().Any() && c == plan.OfType<CraftStep>().First():
                     var recipe = c.Recipe;
@@ -759,7 +761,7 @@ public sealed partial class GrandMaster
         }
     }
 
-    private void AssignJobs(ThinkResult result, List<KnightState> idle, List<Job> jobs)
+    private void AssignJobs(ThinkResult result, List<KnightState> idle, List<Job> jobs, bool fallback = true)
     {
         // Merge duplicate jobs (same label) by priority, then greedy: highest (priority * fit) pair first.
         var open = jobs.GroupBy(j => j.Label).Select(g => g.OrderByDescending(j => j.Priority).First()).ToList();
@@ -769,33 +771,54 @@ public sealed partial class GrandMaster
         var remaining = new List<KnightState>(idle);
         var assignedTo = new Dictionary<Job, List<long>>();
 
+        // Each man's fit for each job is worked out once (it was once per man per job per round: with a hundred
+        // souls idle at dawn that alone could cost the server a second).
+        var baseScore = new Dictionary<long, double[]>();
+        foreach (var k in remaining)
+        {
+            var row = new double[open.Count];
+            var traits = Traits(k);
+            var prof = state.Knights[k.EntityId];
+            bool light = !prof.Adult || Knights.Family.Confined(prof, currentDayExact, Families);
+            bool cleric = prof.Clergy != ClergyRank.None;
+            for (int ji = 0; ji < open.Count; ji++)
+            {
+                var j = open[ji];
+                row[ji] = double.NaN;
+                if (j.CanDo != null && !j.CanDo(k)) continue;
+                if (light && !Knights.Family.ChildWork(j.Label)) continue;
+                // Clergy don't bear arms; they work, craft and keep the hours.
+                if (cleric && (j.Label.StartsWith("Patrol") || j.Label.StartsWith("Crusade") || j.Label.StartsWith("Siege") || j.Label.StartsWith("Ride")
+                               || j.Label.StartsWith("Guard") || j.Label == "Castle guard" || j.Label.StartsWith("Hunt") || j.Label.StartsWith("Scout"))) continue;
+                // Each household works its own land; war and the Grand Master's summons reach everyone.
+                if (j.Fief != prof.Seat && !(j.Label.StartsWith("Crusade") || j.Label.StartsWith("Siege"))) continue;
+                // On strike: no bread, no work (they still forage and hunt for themselves).
+                if (TownExempt(prof, j)) continue;
+                if (prof.Estate == Estate.Serf && state.StrikeUntilDays > currentDayExact && Society.IsLabour(j.Label) && !j.Label.StartsWith("Forage") && !j.Label.Contains("food")) continue;
+                // He failed at this a moment ago: he leaves it a while.
+                if (BackingOff(k.EntityId, j.Label)) continue;
+                double practice = 1 + Math.Min(0.3, prof.PracticeIn(j.PracticeKey) * 0.01);
+                double dist = j.Where is V3 w ? k.Pos.HorizontalDistanceTo(w) : 0;
+                double noise = 0.9 + rng.NextDouble() * 0.2; // brothers are not identical machines
+                double office = Society.OfficeAffinity(prof.Office, j.Label);
+                row[ji] = j.Priority * j.Affinity(traits) * EstateWorkAffinity(prof, j) * GangFactor(prof, j) * Society.WeekWorkFactor(prof.Estate, currentDay, j.Label)
+                          * office * practice * GuildFactor(prof, j) * FailureFactor(j.Label) * noise - dist / 80.0;
+            }
+            baseScore[k.EntityId] = row;
+        }
+
         while (remaining.Count > 0 && slots.Values.Any(v => v > 0))
         {
             double best = double.NegativeInfinity; KnightState? bk = null; Job? bj = null;
             foreach (var k in remaining)
             {
-                var traits = Traits(k);
+                var row = baseScore[k.EntityId];
                 var prof = state.Knights[k.EntityId];
-                bool light = !prof.Adult || Knights.Family.Confined(prof, currentDayExact, Families);
-                bool cleric = prof.Clergy != ClergyRank.None;
-                foreach (var j in open)
+                for (int ji = 0; ji < open.Count; ji++)
                 {
-                    if (slots[j] <= 0 || (j.CanDo != null && !j.CanDo(k))) continue;
-                    if (light && !Knights.Family.ChildWork(j.Label)) continue;
-                    // Clergy don't bear arms; they work, craft and keep the hours.
-                    if (cleric && (j.Label.StartsWith("Patrol") || j.Label.StartsWith("Crusade") || j.Label.StartsWith("Siege") || j.Label.StartsWith("Ride")
-                                   || j.Label.StartsWith("Guard") || j.Label == "Castle guard" || j.Label.StartsWith("Hunt") || j.Label.StartsWith("Scout"))) continue;
-                    // Each household works its own land; war and the Grand Master's summons reach everyone.
-                    if (j.Fief != prof.Seat && !(j.Label.StartsWith("Crusade") || j.Label.StartsWith("Siege"))) continue;
-                    // On strike: no bread, no work (they still forage and hunt for themselves).
-                    if (TownExempt(prof, j)) continue;
-                    if (prof.Estate == Estate.Serf && state.StrikeUntilDays > currentDayExact && Society.IsLabour(j.Label) && !j.Label.StartsWith("Forage") && !j.Label.Contains("food")) continue;
-                    double practice = 1 + Math.Min(0.3, prof.PracticeIn(j.PracticeKey) * 0.01);
-                    double dist = j.Where is V3 w ? k.Pos.HorizontalDistanceTo(w) : 0;
-                    double noise = 0.9 + rng.NextDouble() * 0.2; // brothers are not identical machines
-                    double office = Society.OfficeAffinity(prof.Office, j.Label);
-                    double score = j.Priority * j.Affinity(traits) * EstateWorkAffinity(prof, j) * GangFactor(prof, j) * Society.WeekWorkFactor(prof.Estate, currentDay, j.Label)
-                                   * office * practice * GuildFactor(prof, j) * noise - dist / 80.0;
+                    var j = open[ji];
+                    if (slots[j] <= 0 || double.IsNaN(row[ji])) continue;
+                    double score = row[ji];
                     // Friends like to work together; men who hate each other don't.
                     if (assignedTo.TryGetValue(j, out var crew) && crew.Count > 0)
                     {
@@ -807,12 +830,14 @@ public sealed partial class GrandMaster
             }
             if (bk == null || bj == null) break;
             Assign(result, bk.EntityId, bj.Make(bk));
+            jobOf[bk.EntityId] = bj.Label;
             if (!assignedTo.TryGetValue(bj, out var cr)) assignedTo[bj] = cr = new List<long>();
             cr.Add(bk.EntityId);
             slots[bj]--;
             remaining.Remove(bk);
         }
 
+        if (fallback)
         foreach (var k in remaining)
             if (!current.ContainsKey(k.EntityId) || k.JobFinishedOrFailed)
             {

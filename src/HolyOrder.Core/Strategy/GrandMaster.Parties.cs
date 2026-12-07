@@ -218,7 +218,7 @@ public sealed partial class GrandMaster
             if ((party is Food or Fields) && foodDays < 30)
                 jobs.Add(new Job { Label = $"{party}: gather food", Priority = 1.2, Slots = 1, PracticeKey = "gather:food", Where = NearestKnown("food"),
                     Affinity = t => 0.6 + t.Diligence * 0.6,
-                    Make = _ => new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 8, Target = NearestKnown("food"), Reason = "lay in food" } });
+                    Make = _ => new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 8, Target = GatherTarget("food"), Reason = "lay in food" } });
             foreach (var s in stock.Where(s => s.Focus == party))
             {
                 if (CountMatching(snap.Stockpile, s.Key) >= s.Cap || SearchFailed(s.Kind)) continue;
@@ -227,7 +227,7 @@ public sealed partial class GrandMaster
                 jobs.Add(new Job { Label = $"{party}: gather {kind}", Priority = 1.0, Slots = 1, PracticeKey = "gather:" + kind, Where = NearestKnown(kind),
                     Affinity = t => 0.5 + t.Diligence * 0.7,
                     CanDo = k => (can == null || can(k)) && ToolOk(kind, k) && k.FreeSlots > 0,
-                    Make = _ => new Order { Kind = OrderKind.Gather, ResourceKind = kind, Quantity = 16, Target = NearestKnown(kind), Reason = $"stockpile {kind}" } });
+                    Make = _ => new Order { Kind = OrderKind.Gather, ResourceKind = kind, Quantity = 16, Target = GatherTarget(kind), Reason = $"stockpile {kind}" } });
             }
         }
     }

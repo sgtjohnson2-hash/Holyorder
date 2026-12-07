@@ -146,7 +146,8 @@ public class HerdAndSeaTests
         for (int t = 0; t < 3; t++)
         {
             var r = gm.Think(Snap(), new FlatTerrain());
-            if (r.Orders.Values.Any(o => o.Kind == OrderKind.Tend && o.Animal == AnimalTask.Lead && o.TargetEntityId == 500)) return;
+            // (The order may have been given on the first day already: what counts is that someone is on it.)
+            if (r.Orders.Values.Concat(gm.CurrentOrders.Values).Any(o => o.Kind == OrderKind.Tend && o.Animal == AnimalTask.Lead && o.TargetEntityId == 500)) return;
         }
         Assert.Fail("nobody went to lead the elk in");
     }

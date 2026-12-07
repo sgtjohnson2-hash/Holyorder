@@ -228,6 +228,9 @@ public class HolyOrderConfig
     public double ThrottleBeyondPlayerDistance = 96;
     /// <summary>Throttled members act on every Nth game tick (with the time added up), and scan resources N times less often.</summary>
     public int ThrottleEveryNthTick = 4;
+    /// <summary>Block searches (a gatherer looking about him for wood, stone, food) allowed per real second across all members.
+    /// Lower it on a weak CPU; men whose search would go over it wait a moment.</summary>
+    public int BlockScansPerSecond = 12;
     /// <summary>
     /// Chunk columns (radius, in chunks) kept loaded around every knight, so the Order keeps living with no player
     /// nearby. 0 = off (vanilla behaviour: knights freeze when nobody is around). Costs server memory/CPU.

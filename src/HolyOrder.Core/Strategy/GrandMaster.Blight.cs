@@ -16,6 +16,29 @@ public sealed partial class GrandMaster
     public const string TorchPattern = "game:torch-*";
     public const double BurnerInfectionLimit = 0.25;
 
+    private bool notedNoHearthForBurning;
+
+    /// <summary>
+    /// A heart, pod or spire of the Murmur near home does not wait for the morning: a few volunteers go out with
+    /// torches by night while the rest sleep. Rot further off waits for daylight.
+    /// </summary>
+    private void NightBurning(WorldSnapshot snap, List<KnightState> alive, List<KnightState> free, List<KnightState> watchers, ThinkResult result)
+    {
+        if (HomeV is not V3 home || !state.Blight.Values.Any(b => (b.Heart || b.Pod || b.Tower) && b.Pos.Center.HorizontalDistanceTo(home) < NightBurnRange)) return;
+        var burning = free.Where(k => IsBusyWith(k, OrderKind.Burn)).ToList();
+        var jobs = new List<Job>();
+        PlanBlight(snap, alive, jobs);
+        jobs.RemoveAll(j => !j.Label.StartsWith("Burn the blight") || j.Where is not V3 w || w.HorizontalDistanceTo(home) >= NightBurnRange);
+        foreach (var j in jobs) j.Slots = Math.Max(0, j.Slots - burning.Count(k => current.TryGetValue(k.EntityId, out var o) && o.Target is V3 t && j.Where is V3 jw && t.HorizontalDistanceTo(jw) < 2));
+        var volunteers = free.Where(k => !watchers.Contains(k) && !burning.Contains(k) && state.Knights[k.EntityId].Adult
+                                         && (!current.TryGetValue(k.EntityId, out var o) || o.Kind is OrderKind.Rest or OrderKind.Idle || k.JobFinishedOrFailed)).ToList();
+        if (jobs.Count > 0 && volunteers.Count > 0) AssignJobs(result, volunteers, jobs, fallback: false);
+        free.RemoveAll(k => (result.Orders.TryGetValue(k.EntityId, out var n) && n.Kind == OrderKind.Burn) || IsBusyWith(k, OrderKind.Burn));
+    }
+
+    /// <summary>How near home the Murmur must be for men to go out against it by night.</summary>
+    public const double NightBurnRange = 80;
+
     private void PlanBlight(WorldSnapshot snap, List<KnightState> alive, List<Job> jobs)
     {
         var clouds = snap.Blight.Where(b => b.SporeCloud).Select(b => b.Pos.Center).ToList();
@@ -46,6 +69,14 @@ public sealed partial class GrandMaster
             if (plan != null) AddPlanJobs(plan, 4.5, "Torches for the burning", jobs);
         }
         if (torches == 0) return;
+        // A torch is lit at a burning hearth: with no firepit standing (and no torch already burning), sending men to
+        // burn the rot only sends them to fail. The hearth is planned with the workshops.
+        if (!stationsBuilt.Contains(StationKind.Firepit) && CountMatching(snap.Stockpile, "game:torch-*-lit-*") == 0)
+        {
+            if (!notedNoHearthForBurning) { D.Note("We have torches but no hearth to light them at. The burning waits for the firepit."); notedNoHearthForBurning = true; }
+            return;
+        }
+        notedNoHearthForBurning = false;
 
         var targets = state.Blight.Values
             .Where(s => s.BurnAttempts < 8 && s.Pos.Center.HorizontalDistanceTo(centre) < 200)

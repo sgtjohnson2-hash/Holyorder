@@ -7,6 +7,35 @@ No stat buffs, no conjured items. The only advantage they get is knowledge.
 **Status: compiles against the 1.22.7 API, core logic has 50 passing unit tests, NOT yet run inside a live game.**
 Expect a first round of in-game bugs.
 
+## Server load fixes (v0.4.1, from the first live test of 0.3.0)
+
+The first live test showed about 400 "Server overloaded" ticks in the first ten minutes after founding (median
+about 1 s per tick). The cause was a fail loop: serfs sent to forage with no known food went to the castle, searched
+the same empty ground, failed, and were given the same job again a second later (about 24 failed searches a second,
+each reading 20,000 to 55,000 blocks and matching every block's code against the resource lists).
+
+- **A man who fails at a job leaves it a while.** About 15 game minutes the first time, doubling each time, up to
+  half a day. A job many men fail at within a quarter day weighs less for everyone (0.6 after 3 failures, 0.33 after 5).
+  This applies to every job, not only gathering (crafts missing ingredients, no path, and so on).
+- **Searches go outward.** A gatherer sent for something nobody knows where to find is sent to a point 20 to 30
+  blocks out, further each time a search for it came back empty (up to 200), not to the castle.
+- **Block searches are cheap and rationed.** Each block type is matched against the resource lists once, not every
+  time it is read. Ground searched in vain is not searched again for a minute. A gatherer on the way to his target
+  looks about him every 4 s, not every tick. All searches share a budget per second (`BlockScansPerSecond`, default
+  12); a man who finds it spent waits a moment.
+- **Job matching is scored once.** Each man's fit for each job is worked out once per think instead of once per
+  round of the hand-out (with 100+ souls idle at dawn this was about a million evaluations).
+- **Burning waits for a hearth.** No burn jobs are given until a firepit stands (or a lit torch is in stock). A
+  smouldering hearth is waited on for 30 s instead of failing at once.
+- **The Murmur does not wait for morning.** A heart, pod or spire within 80 blocks of home is burned by a few
+  volunteers at night while the rest sleep.
+- **`/holyorder found x y z`.** Plain numbers are map coordinates (relative to spawn, as the in-game map shows).
+  Absolute coordinates typed plain are now noticed (they fall outside the world) and taken as absolute; `=x =y =z`
+  also works. If the area still won't load after three tries, the command says so instead of asking forever.
+
+Measured in the Core tests (no game): 125 souls, all failing every other second, think in a median of about 10 ms
+and a p90 of about 36 ms. The game side (pathfinding, block reads) is not measured here. It needs another live test.
+
 ## Install
 1. Drop `holyorder_0.2.0.zip` into the server's `Mods/` folder (server-side only, clients don't need it,
    but it's marked universal so the knight entity/shape assets sync).
