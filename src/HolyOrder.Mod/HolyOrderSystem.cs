@@ -110,10 +110,11 @@ public class HolyOrderSystem : ModSystem
         api.Event.ServerRunPhase(EnumServerRunPhase.RunGame, () =>
         {
             Recipes = new VsRecipeBook(api, Config);
-            Master = new GrandMaster(state, Config.Relations, Config.Equipment, Recipes, Config.CraftMethods, Materials, rng);
+            Master = NewMaster();
             Watchdog.Start(api.Logger);
             if (Config.KeepWorldRunningWhenEmpty) KeepWorldRunning(api);
             api.Event.RegisterGameTickListener(Think, 1000, 2000);
+            api.Event.RegisterGameTickListener(MeasureLoad, 1000, 1000);
             if (Config.WakeCreaturesNearKnights > 0)
             {
                 CreatureWaker.Install(api);
@@ -205,7 +206,7 @@ public class HolyOrderSystem : ModSystem
         }
 
         // Knights whose chunk is unloaded keep their profile; we only command loaded ones.
-        foreach (var k in knights) if (!state.Knights.ContainsKey(k.EntityId)) Master.RegisterKnight(k.EntityId, sapi.World.Calendar.TotalDays);
+        foreach (var k in knights) if (!state.Knights.ContainsKey(k.EntityId)) Master.RegisterKnight(k.EntityId, sapi.World.Calendar.TotalDays, IsFemale(k));
 
         var stock = CountStock(knights);
         lastStock = stock;
@@ -270,6 +271,7 @@ public class HolyOrderSystem : ModSystem
             if (knights.FirstOrDefault(x => x.EntityId == id) is EntityKnight speaker) Say(speaker, text);
 
         if (result.WantsRecruit) TryRecruit(knights, stock);
+        foreach (var birth in result.Births) TryBirth(knights, birth);
         foreach (var k in knights) UpdateNameTag(k);
         if (result.Focus != lastFocus && Config.DebugChat) sapi.BroadcastMessageToAllGroups($"[{state.Name}] Focus: {result.Focus}", EnumChatType.Notification);
         lastFocus = result.Focus;
@@ -308,6 +310,7 @@ public class HolyOrderSystem : ModSystem
             MountId = k.MountedOn?.Entity is EntityBoat ? null : k.MountedOn?.Entity?.EntityId,
             InBoat = k.MountedOn?.Entity is EntityBoat,
             Infection = Blight.InfectionOf(k),
+            Female = IsFemale(k),
             CurrentJobId = brain?.Order?.Id,
             JobFinishedOrFailed = brain?.Finished ?? true,
             LastJobFailure = brain?.Failure
@@ -440,42 +443,92 @@ public class HolyOrderSystem : ModSystem
 
     // ------------------------------------------------------------------ growth
 
-    private void TryRecruit(List<EntityKnight> knights, Dictionary<string, int> stock)
+    private GrandMaster NewMaster()
     {
-        if (HomeChest == null || state.Home is not BlockPos3 home) return;
-        int cap = Math.Min(Config.PopulationHardCap, Config.PopulationBase + Config.PopulationPerStage * Math.Max(0, state.CompletedStage + 1));
-        if (state.Knights.Count >= cap) return;
-        if (sapi.World.Calendar.TotalDays - state.LastRecruitDays < Config.RecruitIntervalDays) return;
-        if (Items.ContainerAt(sapi.World, HomeChest) is not IInventory chest) return;
+        var m = new GrandMaster(state, Config.Relations, Config.Equipment, Recipes, Config.CraftMethods, Materials, rng);
+        var f = m.Families;
+        f.GestationDays = Config.GestationDays;
+        f.ChildhoodDays = Config.ChildhoodDays;
+        f.ConceptionChancePerDay = Config.ConceptionChancePerDay;
+        f.BirthSpacingDays = Config.BirthSpacingDays;
+        return m;
+    }
 
-        // Pay the cost in real food from the chest. If we can't, no recruit.
+    private static bool IsFemale(Entity e) => e.Code.Path.EndsWith("female");
+
+    /// <summary>
+    /// A birth: the mother's extra keep during the pregnancy is paid now, in real food from the chest. If the chest
+    /// can't pay, the birth waits (the brain asks again next tick). No population cap applies to births.
+    /// </summary>
+    private void TryBirth(List<EntityKnight> knights, BirthDue birth)
+    {
+        if (knights.FirstOrDefault(k => k.EntityId == birth.MotherId) is not EntityKnight mother) return;
+        if (Config.BirthFoodCost > 0 && !PayFood(knights, Config.BirthFoodCost)) return;
+        var child = Spawn(mother.Pos.XYZ.AddCopy(0.5, 0, 0.5), birth.Female);
+        if (child == null) return;
+        Master.RegisterChild(child.EntityId, birth, sapi.World.Calendar.TotalDays);
+    }
+
+    /// <summary>Takes food worth this much satiety out of the home chest, all or nothing.</summary>
+    private bool PayFood(List<EntityKnight> knights, float cost)
+    {
+        if (HomeChest == null || Items.ContainerAt(sapi.World, HomeChest) is not IInventory chest) return false;
         float paid = 0;
         var toTake = new List<(ItemSlot, int)>();
         foreach (var s in Items.Slots(chest))
         {
-            if (paid >= Config.RecruitFoodCost) break;
+            if (paid >= cost) break;
             if (s.Empty) continue;
             float sat = Items.Satiety(s.Itemstack, sapi.World, knights.FirstOrDefault());
             if (sat <= 0) continue;
-            int n = Math.Min(s.StackSize, (int)Math.Ceiling((Config.RecruitFoodCost - paid) / sat));
+            int n = Math.Min(s.StackSize, (int)Math.Ceiling((cost - paid) / sat));
             toTake.Add((s, n));
             paid += n * sat;
         }
-        if (paid < Config.RecruitFoodCost) return;
+        if (paid < cost) return false;
         foreach (var (s, n) in toTake) { s.TakeOut(n); s.MarkDirty(); }
+        return true;
+    }
+
+    // ------------------------------------------------------------------ load valve
+
+    /// <summary>Seconds the 1 s tick listener ran late, smoothed. Above Config.SlowServerLagSeconds the server is struggling.</summary>
+    public double ServerLag { get; private set; }
+    public bool ServerSlow => Config.ThrottleWhenSlow && ServerLag > Config.SlowServerLagSeconds;
+    private void MeasureLoad(float dt) => ServerLag = ServerLag * 0.8 + Math.Max(0, dt - 1) * 0.2;
+
+    /// <summary>A knight that may think less often: the server is slow, he isn't fighting, and no player is near him.</summary>
+    public bool MayThrottle(EntityKnight k, Order? o)
+    {
+        if (!ServerSlow || o == null || o.Kind is OrderKind.Fight or OrderKind.Hunt or OrderKind.Sail or OrderKind.Burn) return false;
+        foreach (var plr in sapi.World.AllOnlinePlayers)
+            if (plr.Entity != null && plr.Entity.Pos.DistanceTo(k.Pos) < Config.ThrottleBeyondPlayerDistance) return false;
+        return true;
+    }
+
+    private void TryRecruit(List<EntityKnight> knights, Dictionary<string, int> stock)
+    {
+        if (HomeChest == null || state.Home is not BlockPos3 home) return;
+        int cap = Math.Min(Config.PopulationHardCap, Config.PopulationBase + Config.PopulationPerStage * Math.Max(0, state.CompletedStage + 1));
+        if (state.Knights.Values.Count(m => m.BornDays == null) >= cap) return; // only newcomers count; births have no cap
+        if (sapi.World.Calendar.TotalDays - state.LastRecruitDays < Config.RecruitIntervalDays) return;
+
+        // Pay the cost in real food from the chest. If we can't, no recruit.
+        if (!PayFood(knights, Config.RecruitFoodCost)) return;
 
         var k = Spawn(new Vec3d(home.X + 0.5, Sense.GroundY(home.X, home.Z), home.Z + 2.5));
         state.LastRecruitDays = sapi.World.Calendar.TotalDays;
         if (k != null)
         {
-            Master.RegisterKnight(k.EntityId, sapi.World.Calendar.TotalDays);
+            Master.RegisterKnight(k.EntityId, sapi.World.Calendar.TotalDays, IsFemale(k));
             state.Doctrine.Note($"{state.Knights[k.EntityId].Name} takes the vows. We are {state.Knights.Count}.");
         }
     }
 
-    private EntityKnight Spawn(Vec3d at)
+    private EntityKnight Spawn(Vec3d at, bool? female = null)
     {
-        var type = sapi.World.GetEntityType(new AssetLocation(KnightCode + (rng.Next(2) == 0 ? "-male" : "-female")));
+        bool fem = female ?? rng.Next(2) == 1;
+        var type = sapi.World.GetEntityType(new AssetLocation(KnightCode + (fem ? "-female" : "-male")));
         if (type == null) { sapi.Logger.Error("[HolyOrder] Entity type {0} not found", KnightCode); return null; }
         var e = (EntityKnight)sapi.World.ClassRegistry.CreateEntity(type);
         e.Pos.SetPos(at);
@@ -513,14 +566,14 @@ public class HolyOrderSystem : ModSystem
                         // recruits; it keeps the chronicle and the lessons of the old one, nothing else.
                         var lessons = state.Doctrine;
                         state = new FactionState { Doctrine = lessons };
-                        Master = new GrandMaster(state, Config.Relations, Config.Equipment, Recipes, Config.CraftMethods, Materials, rng);
+                        Master = NewMaster();
                         HomeChest = null;
                         lessons.Note("The Order had died out. It is founded anew.");
                     }
                     for (int i = 0; i < Config.FoundingKnights; i++)
                     {
                         var k = Spawn(at.AddCopy(rng.NextDouble() * 3 - 1.5, 0, rng.NextDouble() * 3 - 1.5));
-                        if (k != null) Master.RegisterKnight(k.EntityId, api.World.Calendar.TotalDays);
+                        if (k != null) Master.RegisterKnight(k.EntityId, api.World.Calendar.TotalDays, IsFemale(k));
                     }
                     state.Doctrine.Note($"The {state.Name} is founded with {Config.FoundingKnights} brothers and nothing else.");
                     return TextCommandResult.Success($"Founded with {Config.FoundingKnights} knights.");
@@ -537,6 +590,17 @@ public class HolyOrderSystem : ModSystem
                 {
                     int n = (int)args[0];
                     return TextCommandResult.Success(string.Join("\n", state.Doctrine.Chronicle.TakeLast(n)));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("family")
+                .WithDescription("Lineage of a member, living or dead, by part of the name (e.g. /holyorder family Varne).")
+                .WithArgs(p.Word("name"))
+                .HandleWith(args =>
+                {
+                    string q = (string)args[0];
+                    var hits = state.People.Values.Where(r => r.Name.Contains(q, StringComparison.OrdinalIgnoreCase)).Take(12).ToList();
+                    if (hits.Count == 0) return TextCommandResult.Error("Nobody of that name in the rolls.");
+                    return TextCommandResult.Success(string.Join("\n", hits.Select(r => Family.Describe(r.Id, state.People))));
                 })
             .EndSubCommand()
             .BeginSubCommand("doctrine")
@@ -625,7 +689,7 @@ public class HolyOrderSystem : ModSystem
                 {
                     foreach (var k in LoadedKnights().ToList()) k.Die(EnumDespawnReason.Removed);
                     state = new FactionState();
-                    Master = new GrandMaster(state, Config.Relations, Config.Equipment, Recipes, Config.CraftMethods, Materials, rng);
+                    Master = NewMaster();
                     HomeChest = null;
                     return TextCommandResult.Success("The Order is no more.");
                 })

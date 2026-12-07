@@ -53,6 +53,21 @@ After winning a battle far from home they throw up a counter-castle (ringwork ou
     with the most room. Long-serving knights become lords of holdings (outposts, the village).
   - The **levy**: when enemies at the walls outnumber the fighting men at home, every armed adult serf within 60 blocks
     stands with them. Unarmed serfs still run for the keep. Serfs are never levied for a crusade.
+- **Families.** Every member has a sex (the entity's male/female variant), a given name and a family name.
+  - Adults marry when the chaplain is alive to bless it, there's a dwelling free and at least 3 days of food in store.
+    Commoners need a finished cottage for each household. Lords need room in the castle: 1 household from the ringwork,
+    3 from the keep. Partners are at most one estate apart, and kin don't marry. The Grand Master and the chaplain
+    stay unwed. A wife takes her husband's family name.
+  - A fed, married couple conceive at about 20% a day. A birth comes 9 days later (config). It costs `BirthFoodCost`
+    satiety from the chest; if the chest can't pay, the birth waits. Late in pregnancy a woman stays out of battle and heavy work.
+  - Children ("Young Edith") inherit traits from both parents with their own temper on top. They do only light work
+    (foraging, fields, fibre, animals) or stay home. They come of age after 27 days as serfs.
+  - **No population cap on births.** Growth stops on its own when cottages, food or a chaplain run short. The village
+    keeps adding cottages, one at a time, for each new household. The recruit cap (`PopulationHardCap`) only counts newcomers.
+  - Lineage: everyone who ever lived is kept in the rolls. `/holyorder family <name>` shows parents, spouses and children.
+  - **Load valve:** with no cap, the server's CPU is the real limit. When the server falls behind (a 1 s timer averages
+    more than 0.15 s late), members who are more than 96 blocks from any player and not fighting act on every 4th tick
+    and scan for resources 4 times less often. Turn it off with `ThrottleWhenSlow`.
 - Offices: Steward (runs stores, always stays home), Marshal (leads crusades), Chaplain (Prime at dawn once a chapel exists), Reeve (runs the fields).
 - Castle-guard rotation from the ringwork on. Serfs fall back home when fighting starts unless levied.
 - In battle, each lance stands together in the line beside its knight. A man hears his own lord's banner from 40 blocks
@@ -142,6 +157,9 @@ If the Murmur mod is installed, the Order treats it as an abomination:
 - Recruits cost 3000 satiety of food from the chest (config).
 
 ## Guesses and known gaps (honest list)
+- Families: gestation 9 days, childhood 27 days, conception 20%/day and the birth food cost are GUESSES picked so growth
+  is visible within a few play sessions. Children are full-size models (the entity has no child shape yet).
+  The throttle adds up skipped time; a throttled walker may overshoot a waypoint slightly (untested in game).
 - Untested in game. Animation names, move speeds (0.02 walk / 0.032 run), projectile arc compensation are guesses.
 - Chest recipe may need a saw (metal) for planks. If they can't make a chest the camp stalls; fall back is pack-only work.
 - v0.2 guesses: horse steering sign (left = yaw up), gait choice by distance, boat sail settings, fishing cast strength,

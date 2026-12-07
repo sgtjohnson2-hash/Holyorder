@@ -90,16 +90,27 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private void Done() { Finished = true; StopMoving(); Sys?.OnJobDone(K, Order); }
     private void Fail(string why) { Finished = true; Failure = why; StopMoving(); if (Cfg.DebugChat) { Sys?.Say(K, $"[{Order?.Kind}] failed: {why}"); entity.World.Logger.Notification("[HolyOrder] knight {0} {1} failed: {2}", entity.EntityId, Order, why); } }
 
+    private float throttledDt;
+    private int throttleCount;
+
     public override void OnGameTick(float dt)
     {
         if (entity.World.Side != EnumAppSide.Server || !entity.Alive || Sys == null || path == null) return;
+        // Load valve: on a struggling server, members far from players and not fighting act every Nth tick.
+        if (Sys.MayThrottle(K, Finished ? null : Order))
+        {
+            throttledDt += dt;
+            if (++throttleCount % Math.Max(1, Cfg.ThrottleEveryNthTick) != 0) return;
+            dt = throttledDt;
+        }
+        throttledDt = 0;
         attackCooldown -= dt;
         Body(dt);
 
         scanTimer -= dt;
         if (scanTimer <= 0)
         {
-            scanTimer = 6 + (float)entity.World.Rand.NextDouble() * 3;
+            scanTimer = (6 + (float)entity.World.Rand.NextDouble() * 3) * (Sys.ServerSlow ? Math.Max(1, Cfg.ThrottleEveryNthTick) : 1);
             Watchdog.Enter($"knight {entity.EntityId} scanning resources");
             Sys.NoteResources(Sys.Sense.ScanResources(K, entity.World.Calendar.TotalDays));
             Watchdog.Exit();

@@ -72,26 +72,49 @@ public sealed class KnightProfile
     public int PracticeIn(string key) => Practice.TryGetValue(key, out int v) ? v : 0;
     public void AddPractice(string key, int n = 1) => Practice[key] = PracticeIn(key) + n;
 
-    public bool IsFighter => Estate != Estate.Serf;
-    /// <summary>Children don't fight or take service. (Everyone is an adult until families arrive.)</summary>
-    public bool IsAdult => true;
+    public bool IsFighter => Estate != Estate.Serf && Adult;
+    public bool IsAdult => Adult;
     public string FirstName => Given1;
+
+    // ---------------- family (see Family)
+    public bool Female { get; set; }
+    /// <summary>Family name, from the father. Noble houses are named after it.</summary>
+    public string Surname { get; set; } = "";
+    public long? FatherId { get; set; }
+    public long? MotherId { get; set; }
+    public long? SpouseId { get; set; }
+    /// <summary>Day of birth for those born in the Order; null for those who came to it grown.</summary>
+    public double? BornDays { get; set; }
+    /// <summary>Children don't fight, take service or marry, and only do light work.</summary>
+    public bool Adult { get; set; } = true;
+    public double? PregnantSinceDays { get; set; }
 
     /// <summary>What he fights with, set each think from his gear: "archer", "crossbowman", "gunner", "pikeman" or null (sword and shield).</summary>
     public string? Arm { get; set; }
 
     /// <summary>Name as others call him: "Serf Odo", "Archer Odo", "Sergeant Odo", "Squire Odo", "Sir Odo the Stern", "Lord Odo the Stern, Grand Master".</summary>
-    public string Styled => Estate switch
+    public string Styled => !Adult ? $"Young {Given1}" : Estate switch
     {
         Estate.Serf => $"Serf {Given1}",
         Estate.ManAtArms => Arm switch { "archer" => "Archer", "crossbowman" => "Crossbowman", "gunner" => "Gunner", "pikeman" => "Pikeman", _ => "Man-at-arms" } + " " + Given1,
         Estate.Sergeant => $"Sergeant {Given1}",
         Estate.Squire => $"Squire {Given1}",
-        Estate.Knight => $"Sir {Name}",
-        _ => $"Lord {Name}{(Title != null ? ", " + Title : "")}"
+        Estate.Knight => $"{(Female ? "Dame" : "Sir")} {Name}",
+        _ => $"{(Female ? "Lady" : "Lord")} {Name}{(Title != null ? ", " + Title : "")}"
     };
     private string Given1 => Name.Split(' ')[0];
 
+    public static readonly string[] GivenFemale =
+    {
+        "Adela","Matilda","Isolde","Agnes","Edith","Hildegard","Beatrix","Cecily","Emma","Gisela",
+        "Ida","Juliana","Margery","Rohesia","Sibyl","Alys","Ermengarde","Heloise","Wynflaed","Osanna"
+    };
+    public static readonly string[] Surnames =
+    {
+        "Varne","Ashdown","Coldwell","Thornby","Marrow","Greyholt","Stonebridge","Hallow","Wexley","Brand",
+        "Candlemoor","Morrow","Penwick","Ravel","Saltmarsh","Tollen","Underhill","Wyck","Yarrow","Fenn",
+        "Blackmere","Dunholt","Emberley","Gall","Harrowgate","Ironside","Kell","Lorne","Mottram","Quarry"
+    };
     private static readonly string[] Given =
     {
         "Aldric","Baldwin","Cedric","Godfrey","Hugh","Tancred","Raymond","Odo","Bertrand","Everard",
@@ -104,11 +127,23 @@ public sealed class KnightProfile
         "the Pure","Oathkeeper","the Grey","the Penitent","Flamebearer","of the Seventh Bell"
     };
 
-    public static KnightProfile Create(long entityId, Rng rng, double nowDays) => new()
+    /// <summary>A grown newcomer: given name by sex, a family name of his own.</summary>
+    public static KnightProfile Create(long entityId, Rng rng, double nowDays, bool female = false, string? surname = null)
     {
-        EntityId = entityId,
-        Name = $"{rng.Pick(Given)} {rng.Pick(Epithet)}",
-        Traits = Traits.Random(rng),
-        JoinedTotalDays = nowDays
-    };
+        string sn = surname ?? rng.Pick(Surnames);
+        return new KnightProfile
+        {
+            EntityId = entityId,
+            Female = female,
+            Surname = sn,
+            Name = $"{rng.Pick(female ? GivenFemale : Given)} {sn}",
+            Traits = Traits.Random(rng),
+            JoinedTotalDays = nowDays
+        };
+    }
+
+    public static string PickGiven(Rng rng, bool female) => rng.Pick(female ? GivenFemale : Given);
+
+    /// <summary>An epithet the Order gives a man for his deeds or temper (used at the accolade).</summary>
+    public static string PickEpithet(Rng rng) => rng.Pick(Epithet);
 }

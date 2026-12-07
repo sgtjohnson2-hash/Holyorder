@@ -23,10 +23,33 @@ public class HolyOrderConfig
     /// <summary>Recruiting a brother costs this much satiety worth of food taken from the Order's chests. GUESS.</summary>
     public float RecruitFoodCost = 3000;
     public double RecruitIntervalDays = 2;
-    /// <summary>Population the castle can house: base + perStage * completed stages.</summary>
+    /// <summary>
+    /// Newcomers who take the vows (recruits from outside): base + perStage * completed stages, never above the hard cap.
+    /// Children born in the Order don't count and have no cap: births are limited by food, cottages and a chaplain.
+    /// </summary>
     public int PopulationBase = 4;
     public int PopulationPerStage = 2;
     public int PopulationHardCap = 30;
+
+    // ---------------- families (in-game days; a vanilla month is 9 days, a year 108)
+    /// <summary>Conception to birth. GUESS: a month, so growth is visible; a real nine months would be ~80 days.</summary>
+    public double GestationDays = 9;
+    /// <summary>Birth to coming of age. GUESS.</summary>
+    public double ChildhoodDays = 27;
+    public double ConceptionChancePerDay = 0.2;
+    public double BirthSpacingDays = 6;
+    /// <summary>Food (satiety) taken from the chest when a child is born: the mother's extra keep. 0 = none. GUESS.</summary>
+    public float BirthFoodCost = 1500;
+
+    // ---------------- load valve (no population cap, so this is what protects a slow server)
+    /// <summary>When the server falls behind, members far from players and not fighting think and scan less often.</summary>
+    public bool ThrottleWhenSlow = true;
+    /// <summary>Smoothed lateness of a 1-second timer, in seconds, above which the server counts as slow.</summary>
+    public double SlowServerLagSeconds = 0.15;
+    /// <summary>Members within this distance of a player are never throttled.</summary>
+    public double ThrottleBeyondPlayerDistance = 96;
+    /// <summary>Throttled members act on every Nth game tick (with the time added up), and scan resources N times less often.</summary>
+    public int ThrottleEveryNthTick = 4;
     /// <summary>
     /// Chunk columns (radius, in chunks) kept loaded around every knight, so the Order keeps living with no player
     /// nearby. 0 = off (vanilla behaviour: knights freeze when nobody is around). Costs server memory/CPU.

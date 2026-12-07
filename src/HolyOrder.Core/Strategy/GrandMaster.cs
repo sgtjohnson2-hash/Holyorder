@@ -21,6 +21,8 @@ public sealed class ThinkResult
     /// <summary>Ask the mod to survey candidate castle sites around this point.</summary>
     public V3? RequestSiteSurveyAround { get; set; }
     public string Focus { get; set; } = "";
+    /// <summary>Children due to be born: the mod pays the food, spawns them by the mother and calls RegisterChild.</summary>
+    public List<BirthDue> Births { get; } = new();
 }
 
 /// <summary>
@@ -43,6 +45,8 @@ public sealed partial class GrandMaster
 
     public FactionState State => state;
     public BattleCommander Marshal => marshal;
+    /// <summary>Family tunables (the mod copies them from its config).</summary>
+    public FamilyRules Families { get; } = new();
     public IReadOnlyDictionary<long, Order> CurrentOrders => current;
 
     public GrandMaster(FactionState state, Relations relations, EquipmentPolicy equipment, IRecipeBook recipes,
@@ -61,15 +65,52 @@ public sealed partial class GrandMaster
     private Doctrine D => state.Doctrine;
     private V3? HomeV => state.Home?.Center;
 
-    public void RegisterKnight(long entityId, double nowDays)
+    public void RegisterKnight(long entityId, double nowDays, bool female = false)
     {
         if (state.Knights.ContainsKey(entityId)) return;
-        var p = KnightProfile.Create(entityId, rng, nowDays);
+        var p = KnightProfile.Create(entityId, rng, nowDays, female);
         state.Knights[entityId] = p;
+        state.People[entityId] = new PersonRecord { Id = entityId, Name = p.Name, Female = female, JoinedDays = nowDays };
         state.TotalRecruited++;
         // The founders are knights (the first of them Grand Master); everyone recruited later starts as a serf.
         if (state.FoundedDays < 0) { p.Estate = Estate.Knight; p.EstateSinceDays = nowDays; }
         state.GrandMasterId ??= entityId;
+    }
+
+    /// <summary>A child is born: the mod spawned it next to the mother after paying the food.</summary>
+    public KnightProfile RegisterChild(long entityId, BirthDue birth, double nowDays)
+    {
+        state.Knights.TryGetValue(birth.MotherId, out var mother);
+        KnightProfile? father = birth.FatherId is long f && state.Knights.TryGetValue(f, out var fp) ? fp : null;
+        string surname = father?.Surname is { Length: > 0 } s ? s : mother?.Surname is { Length: > 0 } ms ? ms : rng.Pick(KnightProfile.Surnames);
+        var child = KnightProfile.Create(entityId, rng, nowDays, birth.Female, surname);
+        child.Name = $"{KnightProfile.PickGiven(rng, birth.Female)} {surname}";
+        child.Adult = false;
+        child.BornDays = nowDays;
+        child.FatherId = birth.FatherId;
+        child.MotherId = birth.MotherId;
+        // A child takes after the parents, with its own temper on top.
+        if (mother != null && father != null)
+        {
+            var t = child.Traits; var a = mother.Traits; var b = father.Traits;
+            double Mix(double x, double y, double own) => Math.Clamp((x + y) / 2 * 0.6 + own * 0.4, 0.05, 1);
+            child.Traits = new Traits { Zeal = Mix(a.Zeal, b.Zeal, t.Zeal), Courage = Mix(a.Courage, b.Courage, t.Courage), Discipline = Mix(a.Discipline, b.Discipline, t.Discipline),
+                Diligence = Mix(a.Diligence, b.Diligence, t.Diligence), Curiosity = Mix(a.Curiosity, b.Curiosity, t.Curiosity), Piety = Mix(a.Piety, b.Piety, t.Piety) };
+        }
+        state.Knights[entityId] = child;
+        state.People[entityId] = new PersonRecord { Id = entityId, Name = child.Name, Female = birth.Female, FatherId = birth.FatherId, MotherId = birth.MotherId, BornDays = nowDays, JoinedDays = nowDays };
+        state.TotalBorn++;
+        if (mother != null) mother.PregnantSinceDays = null;
+        D.Note($"A {(birth.Female ? "daughter" : "son")}, {child.FirstName}, is born to {mother?.FirstName ?? "a mother"}{(father != null ? " and " + father.Styled : "")}. We are {state.Knights.Count}.");
+        return child;
+    }
+
+    /// <summary>Households the Order can house: one per finished cottage for commoners; the castle (and later fief halls) for lords.</summary>
+    private (int Common, int Lordly) Dwellings()
+    {
+        int cottages = state.Village.Count(h => h.Placements.All(p => state.Placed.Contains(FactionState.Key(p.Pos))));
+        int lordly = state.CompletedStage >= 3 ? 3 : state.CompletedStage >= 1 ? 1 : 0;
+        return (cottages, lordly);
     }
 
     private bool chestExists;
@@ -99,6 +140,7 @@ public sealed partial class GrandMaster
     {
         chestExists = snap.HomeChestExists;
         currentDay = (int)Math.Floor(snap.TotalDays);
+        currentDayExact = snap.TotalDays;
         currentYear = snap.Year;
         lastTerrain = terrain;
         var result = new ThinkResult();
@@ -116,14 +158,37 @@ public sealed partial class GrandMaster
         bool armoury = Have(snap.ChestStock, equipment.Preferences[GearSlot.Weapon]) > 0 || alive.Any(k => k.Sidearm != null && k.Weapon.Class != WeaponClass.None);
         Society.Update(state.Knights, state.GrandMasterId, threatLevel, armoury, HoldingsWithoutLord(), snap.TotalDays, D);
         Society.AssignOffices(state.Knights, state.GrandMasterId, D);
-        foreach (var k in alive) state.Knights[k.EntityId].Arm = ArmName(k);
+        foreach (var k in alive)
+        {
+            var p = state.Knights[k.EntityId];
+            p.Arm = ArmName(k);
+            p.Female = k.Female;
+            if (p.Surname == "") p.Surname = rng.Pick(KnightProfile.Surnames); // saves from before families
+            if (!state.People.TryGetValue(k.EntityId, out var rec))
+                state.People[k.EntityId] = rec = new PersonRecord { Id = k.EntityId, Name = p.Name, Female = p.Female, JoinedDays = p.JoinedTotalDays };
+            rec.Female = p.Female;
+            if (p.Estate.Rank() >= Estate.Squire.Rank() || p.Office != Office.None) rec.HighestStyle = p.Styled;
+        }
+
+        // 0b. Families: weddings, conceptions, births, coming of age.
+        {
+            double food0 = snap.Stockpile.TryGetValue(EquipmentPolicy.FoodKey, out int f0) ? f0 : 0;
+            double foodDays0 = food0 / Math.Max(1, equipment.SatietyPerKnightPerDay * alive.Count);
+            double elapsed = state.LastFamilyDays < 0 ? 0 : Math.Clamp(snap.TotalDays - state.LastFamilyDays, 0, 1);
+            state.LastFamilyDays = snap.TotalDays;
+            var (common, lordly) = Dwellings();
+            double lw = state.LastWeddingDays;
+            result.Births.AddRange(Knights.Family.Update(state.Knights, alive.Select(k => k.EntityId).ToHashSet(), state.GrandMasterId, snap.TotalDays, elapsed,
+                foodDays0, common, lordly, Families, rng, D, ref lw, state.People));
+            state.LastWeddingDays = lw;
+        }
         int day = (int)Math.Floor(snap.TotalDays);
         guardRoster = GarrisonRoster(alive, day, threatLevel);
 
         // 1. War comes first. Only squires, knights and nobles stand in the line; serfs run for the walls.
         V3? gate = state.Home is BlockPos3 h ? h.Center + state.GateDirection.HorizontalNormalized() * 9 : null;
         bool haveKeep = state.CompletedStage >= 3;
-        var fighterIds = new HashSet<long>(state.Knights.Values.Where(p => p.IsFighter).Select(p => p.EntityId));
+        var fighterIds = new HashSet<long>(state.Knights.Values.Where(p => p.IsFighter && !Knights.Family.Confined(p, snap.TotalDays, Families)).Select(p => p.EntityId));
         bool levy = fighterIds.Count == 0; // no fighters at all: every man takes up arms
         var levied = RaiseLevy(snap, alive, fighterIds);
         var warSnap = new WorldSnapshot
@@ -444,10 +509,12 @@ public sealed partial class GrandMaster
     private void PlanVillage(WorldSnapshot snap, List<Job> jobs)
     {
         if (state.Home == null || state.CompletedStage < 1 || lastTerrain == null) return;
-        int serfs = state.Knights.Values.Count(k => k.Estate == Estate.Serf);
-        // One cottage per two serfs, at least two once the palisade stands: the village grows with the Order.
-        int wanted = Math.Max(2, (serfs + 1) / 2);
-        while (state.Village.Count < Math.Min(wanted, 12))
+        int serfs = state.Knights.Values.Count(k => k.Estate == Estate.Serf && k.Adult);
+        int commonCouples = state.Knights.Values.Count(k => !k.Female && k.SpouseId != null && !k.Estate.IsLord());
+        // A cottage per household, one spare for the next wedding, and room for unmarried serfs: the village grows
+        // with the Order, without a cap. Houses go up one at a time, so growth is limited by the builders and materials.
+        int wanted = Math.Max(2, Math.Max(commonCouples + 1, (serfs + 1) / 2));
+        while (state.Village.Count < wanted)
         {
             var cottage = CastlePlanner.Cottage(state.Village.Count, state.Home.Value, lastTerrain.GroundY, state.GateDirection, state.Knights.Count);
             state.Village.Add(cottage);
@@ -569,6 +636,7 @@ public sealed partial class GrandMaster
     // ---------------------------------------------------------------- assignment
 
     private int currentDay;
+    private double currentDayExact;
 
     private void GuardJobs(List<Job> jobs)
     {
@@ -598,9 +666,11 @@ public sealed partial class GrandMaster
             {
                 var traits = Traits(k);
                 var prof = state.Knights[k.EntityId];
+                bool light = !prof.Adult || Knights.Family.Confined(prof, currentDayExact, Families);
                 foreach (var j in open)
                 {
                     if (slots[j] <= 0 || (j.CanDo != null && !j.CanDo(k))) continue;
+                    if (light && !Knights.Family.ChildWork(j.Label)) continue;
                     double practice = 1 + Math.Min(0.3, prof.PracticeIn(j.PracticeKey) * 0.01);
                     double dist = j.Where is V3 w ? k.Pos.HorizontalDistanceTo(w) : 0;
                     double noise = 0.9 + rng.NextDouble() * 0.2; // brothers are not identical machines
@@ -618,7 +688,13 @@ public sealed partial class GrandMaster
 
         foreach (var k in remaining)
             if (!current.ContainsKey(k.EntityId) || k.JobFinishedOrFailed)
-                Assign(result, k.EntityId, state.Home != null ? PatrolOrder("nothing better to do") : new Order { Kind = OrderKind.Idle, Reason = "awaiting orders" });
+            {
+                var p = state.Knights[k.EntityId];
+                if (state.Home != null && (!p.Adult || Knights.Family.Confined(p, currentDayExact, Families)))
+                    Assign(result, k.EntityId, new Order { Kind = OrderKind.Rest, Target = HomeV, Reason = p.Adult ? "near her time" : "a child at home" });
+                else
+                    Assign(result, k.EntityId, state.Home != null ? PatrolOrder("nothing better to do") : new Order { Kind = OrderKind.Idle, Reason = "awaiting orders" });
+            }
     }
 
     private void Assign(ThinkResult r, long id, Order o, bool force = false)
@@ -696,6 +772,8 @@ public sealed partial class GrandMaster
                 intel.RaidsOnUs++;
                 D.LearnFromRaidOnHome(d.KillerGroup, 1);
             }
+            if (state.People.TryGetValue(d.KnightId, out var rec)) { rec.DiedDays = snap.TotalDays; rec.HighestStyle ??= p.Styled; }
+            if (p.SpouseId is long sp && state.Knights.TryGetValue(sp, out var widow)) widow.SpouseId = null;
             state.Knights.Remove(d.KnightId);
             current.Remove(d.KnightId);
             if (state.GrandMasterId == d.KnightId)
@@ -799,7 +877,7 @@ public sealed partial class GrandMaster
         int defenders = alive.Count(k => fighterIds.Contains(k.EntityId) && k.Pos.HorizontalDistanceTo(home) < 60);
         if (foes == 0 || foes < defenders) { levyRaised = false; return raised; }
         foreach (var k in alive.Where(k => !fighterIds.Contains(k.EntityId) && k.Weapon.Class != WeaponClass.None && k.HealthFraction > 0.5
-                                           && k.Pos.HorizontalDistanceTo(home) < 60 && state.Knights[k.EntityId].IsAdult))
+                                           && k.Pos.HorizontalDistanceTo(home) < 60 && state.Knights[k.EntityId].IsAdult && !Knights.Family.Confined(state.Knights[k.EntityId], snap.TotalDays, Families)))
             raised.Add(k.EntityId);
         if (raised.Count > 0 && !levyRaised)
         {

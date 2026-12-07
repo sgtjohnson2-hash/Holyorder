@@ -46,6 +46,12 @@ public sealed class FactionState
     public Dictionary<string, double> Explored { get; set; } = new();
     public List<SiegeState> Sieges { get; set; } = new();
 
+    /// <summary>Everyone who ever lived in the Order, by entity id: the lineage outlives the living.</summary>
+    public Dictionary<long, PersonRecord> People { get; set; } = new();
+    public double LastWeddingDays { get; set; } = -100;
+    public double LastFamilyDays { get; set; } = -1;
+    public int TotalBorn { get; set; }
+
     public double FoundedDays { get; set; } = -1;
     public int TotalRecruited { get; set; }
     public int TotalFallen { get; set; }
