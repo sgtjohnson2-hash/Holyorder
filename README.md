@@ -110,6 +110,30 @@ After winning a battle far from home they throw up a counter-castle (ringwork ou
 Hated groups (config `HatedGroups`, default `orc*`, `*orc`, `ork*`, `uruk*`, `goblin*`): they accept worse odds against them
 and crusades prefer them. Adjust the patterns once McFizz's entity codes are known.
 
+## Territory, patrols and the tithe
+- **Lands.** The Order claims a circle around the motherhouse: 48 blocks at founding, plus 12 per finished castle stage,
+  up to 128. Each fief claims 32 blocks, plus 12 per stage. See `/holyorder territory`.
+- **Patrols.** Once the ringwork stands and there are at least 6 members, riders patrol the border, two at a time
+  when there are 10 or more. A second patrol looks in on the camps of paying subjects. Patrols are given higher
+  priority when enemies have been seen in the last 2 days. Each fief has a guard of its own.
+- **The tithe chest** is built (with a real chest) outside the gate once the ringwork stands. A player's payment is
+  the chest's value when he closes it minus its value when he opened it. Taking goods back out takes back the credit.
+  - Value: food counts by satiety (100 satiety = 1). Listed goods use `TitheItemValues` (for example an ingot is 5,
+    a gem 8, leather 2). Anything else is 0.25 each.
+  - 20 worth buys 9 days of protection, pro rata and stackable. Players can type `/tithe` to see their standing.
+  - A serf carries the chest's contents to the stores. The Order gets only what players actually put in.
+- **Protected subjects** (paid up) are friends (Tolerated). They are never warned or attacked unless they strike a knight.
+  When creatures attack a subject, or come within 14 blocks of his camp (his spawn point or bed), inside the
+  Order's lands, the nearest fighters within 96 blocks ride to his aid (up to 6, by the size of the threat).
+  This happens at any hour.
+- **Non-payers (my choice, change it if you want):**
+  - They are told the terms when they enter the lands.
+  - After 2 days of grace, the nearest knight within 24 blocks tells them, at most every 2 minutes, to pay or be gone.
+  - They are **not attacked for not paying**. They stay Suspects, as before: attacked only if they come inside
+    the castle walls (16 blocks) or strike a knight.
+  - Knights won't ride to their aid. That's the cost of not paying.
+  - A subject whose tithe runs out becomes a non-payer again.
+
 ## New in v0.2
 - **Workshops.** Hearths, anvil, forge, barrels, quern, trough, pit kiln, charcoal pit, bloomery and a dock, laid out
   inside and outside the bailey. The planner chains backwards through the game's own clayforming, kiln, cooking,
@@ -174,6 +198,8 @@ If the Murmur mod is installed, the Order treats it as an abomination:
 - Recruits cost 3000 satiety of food from the chest (config).
 
 ## Guesses and known gaps (honest list)
+- Tithe: payments are detected through the chest's open/close events (InventoryBase.OnInventoryOpened/Closed). This is
+  untested in game. A player whose items are taken out by someone else while the chest is open could be under- or over-credited.
 - Fiefs draw materials and food from the motherhouse chest, so their people walk home to eat, deposit and fetch.
   A fief chest of its own is a later step. Damage to a fief's works isn't tracked yet, so they won't be rebuilt.
 - Families: gestation 9 days, childhood 27 days, conception 20%/day and the birth food cost are GUESSES picked so growth

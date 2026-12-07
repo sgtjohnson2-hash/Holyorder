@@ -21,6 +21,8 @@ public sealed class ThinkResult
     /// <summary>Ask the mod to survey candidate castle sites around this point.</summary>
     public V3? RequestSiteSurveyAround { get; set; }
     public string Focus { get; set; } = "";
+    /// <summary>Messages the mod sends straight to one player (entering the Order's lands, tithe reminders).</summary>
+    public List<Notice> Notices { get; } = new();
     /// <summary>Children due to be born: the mod pays the food, spawns them by the mother and calls RegisterChild.</summary>
     public List<BirthDue> Births { get; } = new();
 }
@@ -152,6 +154,8 @@ public sealed partial class GrandMaster
         var alive = snap.Knights.Where(k => k.Alive && state.Knights.ContainsKey(k.EntityId)).ToList();
         if (alive.Count == 0) return result;
 
+        relations.Subjects.Clear();
+        foreach (var sub in state.Subjects.Values) if (sub.IsProtected(snap.TotalDays)) relations.Subjects.Add(sub.Name);
         foreach (var s in snap.Sightings)
             s.Stance = relations.Classify(s.Code, s.PlayerName, state.Knights.ContainsKey(s.EntityId));
 
@@ -219,6 +223,10 @@ public sealed partial class GrandMaster
         var free = alive.Where(k => !inCombat.Contains(k.EntityId)).ToList();
         AnswerMuster(free, result);
         free.RemoveAll(k => result.Orders.TryGetValue(k.EntityId, out var mo) && mo.Reason.StartsWith("answer the muster"));
+        // Territory before the night: subjects are defended at any hour.
+        var territoryJobs = new List<Job>();
+        PlanTerritory(snap, alive, free, result, territoryJobs);
+        result.Notices.AddRange(notices); notices.Clear();
         if (marshal.Current == null)
             foreach (var k in alive.Where(k => current.TryGetValue(k.EntityId, out var o) && o.Kind == OrderKind.Fight))
                 current.Remove(k.EntityId); // battle over, back to work
@@ -283,7 +291,7 @@ public sealed partial class GrandMaster
         }
 
         // 5. Build the job list from needs, then hand out jobs to whoever is free.
-        var jobs = new List<Job>();
+        var jobs = new List<Job>(territoryJobs);
         GuardJobs(jobs);
         double foodDays = food / Math.Max(1, equipment.SatietyPerKnightPerDay * alive.Count);
         PlanWorkshops(snap, jobs);

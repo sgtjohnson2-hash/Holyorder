@@ -298,6 +298,7 @@ public partial class EntityBehaviorKnightBrain
     /// <summary>Fetch what a finished process made (fired pots, leather, charcoal, bloom) and bring it home.</summary>
     private void Collect(float dt)
     {
+        if (Order.ResourceKind == "tithe") { CollectTithe(); return; }
         var proc = Sys.Master.State.Processes.FirstOrDefault(p => p.Id == Order.RecipeId);
         if (phase == 0)
         {
@@ -309,6 +310,30 @@ public partial class EntityBehaviorKnightBrain
             K.AnimManager.StartAnimation("hit");
             Deliver(proc.Outputs.Select(Restore).Where(s => s != null));
             proc.Collected = true;
+            phase = 1;
+            return;
+        }
+        if (ChestInv == null) { Done(); return; }
+        AtChest(() => { DepositAll(); Done(); });
+    }
+
+    /// <summary>Empty the tithe chest into his pack (as far as it holds), then into the stores.</summary>
+    private void CollectTithe()
+    {
+        if (phase == 0)
+        {
+            if (Order.Target is not V3 at) { Done(); return; }
+            if (!Reached(at, 3)) { MoveTo(at, Cfg.WalkSpeed, 2); return; }
+            StopMoving();
+            var inv = Items.ContainerAt(entity.World, new BlockPos((int)Math.Floor(at.X), (int)Math.Floor(at.Y), (int)Math.Floor(at.Z), 0));
+            if (inv == null) { Fail("no tithe chest"); return; }
+            K.AnimManager.StartAnimation("hit");
+            foreach (var s in Items.Slots(inv).Where(s => !s.Empty))
+            {
+                var left = Items.Give(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry), s.Itemstack, entity.World);
+                s.Itemstack = left;
+                s.MarkDirty();
+            }
             phase = 1;
             return;
         }

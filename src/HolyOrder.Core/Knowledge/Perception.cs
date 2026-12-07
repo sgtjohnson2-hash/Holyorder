@@ -174,6 +174,10 @@ public sealed class WorldSnapshot
     /// <summary>Water cells (centers of 32-block cells) a knight has seen, for coastal exploration.</summary>
     public List<V3> WaterSeen { get; init; } = new();
     public List<BlightSighting> Blight { get; init; } = new();
+    /// <summary>Items waiting in the tithe chest (to be carried to the stores).</summary>
+    public int TitheChestItems { get; init; }
+    /// <summary>Online players' camps (their spawn point, a bed if they set one), by player name.</summary>
+    public Dictionary<string, V3> PlayerCamps { get; init; } = new();
     public float DamageDealt { get; init; }
     public float DamageTaken { get; init; }
 }

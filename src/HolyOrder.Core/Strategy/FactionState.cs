@@ -22,6 +22,10 @@ public sealed class FactionState
     public List<Outpost> Outposts { get; set; } = new();
     /// <summary>Land granted to knights, each with its own castle works.</summary>
     public List<Fief> Fiefs { get; set; } = new();
+    /// <summary>Players who have paid the tithe (or were warned to), by name.</summary>
+    public Dictionary<string, Subject> Subjects { get; set; } = new(System.StringComparer.OrdinalIgnoreCase);
+    /// <summary>Where the tithe chest stands (by the gate, outside the walls), once planned.</summary>
+    public BlockPos3? TitheChest { get; set; }
     /// <summary>Noble houses by family name.</summary>
     public Dictionary<string, NobleHouse> Houses { get; set; } = new();
     /// <summary>Soil cells the Order farms (the block that becomes farmland).</summary>
@@ -77,6 +81,21 @@ public sealed class Outpost
 /// A field. The demesne (the lord's land, worked by serfs as week-work) is three plots on the three-field rotation:
 /// each year one lies fallow. Village strips belong to the serf households.
 /// </summary>
+/// <summary>A player and the tithe: what he has paid, until when he is protected, where his camp is.</summary>
+public sealed class Subject
+{
+    public string Name { get; set; } = "";
+    /// <summary>Protected (a subject) until this day. Before it, the Order defends him and his camp.</summary>
+    public double PaidUntilDays { get; set; } = -1;
+    public double TotalPaid { get; set; }
+    public V3? Camp { get; set; }
+    /// <summary>First seen inside the Order's lands without paying (grace starts here); -1 = not yet.</summary>
+    public double FirstSeenUnpaidDays { get; set; } = -1;
+    public double LastWarnedSeconds { get; set; } = -1000;
+    public bool WasInside { get; set; }
+    public bool IsProtected(double now) => now < PaidUntilDays;
+}
+
 public sealed class FieldPlot
 {
     public string Name { get; set; } = "";

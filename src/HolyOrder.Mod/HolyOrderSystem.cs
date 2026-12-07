@@ -34,6 +34,7 @@ public class HolyOrderSystem : ModSystem
     public VsMaterialCatalog Materials { get; private set; }
     public GrandMaster Master { get; private set; }
     public BlockPos HomeChest { get; private set; }
+    private Tithe tithe;
 
     private ICoreServerAPI sapi;
     private FactionState state;
@@ -102,6 +103,7 @@ public class HolyOrderSystem : ModSystem
         Weapons.Init(Config);
         Sense = new WorldSense(api, Config);
         survey = new Survey(api, Config);
+        tithe = new Tithe(api, Config, () => Master);
         Materials = new VsMaterialCatalog(Config) { Stock = () => lastStock };
 
         api.Event.SaveGameLoaded += OnLoaded;
@@ -250,7 +252,9 @@ public class HolyOrderSystem : ModSystem
             Structures = structures,
             WaterSeen = waterSeen,
             ShoreNearHome = shore,
-            Blight = blight
+            Blight = blight,
+            TitheChestItems = tithe.Watch(state),
+            PlayerCamps = PlayerCamps()
         };
         newResources.Clear(); deaths.Clear(); kills.Clear(); damageDealt = damageTaken = 0;
 
@@ -272,6 +276,8 @@ public class HolyOrderSystem : ModSystem
 
         if (result.WantsRecruit) TryRecruit(knights, stock);
         foreach (var birth in result.Births) TryBirth(knights, birth);
+        foreach (var n in result.Notices)
+            (sapi.World.AllOnlinePlayers.FirstOrDefault(p => p.PlayerName == n.PlayerName) as IServerPlayer)?.SendMessage(GlobalConstants.GeneralChatGroup, $"<strong>{state.Name}:</strong> {n.Text}", EnumChatType.Notification);
         foreach (var k in knights) UpdateNameTag(k);
         if (result.Focus != lastFocus && Config.DebugChat) sapi.BroadcastMessageToAllGroups($"[{state.Name}] Focus: {result.Focus}", EnumChatType.Notification);
         lastFocus = result.Focus;
@@ -457,7 +463,23 @@ public class HolyOrderSystem : ModSystem
         fr.RetinueMenAtArms = Config.FiefRetinueMenAtArms;
         fr.RetinueSerfs = Config.FiefRetinueSerfs;
         fr.Distance = Config.FiefDistance;
+        var tr = m.TerritorySettings;
+        tr.HomeBase = Config.TerritoryHomeBase; tr.HomePerStage = Config.TerritoryHomePerStage; tr.HomeMax = Config.TerritoryHomeMax;
+        tr.FiefBase = Config.TerritoryFiefBase; tr.FiefPerStage = Config.TerritoryFiefPerStage;
+        tr.TitheValue = Config.TitheValue; tr.TithePeriodDays = Config.TithePeriodDays; tr.GraceDays = Config.TitheGraceDays; tr.AidDistance = Config.SubjectAidDistance;
         return m;
+    }
+
+    /// <summary>Each online player's camp: his spawn point (his bed, if he has set one).</summary>
+    private Dictionary<string, V3> PlayerCamps()
+    {
+        var camps = new Dictionary<string, V3>();
+        foreach (var p in sapi.World.AllOnlinePlayers.OfType<IServerPlayer>())
+        {
+            try { var sp = p.GetSpawnPosition(false); if (sp != null) camps[p.PlayerName] = new V3(sp.X, sp.Y, sp.Z); }
+            catch (Exception) { /* no spawn set */ }
+        }
+        return camps;
     }
 
     private static bool IsFemale(Entity e) => e.Code.Path.EndsWith("female");
@@ -548,6 +570,19 @@ public class HolyOrderSystem : ModSystem
     private void RegisterCommands(ICoreServerAPI api)
     {
         var p = api.ChatCommands.Parsers;
+        api.ChatCommands.Create("tithe")
+            .WithDescription("Your standing with the Holy Order: tithe paid and protection.")
+            .RequiresPrivilege(Privilege.chat)
+            .RequiresPlayer()
+            .HandleWith(args =>
+            {
+                if (state == null || Master == null) return TextCommandResult.Success("There is no Order here.");
+                double now = sapi.World.Calendar.TotalDays;
+                string where = state.TitheChest is BlockPos3 tc && state.Placed.Contains(FactionState.Key(tc)) ? $"The tithe chest stands at {tc.X - sapi.World.DefaultSpawnPosition.AsBlockPos.X}, {tc.Y}, {tc.Z - sapi.World.DefaultSpawnPosition.AsBlockPos.Z}." : "The Order has no tithe chest yet.";
+                if (!state.Subjects.TryGetValue(args.Caller.Player.PlayerName, out var sub) || !sub.IsProtected(now))
+                    return TextCommandResult.Success($"You are not under the Order's protection. {Master.TerritorySettings.TitheValue:0} worth of goods buys {Master.TerritorySettings.TithePeriodDays:0} days. {where}");
+                return TextCommandResult.Success($"You are a protected subject until day {sub.PaidUntilDays:0} (today {now:0}). Paid in all: {sub.TotalPaid:0.#}. {where}");
+            });
         api.ChatCommands.Create("holyorder")
             .WithDescription("The Holy Order AI faction")
             .RequiresPrivilege(Privilege.controlserver)
@@ -596,6 +631,16 @@ public class HolyOrderSystem : ModSystem
                 {
                     int n = (int)args[0];
                     return TextCommandResult.Success(string.Join("\n", state.Doctrine.Chronicle.TakeLast(n)));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("territory")
+                .WithDescription("The Order's lands and the players who pay the tithe.")
+                .HandleWith(_ =>
+                {
+                    double now = sapi.World.Calendar.TotalDays;
+                    var lands = Master.Territory().Select(c => $"{c.Name}: radius {c.Radius:0} around {c.Center.X:0},{c.Center.Z:0}");
+                    var subs = state.Subjects.Values.Select(s => $"{s.Name}: {(s.IsProtected(now) ? $"protected to day {s.PaidUntilDays:0}" : "not paying")}, paid {s.TotalPaid:0.#}");
+                    return TextCommandResult.Success(string.Join("\n", lands.Concat(subs)));
                 })
             .EndSubCommand()
             .BeginSubCommand("houses")

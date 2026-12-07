@@ -54,6 +54,27 @@ public class HolyOrderConfig
     /// <summary>Blocks from the motherhouse where fiefs are planted.</summary>
     public int FiefDistance = 90;
 
+    // ---------------- territory and tithe
+    /// <summary>Lands claimed around the motherhouse: base + perStage * finished castle stages, up to max. Blocks.</summary>
+    public int TerritoryHomeBase = 48, TerritoryHomePerStage = 12, TerritoryHomeMax = 128;
+    public int TerritoryFiefBase = 32, TerritoryFiefPerStage = 12;
+    /// <summary>Tithe worth this much buys TithePeriodDays of protection (pro rata). GUESS: agree it with your players.</summary>
+    public double TitheValue = 20;
+    public double TithePeriodDays = 9;
+    /// <summary>Days a non-payer may stay in the lands after first being told before knights call him unwelcome.</summary>
+    public double TitheGraceDays = 2;
+    /// <summary>How the tithe is reckoned: food by satiety (this much satiety = 1), listed goods by value each, anything else at the default.</summary>
+    public float TitheSatietyPerValue = 100;
+    public double TitheDefaultItemValue = 0.25;
+    public Dictionary<string, double> TitheItemValues = new()
+    {
+        ["game:ingot-*"] = 5, ["game:metalbit-*"] = 0.5, ["game:gear-rusty"] = 10, ["game:gear-temporal"] = 25,
+        ["game:nugget-*"] = 0.5, ["game:gem-*"] = 8, ["game:leather-*"] = 2, ["game:log-*"] = 0.5, ["game:plank-*"] = 0.1,
+        ["game:stone-*"] = 0.05, ["game:arrow-*"] = 0.3, ["game:bread-*"] = 1, ["game:flaxtwine"] = 0.5
+    };
+    /// <summary>How far knights ride to the aid of a paying subject who is attacked inside the Order's lands.</summary>
+    public int SubjectAidDistance = 96;
+
     // ---------------- load valve (no population cap, so this is what protects a slow server)
     /// <summary>When the server falls behind, members far from players and not fighting think and scan less often.</summary>
     public bool ThrottleWhenSlow = true;
