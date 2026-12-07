@@ -1,0 +1,823 @@
+{
+  "textureWidth": 32,
+  "textureHeight": 48,
+  "textureSizes": {
+    "mantle": [
+      32,
+      48
+    ]
+  },
+  "textures": {
+    "mantle": "ashenregalia:entity/mantle/knight"
+  },
+  "elements": [
+    {
+      "name": "MantleYoke",
+      "from": [
+        -0.4,
+        4.55,
+        -0.45
+      ],
+      "to": [
+        5.6,
+        5.45,
+        6.65
+      ],
+      "faces": {
+        "north": {
+          "texture": "#mantle",
+          "uv": [
+            0,
+            0,
+            6.0,
+            1.0
+          ]
+        },
+        "east": {
+          "texture": "#mantle",
+          "uv": [
+            6.0,
+            0,
+            13.5,
+            1.0
+          ]
+        },
+        "south": {
+          "texture": "#mantle",
+          "uv": [
+            13.5,
+            0,
+            19.5,
+            1.0
+          ]
+        },
+        "west": {
+          "texture": "#mantle",
+          "uv": [
+            19.5,
+            0,
+            27.0,
+            1.0
+          ]
+        },
+        "up": {
+          "texture": "#mantle",
+          "uv": [
+            0,
+            1.0,
+            6.0,
+            8.5
+          ]
+        },
+        "down": {
+          "texture": "#mantle",
+          "uv": [
+            6.0,
+            1.0,
+            12.0,
+            8.5
+          ]
+        }
+      },
+      "stepParentName": "UpperTorso",
+      "rotationOrigin": [
+        -0.4,
+        4.55,
+        -0.45
+      ]
+    },
+    {
+      "name": "MantleBack",
+      "from": [
+        5.1,
+        -0.4,
+        -0.5
+      ],
+      "to": [
+        5.6,
+        4.55,
+        6.7
+      ],
+      "faces": {
+        "north": {
+          "texture": "#mantle",
+          "uv": [
+            12.0,
+            1.0,
+            12.5,
+            6.0
+          ]
+        },
+        "east": {
+          "texture": "#mantle",
+          "uv": [
+            12.5,
+            1.0,
+            20.0,
+            6.0
+          ]
+        },
+        "south": {
+          "texture": "#mantle",
+          "uv": [
+            20.0,
+            1.0,
+            20.5,
+            6.0
+          ]
+        },
+        "west": {
+          "texture": "#mantle",
+          "uv": [
+            20.5,
+            1.0,
+            28.0,
+            6.0
+          ]
+        },
+        "up": {
+          "texture": "#mantle",
+          "uv": [
+            28.0,
+            1.0,
+            28.5,
+            8.5
+          ]
+        },
+        "down": {
+          "texture": "#mantle",
+          "uv": [
+            28.5,
+            1.0,
+            29.0,
+            8.5
+          ]
+        }
+      },
+      "stepParentName": "UpperTorso",
+      "rotationOrigin": [
+        5.1,
+        -0.4,
+        -0.5
+      ]
+    },
+    {
+      "name": "MantleCollarBack",
+      "from": [
+        4.2,
+        5.45,
+        0.9
+      ],
+      "to": [
+        5.6,
+        6.6,
+        5.3
+      ],
+      "faces": {
+        "east": {
+          "texture": "#mantle",
+          "uv": [
+            0,
+            8.5,
+            4.5,
+            10.0
+          ]
+        },
+        "north": {
+          "texture": "#mantle",
+          "uv": [
+            4.5,
+            8.5,
+            6.0,
+            10.0
+          ]
+        },
+        "south": {
+          "texture": "#mantle",
+          "uv": [
+            6.0,
+            8.5,
+            7.5,
+            10.0
+          ]
+        },
+        "up": {
+          "texture": "#mantle",
+          "uv": [
+            7.5,
+            8.5,
+            9.0,
+            13.0
+          ]
+        },
+        "west": {
+          "texture": "#mantle",
+          "uv": [
+            9.0,
+            8.5,
+            13.5,
+            10.0
+          ]
+        }
+      },
+      "stepParentName": "UpperTorso",
+      "rotationOrigin": [
+        4.2,
+        5.45,
+        0.9
+      ]
+    },
+    {
+      "name": "MantleClasp",
+      "from": [
+        -0.6,
+        4.2,
+        2.6
+      ],
+      "to": [
+        -0.2,
+        4.9,
+        3.6
+      ],
+      "faces": {
+        "west": {
+          "texture": "#mantle",
+          "uv": [
+            13.5,
+            8.5,
+            14.5,
+            9.5
+          ]
+        },
+        "north": {
+          "texture": "#mantle",
+          "uv": [
+            14.5,
+            8.5,
+            15.0,
+            9.5
+          ]
+        },
+        "south": {
+          "texture": "#mantle",
+          "uv": [
+            15.0,
+            8.5,
+            15.5,
+            9.5
+          ]
+        },
+        "up": {
+          "texture": "#mantle",
+          "uv": [
+            15.5,
+            8.5,
+            16.0,
+            9.5
+          ]
+        },
+        "down": {
+          "texture": "#mantle",
+          "uv": [
+            16.0,
+            8.5,
+            16.5,
+            9.5
+          ]
+        }
+      },
+      "stepParentName": "UpperTorso",
+      "rotationOrigin": [
+        -0.6,
+        4.2,
+        2.6
+      ]
+    },
+    {
+      "name": "MantleLower",
+      "from": [
+        5.15,
+        -0.6,
+        -0.55
+      ],
+      "to": [
+        5.65,
+        5.0,
+        6.55
+      ],
+      "faces": {
+        "north": {
+          "texture": "#mantle",
+          "uv": [
+            16.5,
+            8.5,
+            17.0,
+            14.5
+          ]
+        },
+        "east": {
+          "texture": "#mantle",
+          "uv": [
+            17.0,
+            8.5,
+            24.5,
+            14.5
+          ]
+        },
+        "south": {
+          "texture": "#mantle",
+          "uv": [
+            24.5,
+            8.5,
+            25.0,
+            14.5
+          ]
+        },
+        "west": {
+          "texture": "#mantle",
+          "uv": [
+            0,
+            14.5,
+            7.5,
+            20.5
+          ]
+        },
+        "up": {
+          "texture": "#mantle",
+          "uv": [
+            7.5,
+            14.5,
+            8.0,
+            22.0
+          ]
+        },
+        "down": {
+          "texture": "#mantle",
+          "uv": [
+            8.0,
+            14.5,
+            8.5,
+            22.0
+          ]
+        }
+      },
+      "stepParentName": "LowerTorso",
+      "rotationZ": -2,
+      "rotationOrigin": [
+        5.15,
+        5.0,
+        3
+      ]
+    },
+    {
+      "name": "MantleThighL",
+      "from": [
+        4.75,
+        -0.3,
+        -0.15
+      ],
+      "to": [
+        5.25,
+        9.2,
+        3.65
+      ],
+      "faces": {
+        "north": {
+          "texture": "#mantle",
+          "uv": [
+            8.5,
+            14.5,
+            9.0,
+            24.0
+          ]
+        },
+        "east": {
+          "texture": "#mantle",
+          "uv": [
+            9.0,
+            14.5,
+            13.0,
+            24.0
+          ]
+        },
+        "south": {
+          "texture": "#mantle",
+          "uv": [
+            13.0,
+            14.5,
+            13.5,
+            24.0
+          ]
+        },
+        "west": {
+          "texture": "#mantle",
+          "uv": [
+            13.5,
+            14.5,
+            17.5,
+            24.0
+          ]
+        },
+        "up": {
+          "texture": "#mantle",
+          "uv": [
+            17.5,
+            14.5,
+            18.0,
+            18.5
+          ]
+        },
+        "down": {
+          "texture": "#mantle",
+          "uv": [
+            18.0,
+            14.5,
+            18.5,
+            18.5
+          ]
+        }
+      },
+      "stepParentName": "UpperFootL",
+      "rotationOrigin": [
+        4.75,
+        -0.3,
+        -0.15
+      ]
+    },
+    {
+      "name": "MantleShinL",
+      "from": [
+        4.65,
+        1.6,
+        -0.25
+      ],
+      "to": [
+        5.15,
+        10.3,
+        3.75
+      ],
+      "faces": {
+        "north": {
+          "texture": "#mantle",
+          "uv": [
+            18.5,
+            14.5,
+            19.0,
+            23.5
+          ]
+        },
+        "east": {
+          "texture": "#mantle",
+          "uv": [
+            19.0,
+            14.5,
+            23.0,
+            23.5
+          ]
+        },
+        "south": {
+          "texture": "#mantle",
+          "uv": [
+            23.0,
+            14.5,
+            23.5,
+            23.5
+          ]
+        },
+        "west": {
+          "texture": "#mantle",
+          "uv": [
+            23.5,
+            14.5,
+            27.5,
+            23.5
+          ]
+        },
+        "up": {
+          "texture": "#mantle",
+          "uv": [
+            27.5,
+            14.5,
+            28.0,
+            18.5
+          ]
+        },
+        "down": {
+          "texture": "#mantle",
+          "uv": [
+            28.0,
+            14.5,
+            28.5,
+            18.5
+          ]
+        }
+      },
+      "stepParentName": "LowerFootL",
+      "rotationOrigin": [
+        4.65,
+        1.6,
+        -0.25
+      ]
+    },
+    {
+      "name": "MantleThighR",
+      "from": [
+        4.75,
+        -0.3,
+        -0.45
+      ],
+      "to": [
+        5.25,
+        9.2,
+        3.35
+      ],
+      "faces": {
+        "north": {
+          "texture": "#mantle",
+          "uv": [
+            28.5,
+            14.5,
+            29.0,
+            24.0
+          ]
+        },
+        "east": {
+          "texture": "#mantle",
+          "uv": [
+            0,
+            24.0,
+            4.0,
+            33.5
+          ]
+        },
+        "south": {
+          "texture": "#mantle",
+          "uv": [
+            4.0,
+            24.0,
+            4.5,
+            33.5
+          ]
+        },
+        "west": {
+          "texture": "#mantle",
+          "uv": [
+            4.5,
+            24.0,
+            8.5,
+            33.5
+          ]
+        },
+        "up": {
+          "texture": "#mantle",
+          "uv": [
+            8.5,
+            24.0,
+            9.0,
+            28.0
+          ]
+        },
+        "down": {
+          "texture": "#mantle",
+          "uv": [
+            9.0,
+            24.0,
+            9.5,
+            28.0
+          ]
+        }
+      },
+      "stepParentName": "UpperFootR",
+      "rotationOrigin": [
+        4.75,
+        -0.3,
+        -0.45
+      ]
+    },
+    {
+      "name": "MantleShinR",
+      "from": [
+        4.65,
+        1.6,
+        -0.55
+      ],
+      "to": [
+        5.15,
+        10.3,
+        3.45
+      ],
+      "faces": {
+        "north": {
+          "texture": "#mantle",
+          "uv": [
+            9.5,
+            24.0,
+            10.0,
+            33.0
+          ]
+        },
+        "east": {
+          "texture": "#mantle",
+          "uv": [
+            10.0,
+            24.0,
+            14.0,
+            33.0
+          ]
+        },
+        "south": {
+          "texture": "#mantle",
+          "uv": [
+            14.0,
+            24.0,
+            14.5,
+            33.0
+          ]
+        },
+        "west": {
+          "texture": "#mantle",
+          "uv": [
+            14.5,
+            24.0,
+            18.5,
+            33.0
+          ]
+        },
+        "up": {
+          "texture": "#mantle",
+          "uv": [
+            18.5,
+            24.0,
+            19.0,
+            28.0
+          ]
+        },
+        "down": {
+          "texture": "#mantle",
+          "uv": [
+            19.0,
+            24.0,
+            19.5,
+            28.0
+          ]
+        }
+      },
+      "stepParentName": "LowerFootR",
+      "rotationOrigin": [
+        4.65,
+        1.6,
+        -0.55
+      ]
+    },
+    {
+      "name": "MantleShoulderR",
+      "from": [
+        -0.35,
+        4.3,
+        -0.4
+      ],
+      "to": [
+        3.4,
+        7.4,
+        2.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#mantle",
+          "uv": [
+            19.5,
+            24.0,
+            23.5,
+            27.5
+          ]
+        },
+        "east": {
+          "texture": "#mantle",
+          "uv": [
+            23.5,
+            24.0,
+            26.5,
+            27.5
+          ]
+        },
+        "south": {
+          "texture": "#mantle",
+          "uv": [
+            26.5,
+            24.0,
+            30.5,
+            27.5
+          ]
+        },
+        "west": {
+          "texture": "#mantle",
+          "uv": [
+            0,
+            33.5,
+            3.0,
+            37.0
+          ]
+        },
+        "up": {
+          "texture": "#mantle",
+          "uv": [
+            3.0,
+            33.5,
+            7.0,
+            36.5
+          ]
+        },
+        "down": {
+          "texture": "#mantle",
+          "uv": [
+            7.0,
+            33.5,
+            11.0,
+            36.5
+          ]
+        }
+      },
+      "stepParentName": "UpperArmR",
+      "rotationOrigin": [
+        -0.35,
+        4.3,
+        -0.4
+      ]
+    },
+    {
+      "name": "MantleShoulderL",
+      "from": [
+        -0.35,
+        4.3,
+        -0.4
+      ],
+      "to": [
+        3.4,
+        7.4,
+        2.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#mantle",
+          "uv": [
+            11.0,
+            33.5,
+            15.0,
+            37.0
+          ]
+        },
+        "east": {
+          "texture": "#mantle",
+          "uv": [
+            15.0,
+            33.5,
+            18.0,
+            37.0
+          ]
+        },
+        "south": {
+          "texture": "#mantle",
+          "uv": [
+            18.0,
+            33.5,
+            22.0,
+            37.0
+          ]
+        },
+        "west": {
+          "texture": "#mantle",
+          "uv": [
+            22.0,
+            33.5,
+            25.0,
+            37.0
+          ]
+        },
+        "up": {
+          "texture": "#mantle",
+          "uv": [
+            25.0,
+            33.5,
+            29.0,
+            36.5
+          ]
+        },
+        "down": {
+          "texture": "#mantle",
+          "uv": [
+            0,
+            37.0,
+            4.0,
+            40.0
+          ]
+        }
+      },
+      "stepParentName": "UpperArmL",
+      "rotationOrigin": [
+        -0.35,
+        4.3,
+        -0.4
+      ]
+    }
+  ]
+}

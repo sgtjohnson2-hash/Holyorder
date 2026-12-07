@@ -1,0 +1,108 @@
+{
+  "code": "coif",
+  "variantgroups": [
+    {
+      "code": "color",
+      "states": [
+        "white",
+        "black"
+      ]
+    }
+  ],
+  "storageFlags": 128,
+  "shape": {
+    "base": "game:entity/humanoid/seraph/clothing/head/embroidered-coif"
+  },
+  "textures": {
+    "seraph": {
+      "base": "game:block/transparent"
+    },
+    "hat": {
+      "base": "ashenregalia:entity/coif/{color}"
+    }
+  },
+  "behaviors": [
+    {
+      "name": "Wearable"
+    }
+  ],
+  "attributes": {
+    "clothescategory": "head",
+    "wearableAttachment": true,
+    "wearableTexturePrefixCode": null,
+    "warmth": 0.5,
+    "disableElements": [
+      "Hair tile upper part",
+      "ponytailhigh",
+      "ponytaillow",
+      "hair-uncovered",
+      "sidehigh",
+      "sidelow",
+      "hoodshoulder",
+      "hoodupperover"
+    ],
+    "keepElements": [
+      "hair-covered",
+      "hoodtight"
+    ]
+  },
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "items": [
+      "*"
+    ],
+    "clothing": [
+      "*"
+    ]
+  },
+  "renderAlphaTest": 0.25,
+  "tpHandTransform": {
+    "translation": {
+      "x": -0.3,
+      "y": -0.9,
+      "z": -0.7
+    },
+    "rotation": {
+      "x": -71,
+      "y": 180,
+      "z": 83
+    },
+    "scale": 0.55
+  },
+  "guiTransform": {
+    "rotate": false,
+    "rotation": {
+      "x": 174,
+      "y": -42,
+      "z": 17
+    },
+    "origin": {
+      "x": 0.8,
+      "y": 1.6,
+      "z": 0.9
+    },
+    "scale": 2.17
+  },
+  "groundTransform": {
+    "translation": {
+      "x": 0.05,
+      "y": 0.05,
+      "z": 0
+    },
+    "rotation": {
+      "x": 0,
+      "y": 0,
+      "z": -87
+    },
+    "origin": {
+      "x": 0.5,
+      "y": 0.5,
+      "z": 0.5299
+    },
+    "scale": 2.19
+  },
+  "materialDensity": 400,
+  "maxstacksize": 1
+}

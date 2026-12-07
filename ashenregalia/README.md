@@ -1,0 +1,74 @@
+# Regalia of the Ashen Sun (`ashenregalia`)
+
+A content-only mod for Vintage Story 1.22.7. It adds Templar-style livery for the Order of the Ashen Sun: surcoats, mantles, a chaplain's robe, coifs and banners. Everything is crafted from vanilla cloth, flax twine and sticks. It gives no stats and no free items. It works on its own for players, and the holyorder AI mod can dress its knights with it.
+
+The arms are a red cross pattée, with an ash-grey sun on banners and on the Grand Master's mantle. The war standard is black over white, like the historical Beauséant. No modern organisation's insignia are used.
+
+![uniforms](previews/uniforms.png)
+![banners](previews/banners.png)
+
+These previews come from a small offline renderer (`tools/render.py`), not from the game. In-game lighting and proportions will differ a little.
+
+## Items (player-wearable)
+
+| Code | Slot | Recipe (3x3 grid, `_` = empty) |
+|---|---|---|
+| `ashenregalia:surcoat-knight` | upperbodyover | `WRW,WWW,_T_` W=cloth-white R=cloth-red T=flaxtwine |
+| `ashenregalia:surcoat-noble` | upperbodyover | `YKY` Y=cloth-yellow K=surcoat-knight |
+| `ashenregalia:surcoat-sergeant` | upperbodyover | `BRB,BBB,_T_` B=cloth-black |
+| `ashenregalia:surcoat-manatarms` | upperbodyover | `NRN,NNN,_T_` N=cloth-brown |
+| `ashenregalia:surcoat-squire` | upperbodyover | `B_B,BBB,_T_` (no cross until knighted) |
+| `ashenregalia:mantle-knight` | shoulder | `WWW,WRW,_T_` |
+| `ashenregalia:mantle-sergeant` | shoulder | `BBB,BRB,_T_` |
+| `ashenregalia:mantle-noble` | shoulder | `YKY` K=mantle-knight |
+| `ashenregalia:mantle-grandmaster` | shoulder | `YKY,Y_Y` K=mantle-noble |
+| `ashenregalia:robe-chaplain` | upperbodyover | `BWB,BRB,BTB` |
+| `ashenregalia:coif-white` | head | `WW,_T` |
+| `ashenregalia:coif-black` | head | `BB,_T` |
+
+## Banner blocks
+
+The output is always the `-north` variant. Placement picks the facing.
+
+| Code | Recipe | Notes |
+|---|---|---|
+| `ashenregalia:orderbanner-beauseant-ground-north` | `BS,WS,RS` S=stick | 3 blocks tall (multiblock) |
+| `ashenregalia:orderbanner-cross-ground-north` | `WS,RS,WS` | 3 blocks tall |
+| `ashenregalia:orderbanner-sun-ground-north` | `BS,GS,RS` G=cloth-gray | 3 blocks tall |
+| `ashenregalia:orderbanner-beauseant-wall-north` | `_S_,BRW` | hangs on a wall, drapes about 2 blocks down |
+| `ashenregalia:orderbanner-cross-wall-north` | `_S_,WRW` | |
+| `ashenregalia:orderbanner-sun-wall-north` | `_S_,BGR` | |
+
+## NPC outfit codes (for holyorder's `OutfitsByRank`)
+
+The mod patches `game:config/villageraccessories-{male,female}.json` to add these variants. It only adds them to `variants`, not to the random groups, so ordinary villagers never roll them.
+
+| Outfit code | Slot key | Matching crafted item |
+|---|---|---|
+| `upperbodyover-{sex}-ashen-surcoat-knight` | upperbodyover | surcoat-knight |
+| `upperbodyover-{sex}-ashen-surcoat-noble` | upperbodyover | surcoat-noble |
+| `upperbodyover-{sex}-ashen-surcoat-sergeant` | upperbodyover | surcoat-sergeant |
+| `upperbodyover-{sex}-ashen-surcoat-manatarms` | upperbodyover | surcoat-manatarms |
+| `upperbodyover-{sex}-ashen-surcoat-squire` | upperbodyover | surcoat-squire |
+| `upperbodyover-{sex}-ashen-robe-chaplain` | upperbodyover | robe-chaplain |
+| `neck-ashen-mantle-knight` / `-noble` / `-grandmaster` / `-sergeant` | neck | mantle-* |
+| `head-ashen-coif-white` / `head-ashen-coif-black` | head | coif-* |
+
+The mantle uses the `neck` slot on NPCs because the villager `shoulder` slot is the shirt layer.
+
+## What was tested
+
+- The server loads it on a real 1.22.7 server build (Linux, fresh world). The mod loads, the JSON patch loader reports 38/38 patches applied with no errors, items, blocks and entities load, and the 1170 grid recipes load with no unresolved-ingredient warnings. The cloud box has no SkiaSharp native library, so the run stopped at the calendar texture step after content loading. It never got to world generation or a client.
+- Nothing has been looked at in the game client yet.
+
+## Guesses (check in game)
+
+1. The ground banner uses the vanilla `Multiblock` behaviour on a plain block class (vanilla puts it on `BlockClutter`). If it misbehaves, drop the multiblock and the banner still renders, just without the two filler blocks.
+2. Banner rotation per side (north 0, east 270, south 180, west 90) is copied from the painting block's selection box.
+3. The NPC outfit `overrideTextures` keys are `{slot}-{shape texture key}` (`upperbodyover-upperbodyover`, `neck-mantle`, `head-hat`). This is inferred from the vanilla config.
+4. The mantle is a new shape attached to `UpperTorso`, `LowerTorso`, `UpperFoot*`, `LowerFoot*` and `UpperArm*`. These element names exist on both the seraph and the villager skeleton. Some clipping is possible when running.
+5. The coif on NPCs reuses the seraph `embroidered-coif` shape. It is untested on the villager head.
+
+## Rebuilding
+
+`tools/gen.py` (textures, mantle shape) and `tools/jsongen.py` (JSON) regenerate `mod/assets`. They read vanilla templates (clothing shapes and textures) that were copied from a 1.22.7 install into `~/vs/pack`. Those vanilla files are not committed here.

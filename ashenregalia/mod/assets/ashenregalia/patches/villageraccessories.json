@@ -1,0 +1,310 @@
+[
+  {
+    "op": "add",
+    "path": "/variants/upperbodyover-male-ashen-surcoat-knight",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/surcoat/knight"
+      }
+    },
+    "file": "game:config/villageraccessories-male.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/upperbodyover-male-ashen-surcoat-noble",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/surcoat/noble"
+      }
+    },
+    "file": "game:config/villageraccessories-male.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/upperbodyover-male-ashen-surcoat-sergeant",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/surcoat/sergeant"
+      }
+    },
+    "file": "game:config/villageraccessories-male.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/upperbodyover-male-ashen-surcoat-manatarms",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/surcoat/manatarms"
+      }
+    },
+    "file": "game:config/villageraccessories-male.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/upperbodyover-male-ashen-surcoat-squire",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/surcoat/squire"
+      }
+    },
+    "file": "game:config/villageraccessories-male.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/upperbodyover-male-ashen-robe-chaplain",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/robe/chaplain"
+      }
+    },
+    "file": "game:config/villageraccessories-male.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/neck-ashen-mantle-knight",
+    "value": {
+      "base": "ashenregalia:entity/mantle",
+      "weight": 1,
+      "overrideTextures": {
+        "neck-mantle": "ashenregalia:entity/mantle/knight"
+      }
+    },
+    "file": "game:config/villageraccessories-male.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/neck-ashen-mantle-noble",
+    "value": {
+      "base": "ashenregalia:entity/mantle",
+      "weight": 1,
+      "overrideTextures": {
+        "neck-mantle": "ashenregalia:entity/mantle/noble"
+      }
+    },
+    "file": "game:config/villageraccessories-male.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/neck-ashen-mantle-grandmaster",
+    "value": {
+      "base": "ashenregalia:entity/mantle",
+      "weight": 1,
+      "overrideTextures": {
+        "neck-mantle": "ashenregalia:entity/mantle/grandmaster"
+      }
+    },
+    "file": "game:config/villageraccessories-male.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/neck-ashen-mantle-sergeant",
+    "value": {
+      "base": "ashenregalia:entity/mantle",
+      "weight": 1,
+      "overrideTextures": {
+        "neck-mantle": "ashenregalia:entity/mantle/sergeant"
+      }
+    },
+    "file": "game:config/villageraccessories-male.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/head-ashen-coif-white",
+    "value": {
+      "base": "entity/humanoid/seraph/clothing/head/embroidered-coif",
+      "weight": 1,
+      "disableElements": [
+        "hair-base-Hair-Upper",
+        "hair-base-Hair-Lower",
+        "hair-base-Ponytail-Low"
+      ],
+      "overrideTextures": {
+        "head-hat": "ashenregalia:entity/coif/white"
+      }
+    },
+    "file": "game:config/villageraccessories-male.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/head-ashen-coif-black",
+    "value": {
+      "base": "entity/humanoid/seraph/clothing/head/embroidered-coif",
+      "weight": 1,
+      "disableElements": [
+        "hair-base-Hair-Upper",
+        "hair-base-Hair-Lower",
+        "hair-base-Ponytail-Low"
+      ],
+      "overrideTextures": {
+        "head-hat": "ashenregalia:entity/coif/black"
+      }
+    },
+    "file": "game:config/villageraccessories-male.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/upperbodyover-female-ashen-surcoat-knight",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/surcoat/knight"
+      }
+    },
+    "file": "game:config/villageraccessories-female.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/upperbodyover-female-ashen-surcoat-noble",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/surcoat/noble"
+      }
+    },
+    "file": "game:config/villageraccessories-female.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/upperbodyover-female-ashen-surcoat-sergeant",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/surcoat/sergeant"
+      }
+    },
+    "file": "game:config/villageraccessories-female.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/upperbodyover-female-ashen-surcoat-manatarms",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/surcoat/manatarms"
+      }
+    },
+    "file": "game:config/villageraccessories-female.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/upperbodyover-female-ashen-surcoat-squire",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/surcoat/squire"
+      }
+    },
+    "file": "game:config/villageraccessories-female.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/upperbodyover-female-ashen-robe-chaplain",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/robe/chaplain"
+      }
+    },
+    "file": "game:config/villageraccessories-female.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/neck-ashen-mantle-knight",
+    "value": {
+      "base": "ashenregalia:entity/mantle",
+      "weight": 1,
+      "overrideTextures": {
+        "neck-mantle": "ashenregalia:entity/mantle/knight"
+      }
+    },
+    "file": "game:config/villageraccessories-female.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/neck-ashen-mantle-noble",
+    "value": {
+      "base": "ashenregalia:entity/mantle",
+      "weight": 1,
+      "overrideTextures": {
+        "neck-mantle": "ashenregalia:entity/mantle/noble"
+      }
+    },
+    "file": "game:config/villageraccessories-female.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/neck-ashen-mantle-grandmaster",
+    "value": {
+      "base": "ashenregalia:entity/mantle",
+      "weight": 1,
+      "overrideTextures": {
+        "neck-mantle": "ashenregalia:entity/mantle/grandmaster"
+      }
+    },
+    "file": "game:config/villageraccessories-female.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/neck-ashen-mantle-sergeant",
+    "value": {
+      "base": "ashenregalia:entity/mantle",
+      "weight": 1,
+      "overrideTextures": {
+        "neck-mantle": "ashenregalia:entity/mantle/sergeant"
+      }
+    },
+    "file": "game:config/villageraccessories-female.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/head-ashen-coif-white",
+    "value": {
+      "base": "entity/humanoid/seraph/clothing/head/embroidered-coif",
+      "weight": 1,
+      "disableElements": [
+        "hair-base-Hair-Upper",
+        "hair-base-Hair-Lower",
+        "hair-base-Ponytail-Low"
+      ],
+      "overrideTextures": {
+        "head-hat": "ashenregalia:entity/coif/white"
+      }
+    },
+    "file": "game:config/villageraccessories-female.json"
+  },
+  {
+    "op": "add",
+    "path": "/variants/head-ashen-coif-black",
+    "value": {
+      "base": "entity/humanoid/seraph/clothing/head/embroidered-coif",
+      "weight": 1,
+      "disableElements": [
+        "hair-base-Hair-Upper",
+        "hair-base-Hair-Lower",
+        "hair-base-Ponytail-Low"
+      ],
+      "overrideTextures": {
+        "head-hat": "ashenregalia:entity/coif/black"
+      }
+    },
+    "file": "game:config/villageraccessories-female.json"
+  }
+]

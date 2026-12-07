@@ -1,0 +1,301 @@
+[
+  {
+    "ingredientPattern": "WRW,WWW,_T_",
+    "ingredients": {
+      "W": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:surcoat-knight",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "BRB,BBB,_T_",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:surcoat-sergeant",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "NRN,NNN,_T_",
+    "ingredients": {
+      "N": {
+        "type": "item",
+        "code": "game:cloth-brown",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:surcoat-manatarms",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "B_B,BBB,_T_",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:surcoat-squire",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "YKY",
+    "ingredients": {
+      "Y": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "K": {
+        "type": "item",
+        "code": "ashenregalia:surcoat-knight",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:surcoat-noble",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "WWW,WRW,_T_",
+    "ingredients": {
+      "W": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:mantle-knight",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "BBB,BRB,_T_",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:mantle-sergeant",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "YKY",
+    "ingredients": {
+      "Y": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "K": {
+        "type": "item",
+        "code": "ashenregalia:mantle-knight",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 1,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:mantle-noble",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "YKY,Y_Y",
+    "ingredients": {
+      "Y": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "K": {
+        "type": "item",
+        "code": "ashenregalia:mantle-noble",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:mantle-grandmaster",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "BWB,BRB,BTB",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "W": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:robe-chaplain",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "WW,_T",
+    "ingredients": {
+      "W": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 2,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:coif-white",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "BB,_T",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 2,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:coif-black",
+      "quantity": 1
+    }
+  }
+]

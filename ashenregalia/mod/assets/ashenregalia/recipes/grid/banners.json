@@ -1,0 +1,184 @@
+[
+  {
+    "ingredientPattern": "BS,WS,RS",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "W": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:orderbanner-beauseant-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "WS,RS,WS",
+    "ingredients": {
+      "W": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:orderbanner-cross-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "BS,GS,RS",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "G": {
+        "type": "item",
+        "code": "game:cloth-gray",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:orderbanner-sun-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,BRW",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "W": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:orderbanner-beauseant-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,WRW",
+    "ingredients": {
+      "W": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:orderbanner-cross-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,BGR",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "G": {
+        "type": "item",
+        "code": "game:cloth-gray",
+        "quantity": 1
+      },
+      "R": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:orderbanner-sun-wall-north",
+      "quantity": 1
+    }
+  }
+]
