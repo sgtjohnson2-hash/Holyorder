@@ -88,6 +88,8 @@ public sealed class KnightProfile
     /// <summary>Children don't fight, take service or marry, and only do light work.</summary>
     public bool Adult { get; set; } = true;
     public double? PregnantSinceDays { get; set; }
+    /// <summary>The fief this member lives and works on; null = the motherhouse.</summary>
+    public string? FiefName { get; set; }
 
     /// <summary>What he fights with, set each think from his gear: "archer", "crossbowman", "gunner", "pikeman" or null (sword and shield).</summary>
     public string? Arm { get; set; }

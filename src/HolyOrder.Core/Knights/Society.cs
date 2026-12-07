@@ -49,7 +49,7 @@ public static class Society
             {
                 serf.Estate = Estate.ManAtArms;
                 serf.EstateSinceDays = nowDays;
-                serf.ServesKnightId = LordWithRoom(members)?.EntityId;
+                serf.ServesKnightId = LordWithRoom(members, serf.FiefName)?.EntityId;
                 var lord = serf.ServesKnightId is long l ? members[l] : null;
                 chronicle.Note($"{serf.FirstName} leaves the plough and takes up arms{(lord != null ? " in the lance of " + lord.Styled : "")}.");
             }
@@ -120,9 +120,9 @@ public static class Society
         foreach (var r in members.Values.Where(m => m.Estate.IsRetainer() && (m.ServesKnightId is not long sk || !members.TryGetValue(sk, out var lk) || !lk.Estate.IsLord())))
         {
             var lord = r.Estate == Estate.Squire
-                ? members.Values.Where(m => m.Estate.IsLord() && !members.Values.Any(s => s.Estate == Estate.Squire && s.ServesKnightId == m.EntityId)).FirstOrDefault()
-                : LordWithRoom(members);
-            if (lord == null && r.Estate == Estate.Squire) lord = LordWithRoom(members);
+                ? members.Values.Where(m => m.Estate.IsLord() && m.FiefName == r.FiefName && !members.Values.Any(s => s.Estate == Estate.Squire && s.ServesKnightId == m.EntityId)).FirstOrDefault()
+                : LordWithRoom(members, r.FiefName);
+            if (lord == null && r.Estate == Estate.Squire) lord = LordWithRoom(members, r.FiefName);
             r.ServesKnightId = lord?.EntityId;
         }
         // Serfs owe no lance service; sworn lords that vanished are cleared.
@@ -133,14 +133,17 @@ public static class Society
     public const int LanceSize = 4;
 
     /// <summary>The lord whose lance has the most room (ties: the senior). Null if every lance is full or there are no lords.</summary>
-    public static KnightProfile? LordWithRoom(Dictionary<long, KnightProfile> members)
+    public static KnightProfile? LordWithRoom(Dictionary<long, KnightProfile> members, string? fief = null)
     {
         int Sworn(KnightProfile k) => members.Values.Count(s => s.ServesKnightId == k.EntityId && s.Estate is Estate.ManAtArms or Estate.Sergeant);
-        return members.Values.Where(m => m.Estate.IsLord())
+        // A man swears to a lord who lives where he does; if there is none there, to any lord.
+        var here = members.Values.Where(m => m.Estate.IsLord() && m.FiefName == fief).ToList();
+        if (here.Count == 0) here = members.Values.Where(m => m.Estate.IsLord()).ToList();
+        return here
             .Select(k => (k, n: Sworn(k))).Where(x => x.n < LanceSize)
             .OrderBy(x => x.n).ThenByDescending(x => x.k.Estate.Rank()).Select(x => x.k).FirstOrDefault()
             // every lance full: the overflow serves in the Grand Master's (or senior lord's) household
-            ?? members.Values.Where(m => m.Estate.IsLord()).OrderByDescending(m => m.Estate.Rank()).FirstOrDefault();
+            ?? here.OrderByDescending(m => m.Estate.Rank()).FirstOrDefault();
     }
 
     /// <summary>Lances as the brain sees them: lord id -> sworn men (squire first).</summary>

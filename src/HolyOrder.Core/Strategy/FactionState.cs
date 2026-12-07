@@ -20,6 +20,10 @@ public sealed class FactionState
     public int CompletedStage { get; set; } = -1;
 
     public List<Outpost> Outposts { get; set; } = new();
+    /// <summary>Land granted to knights, each with its own castle works.</summary>
+    public List<Fief> Fiefs { get; set; } = new();
+    /// <summary>Noble houses by family name.</summary>
+    public Dictionary<string, NobleHouse> Houses { get; set; } = new();
     /// <summary>Soil cells the Order farms (the block that becomes farmland).</summary>
     public List<FieldPlot> Fields { get; set; } = new();
     public List<CastleStage> Village { get; set; } = new();

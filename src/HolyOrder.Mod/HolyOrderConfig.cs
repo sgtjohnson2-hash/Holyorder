@@ -41,6 +41,19 @@ public class HolyOrderConfig
     /// <summary>Food (satiety) taken from the chest when a child is born: the mother's extra keep. 0 = none. GUESS.</summary>
     public float BirthFoodCost = 1500;
 
+    // ---------------- fiefs
+    /// <summary>
+    /// Most fiefs the Grand Master will grant. Each fief is a lord's household working and pathing far from the
+    /// motherhouse, so this is the main CPU knob for a small server. 0 = no fiefs.
+    /// </summary>
+    public int MaxFiefs = 3;
+    /// <summary>The Order must number this many before it grants land.</summary>
+    public int FiefMinPopulation = 12;
+    public int FiefRetinueMenAtArms = 2;
+    public int FiefRetinueSerfs = 2;
+    /// <summary>Blocks from the motherhouse where fiefs are planted.</summary>
+    public int FiefDistance = 90;
+
     // ---------------- load valve (no population cap, so this is what protects a slow server)
     /// <summary>When the server falls behind, members far from players and not fighting think and scan less often.</summary>
     public bool ThrottleWhenSlow = true;

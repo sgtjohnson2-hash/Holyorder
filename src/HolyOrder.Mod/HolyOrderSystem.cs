@@ -451,6 +451,12 @@ public class HolyOrderSystem : ModSystem
         f.ChildhoodDays = Config.ChildhoodDays;
         f.ConceptionChancePerDay = Config.ConceptionChancePerDay;
         f.BirthSpacingDays = Config.BirthSpacingDays;
+        var fr = m.FiefSettings;
+        fr.MaxFiefs = Config.MaxFiefs;
+        fr.MinPopulation = Config.FiefMinPopulation;
+        fr.RetinueMenAtArms = Config.FiefRetinueMenAtArms;
+        fr.RetinueSerfs = Config.FiefRetinueSerfs;
+        fr.Distance = Config.FiefDistance;
         return m;
     }
 
@@ -590,6 +596,28 @@ public class HolyOrderSystem : ModSystem
                 {
                     int n = (int)args[0];
                     return TextCommandResult.Success(string.Join("\n", state.Doctrine.Chronicle.TakeLast(n)));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("houses")
+                .WithDescription("The noble houses of the Order: arms, head, fiefs, prestige.")
+                .HandleWith(_ =>
+                {
+                    if (state.Houses.Count == 0) return TextCommandResult.Success("No noble houses yet.");
+                    return TextCommandResult.Success(string.Join("\n", state.Houses.Values.OrderByDescending(h => h.Prestige).Select(h =>
+                        $"{h.Name} ({h.Arms}). Head: {(h.HeadId is long id && state.Knights.TryGetValue(id, out var hp) ? hp.Styled : "none")}. " +
+                        $"Fiefs: {(h.Fiefs.Count > 0 ? string.Join(", ", h.Fiefs) : "none")}. Prestige {h.Prestige}.")));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("fiefs")
+                .WithDescription("The fiefs: lord, place, works, household.")
+                .HandleWith(_ =>
+                {
+                    if (state.Fiefs.Count == 0) return TextCommandResult.Success("No fiefs granted yet.");
+                    return TextCommandResult.Success(string.Join("\n", state.Fiefs.Select(f =>
+                        $"{f.Name} at {f.Center.X},{f.Center.Y},{f.Center.Z}: " +
+                        $"{(f.LordId is long id && state.Knights.TryGetValue(id, out var lp) ? lp.Styled : f.MinorHeirId != null ? "held for a minor" : "no lord")}; " +
+                        $"{(f.CompletedStage >= 0 ? f.Layout[f.CompletedStage].Name + " done" : "nothing built yet")}; " +
+                        $"{state.Knights.Values.Count(p => p.FiefName == f.Name)} souls.")));
                 })
             .EndSubCommand()
             .BeginSubCommand("family")

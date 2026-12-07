@@ -68,6 +68,23 @@ After winning a battle far from home they throw up a counter-castle (ringwork ou
   - **Load valve:** with no cap, the server's CPU is the real limit. When the server falls behind (a 1 s timer averages
     more than 0.15 s late), members who are more than 96 blocks from any player and not fighting act on every 4th tick
     and scan for resources 4 times less often. Turn it off with `ThrottleWhenSlow`.
+- **Fiefs.** When the Order has at least 12 members, the motte stands at home and more than 2 lords live there,
+  the Grand Master grants land to the most deserving landless knight who holds no office. At most one grant every
+  3 days, up to `MaxFiefs` (default 3).
+  - The knight becomes a lord ("Lord of Hollowmere"). His family becomes a **noble house** with its own arms.
+  - He rides out with his wife and young children, his squire, 2 of his men-at-arms and 2 serf households.
+  - An unlorded counter-castle is granted first. Otherwise the site is about 90 blocks from home, on reachable ground,
+    away from danger and from other fiefs, and near known resources.
+  - The fief's people build a ringwork, then a motte, then a hall: the same stages as the motherhouse, smaller.
+    They guard it and sleep there. They take only their own fief's work, plus crusades and sieges.
+  - Only one fief's works are planned each think, to keep the CPU load down.
+  - **Service:** every 3 days the lord rides home to the Grand Master's court and renews his fealty. When the
+    motherhouse is attacked, the fief's fighting men ride to the muster. One man (the lowest-ranked fighter) always
+    stays to hold the fief, including during crusades.
+  - **Inheritance:** a fief and the headship of its house pass to the eldest adult son, then the eldest adult
+    daughter, then the widow. A child heir has the fief held for them until they come of age. With no heir, the land
+    returns to the Order as an outpost, and its people stay on it.
+  - Houses gain prestige from victories and finished works. Use `/holyorder houses` and `/holyorder fiefs` to see them.
 - Offices: Steward (runs stores, always stays home), Marshal (leads crusades), Chaplain (Prime at dawn once a chapel exists), Reeve (runs the fields).
 - Castle-guard rotation from the ringwork on. Serfs fall back home when fighting starts unless levied.
 - In battle, each lance stands together in the line beside its knight. A man hears his own lord's banner from 40 blocks
@@ -157,6 +174,8 @@ If the Murmur mod is installed, the Order treats it as an abomination:
 - Recruits cost 3000 satiety of food from the chest (config).
 
 ## Guesses and known gaps (honest list)
+- Fiefs draw materials and food from the motherhouse chest, so their people walk home to eat, deposit and fetch.
+  A fief chest of its own is a later step. Damage to a fief's works isn't tracked yet, so they won't be rebuilt.
 - Families: gestation 9 days, childhood 27 days, conception 20%/day and the birth food cost are GUESSES picked so growth
   is visible within a few play sessions. Children are full-size models (the entity has no child shape yet).
   The throttle adds up skipped time; a throttled walker may overshoot a waypoint slightly (untested in game).
