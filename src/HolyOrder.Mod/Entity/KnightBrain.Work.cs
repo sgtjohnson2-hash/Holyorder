@@ -179,6 +179,12 @@ public partial class EntityBehaviorKnightBrain
                     stationPos = FindBlockNear(K.Pos.AsBlockPos, 4, b => Glob.Match(sc.Block, b.Code.ToString()) && !(b is BlockFirepit fpc && fpc.Stage < 5));
                     if (stationPos == null) { Fail("no " + station); return; }
                 }
+                if (o.Method == "ship")
+                {
+                    StartShip();
+                    phase = 12;
+                    return;
+                }
                 if (o.Method == "quern")
                 {
                     quernWork = 0;
@@ -249,6 +255,9 @@ public partial class EntityBehaviorKnightBrain
                 phase = 3;
                 return;
             }
+            case 12:
+                if (Shipwright(w, dt) && !Finished) phase = 4;
+                return;
             case 11:
                 StopMoving();
                 if (Quern(w, dt) && !Finished) phase = 4;
@@ -295,12 +304,6 @@ public partial class EntityBehaviorKnightBrain
     private void Finish(WorkRecipe w)
     {
         var o = w.Option;
-        if (o.Method == "ship")
-        {
-            SpawnShip();
-            phase = 4;
-            return;
-        }
         var outputs = new List<ItemStack>();
         for (int i = 0; i < workTimes; i++) outputs.AddRange(w.Outputs.Select(s => s.Clone()));
         if (o.WaitHours > 0)
@@ -426,25 +429,6 @@ public partial class EntityBehaviorKnightBrain
     }
 
     // ------------------------------------------------------------------ ships
-
-    /// <summary>
-    /// The ship's materials have been paid at the dock and the labour spent; the finished sailing boat goes into the
-    /// water. (The game's stage-by-stage construction only accepts players' hotbars, so it is not used.)
-    /// </summary>
-    private void SpawnShip()
-    {
-        string wood = consumed.Select(s => s.Collectible.Variant?["wood"]).FirstOrDefault(v => v != null) ?? "oak";
-        var type = entity.World.GetEntityType(new AssetLocation("boat-sailed-" + wood)) ?? entity.World.GetEntityType(new AssetLocation("boat-sailed-oak"));
-        if (type == null) { Fail("no boat type"); return; }
-        var water = FindBlockNear(K.Pos.AsBlockPos, 8, b => b.IsLiquid() && b.LiquidCode == "water");
-        if (water == null) { Fail("no water at the dock"); return; }
-        while (entity.World.BlockAccessor.GetBlock(water.UpCopy()).IsLiquid()) water.Up();
-        var boat = entity.World.ClassRegistry.CreateEntity(type);
-        boat.Pos.SetPos(water.X + 0.5, water.Y + 1, water.Z + 0.5);
-        boat.Pos.Yaw = K.Pos.Yaw;
-        entity.World.SpawnEntity(boat);
-        if (Cfg.DebugChat) Sys.Say(K, $"A {wood} ship is in the water.");
-    }
 
     private float sailTimer;
     private int sailLeg;
