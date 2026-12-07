@@ -36,6 +36,7 @@
     <Reference Include="VSSurvivalMod"><HintPath>$(VsModDir)/VSSurvivalMod.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="VSEssentials"><HintPath>$(VsModDir)/VSEssentials.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Newtonsoft.Json"><HintPath>$(VsLibDir)/Newtonsoft.Json.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(VsLibDir)/0Harmony.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="protobuf-net"><HintPath>$(VsLibDir)/protobuf-net.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 

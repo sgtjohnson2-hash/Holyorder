@@ -114,9 +114,16 @@ public class HolyOrderSystem : ModSystem
             Watchdog.Start(api.Logger);
             if (Config.KeepWorldRunningWhenEmpty) KeepWorldRunning(api);
             api.Event.RegisterGameTickListener(Think, 1000, 2000);
+            if (Config.WakeCreaturesNearKnights > 0)
+            {
+                CreatureWaker.Install(api);
+                api.Event.RegisterGameTickListener(_ => CreatureWaker.Refresh(api, LoadedKnights(), Config.WakeCreaturesNearKnights), 1000, 500);
+            }
         });
         RegisterCommands(api);
     }
+
+    public override void Dispose() { CreatureWaker.Uninstall(); base.Dispose(); }
 
     /// <summary>PassTimeWhenEmpty isn't in the public API (IServerConfig), so set it on the server's config object by name.</summary>
     private static void KeepWorldRunning(ICoreServerAPI api)

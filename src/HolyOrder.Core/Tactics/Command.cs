@@ -25,6 +25,8 @@ public sealed class CommandState
     public double LastReview { get; set; }
     public int PlanChanges { get; set; }
     public Dictionary<string, double> LastShout { get; } = new();
+    /// <summary>"X is down! I have command": called out by the successor once the leaderless moment is over.</summary>
+    public string? PendingSuccessionCall { get; set; }
 }
 
 /// <summary>
@@ -54,19 +56,23 @@ public sealed partial class BattleCommander
 
     private void Shout(Battle b, long speaker, string key, string text, double now, double every = 8)
     {
+        if (now < b.Command.LeaderlessUntil) return; // nobody is giving orders yet
         if (b.Command.LastShout.TryGetValue(key, out var at) && now - at < every) return;
         b.Command.LastShout[key] = now;
         Shouts.Add((speaker, text));
     }
 
     /// <summary>Pick (or replace) the commander. Returns his state, or null if no one is left.</summary>
-    private KnightState? EnsureCommander(Battle b, List<KnightState> fighters, IReadOnlyDictionary<long, KnightProfile> profiles,
-        long? grandMasterId, Doctrine doctrine, double now)
+    private KnightState? EnsureCommander(Battle b, List<KnightState> fighters, IEnumerable<KnightState> alive,
+        IReadOnlyDictionary<long, KnightProfile> profiles, long? grandMasterId, Doctrine doctrine, double now)
     {
         var c = b.Command;
         var current = c.CommanderId is long cid ? fighters.FirstOrDefault(f => f.EntityId == cid) : null;
         if (current != null) return current;
-        bool fell = c.CommanderId != null;
+        // He fell only if he is dead. A commander who is alive but has left the field (gone off after a straggler,
+        // or the fight moved away from him) hands over without the leaderless pause.
+        bool fell = c.CommanderId is long gone && !alive.Any(k => k.EntityId == gone);
+        bool handover = c.CommanderId != null && !fell;
         var next = fighters.OrderByDescending(f => Seniority(profiles.GetValueOrDefault(f.EntityId), f.EntityId, grandMasterId)).FirstOrDefault();
         if (next == null) return null;
         string name = profiles.GetValueOrDefault(next.EntityId)?.Styled ?? "a brother";
@@ -75,12 +81,26 @@ public sealed partial class BattleCommander
             c.CommandersLost++;
             c.LeaderlessUntil = now + LeaderlessSeconds;
             doctrine.Note($"{c.CommanderName} fell; for a moment the host had no voice. {name} took command.");
-            Shout(b, next.EntityId, "succession", $"{c.CommanderName} is down! I have command. On me!", now, 0);
+            c.PendingSuccessionCall = $"{c.CommanderName} is down! I have command. On me!";
+        }
+        else if (handover)
+        {
+            doctrine.Note($"{c.CommanderName} was away from the fight; {name} took command.");
+            Shout(b, next.EntityId, "take-command", "I have the line! Form on me!", now, 0);
         }
         else Shout(b, next.EntityId, "take-command", "To me, brothers! Form on me!", now, 0);
         c.CommanderId = next.EntityId;
         c.CommanderName = name;
         return next;
+    }
+
+    /// <summary>The successor speaks up once the moment without a voice is over.</summary>
+    private void CallSuccession(Battle b, KnightState commander, double now)
+    {
+        var c = b.Command;
+        if (c.PendingSuccessionCall == null || now < c.LeaderlessUntil) return;
+        Shout(b, commander.EntityId, "succession", c.PendingSuccessionCall, now, 0);
+        c.PendingSuccessionCall = null;
     }
 
     /// <summary>Who hears the commander, and through how many relays. Only knights and nobles relay orders.</summary>

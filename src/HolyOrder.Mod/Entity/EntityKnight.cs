@@ -29,11 +29,17 @@ public class EntityKnight : EntityDressedHumanoid
 
     public override bool ReceiveDamage(DamageSource damageSource, float damage)
     {
+        if (World.Side == EnumAppSide.Server && damageSource.GetCauseEntity() is EntityKnight shooter && shooter != this
+            && damageSource.SourceEntity != shooter && HolyOrderSystem.Instance?.Config?.FriendlyFire != true)
+            return false; // a brother's arrow or ball (melee between knights never happens)
+        // Armour must come off before the health behaviour subtracts hp, which runs before the brain behaviour.
+        if (World.Side == EnumAppSide.Server && Alive)
+            damage = Armor.Apply(this, damage, damageSource, GetBehavior<EntityBehaviorKnightBrain>()?.ShieldUp ?? false);
         bool hurt = base.ReceiveDamage(damageSource, damage);
         if (World.Side == EnumAppSide.Server && HolyOrderSystem.Instance?.Config?.DebugChat == true)
         {
             var by = damageSource.SourceEntity ?? damageSource.CauseEntity;
-            World.Logger.Notification("[HolyOrder] knight {0} took {1:0.0} {2} from {3} (hurt {4}, hp now {5:0.0})",
+            World.Logger.Notification("[HolyOrder] knight {0} took {1:0.0} {2} after armour from {3} (hurt {4}, hp now {5:0.0})",
                 EntityId, damage, damageSource.Type, by?.Code?.ToString() ?? damageSource.Source.ToString(), hurt,
                 GetBehavior<EntityBehaviorHealth>()?.Health ?? -1);
         }

@@ -29,6 +29,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private WaypointsTraverser path;
 
     public Order Order { get; private set; }
+    private const float CloseQuarters = 3.5f;
+    public bool ShieldUp => Order?.Kind == OrderKind.Fight && Order.Combat?.Stance == CombatStance.HoldSlot;
     public bool Finished { get; private set; }
     public string Failure { get; private set; }
 
@@ -497,6 +499,16 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
 
     private void Shoot(Entity target, float dt)
     {
+        // The enemy at arm's length: no time to draw. Sidearm out and fight him (Attack swaps the bow away).
+        // With no sidearm, keep shooting point-blank rather than punching with a bow.
+        if (K.Pos.XYZ.DistanceTo(target.Pos.XYZ) < CloseQuarters
+            && Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry).Concat(new[] { K.RightHandItemSlot })
+                .Any(s => s != null && !s.Empty && Weapons.IsWeapon(s.Itemstack) && s.Itemstack.Collectible is not ItemBow && !Weapons.IsFirearm(s.Itemstack)))
+        {
+            drawTimer = 0;
+            Attack(target, dt, chase: false);
+            return;
+        }
         var slot = K.RightHandItemSlot;
         if (slot?.Itemstack == null || Weapons.For(slot.Itemstack) is MeleeAdapter)
             if (!SwapIntoHand(s => Weapons.For(s) is BowAdapter or FirearmAdapter)) { Attack(target, dt, true); return; }
@@ -944,8 +956,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     public override void OnEntityReceiveDamage(DamageSource src, ref float damage)
     {
         if (entity.World.Side != EnumAppSide.Server || Sys == null) return;
-        bool shieldUp = Order?.Kind == OrderKind.Fight && Order.Combat?.Stance == CombatStance.HoldSlot;
-        damage = Armor.Apply(K, damage, src, shieldUp);
+        // Armour and shield were already taken off in EntityKnight.ReceiveDamage, before the health behaviour runs.
         var attacker = src.GetCauseEntity();
         Sys.OnKnightDamaged(K, attacker, damage);
     }

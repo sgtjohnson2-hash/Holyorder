@@ -40,6 +40,18 @@ public class HolyOrderConfig
     /// Set false to leave the server setting alone.
     /// </summary>
     public bool KeepWorldRunningWhenEmpty = true;
+    /// <summary>
+    /// Vanilla only simulates a creature (AI, physics) within its SimulationRange of a player. Without this, enemies
+    /// near the Order stand frozen when no player is close, and the knights cut down statues. Creatures within this
+    /// many blocks of a living knight are kept awake. 0 turns it off.
+    /// </summary>
+    public int WakeCreaturesNearKnights = 48;
+    /// <summary>
+    /// Knights shoot over and past their brothers. Without line-of-fire checks, a line of archers hit each other
+    /// (18 arrow hits on brothers in one test battle), so arrows and shot from a knight don't hurt knights. Set true
+    /// to let them.
+    /// </summary>
+    public bool FriendlyFire = false;
 
     // ---------------- body (player-equivalent, never higher)
     /// <summary>Vanilla player max health is 15. Knights get exactly the same.</summary>

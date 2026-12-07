@@ -133,8 +133,30 @@ public class CommandTests
         var c = bc.Current!.Command;
         Assert.Equal(2, c.CommanderId);
         Assert.Equal(1, c.CommandersLost);
-        Assert.Contains(bc.Shouts, s => s.Text.Contains("I have command"));
-        Assert.All(survivors, s => Assert.Equal(-1, c.Hops[s.EntityId])); // a moment with no orders
+        Assert.DoesNotContain(bc.Shouts, s => s.Text.Contains("I have command")); // a moment with no voice at all
+        Assert.All(survivors, s => Assert.Equal(-1, c.Hops[s.EntityId])); // and no orders
+        bc.Tick(new WorldSnapshot { RealSeconds = 3, Knights = survivors, Sightings = orcs }, profiles, d, null, false, null, _ => { });
+        Assert.DoesNotContain(bc.Shouts, s => s.Text.Contains("I have command"));
+        bc.Tick(new WorldSnapshot { RealSeconds = 5.5, Knights = survivors, Sightings = orcs }, profiles, d, null, false, null, _ => { });
+        Assert.Contains(bc.Shouts, s => s.Speaker == 2 && s.Text.Contains("I have command"));
+        Assert.Equal(0, bc.Current!.Command.Hops[2]);
+    }
+
+    [Fact]
+    public void TheGrandMasterTakesCommandWhenTheMarshalFalls()
+    {
+        var bc = new BattleCommander(new Rng(4));
+        var profiles = new Dictionary<long, KnightProfile>
+        {
+            [1] = P(1, Estate.Noble), [2] = P(2, Estate.Knight, Office.Marshal), [3] = P(3, Estate.Noble), [4] = P(4, Estate.Noble), [5] = P(5, Estate.Knight)
+        };
+        profiles[3].Kills = 40; profiles[3].BattlesSurvived = 10;
+        var d = new Doctrine();
+        var orcs = Orcs(3, 20);
+        bc.Tick(new WorldSnapshot { RealSeconds = 0, Knights = Enumerable.Range(1, 5).Select(i => Armed(i, i)).ToList(), Sightings = orcs }, profiles, d, null, false, null, _ => { }, grandMasterId: 1);
+        var survivors = new[] { 1, 3, 4, 5 }.Select(i => Armed(i, i)).ToList();
+        bc.Tick(new WorldSnapshot { RealSeconds = 1, Knights = survivors, Sightings = orcs }, profiles, d, null, false, null, _ => { }, grandMasterId: 1);
+        Assert.Equal(1, bc.Current!.Command.CommanderId);
     }
 }
 
@@ -263,4 +285,5 @@ public class BattleSimulationTests
         Assert.NotNull(outcome);
         Assert.Null(bc.Current);
     }
+
 }

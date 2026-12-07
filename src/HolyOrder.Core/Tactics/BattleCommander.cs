@@ -188,8 +188,9 @@ public sealed partial class BattleCommander
         foreach (var f in fighters) b.OurFighters.Add(f.EntityId);
         foreach (var h in hostiles) b.EnemiesSeen.Add(h.EntityId);
         double now = snap.RealSeconds;
-        var commander = EnsureCommander(b, fighters, profiles, grandMasterId, doctrine, now);
+        var commander = EnsureCommander(b, fighters, aliveKnights, profiles, grandMasterId, doctrine, now);
         if (commander == null) return orders;
+        CallSuccession(b, commander, now);
         ComputeReach(b, commander, fighters, profiles, now);
         if (b.Command.Issued.Count == 0 && !b.Avoiding) Shout(b, commander.EntityId, "plan", PlanCall(b.Plan), now, 0);
 
