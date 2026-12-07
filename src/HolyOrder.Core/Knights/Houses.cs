@@ -16,6 +16,23 @@ public sealed class NobleHouse
     public List<string> Fiefs { get; set; } = new();
     /// <summary>Earned by deeds of its members (battles, kills, fiefs held). Feeds rivalry and alliance later.</summary>
     public int Prestige { get; set; }
+    /// <summary>Standing that deeds don't show: dowries brought in, good matches made. Kept; deeds are recounted daily.</summary>
+    public int Honour { get; set; }
+    public long? HeirId { get; set; }
+    /// <summary>For a cadet branch: the house it sprang from.</summary>
+    public string? ParentHouse { get; set; }
+    /// <summary>A house the Order knows only through a wife who came from it (no members of its own here).</summary>
+    public bool Abroad { get; set; }
+}
+
+/// <summary>A promise of marriage between two houses, made by their heads, with the bride's dowry pledged.</summary>
+public sealed class Betrothal
+{
+    public long ManId { get; set; }
+    public long WomanId { get; set; }
+    public double SinceDays { get; set; }
+    /// <summary>Pledged in marks of account. Until the Order has coin it is honour, not goods: nothing is created.</summary>
+    public int DowryMarks { get; set; }
 }
 
 public static class Heraldry

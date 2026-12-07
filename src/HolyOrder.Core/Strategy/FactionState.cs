@@ -36,6 +36,10 @@ public sealed class FactionState
     public List<Ceremony> Ceremonies { get; set; } = new();
     /// <summary>Standing between noble houses, key "A|B" (alphabetical): alliance +, rivalry -.</summary>
     public Dictionary<string, int> HouseRelations { get; set; } = new();
+    public List<Betrothal> Betrothals { get; set; } = new();
+    /// <summary>The last council sessions, newest last.</summary>
+    public List<string> CouncilLog { get; set; } = new();
+    public double LastCourtshipDays { get; set; } = -1;
     /// <summary>Month and day of the founding (its anniversary is a feast). 0 = not yet known.</summary>
     public int FoundedMonth { get; set; }
     public int FoundedDayOfMonth { get; set; }

@@ -127,7 +127,7 @@ public class Survey
                     Code = e.Code.ToString(),
                     Pos = WorldSense.V(e.Pos),
                     Generation = e.WatchedAttributes.GetInt("generation"),
-                    IsBaby = BabyWords.Any(w => path.Contains(w)),
+                    IsBaby = path.Split('-').Any(seg => BabyWords.Contains(seg)), // by word: "chicken-hen" is no chick
                     CanLead = lead,
                     Rideable = rb != null,
                     HasSaddle = saddle,

@@ -31,7 +31,13 @@ public static class EstateRank
 /// Steward: runs the economy and holds the castle when the lord rides out. Marshal: leads the men-at-arms in the field.
 /// Chaplain: keeps the hours and the chapel. Reeve: a serf chosen to oversee the fields.
 /// </summary>
-public enum Office { None, Steward, Marshal, Chaplain, Reeve }
+/// <summary>
+/// Offices of the Order's household, after the great officers of a medieval lord's household: the seneschal runs
+/// the household and sits in the lord's place; the marshal leads the host; the steward keeps the castle and its
+/// works; the constable commands the garrison and the gate; the chamberlain keeps the stores; the almoner feeds the
+/// poor; the herald carries word between lords; the master of the horse keeps the stables; the reeve leads the serfs.
+/// </summary>
+public enum Office { None, Steward, Marshal, Chaplain, Reeve, Seneschal, Constable, Chamberlain, Almoner, Herald, MasterOfHorse }
 
 /// <summary>Personality axes. 0..1. They change what a knight prefers to do, never how hard he hits.</summary>
 public sealed class Traits
@@ -97,6 +103,8 @@ public sealed class KnightProfile
     public long? FatherId { get; set; }
     public long? MotherId { get; set; }
     public long? SpouseId { get; set; }
+    /// <summary>The family a married woman was born into (her house, for alliances), before she took her husband's name.</summary>
+    public string? MaidenSurname { get; set; }
     /// <summary>Day of birth for those born in the Order; null for those who came to it grown.</summary>
     public double? BornDays { get; set; }
     /// <summary>Children don't fight, take service or marry, and only do light work.</summary>

@@ -417,6 +417,25 @@ If the Murmur mod is installed, the Order treats it as an abomination:
   ore and ruins. Anything seen more than 64 blocks from home is only known once the man who saw it is back; if he dies
   out there, it dies with him. Ruin detection (aged timber, old pots) is a guess at the block codes. Settling into a
   ruin is not done yet.
+- **Founding provisions (Bill, the one gift).** Every founder carries rations (`FoundingRations`: 6 spelt bread and 4 cured
+  meat an adult, half for a child) and a few beasts come along (`FoundingAnimals`: goats, sheep, pigs, chickens, and
+  horses if the server has a horse matching the patterns; vanilla 1.22 may have none). After that, nothing is free.
+- **Nobility.**
+  - *Offices* with duties: Marshal (the host), Steward (castle works and crafts), Chaplain, Reeve (the fields), and once
+    the Order has 24 adults the Seneschal (household and works, sits in the Grand Master's place), Constable (always on
+    the guard roster, commands the garrison) and Chamberlain (stores and crafts); from 40 adults the Almoner (food for
+    the poor), Herald (carries letters) and Master of the Horse (the herd and mounts). An officer is drawn to his work.
+  - *The council*: the Grand Master, the great officers and the heads of houses. It debates every war before the host
+    rides (each leans by temper and office; the Grand Master's voice counts double) and chooses who gets new land; men
+    passed over remember who spoke against them. `/holyorder council` shows the officers and the last sessions.
+  - *Courtship*: unmarried lords seek matches through the heads of houses. A suit is weighed by the two houses' prestige,
+    how they stand, and the people; accepted, it is a betrothal with a dowry pledged; refused, a slight both houses
+    remember. Lords wed only whom they are betrothed to. Betrothals break on death, holy orders, or the houses falling
+    out. Dowries are marks of account (honour to the groom's house) until the Order has coin: no goods are created.
+  - *Houses*: heads, heirs by primogeniture (eldest son, then daughter, then widow), prestige from deeds, lands, offices
+    and dowries. A younger son given land founds a cadet branch ("Kell of Greyfen") with differenced arms. Founding
+    ladies come from houses abroad, allied by their marriage. Allies whose heads come to hate each other drift apart.
+    `/holyorder houses` lists them.
 - **Food before the stores.** With no chest yet, a hungry man who carries nothing finds his own food and eats it.
 - **Trapped.** A man is trapped when he is deep below the surface, or in a hollow whose walls are too high to step out
   of on any side. After `TrappedDigOutAfterSeconds` of failed routes he digs a stair up the lowest wall with his own

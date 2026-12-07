@@ -145,6 +145,9 @@ public sealed partial class GrandMaster
         for (int i = 0; i < n; i++) roster.Add(fighters[(day * n + i) % fighters.Count].EntityId);
         var steward = state.Knights.Values.FirstOrDefault(p => p.Office == Office.Steward);
         if (steward != null && alive.Any(k => k.EntityId == steward.EntityId)) roster.Add(steward.EntityId);
+        // The constable commands the garrison: he is always on the roster.
+        var constable = state.Knights.Values.FirstOrDefault(p => p.Office == Office.Constable);
+        if (constable != null && alive.Any(k => k.EntityId == constable.EntityId)) roster.Add(constable.EntityId);
         return roster;
     }
     private ITerrain? lastTerrain;
@@ -207,8 +210,12 @@ public sealed partial class GrandMaster
             state.LastFamilyDays = snap.TotalDays;
             var (common, lordly) = Dwellings();
             double lw = state.LastWeddingDays;
-            result.Births.AddRange(Knights.Family.Update(state.Knights, alive.Select(k => k.EntityId).ToHashSet(), state.GrandMasterId, snap.TotalDays, elapsed,
-                foodDays0, common, lordly, Families, rng, D, ref lw, state.People, HouseStanding));
+            var aliveIds = alive.Select(k => k.EntityId).ToHashSet();
+            UpdateHouses(snap.TotalDays);
+            Courtship(snap.TotalDays, aliveIds);
+            result.Births.AddRange(Knights.Family.Update(state.Knights, aliveIds, state.GrandMasterId, snap.TotalDays, elapsed,
+                foodDays0, common, lordly, Families, rng, D, ref lw, state.People, HouseStanding, MayWed));
+            SettleBetrothals(aliveIds);
             state.LastWeddingDays = lw;
         }
         RitesForChanges();
@@ -647,6 +654,9 @@ public sealed partial class GrandMaster
         double ratio = Math.Sqrt(ourStrength / Math.Max(1, estEnemy));
         if (armed < 4 || ratio < D.EngageRatioVs(target.Group) * 1.2) return;
 
+        // The council debates it first. Refused: they ask again in a day or so.
+        string foe = target.Group; double odds = ratio;
+        if (!CouncilAgrees($"war against the {foe}", c => CrusadeLean(c, foe, odds), snap.TotalDays)) { state.LastCrusadeDays = snap.TotalDays - 3; return; }
         state.LastCrusadeDays = snap.TotalDays;
         if (TryStartSiege(target, ratio, snap.TotalDays)) return; // behind walls: a siege, not a march
         var marshalName = state.Knights.Values.FirstOrDefault(p => p.Office == Office.Marshal)?.Styled ?? "the Grand Master";
@@ -771,7 +781,7 @@ public sealed partial class GrandMaster
                     double practice = 1 + Math.Min(0.3, prof.PracticeIn(j.PracticeKey) * 0.01);
                     double dist = j.Where is V3 w ? k.Pos.HorizontalDistanceTo(w) : 0;
                     double noise = 0.9 + rng.NextDouble() * 0.2; // brothers are not identical machines
-                    double office = (prof.Office == Office.Reeve && j.Label.StartsWith("Farm")) || (prof.Office == Office.Steward && j.Label.Contains("craft")) ? 1.4 : 1;
+                    double office = Society.OfficeAffinity(prof.Office, j.Label);
                     double score = j.Priority * j.Affinity(traits) * EstateWorkAffinity(prof, j) * GangFactor(prof, j) * Society.WeekWorkFactor(prof.Estate, currentDay, j.Label)
                                    * office * practice * noise - dist / 80.0;
                     // Friends like to work together; men who hate each other don't.

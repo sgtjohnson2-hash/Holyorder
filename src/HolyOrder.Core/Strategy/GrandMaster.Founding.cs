@@ -89,6 +89,19 @@ public sealed partial class GrandMaster
         w.Name = $"{w.FirstName} {m.Surname}";
         if (state.People.TryGetValue(m.EntityId, out var pm) && !pm.Spouses.Contains(w.EntityId)) pm.Spouses.Add(w.EntityId);
         if (state.People.TryGetValue(w.EntityId, out var pw)) { if (!pw.Spouses.Contains(m.EntityId)) pw.Spouses.Add(m.EntityId); pw.Name = w.Name; }
+        // A lady comes from a noble house of her own, abroad: the marriage made an alliance before the Order set out.
+        if (w.Estate.IsLord() && m.Estate.IsLord())
+        {
+            var taken = state.Houses.Keys.Concat(state.Knights.Values.Select(p => p.Surname)).ToHashSet();
+            string maiden = KnightProfile.Surnames.Where(x => !taken.Contains(x)).DefaultIfEmpty(w.FirstName + "son").ElementAt(rng.Next(Math.Max(1, KnightProfile.Surnames.Count(x => !taken.Contains(x)))));
+            w.MaidenSurname = maiden;
+            if (!state.Houses.ContainsKey(maiden))
+                state.Houses[maiden] = new NobleHouse { Surname = maiden, Arms = Heraldry.NewArms(rng, state.Houses.Values.Select(x => x.Arms)), FoundedDays = 0, Abroad = true };
+            if (!state.Houses.ContainsKey(m.Surname))
+                state.Houses[m.Surname] = new NobleHouse { Surname = m.Surname, Arms = Heraldry.NewArms(rng, state.Houses.Values.Select(x => x.Arms)), HeadId = m.EntityId, FoundedDays = 0 };
+            state.HouseRelations[Social.HouseKey(m.Surname, maiden)] = 35;
+        }
+        else w.MaidenSurname ??= null;
     }
 
     /// <summary>A child who came with the founders: under age, of the father's name, born ageDays ago.</summary>

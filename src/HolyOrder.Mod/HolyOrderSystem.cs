@@ -723,6 +723,50 @@ public class HolyOrderSystem : ModSystem
         }
     }
 
+    /// <summary>
+    /// The founders' one gift (Bill): rations in every pack, and a few beasts led along. Children carry less.
+    /// Returns how many food items and animals were given.
+    /// </summary>
+    private (int Rations, int Beasts) FoundingProvisions(Vec3d at)
+    {
+        int rations = 0, beasts = 0;
+        var people = state.Knights.Keys.Select(id => sapi.World.GetEntityById(id) as EntityKnight).Where(k => k != null).ToList();
+        foreach (var r in Config.FoundingRations)
+        {
+            CollectibleObject item = sapi.World.GetItem(new AssetLocation(r.Code));
+            item ??= sapi.World.GetBlock(new AssetLocation(r.Code));
+            if (item == null) { sapi.Logger.Warning("[HolyOrder] Founding ration {0} does not exist on this server; skipped.", r.Code); continue; }
+            foreach (var k in people)
+            {
+                int n = state.Knights[k.EntityId].Adult ? r.PerAdult : r.PerChild;
+                if (n <= 0) continue;
+                var left = Items.Give(Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry), new ItemStack(item, n), sapi.World);
+                rations += n - (left?.StackSize ?? 0);
+            }
+        }
+        foreach (var a in Config.FoundingAnimals)
+        {
+            EntityProperties type = null;
+            foreach (var pat in a.Patterns)
+            {
+                type = sapi.World.EntityTypes.FirstOrDefault(t => Glob.Match(pat, t.Code.ToString()) && !t.Code.Path.Split('-').Any(seg => BabyWords.Contains(seg)));
+                if (type != null) break;
+            }
+            if (type == null) { sapi.Logger.Warning("[HolyOrder] No founding animal matches {0} on this server; skipped.", string.Join(", ", a.Patterns)); continue; }
+            for (int i = 0; i < a.Count; i++)
+            {
+                var e = sapi.World.ClassRegistry.CreateEntity(type);
+                e.Pos.SetPos(at.AddCopy(rng.NextDouble() * 8 - 4, 0, rng.NextDouble() * 8 - 4));
+                e.Pos.SetFrom(e.Pos);
+                sapi.World.SpawnEntity(e);
+                beasts++;
+            }
+        }
+        return (rations, beasts);
+    }
+
+    private static readonly string[] BabyWords = { "baby", "calf", "lamb", "kid", "foal", "piglet", "chick", "pup", "cub" };
+
     private EntityKnight Spawn(Vec3d at, bool? female = null)
     {
         bool fem = female ?? rng.Next(2) == 1;
@@ -809,7 +853,7 @@ public class HolyOrderSystem : ModSystem
                         ff.MenAtArmsMarried = Config.FoundingMenAtArmsMarried; ff.SerfsMarried = Config.FoundingSerfsMarried;
                         ff.MaxChildrenLord = Config.FoundingMaxChildrenLord; ff.MaxChildrenCommon = Config.FoundingMaxChildrenCommon;
                         var byId = new Dictionary<long, EntityKnight>();
-                        foreach (var e in api.World.GetEntitiesAround(at, 12, 6, e => e is EntityKnight)) byId[e.EntityId] = (EntityKnight)e;
+                        foreach (var id in state.Knights.Keys) if (api.World.GetEntityById(id) is EntityKnight ek) byId[id] = ek;
                         foreach (var h in Master.PlanFoundingHouseholds())
                         {
                             var where = byId.TryGetValue(h.HusbandId, out var hb) ? hb.Pos.XYZ : at;
@@ -831,7 +875,9 @@ public class HolyOrderSystem : ModSystem
                             }
                         }
                     }
+                    var (rations, beasts) = FoundingProvisions(at);
                     state.Recruited = state.Knights.Count;
+                    state.Doctrine.Note($"They bring {rations} rations in their packs and {beasts} beasts. After this, nothing comes that they do not make.");
                     state.Doctrine.Note($"The {state.Name} is founded: {lords} lords, {men - lords} men-at-arms, {Config.FoundingRangers} Rangers and {serfs} serfs, with {wives} wives who came with their husbands and {children} children, and nothing else.");
                     return TextCommandResult.Success($"Founded with {men} men ({lords} lords), {Config.FoundingRangers} Rangers, {serfs} serfs, {wives} more wives and {children} children: {state.Knights.Count} souls.");
                 })
@@ -864,6 +910,26 @@ public class HolyOrderSystem : ModSystem
                 .HandleWith(_ => TextCommandResult.Success(Master == null ? "No Grand Master." :
                     string.Join("\n", Master.LastJobs.GroupBy(j => j.Label).Select(g => (g.Key, g.Max(j => j.Priority), g.Count()))
                         .OrderByDescending(x => x.Item2).Select(x => $"{x.Item2:0.0}  {x.Key}" + (x.Item3 > 1 ? $" (x{x.Item3})" : "")))))
+            .EndSubCommand()
+            .BeginSubCommand("houses")
+                .WithDescription("The noble houses: heads, heirs, prestige, alliances and rivalries, betrothals.")
+                .HandleWith(_ =>
+                {
+                    string Who(long? id) => id is long i && state.Knights.TryGetValue(i, out var p) ? p.Styled : "none";
+                    var lines = state.Houses.Values.OrderByDescending(h => h.Prestige).Select(h =>
+                        $"{h.Name}{(h.ParentHouse != null ? $" (cadet of House {h.ParentHouse})" : "")}{(h.Abroad ? " (abroad, kin by marriage)" : "")}: {h.Arms}. Head {Who(h.HeadId)}, heir {Who(h.HeirId)}, prestige {h.Prestige}, lands {(h.Fiefs.Count > 0 ? string.Join(", ", h.Fiefs) : "none")}").ToList();
+                    foreach (var (key, v) in state.HouseRelations.Where(kv => Math.Abs(kv.Value) >= 30)) lines.Add($"{key.Replace("|", " and ")}: {(v > 0 ? "allied" : "rivals")} ({v})");
+                    foreach (var b in state.Betrothals) lines.Add($"Betrothed: {Who(b.ManId)} and {Who(b.WomanId)}, dowry {b.DowryMarks} marks pledged");
+                    return TextCommandResult.Success(lines.Count > 0 ? string.Join("\n", lines) : "No noble houses yet.");
+                })
+            .EndSubCommand()
+            .BeginSubCommand("council")
+                .WithDescription("Who sits on the Grand Master's council and what it last decided.")
+                .HandleWith(_ =>
+                {
+                    var offices = state.Knights.Values.Where(p => p.Office != Office.None).OrderBy(p => p.Office).Select(p => $"{p.Office}: {p.Styled}");
+                    return TextCommandResult.Success(string.Join("\n", offices.Concat(state.CouncilLog.TakeLast(10))));
+                })
             .EndSubCommand()
             .BeginSubCommand("news")
                 .WithDescription("What the motherhouse and each fief know, letters on the road, birds in the air, dovecotes.")

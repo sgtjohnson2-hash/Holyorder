@@ -9,6 +9,21 @@ namespace HolyOrder.Mod;
 /// ModConfig/holyorder.json. Every number that touches fairness lives here so both players can audit it.
 /// Values marked GUESS need checking against the final mod list / in-game testing.
 /// </summary>
+/// <summary>Food each founder carries in his pack at the founding (the one gift; nothing after).</summary>
+public class RationConfig
+{
+    public string Code = "";
+    public int PerAdult;
+    public int PerChild;
+}
+
+/// <summary>Beasts the founders bring: the first entity type matching any pattern (adults only), this many.</summary>
+public class AnimalConfig
+{
+    public List<string> Patterns = new();
+    public int Count;
+}
+
 public class StationConfig
 {
     public string? Item;
@@ -36,6 +51,31 @@ public class HolyOrderConfig
     public bool FoundingFamilies = true;
     /// <summary>Rangers who come with the founders (Bill: 5), on top of the men and serfs. From day one they range out for flint, stone, clay, ore and ruins and bring word home.</summary>
     public int FoundingRangers = 5;
+    /// <summary>
+    /// Rations in each founder's pack, once, at the founding (Bill: "enough to get them started"). Roughly 4-5 days of
+    /// food a head with the defaults. A code that doesn't exist on the server is skipped with a warning.
+    /// </summary>
+    public List<RationConfig> FoundingRations = new()
+    {
+        new() { Code = "game:bread-spelt-perfect", PerAdult = 6, PerChild = 3 },
+        new() { Code = "game:redmeat-cured", PerAdult = 4, PerChild = 2 },
+    };
+    /// <summary>
+    /// Animals that come with the founders, once. Vanilla 1.22 codes for goats, sheep, pigs and chickens; horses only
+    /// if the server has a horse (vanilla or a mod) matching one of the patterns, else skipped with a warning.
+    /// </summary>
+    public List<AnimalConfig> FoundingAnimals = new()
+    {
+        new() { Patterns = new() { "game:horse-*", "equusferus:*", "equus:*", "feverstonehorses:*" }, Count = 4 },
+        new() { Patterns = new() { "game:goat-nubian-female-adult", "game:goat-*-female-adult" }, Count = 3 },
+        new() { Patterns = new() { "game:goat-nubian-male-adult", "game:goat-*-male-adult" }, Count = 1 },
+        new() { Patterns = new() { "game:sheep-bighorn-female" }, Count = 3 },
+        new() { Patterns = new() { "game:sheep-bighorn-male" }, Count = 1 },
+        new() { Patterns = new() { "game:pig-wild-female" }, Count = 2 },
+        new() { Patterns = new() { "game:pig-wild-male" }, Count = 1 },
+        new() { Patterns = new() { "game:chicken-hen" }, Count = 5 },
+        new() { Patterns = new() { "game:chicken-rooster" }, Count = 1 },
+    };
     public double FoundingMenAtArmsMarried = 0.4;
     /// <summary>Share of the founding serfs who are married couples (paired among the 50).</summary>
     public double FoundingSerfsMarried = 0.5;
