@@ -125,10 +125,10 @@ public sealed class BattleCommander
             double theirHp = hostiles.Sum(s => Math.Max(1, s.Health));
             Current.PredictedDamageTaken = theirDps * (theirHp / Math.Max(0.5, ourDps));
 
-            if (!beingAttacked && ratio < doctrine.EngageRatio)
+            if (!beingAttacked && ratio < doctrine.EngageRatioVs(group))
             {
                 Current.Avoiding = true;
-                doctrine.Note($"Sighted {hostiles.Count} {group}. Odds {ratio:0.00} below our rule of {doctrine.EngageRatio:0.00}: we withdraw and watch.");
+                doctrine.Note($"Sighted {hostiles.Count} {group}. Odds {ratio:0.00} below our rule of {doctrine.EngageRatioVs(group):0.00}: we withdraw and watch.");
             }
             else
             {
@@ -319,7 +319,8 @@ public sealed class BattleCommander
             NearHome = b.NearHome, StartRatio = b.StartRatio, OurFighters = fighters, OurDeaths = b.OurDeaths,
             EnemyFighters = Math.Max(1, b.EnemiesSeen.Count), EnemyDeaths = b.EnemyDeaths, DamageTaken = b.DamageTaken,
             DamageDealt = b.DamageDealt, PredictedDamageTaken = b.PredictedDamageTaken, RotationsToRear = b.RotatedToRear.Count,
-            Participants = b.OurFighters.Where(id => alive.Any(k => k.EntityId == id)).ToList()
+            Participants = b.OurFighters.Where(id => alive.Any(k => k.EntityId == id)).ToList(),
+            Where = b.Anchor
         };
         if (!b.Avoiding) doctrine.LearnFromBattle(outcome);
         onFinished(outcome);

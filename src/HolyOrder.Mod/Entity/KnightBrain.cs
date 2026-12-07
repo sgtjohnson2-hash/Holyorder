@@ -1,0 +1,893 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HolyOrder.Core;
+using HolyOrder.Core.Building;
+using HolyOrder.Core.Strategy;
+using HolyOrder.Core.Tactics;
+using Vintagestory.API.Common;
+using Vintagestory.API.Config;
+using Vintagestory.API.Common.Entities;
+using Vintagestory.API.Datastructures;
+using Vintagestory.API.MathTools;
+using Vintagestory.API.Server;
+using Vintagestory.Essentials;
+using Vintagestory.GameContent;
+
+namespace HolyOrder.Mod;
+
+/// <summary>
+/// Executes the Grand Master's orders with the knight's own hands and feet: walking with the game's pathfinder,
+/// breaking blocks at the speed the tool allows, placing blocks taken from the pack, striking through the
+/// normal attack code. This is the only place a knight touches the world.
+/// </summary>
+public class EntityBehaviorKnightBrain : EntityBehavior
+{
+    private EntityKnight K => (EntityKnight)entity;
+    private HolyOrderSystem Sys => HolyOrderSystem.Instance;
+    private HolyOrderConfig Cfg => Sys.Config;
+    private WaypointsTraverser path;
+
+    public Order Order { get; private set; }
+    public bool Finished { get; private set; }
+    public string Failure { get; private set; }
+
+    // execution state
+    private int phase;
+    private float timer;
+    private float attackCooldown;
+    private float drawTimer;
+    private BlockPos workPos;
+    private int gathered;
+    private int waypointIndex;
+    private int placementIndex;
+    private Vec3d moveTarget;
+    private bool moving;
+    private int stuckCount;
+    private float scanTimer;
+    private float hungerTimer;
+    private readonly HashSet<string> badBlocks = new();
+    private string currentAnim;
+
+    public EntityBehaviorKnightBrain(Entity entity) : base(entity) { }
+    public override string PropertyName() => "holyorder.knightbrain";
+
+    public override void AfterInitialized(bool onFirstSpawn)
+    {
+        path = entity.GetBehavior<EntityBehaviorTaskAI>()?.PathTraverser;
+        if (!entity.WatchedAttributes.HasAttribute("holyorder:satiety"))
+            entity.WatchedAttributes.SetFloat("holyorder:satiety", Sys?.Config.MaxSatiety ?? 1500);
+    }
+
+    public float Satiety
+    {
+        get => entity.WatchedAttributes.GetFloat("holyorder:satiety", 1500);
+        set => entity.WatchedAttributes.SetFloat("holyorder:satiety", Math.Clamp(value, 0, Cfg.MaxSatiety));
+    }
+
+    public void SetOrder(Order o)
+    {
+        // Combat orders are refreshed every second; keep footwork and timers flowing instead of restarting.
+        if (Order?.Kind == OrderKind.Fight && o.Kind == OrderKind.Fight && !Finished) { Order = o; return; }
+        Order = o;
+        Finished = false;
+        Failure = null;
+        phase = 0;
+        timer = 0;
+        gathered = 0;
+        waypointIndex = 0;
+        placementIndex = 0;
+        workPos = null;
+        StopMoving();
+    }
+
+    private void Done() { Finished = true; StopMoving(); Sys?.OnJobDone(K, Order); }
+    private void Fail(string why) { Finished = true; Failure = why; StopMoving(); if (Cfg.DebugChat) Sys?.Say(K, $"[{Order?.Kind}] failed: {why}"); }
+
+    public override void OnGameTick(float dt)
+    {
+        if (entity.World.Side != EnumAppSide.Server || !entity.Alive || Sys == null || path == null) return;
+        attackCooldown -= dt;
+        Body(dt);
+
+        scanTimer -= dt;
+        if (scanTimer <= 0)
+        {
+            scanTimer = 6 + (float)entity.World.Rand.NextDouble() * 3;
+            Sys.NoteResources(Sys.Sense.ScanResources(K, entity.World.Calendar.TotalDays));
+        }
+
+        if (Order == null || Finished) { Animate(null); return; }
+        try { Execute(dt); }
+        catch (Exception e)
+        {
+            entity.World.Logger.Warning("[HolyOrder] {0} failed executing {1}: {2}", entity.EntityId, Order, e);
+            Fail("exception");
+        }
+        Animate(moving ? (Order.Kind == OrderKind.Fight || Order.Kind == OrderKind.Hunt ? "run" : "walk") : null);
+    }
+
+    // ------------------------------------------------------------------ hunger and healing, like a player's
+
+    private void Body(float dt)
+    {
+        hungerTimer += dt;
+        if (hungerTimer < 5) return;
+        double hours = hungerTimer * entity.World.Calendar.SpeedOfTime * entity.World.Calendar.CalendarSpeedMul / 3600.0;
+        hungerTimer = 0;
+        var hb = entity.GetBehavior<EntityBehaviorHealth>();
+        if (Cfg.RequireFood)
+        {
+            Satiety -= (float)(Cfg.SatietyPerDay * hours / 24.0);
+            if (Satiety <= 0 && hb != null)
+                entity.ReceiveDamage(new DamageSource { Source = EnumDamageSource.Internal, Type = EnumDamageType.Hunger }, (float)(Cfg.StarvationDamagePerHour * hours));
+        }
+        if (hb != null && (!Cfg.RequireFood || Satiety > Cfg.MaxSatiety * 0.25f) && hb.Health < hb.MaxHealth)
+            hb.Health = Math.Min(hb.MaxHealth, hb.Health + (float)(Cfg.RegenPerHour * hours));
+    }
+
+    // ------------------------------------------------------------------ dispatcher
+
+    private void Execute(float dt)
+    {
+        switch (Order.Kind)
+        {
+            case OrderKind.Idle: break;
+            case OrderKind.MoveTo:
+            case OrderKind.Scout:
+                if (Order.Target is V3 t) { if (Reached(t, 3)) Done(); else MoveTo(t, Cfg.WalkSpeed, 2); }
+                else Done();
+                break;
+            case OrderKind.Rest:
+                if (Order.Target is V3 h && !Reached(h, 5)) MoveTo(h, Cfg.WalkSpeed, 3); else StopMoving();
+                break;
+            case OrderKind.Patrol: Patrol(); break;
+            case OrderKind.Gather: Gather(dt); break;
+            case OrderKind.Hunt: Hunt(dt); break;
+            case OrderKind.Deposit: AtChest(() => { DepositAll(); Done(); }); break;
+            case OrderKind.Equip: AtChest(() => { EquipFromChest(); Done(); }); break;
+            case OrderKind.Eat: Eat(); break;
+            case OrderKind.Craft: Craft(dt); break;
+            case OrderKind.Build: Build(dt); break;
+            case OrderKind.Farm: Farm(dt); break;
+            case OrderKind.Fight: Fight(dt); break;
+            default: Done(); break;
+        }
+    }
+
+    // ------------------------------------------------------------------ movement
+
+    private bool Reached(V3 t, double within) => K.Pos.XYZ.HorizontalSquareDistanceTo(t.X, t.Z) < within * within && Math.Abs(K.Pos.Y - t.Y) < 4;
+
+    private void MoveTo(V3 t, float speed, float targetDist)
+    {
+        var target = WorldSense.Vd(t);
+        if (moving && moveTarget != null && moveTarget.SquareDistanceTo(target) < 1 && path.Active) return;
+        moveTarget = target;
+        moving = true;
+        bool ok = path.NavigateTo(target, speed, targetDist,
+            () => { moving = false; },
+            () => { moving = false; stuckCount++; if (stuckCount > 4) { stuckCount = 0; Fail("stuck"); } },
+            onNoPath: () => { moving = false; Fail("no path"); },
+            giveUpWhenNoPath: true);
+        if (!ok) { moving = false; path.WalkTowards(target, speed, targetDist, () => moving = false, () => moving = false); moving = true; }
+    }
+
+    /// <summary>Short-range direct movement for combat footwork.</summary>
+    private void StepTo(Vec3d target, float speed, float dist)
+    {
+        moveTarget = target;
+        moving = true;
+        path.WalkTowards(target, speed, dist, () => moving = false, () => moving = false);
+    }
+
+    private void StopMoving()
+    {
+        if (moving) path?.Stop();
+        moving = false;
+        moveTarget = null;
+    }
+
+    private void Face(Vec3d at)
+    {
+        float yaw = (float)Math.Atan2(at.X - K.Pos.X, at.Z - K.Pos.Z);
+        K.Pos.Yaw = yaw;
+        K.BodyYaw = yaw;
+    }
+
+    private void Animate(string anim)
+    {
+        if (anim == currentAnim) return;
+        if (currentAnim != null) K.AnimManager.StopAnimation(currentAnim);
+        if (anim != null) K.AnimManager.StartAnimation(anim);
+        currentAnim = anim;
+    }
+
+    // ------------------------------------------------------------------ patrol
+
+    private void Patrol()
+    {
+        var wps = Order.Waypoints;
+        if (wps == null || wps.Count == 0) { Done(); return; }
+        var wp = wps[waypointIndex % wps.Count];
+        if (Reached(wp, 2.5))
+        {
+            waypointIndex++;
+            if (waypointIndex >= wps.Count) { Done(); return; }
+        }
+        else MoveTo(wp, Cfg.WalkSpeed, 1.5f);
+    }
+
+    // ------------------------------------------------------------------ gathering
+
+    private void Gather(float dt)
+    {
+        string kind = Order.ResourceKind;
+        var inv = K.KnightInv;
+        if (inv.FreeCarrySlots() == 0 || gathered >= Math.Max(1, Order.Quantity))
+        {
+            if (Sys.HomeChest != null && phase != 9) { phase = 9; }
+            if (phase == 9) { AtChest(() => { DepositAll(); Done(); }); return; }
+            Done();
+            return;
+        }
+
+        switch (phase)
+        {
+            case 0: // find
+            {
+                var near = Order.Target is V3 t ? WorldSense.Vd(t) : K.Pos.XYZ;
+                workPos = Sys.Sense.FindNearest(kind, K.Pos.XYZ.SquareDistanceTo(near) < 24 * 24 ? K.Pos.XYZ : near, 20, badBlocks)
+                          ?? Sys.Sense.FindNearest(kind, K.Pos.XYZ, 32, badBlocks);
+                if (workPos == null)
+                {
+                    if (Order.Target is V3 tt && !Reached(tt, 6)) { MoveTo(tt, Cfg.WalkSpeed, 3); return; }
+                    Fail("none found"); return;
+                }
+                EquipToolFor(kind);
+                phase = 1;
+                break;
+            }
+            case 1: // walk there
+            {
+                var c = workPos.ToVec3d().Add(0.5, 0, 0.5);
+                if (K.Pos.XYZ.SquareDistanceTo(c) < 2.8 * 2.8) { StopMoving(); phase = 2; timer = BreakSeconds(workPos); Face(c); break; }
+                MoveTo(WorldSense.V(c), Cfg.WalkSpeed, 2f);
+                if (Failure != null) { badBlocks.Add($"{workPos.X},{workPos.Y},{workPos.Z}"); Finished = false; Failure = null; phase = 0; }
+                break;
+            }
+            case 2: // work the block (takes as long as it would take a player with this tool)
+            {
+                var block = entity.World.BlockAccessor.GetBlock(workPos);
+                if (Sys.Sense.KindOf(block) != kind) { phase = 3; timer = 2; break; }
+                if (timer < 0) { badBlocks.Add($"{workPos.X},{workPos.Y},{workPos.Z}"); phase = 0; break; } // can't mine with this tool tier
+                K.AnimManager.StartAnimation("hit");
+                timer -= dt;
+                if (timer > 0) break;
+                gathered += Harvest(workPos, block);
+                phase = 3; timer = 2.5f;
+                break;
+            }
+            case 3: // pick up drops lying around (felled trees drop everything)
+                timer -= dt;
+                PickUpNearby(6);
+                if (timer <= 0) phase = 0;
+                break;
+            case 9: break;
+        }
+    }
+
+    private void EquipToolFor(string kind)
+    {
+        EnumTool? tool = kind switch
+        {
+            "wood" => EnumTool.Axe,
+            "rock" or "ore" => EnumTool.Pickaxe,
+            "clay" or "sand" or "gravel" => EnumTool.Shovel,
+            "fiber" => EnumTool.Knife,
+            _ => null
+        };
+        if (tool != null) SwapIntoHand(s => s.Collectible.Tool == tool);
+    }
+
+    /// <summary>Seconds to break a block, same formula as the player: resistance / tool mining speed (trees scale with size).</summary>
+    private float BreakSeconds(BlockPos pos)
+    {
+        var world = entity.World;
+        var block = world.BlockAccessor.GetBlock(pos);
+        if (block.GetBehavior<BlockBehaviorHarvestable>() != null) return 1.2f;
+        var slot = K.RightHandItemSlot;
+        int required = block.GetRequiredMiningTier(world, pos);
+        int tier = slot?.Itemstack?.Collectible.GetToolTier(slot) ?? 0;
+        if (required > 0 && tier < required) return -1;
+        float speed = 1;
+        var mat = block.GetBlockMaterial(world.BlockAccessor, pos);
+        var speeds = slot?.Itemstack?.Collectible.GetMiningSpeeds(slot);
+        if (speeds != null && speeds.TryGetValue(mat, out float s)) speed = s * GlobalConstants.ToolMiningSpeedModifier;
+        float resistance = block.GetResistance(world.BlockAccessor, pos);
+        if (slot?.Itemstack?.Collectible is ItemAxe axe && mat == EnumBlockMaterial.Wood)
+        {
+            axe.FindTree(world, pos, out int baseResistance, out _);
+            resistance *= (float)Math.Max(1, Math.Sqrt(baseResistance / 1.45));
+        }
+        return Math.Max(0.3f, resistance / Math.Max(0.1f, speed));
+    }
+
+    private int Harvest(BlockPos pos, Block block)
+    {
+        var world = entity.World;
+        var slot = K.RightHandItemSlot;
+        int got = 0;
+
+        var harvestable = block.GetBehavior<BlockBehaviorHarvestable>();
+        if (harvestable?.harvestedStacks != null)
+        {
+            foreach (var drop in harvestable.harvestedStacks)
+            {
+                var st = drop?.GetNextItemStack();
+                if (st == null) continue;
+                got += st.StackSize;
+                GiveOrDrop(st);
+            }
+            // harvestedBlockCode is private in 1.22; read it by reflection so we can swap the bush to its picked state.
+            var code = typeof(BlockBehaviorHarvestable).GetField("harvestedBlockCode", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(harvestable) as AssetLocation;
+            var after = code != null ? world.GetBlock(code) : null;
+            if (after != null) world.BlockAccessor.SetBlock(after.Id, pos);
+            else world.BlockAccessor.SetBlock(0, pos); // unknown picked state: the plant is consumed
+            return got;
+        }
+
+        var sel = new BlockSelection { Position = pos.Copy(), Face = BlockFacing.UP, HitPosition = new Vec3d(0.5, 0.5, 0.5) };
+        if (slot?.Itemstack?.Collectible is ItemAxe axe && block.BlockMaterial == EnumBlockMaterial.Wood)
+        {
+            axe.OnBlockBrokenWith(world, K, slot, sel); // fells the tree exactly like for a player; drops land as items
+            slot.MarkDirty();
+            return 1;
+        }
+
+        var drops = block.GetDrops(world, pos, null) ?? Array.Empty<ItemStack>();
+        world.BlockAccessor.SetBlock(0, pos);
+        world.BlockAccessor.TriggerNeighbourBlockUpdate(pos);
+        if (block.Sounds != null) world.PlaySoundAt(block.Sounds.GetBreakSound(null), pos, 0);
+        foreach (var d in drops) { got += d.StackSize; GiveOrDrop(d); }
+        if (slot?.Itemstack != null && slot.Itemstack.Collectible.Tool != null)
+        {
+            slot.Itemstack.Collectible.DamageItem(world, K, slot, 1);
+            slot.MarkDirty();
+        }
+        return got;
+    }
+
+    private void GiveOrDrop(ItemStack st)
+    {
+        var left = Items.Give(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry), st, entity.World);
+        if (left != null) entity.World.SpawnItemEntity(left, K.Pos.XYZ);
+    }
+
+    private int PickUpNearby(float range)
+    {
+        int n = 0;
+        foreach (var e in entity.World.GetEntitiesAround(K.Pos.XYZ, range, 3, e => e is EntityItem ei && ei.Alive && ei.Itemstack != null))
+        {
+            var ei = (EntityItem)e;
+            if (K.Pos.XYZ.SquareDistanceTo(ei.Pos.XYZ) > 2.2 * 2.2) { StepTo(ei.Pos.XYZ, Cfg.WalkSpeed, 1f); continue; }
+            var stack = ei.Itemstack.Clone();
+            int before = stack.StackSize;
+            var left = Items.Give(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry), stack, entity.World);
+            if (left == null) ei.Die(EnumDespawnReason.PickedUp);
+            else { ei.Itemstack.StackSize = left.StackSize; }
+            n += before - (left?.StackSize ?? 0);
+        }
+        gathered += n;
+        return n;
+    }
+
+    // ------------------------------------------------------------------ hunting
+
+    private void Hunt(float dt)
+    {
+        var target = Order.TargetEntityId is long id ? entity.World.GetEntityById(id) : null;
+        if (target == null || !target.Alive)
+        {
+            if (phase < 5) { phase = 5; timer = 6; }
+            timer -= dt;
+            PickUpNearby(8);
+            if (timer <= 0) Done();
+            return;
+        }
+        Attack(target, dt, chase: true);
+    }
+
+    // ------------------------------------------------------------------ combat
+
+    private void Fight(float dt)
+    {
+        var c = Order.Combat;
+        if (c == null) { Done(); return; }
+        var target = c.TargetId is long id ? entity.World.GetEntityById(id) : null;
+        switch (c.Stance)
+        {
+            case CombatStance.HoldSlot:
+            {
+                var slot = WorldSense.Vd(c.SlotWorld);
+                if (K.Pos.XYZ.HorizontalSquareDistanceTo(slot.X, slot.Z) > 1.2 * 1.2) StepTo(slot, Cfg.RunSpeed, 0.6f);
+                else { StopMoving(); Face(WorldSense.Vd(c.Anchor + c.Facing * 10)); }
+                break;
+            }
+            case CombatStance.Engage:
+            case CombatStance.Pursue:
+                if (target == null || !target.Alive) { StopMoving(); break; }
+                Attack(target, dt, chase: true);
+                break;
+            case CombatStance.Shoot:
+                if (target == null || !target.Alive) break;
+                Shoot(target, dt);
+                break;
+            case CombatStance.FallBack:
+                if (c.FallBackTo is V3 fb) { if (!Reached(fb, 2)) MoveTo(fb, Cfg.RunSpeed, 1.5f); else StopMoving(); }
+                break;
+        }
+    }
+
+    private void Attack(Entity target, float dt, bool chase)
+    {
+        // Melee needs a melee weapon in hand: put the bow away if needed.
+        if (K.RightHandItemSlot?.Itemstack?.Collectible is ItemBow) SwapIntoHand(s => Weapons.IsWeapon(s) && s.Collectible is not ItemBow);
+        var w = Weapons.Profile(K, K.RightHandItemSlot);
+        double dist = K.Pos.XYZ.DistanceTo(target.Pos.XYZ);
+        double reach = w.Reach + target.SelectionBox.XSize / 2;
+        if (dist > reach)
+        {
+            if (chase) StepTo(target.Pos.XYZ, Cfg.RunSpeed, (float)reach * 0.8f);
+            return;
+        }
+        StopMoving();
+        Face(target.Pos.XYZ);
+        if (attackCooldown > 0 || !Sys.Sense.CanSee(K, target)) return;
+        attackCooldown = w.CooldownSeconds;
+        K.AnimManager.StartAnimation(w.Class == WeaponClass.Polearm ? "spear-attack" : "hit");
+        float dealt = MeleeAdapter.Strike(K, target);
+        Sys.OnDamageDealt(K, target, dealt);
+    }
+
+    private void Shoot(Entity target, float dt)
+    {
+        var slot = K.RightHandItemSlot;
+        if (slot?.Itemstack == null || Weapons.For(slot.Itemstack) is MeleeAdapter)
+            if (!SwapIntoHand(s => Weapons.For(s) is BowAdapter or FirearmAdapter)) { Attack(target, dt, true); return; }
+        slot = K.RightHandItemSlot;
+        var w = Weapons.Profile(K, slot);
+        if (!w.CanShoot) { Attack(target, dt, true); return; }
+        var c = Order.Combat;
+        var stand = WorldSense.Vd(c.SlotWorld);
+        if (K.Pos.XYZ.HorizontalSquareDistanceTo(stand.X, stand.Z) > 1.5 * 1.5) { StepTo(stand, Cfg.RunSpeed, 0.6f); drawTimer = 0; return; }
+        StopMoving();
+        Face(target.Pos.XYZ);
+        if (!Sys.Sense.CanSee(K, target)) { drawTimer = 0; return; }
+        if (attackCooldown > 0) return;
+        drawTimer += dt;
+        if (drawTimer < (w.Class == WeaponClass.Firearm ? 0.4f : Cfg.BowDrawSeconds)) return;
+        drawTimer = 0;
+        attackCooldown = w.CooldownSeconds;
+        Weapons.For(slot.Itemstack)?.Fire(K, slot, target);
+    }
+
+    /// <summary>Swap the first pack item matching into the right hand. Returns true if the hand holds a match afterwards.</summary>
+    private bool SwapIntoHand(System.Func<ItemStack, bool> match)
+    {
+        var hand = K.RightHandItemSlot;
+        if (hand?.Itemstack != null && match(hand.Itemstack)) return true;
+        var src = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry).FirstOrDefault(s => !s.Empty && match(s.Itemstack));
+        if (src == null || hand == null) return false;
+        var tmp = hand.Itemstack;
+        hand.Itemstack = src.Itemstack;
+        src.Itemstack = tmp;
+        hand.MarkDirty(); src.MarkDirty();
+        return true;
+    }
+
+    // ------------------------------------------------------------------ chest work
+
+    private void AtChest(Action whenThere)
+    {
+        var chest = Sys.HomeChest;
+        if (chest == null) { Fail("no chest"); return; }
+        var c = chest.ToVec3d().Add(0.5, 0, 0.5);
+        if (K.Pos.XYZ.SquareDistanceTo(c) > 3 * 3) { MoveTo(WorldSense.V(c), Cfg.WalkSpeed, 2); return; }
+        StopMoving();
+        Face(c);
+        whenThere();
+    }
+
+    private IInventory ChestInv => Sys.HomeChest == null ? null : Items.ContainerAt(entity.World, Sys.HomeChest);
+
+    /// <summary>Everything into the chest except the tools and weapons this knight uses.</summary>
+    public void DepositAll()
+    {
+        var chest = ChestInv;
+        if (chest == null) return;
+        var keepTools = new HashSet<EnumTool>();
+        foreach (var s in Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry))
+        {
+            if (s.Empty) continue;
+            var st = s.Itemstack;
+            if (st.Collectible.Tool is EnumTool t && keepTools.Add(t)) continue;           // keep one of each tool
+            if (st.Collectible is ItemBow) continue;
+            if (st.Collectible.Code.Path.StartsWith("arrow-") && Items.Count(K.KnightInv.Inventory.Take(2), "game:bow-*") > 0) continue;
+            var left = Items.Give(Items.Slots(chest), st, entity.World);
+            s.Itemstack = left;
+            s.MarkDirty();
+        }
+    }
+
+    private void EquipFromChest()
+    {
+        var chest = ChestInv;
+        if (chest == null) return;
+        var pack = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry).ToList();
+        var pref = Cfg.Equipment.Preferences;
+
+        void TakeBest(GearSlot gs, ItemSlot into)
+        {
+            if (!pref.TryGetValue(gs, out var list)) return;
+            foreach (var pattern in list)
+            {
+                if (into != null && !into.Empty && list.IndexOf(pattern) >= list.FindIndex(p => Items.Matches(into.Itemstack, p))) return; // already as good
+                var got = Items.Take(Items.Slots(chest), pattern, 1);
+                if (got.Count == 0) continue;
+                if (into != null)
+                {
+                    if (!into.Empty) Items.Give(Items.Slots(chest), into.Itemstack, entity.World);
+                    into.Itemstack = got[0];
+                    into.MarkDirty();
+                }
+                else Items.Give(pack, got[0], entity.World);
+                return;
+            }
+        }
+
+        var inv = K.KnightInv.Inventory;
+        TakeBest(GearSlot.Weapon, inv[KnightSlots.RightHand]);
+        TakeBest(GearSlot.Shield, inv[KnightSlots.LeftHand]);
+        TakeBest(GearSlot.Head, inv[KnightSlots.Head]);
+        TakeBest(GearSlot.Body, inv[KnightSlots.Body]);
+        TakeBest(GearSlot.Legs, inv[KnightSlots.Legs]);
+        foreach (var t in new[] { (GearSlot.Axe, EnumTool.Axe), (GearSlot.Pickaxe, EnumTool.Pickaxe), (GearSlot.Knife, EnumTool.Knife), (GearSlot.Shovel, EnumTool.Shovel) })
+            if (!inv.Any(s => !s.Empty && s.Itemstack.Collectible.Tool == t.Item2)) TakeBest(t.Item1, null);
+        bool hasBow = inv.Any(s => !s.Empty && s.Itemstack.Collectible is ItemBow);
+        if (!hasBow && Sys.WantsArcher(K)) TakeBest(GearSlot.Bow, null);
+        if (inv.Any(s => !s.Empty && s.Itemstack.Collectible is ItemBow))
+        {
+            int arrows = Items.Count(pack, "game:arrow-*");
+            if (arrows < 20) foreach (var p in pref[GearSlot.Ammo]) foreach (var st in Items.Take(Items.Slots(chest), p, 20 - arrows)) Items.Give(pack, st, entity.World);
+        }
+        foreach (var f in Cfg.Firearms)
+            if (inv.Any(s => Items.Matches(s.Itemstack, f.Gun)) && f.Ammo != null)
+                foreach (var st in Items.Take(Items.Slots(chest), f.Ammo, 20)) Items.Give(pack, st, entity.World);
+    }
+
+    private void Eat()
+    {
+        bool TryEat(IEnumerable<ItemSlot> slots)
+        {
+            foreach (var s in slots)
+            {
+                if (s.Empty) continue;
+                float sat = Items.Satiety(s.Itemstack, entity.World, entity);
+                if (sat <= 0) continue;
+                s.TakeOut(1);
+                s.MarkDirty();
+                Satiety += sat;
+                entity.World.PlaySoundAt(new AssetLocation("sounds/player/eat"), K, null);
+                return true;
+            }
+            return false;
+        }
+        if (TryEat(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry))) { if (Satiety > Cfg.MaxSatiety * 0.8f) Done(); return; }
+        AtChest(() =>
+        {
+            var chest = ChestInv;
+            while (Satiety < Cfg.MaxSatiety * 0.8f && chest != null && TryEat(Items.Slots(chest))) { }
+            Done();
+        });
+    }
+
+    // ------------------------------------------------------------------ crafting
+
+    private void Craft(float dt)
+    {
+        if (phase == 0) { AtChest(() => phase = 1); return; }
+        if (phase == 1)
+        {
+            var chest = ChestInv;
+            var sources = Items.Slots(chest).Concat(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry)).ToList();
+            ItemStack output = null;
+            if (Sys.Recipes.GridById.TryGetValue(Order.RecipeId ?? "", out var grid)) output = CraftGrid(grid, sources);
+            else if (Sys.Recipes.KnapById.TryGetValue(Order.RecipeId ?? "", out var knap)) output = CraftKnap(knap, sources);
+            if (output == null) { Fail("missing ingredients"); return; }
+            pendingOutput = output;
+            timer = Sys.Recipes.KnapById.ContainsKey(Order.RecipeId) ? Cfg.KnapSeconds : Cfg.GridCraftSeconds;
+            phase = 2;
+            K.AnimManager.StartAnimation("hit");
+            return;
+        }
+        if (phase == 2)
+        {
+            timer -= dt;
+            if (timer > 0) return;
+            var chest = ChestInv;
+            var left = chest != null ? Items.Give(Items.Slots(chest), pendingOutput, entity.World) : pendingOutput;
+            if (left != null) GiveOrDrop(left);
+            pendingOutput = null;
+            gathered++;
+            if (gathered < Math.Max(1, Order.Quantity)) phase = 1; else Done();
+        }
+    }
+
+    private ItemStack pendingOutput;
+
+    /// <summary>Consumes ingredients for a grid recipe exactly as the crafting grid would (tools lose durability).</summary>
+    private ItemStack CraftGrid(GridRecipe r, List<ItemSlot> sources)
+    {
+        var plan = new List<(ItemSlot slot, CraftingRecipeIngredient ing)>();
+        var reserved = new Dictionary<ItemSlot, int>();
+        foreach (var ing in r.ResolvedIngredients)
+        {
+            if (ing == null) continue;
+            var slot = sources.FirstOrDefault(s => !s.Empty && ing.SatisfiesAsIngredient(s.Itemstack, false)
+                && s.StackSize - (reserved.TryGetValue(s, out int rsv) ? rsv : 0) >= (ing.IsTool ? 1 : ing.Quantity));
+            if (slot == null) return null;
+            if (!ing.IsTool) reserved[slot] = (reserved.TryGetValue(slot, out int v) ? v : 0) + ing.Quantity;
+            plan.Add((slot, ing));
+        }
+        foreach (var (slot, ing) in plan)
+        {
+            if (ing.IsTool) slot.Itemstack.Collectible.DamageItem(entity.World, K, slot, ing.ToolDurabilityCost);
+            else
+            {
+                if (ing.ReturnedStack?.ResolvedItemstack != null) GiveOrDrop(ing.ReturnedStack.ResolvedItemstack.Clone());
+                slot.TakeOut(ing.Quantity);
+            }
+            slot.MarkDirty();
+        }
+        return r.Output.ResolvedItemStack.Clone();
+    }
+
+    private ItemStack CraftKnap(KnappingRecipe r, List<ItemSlot> sources)
+    {
+        var slot = sources.FirstOrDefault(s => !s.Empty && r.Ingredient.SatisfiesAsIngredient(s.Itemstack, false));
+        if (slot == null) return null;
+        slot.TakeOut(Math.Max(1, r.Ingredient.Quantity));
+        slot.MarkDirty();
+        return r.Output.ResolvedItemStack.Clone();
+    }
+
+    // ------------------------------------------------------------------ building
+
+    private void Build(float dt)
+    {
+        var list = Order.Placements;
+        if (list == null || list.Count == 0) { Done(); return; }
+        var pack = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry);
+
+        bool digOnly = list.All(p => MaterialRules.IsDig(p.Material));
+        if (phase == 0 && (digOnly || Sys.HomeChest == null)) phase = 1;
+        if (phase == 0)
+        {
+            // Fetch materials from the chest for as many placements as fit in the pack.
+            AtChest(() =>
+            {
+                var chest = ChestInv;
+                foreach (var grp in list.Skip(placementIndex).GroupBy(p => p.Material))
+                {
+                    if (Sys.Materials.ItemFor(grp.Key) is not (string key, int q)) continue;
+                    int need = grp.Count() * q - Items.Count(pack, key);
+                    if (need <= 0) continue;
+                    foreach (var st in Items.Take(Items.Slots(chest), key, need))
+                    {
+                        var left = Items.Give(pack, st, entity.World);
+                        if (left != null) { Items.Give(Items.Slots(chest), left, entity.World); break; }
+                    }
+                }
+                phase = 1;
+            });
+            return;
+        }
+
+        if (placementIndex >= list.Count) { Done(); return; }
+        var pl = list[placementIndex];
+        var pos = WorldSense.B(pl.Pos);
+        var ba = entity.World.BlockAccessor;
+        var existing = ba.GetBlock(pos);
+        if (MaterialRules.IsDig(pl.Material)) { Dig(pl, pos, existing, dt); return; }
+        if (existing.Id != 0 && existing.Replaceable < 5000)
+        {
+            // Something solid is already there (terrain, an earlier wall): count it, it does the job of a wall.
+            Sys.Master.ReportPlaced(pl.Pos);
+            placementIndex++;
+            return;
+        }
+        var c = pos.ToVec3d().Add(0.5, 0, 0.5);
+        if (K.Pos.XYZ.HorizontalSquareDistanceTo(c.X, c.Z) > 4 * 4 || Math.Abs(K.Pos.Y - c.Y) > 4) { MoveTo(WorldSense.V(c), Cfg.WalkSpeed, 3); return; }
+        StopMoving();
+        if (EntityInTheWay(pos)) return; // wait until it moves
+        timer -= dt;
+        if (timer > 0) return;
+        timer = Cfg.PlaceSeconds;
+
+        if (Sys.Materials.ItemFor(pl.Material) is not (string matKey, int qty)) { placementIndex++; return; }
+        var slot = Items.Find(pack, matKey);
+        if (slot == null || slot.StackSize < qty || slot.Itemstack.Block == null)
+        {
+            if (phase == 1 && Items.Count(pack, matKey) == 0) { Done(); return; } // out of material: back to the Grand Master
+            placementIndex++;
+            return;
+        }
+        var stack = slot.Itemstack.Clone();
+        stack.StackSize = 1;
+        slot.TakeOut(qty);
+        slot.MarkDirty();
+        ba.SetBlock(stack.Block.Id, pos, stack);
+        ba.TriggerNeighbourBlockUpdate(pos);
+        if (stack.Block.Sounds != null) entity.World.PlaySoundAt(stack.Block.Sounds.Place, pos, 0);
+        Face(c);
+        K.AnimManager.StartAnimation("hit");
+        Sys.Master.ReportPlaced(pl.Pos);
+        if (pl.Material == Material.Chest) Sys.OnChestPlaced(pos);
+        placementIndex++;
+    }
+
+    /// <summary>Digging the ditch: break the block with a shovel at player speed, keep the spoil (it becomes the motte).</summary>
+    private void Dig(Placement pl, BlockPos pos, Block existing, float dt)
+    {
+        if (existing.Id == 0 || existing.Replaceable >= 5000 || existing.IsLiquid())
+        {
+            Sys.Master.ReportPlaced(pl.Pos);
+            placementIndex++; workPos = null;
+            return;
+        }
+        if (K.KnightInv.FreeCarrySlots() == 0) { Done(); return; } // pack full of spoil: the Grand Master sends him to the chest
+        var c = pos.ToVec3d().Add(0.5, 0, 0.5);
+        if (K.Pos.XYZ.HorizontalSquareDistanceTo(c.X, c.Z) > 3 * 3 || Math.Abs(K.Pos.Y - pos.Y) > 3) { MoveTo(WorldSense.V(c), Cfg.WalkSpeed, 2); return; }
+        StopMoving();
+        if (workPos == null || !workPos.Equals(pos))
+        {
+            if (!SwapIntoHand(s => s.Collectible.Tool == EnumTool.Shovel)) { Fail("no shovel"); return; }
+            workPos = pos.Copy();
+            timer = BreakSeconds(pos);
+            if (timer < 0) { Sys.Master.ReportPlaced(pl.Pos); placementIndex++; workPos = null; return; } // too hard (rock): leave it
+            Face(c);
+        }
+        K.AnimManager.StartAnimation("hit");
+        timer -= dt;
+        if (timer > 0) return;
+        Harvest(pos, existing);
+        Sys.Master.ReportPlaced(pl.Pos);
+        placementIndex++;
+        workPos = null;
+    }
+
+    // ------------------------------------------------------------------ farming
+
+    /// <summary>
+    /// Works field cells in order: reap ripe crops (drops go to the pack), till soil with a hoe, sow seed.
+    /// Fallow plots are reaped but not sown. Uses the same farmland and crop blocks as a player's hoe and seeds.
+    /// </summary>
+    private void Farm(float dt)
+    {
+        var cells = Order.Placements;
+        if (cells == null || placementIndex >= cells.Count) { Done(); return; }
+        if (phase == 0)
+        {
+            bool needSeed = Order.ResourceKind != "fallow" && Items.Find(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry), "game:seeds-*") == null
+                            && ChestInv != null && Items.Find(Items.Slots(ChestInv), "game:seeds-*") != null;
+            bool needHoe = !HasTool(EnumTool.Hoe) && ChestInv != null && Items.Find(Items.Slots(ChestInv), "game:hoe-*") != null;
+            if (needSeed || needHoe)
+            {
+                AtChest(() =>
+                {
+                    foreach (var st in Items.Take(Items.Slots(ChestInv), "game:seeds-*", 24)) GiveOrDrop(st);
+                    if (!HasTool(EnumTool.Hoe)) foreach (var st in Items.Take(Items.Slots(ChestInv), "game:hoe-*", 1)) GiveOrDrop(st);
+                    phase = 1;
+                });
+                return;
+            }
+            phase = 1;
+        }
+        if (K.KnightInv.FreeCarrySlots() == 0) { Done(); return; }
+        var ba = entity.World.BlockAccessor;
+        var pos = WorldSense.B(cells[placementIndex].Pos);
+        var up = pos.UpCopy();
+        var ground = ba.GetBlock(pos);
+        var above = ba.GetBlock(up);
+
+        string action = null;
+        if (above is BlockCrop crop && crop.CurrentCropStage >= crop.CropProps.GrowthStages) action = "reap";
+        else if (ground.Code.Path.StartsWith("soil") && (above.Id == 0 || above.Replaceable >= 5000) && HasTool(EnumTool.Hoe)) action = "till";
+        else if (ground.Code.Path.StartsWith("farmland") && above.Id == 0 && Order.ResourceKind != "fallow" && SeedSlot() != null) action = "sow";
+        if (action == null) { placementIndex++; return; }
+
+        var c = pos.ToVec3d().Add(0.5, 1, 0.5);
+        if (K.Pos.XYZ.HorizontalSquareDistanceTo(c.X, c.Z) > 2.5 * 2.5) { MoveTo(WorldSense.V(c), Cfg.WalkSpeed, 1.5f); return; }
+        StopMoving();
+        Face(c);
+        timer -= dt;
+        if (timer > 0) return;
+        timer = Cfg.FarmCellSeconds;
+        K.AnimManager.StartAnimation("hit");
+
+        switch (action)
+        {
+            case "reap":
+                foreach (var d in above.GetDrops(entity.World, up, null) ?? Array.Empty<ItemStack>()) { GiveOrDrop(d); gathered += d.StackSize; }
+                ba.SetBlock(0, up);
+                ba.TriggerNeighbourBlockUpdate(up);
+                break;
+            case "till":
+            {
+                SwapIntoHand(s => s.Collectible.Tool == EnumTool.Hoe);
+                string fertility = ground.LastCodePart(1);
+                var farmland = entity.World.GetBlock(new AssetLocation("farmland-dry-" + fertility));
+                if (farmland == null) { placementIndex++; return; }
+                if (above.Id != 0) ba.SetBlock(0, up); // clear grass
+                ba.SetBlock(farmland.BlockId, pos);
+                (ba.GetBlockEntity(pos) as BlockEntityFarmland)?.OnCreatedFromSoil(ground, null);
+                ba.MarkBlockDirty(pos);
+                var hand = K.RightHandItemSlot;
+                hand.Itemstack?.Collectible.DamageItem(entity.World, K, hand, 1);
+                hand.MarkDirty();
+                return; // sow on the next pass
+            }
+            case "sow":
+            {
+                var seed = SeedSlot();
+                string type = seed.Itemstack.Collectible.Variant["type"];
+                var cropBlock = entity.World.GetBlock(seed.Itemstack.Collectible.CodeWithPath("crop-" + type + "-1"));
+                if (cropBlock != null && ba.GetBlockEntity(pos) is BlockEntityFarmland fl && fl.TryPlant(cropBlock, seed, K, new BlockSelection { Position = pos.Copy(), Face = BlockFacing.UP }))
+                {
+                    seed.TakeOut(1);
+                    seed.MarkDirty();
+                    entity.World.PlaySoundAt(new AssetLocation("sounds/block/plant"), pos, 0.4375);
+                }
+                break;
+            }
+        }
+        placementIndex++;
+    }
+
+    private bool HasTool(EnumTool t) => Items.Slots(K.KnightInv.Inventory).Any(s => !s.Empty && s.Itemstack.Collectible.Tool == t);
+
+    private ItemSlot SeedSlot()
+    {
+        var own = Items.Find(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry), "game:seeds-*");
+        if (own != null) return own;
+        // Fetch seed from the chest if we're near it on the way; otherwise sow what we carry only.
+        if (ChestInv != null && Sys.HomeChest != null && K.Pos.XYZ.SquareDistanceTo(Sys.HomeChest.ToVec3d()) < 6 * 6)
+            foreach (var st in Items.Take(Items.Slots(ChestInv), "game:seeds-*", 16)) GiveOrDrop(st);
+        return Items.Find(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry), "game:seeds-*");
+    }
+
+    private bool EntityInTheWay(BlockPos pos)
+    {
+        var box = new Cuboidd(pos.X, pos.Y, pos.Z, pos.X + 1, pos.Y + 1, pos.Z + 1);
+        return entity.World.GetEntitiesAround(pos.ToVec3d().Add(0.5, 0.5, 0.5), 2, 2, e => e.Alive && e.IsCreature)
+            .Any(e => e.SelectionBox.ToDouble().Translate(e.Pos.X, e.Pos.Y, e.Pos.Z).Intersects(box));
+    }
+
+    // ------------------------------------------------------------------ damage & death
+
+    public override void OnEntityReceiveDamage(DamageSource src, ref float damage)
+    {
+        if (entity.World.Side != EnumAppSide.Server || Sys == null) return;
+        bool shieldUp = Order?.Kind == OrderKind.Fight && Order.Combat?.Stance == CombatStance.HoldSlot;
+        damage = Armor.Apply(K, damage, src, shieldUp);
+        var attacker = src.GetCauseEntity();
+        Sys.OnKnightDamaged(K, attacker, damage);
+    }
+
+    public override void OnEntityDeath(DamageSource src)
+    {
+        if (entity.World.Side != EnumAppSide.Server || Sys == null) return;
+        Sys.OnKnightDied(K, src);
+    }
+}

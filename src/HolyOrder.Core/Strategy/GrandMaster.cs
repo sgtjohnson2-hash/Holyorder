@@ -67,11 +67,40 @@ public sealed class GrandMaster
         var p = KnightProfile.Create(entityId, rng, nowDays);
         state.Knights[entityId] = p;
         state.TotalRecruited++;
+        // The founders are knights (the first of them Grand Master); everyone recruited later starts as a serf.
+        if (state.FoundedDays < 0) { p.Estate = Estate.Knight; p.EstateSinceDays = nowDays; }
         state.GrandMasterId ??= entityId;
     }
 
+    private bool chestExists;
+    private HashSet<long> guardRoster = new();
+    private int currentYear;
+
+    /// <summary>
+    /// Castle-guard: knights owed garrison duty in rotation. Each day a different share of the fighters stands guard
+    /// (more under threat); the Steward always stays. The Grand Master is exempt.
+    /// </summary>
+    private HashSet<long> GarrisonRoster(List<KnightState> alive, int day, double threat)
+    {
+        var fighters = alive.Where(k => state.Knights.TryGetValue(k.EntityId, out var p) && p.IsFighter && k.EntityId != state.GrandMasterId)
+            .OrderBy(k => k.EntityId).ToList();
+        // No walls yet, nothing to garrison: everyone works (a camp keeps only the night watch).
+        if (state.Home == null || fighters.Count == 0 || state.CompletedStage < 1) return new();
+        int n = Math.Clamp((int)Math.Ceiling(fighters.Count * (threat > 0.5 ? 0.5 : 0.25)), 1, fighters.Count);
+        var roster = new HashSet<long>();
+        for (int i = 0; i < n; i++) roster.Add(fighters[(day * n + i) % fighters.Count].EntityId);
+        var steward = state.Knights.Values.FirstOrDefault(p => p.Office == Office.Steward);
+        if (steward != null && alive.Any(k => k.EntityId == steward.EntityId)) roster.Add(steward.EntityId);
+        return roster;
+    }
+    private ITerrain? lastTerrain;
+
     public ThinkResult Think(WorldSnapshot snap, ITerrain terrain)
     {
+        chestExists = snap.HomeChestExists;
+        currentDay = (int)Math.Floor(snap.TotalDays);
+        currentYear = snap.Year;
+        lastTerrain = terrain;
         var result = new ThinkResult();
         var alive = snap.Knights.Where(k => k.Alive && state.Knights.ContainsKey(k.EntityId)).ToList();
 
@@ -82,15 +111,40 @@ public sealed class GrandMaster
         foreach (var s in snap.Sightings)
             s.Stance = relations.Classify(s.Code, s.PlayerName, state.Knights.ContainsKey(s.EntityId));
 
-        // 1. War comes first.
+        // 0. The estates: promotions, knighthood, nobility.
+        double threatLevel = Math.Min(3, state.Intel.Values.Count(i => snap.TotalDays - i.LastSeenDays < 3) + state.Intel.Values.Sum(i => i.RaidsOnUs) * 0.2);
+        bool armoury = Have(snap.ChestStock, equipment.Preferences[GearSlot.Weapon]) > 0 || alive.Any(k => k.Sidearm != null && k.Weapon.Class != WeaponClass.None);
+        Society.Update(state.Knights, state.GrandMasterId, threatLevel, armoury, HoldingsWithoutLord(), snap.TotalDays, D);
+        Society.AssignOffices(state.Knights, state.GrandMasterId, D);
+        int day = (int)Math.Floor(snap.TotalDays);
+        guardRoster = GarrisonRoster(alive, day, threatLevel);
+
+        // 1. War comes first. Only squires, knights and nobles stand in the line; serfs run for the walls.
         V3? gate = state.Home is BlockPos3 h ? h.Center + state.GateDirection.HorizontalNormalized() * 9 : null;
         bool haveKeep = state.CompletedStage >= 3;
-        var combat = marshal.Tick(snap, state.Knights, D, HomeV, haveKeep, gate, OnBattleFinished);
+        var fighterIds = new HashSet<long>(state.Knights.Values.Where(p => p.IsFighter).Select(p => p.EntityId));
+        bool levy = fighterIds.Count == 0; // no fighters at all: every man takes up arms
+        var warSnap = new WorldSnapshot
+        {
+            TotalDays = snap.TotalDays, HourOfDay = snap.HourOfDay, RealSeconds = snap.RealSeconds,
+            Knights = snap.Knights.Where(k => levy || fighterIds.Contains(k.EntityId)).ToList(),
+            Sightings = snap.Sightings, Deaths = snap.Deaths, Kills = snap.Kills,
+            DamageDealt = snap.DamageDealt, DamageTaken = snap.DamageTaken
+        };
+        var combat = marshal.Tick(warSnap, state.Knights, D, HomeV, haveKeep, gate, OnBattleFinished);
         foreach (var kv in combat) Assign(result, kv.Key, kv.Value, force: true);
+        if (marshal.Current is Battle battle && !levy)
+        {
+            V3 refuge = HomeV ?? battle.Anchor - battle.Facing * 30;
+            foreach (var serf in alive.Where(k => !fighterIds.Contains(k.EntityId) && k.Pos.HorizontalDistanceTo(battle.Anchor) < 60))
+                Assign(result, serf.EntityId, new Order { Kind = OrderKind.Fight, Reason = "serfs to the keep",
+                    Combat = new CombatOrder { BattleId = battle.Id, Stance = CombatStance.FallBack, FallBackTo = refuge, Anchor = refuge, Facing = battle.Facing } }, force: true);
+        }
+        var inCombat = new HashSet<long>(result.Orders.Where(o => o.Value.Kind == OrderKind.Fight).Select(o => o.Key));
 
         WarnOutsiders(snap, alive, result);
 
-        var free = alive.Where(k => !combat.ContainsKey(k.EntityId)).ToList();
+        var free = alive.Where(k => !inCombat.Contains(k.EntityId)).ToList();
         if (marshal.Current == null)
             foreach (var k in alive.Where(k => current.TryGetValue(k.EntityId, out var o) && o.Kind == OrderKind.Fight))
                 current.Remove(k.EntityId); // battle over, back to work
@@ -129,7 +183,8 @@ public sealed class GrandMaster
         bool night = snap.HourOfDay < 5 || snap.HourOfDay > 21;
         if (night && marshal.Current == null && state.Home != null)
         {
-            var watchers = free.OrderByDescending(k => Traits(k).Discipline + Traits(k).Piety).Take(Math.Max(1, free.Count / 4)).ToList();
+            var watchers = free.Where(k => guardRoster.Contains(k.EntityId)).ToList();
+            if (watchers.Count == 0) watchers = free.OrderByDescending(k => Traits(k).Discipline + Traits(k).Piety).Take(1).ToList();
             foreach (var k in free)
             {
                 if (watchers.Contains(k)) Assign(result, k.EntityId, PatrolOrder("night watch"));
@@ -139,13 +194,31 @@ public sealed class GrandMaster
             return result;
         }
 
+        // 4b. Prime: at dawn the Order hears the office at the altar, once the chapel stands.
+        if (state.CompletedStage >= 6 && snap.HourOfDay >= 6 && snap.HourOfDay < 6.5 && marshal.Current == null)
+        {
+            var altar = state.Layout[6].Placements.FirstOrDefault(p => p.Material == Material.Altar);
+            if (altar != null)
+            {
+                foreach (var k in free.Where(k => !guardRoster.Contains(k.EntityId)))
+                    if (!IsBusyWith(k, OrderKind.MoveTo)) Assign(result, k.EntityId, new Order { Kind = OrderKind.MoveTo, Target = altar.Pos.Center, Reason = "Prime" });
+                result.Focus = "Prime";
+                return result;
+            }
+        }
+
         // 5. Build the job list from needs, then hand out jobs to whoever is free.
         var jobs = new List<Job>();
+        GuardJobs(jobs);
         PlanFood(snap, alive.Count, food, jobs);
         PlanEquipment(snap, alive, jobs);
         PlanConstruction(snap, jobs);
+        PlanFarming(snap, alive, food, jobs);
+        PlanVillage(snap, jobs);
         PlanMilitary(snap, alive, jobs);
         PlanScouting(snap, jobs);
+        // The Lord's day: no servile work. Guards still guard, the hungry still eat, the sick still get food.
+        if (Society.IsSabbath(day)) jobs.RemoveAll(j => Society.IsLabour(j.Label) && !j.Label.Contains("Forage") && !j.Label.StartsWith("Hunt"));
 
         var needOrders = free.Where(k => !current.ContainsKey(k.EntityId) || k.JobFinishedOrFailed || current[k.EntityId].Kind is OrderKind.Idle or OrderKind.Rest).ToList();
         foreach (var k in free.Where(k => k.JobFinishedOrFailed && k.LastJobFailure != null)) LearnFromJobFailure(k);
@@ -154,7 +227,8 @@ public sealed class GrandMaster
         result.Focus = jobs.Count > 0 ? jobs.OrderByDescending(j => j.Priority).First().Label : "Idle";
 
         // 6. Growth.
-        result.WantsRecruit = snap.BedsAvailable > alive.Count
+        // The mod enforces the population cap (castle size) and pays the food cost from the chest.
+        result.WantsRecruit = snap.HomeChestExists
                               && food > equipment.SatietyPerKnightPerDay * (alive.Count + 1) * 3
                               && snap.TotalDays - state.LastRecruitDays > 2;
         return result;
@@ -205,7 +279,7 @@ public sealed class GrandMaster
         {
             if (missing <= 0 || !equipment.BootstrapTargets.TryGetValue(slot, out var target)) return;
             // If someone could equip from the chest, tell them to go and fetch it.
-            if (Have(snap, equipment.Preferences[slot]) > 0)
+            if (Have(snap.ChestStock, equipment.Preferences[slot]) > 0)
             {
                 jobs.Add(new Job { Label = $"Arm ({slot})", Priority = basePriority + 1, Slots = missing,
                     Make = _ => new Order { Kind = OrderKind.Equip, Target = HomeV, Reason = $"take {slot} from the armoury" } });
@@ -220,70 +294,167 @@ public sealed class GrandMaster
         Want(GearSlot.Axe, noAxe, 5);               // an axe unlocks logs, which unlock the palisade
         Want(GearSlot.Weapon, unarmed, 4.5 + threat);
         Want(GearSlot.Shovel, Math.Min(1, noShovel), 3);
+        if (state.Fields.Count > 0 && !alive.Any(k => k.HasHoe)) Want(GearSlot.Hoe, 1, 4);
         if (alive.Count >= 3) Want(GearSlot.Bow, Math.Max(0, alive.Count / 3 - (alive.Count - noBow)), 3 + threat * 0.5);
-        int arrows = Have(snap, equipment.Preferences[GearSlot.Ammo]);
+        int arrows = Have(snap.Stockpile, equipment.Preferences[GearSlot.Ammo]);
         if (alive.Count - noBow > 0 && arrows < 10 * (alive.Count - noBow)) Want(GearSlot.Ammo, 4, 3 + threat * 0.5);
     }
 
     private void PlanConstruction(WorldSnapshot snap, List<Job> jobs)
     {
         if (state.Home == null || state.Layout.Count == 0) return;
+        if (state.CompletedStage >= 3) PlanRepairs(snap, jobs);
         int next = state.CompletedStage + 1;
-        if (next >= state.Layout.Count) { PlanRepairs(snap, jobs); return; }
+        if (next >= state.Layout.Count) return;
+
+        // The concentric ring is a luxury of large, threatened Orders. Skip it otherwise (it stays available later).
+        if (next == 7 && state.Knights.Count < 14 && D.FortifyUrgency < 2) return;
 
         var stage = state.Layout[next];
-        var todo = stage.Placements.Where(p => !state.Placed.Contains(FactionState.Key(p.Pos))).ToList();
-        if (todo.Count == 0)
+        double threat = state.Intel.Values.Count(i => snap.TotalDays - i.LastSeenDays < 3);
+        double pri = next switch { 0 => 6, 1 => 4 + threat, 2 => 3.5 + threat * 0.5, 3 => 3.2, 4 => 3 + threat * 0.7, 5 => 2.5 + threat, 6 => 2.2, _ => 2 } * D.FortifyUrgency;
+        if (!PlanPlacements(stage.Placements, stage.Name, pri, snap, jobs, label: $"Build {stage.Name}"))
         {
             state.CompletedStage = next;
-            D.Note($"The {stage.Name} is complete.");
-            return;
+            D.Note(next switch
+            {
+                1 => "The ringwork is dug and palisaded. We are a castle now, if a humble one.",
+                2 => "The motte is raised from the ditch's spoil and a tower crowns it. Motte and bailey.",
+                4 => "Stone rings the motte top: a shell keep.",
+                5 => "The palisade gives way to stone. The gatehouse towers stand.",
+                7 => "A second ring of walls. Any foe must now breach twice.",
+                _ => $"The {stage.Name} is complete."
+            });
+        }
+    }
+
+    /// <summary>
+    /// Shared by castle stages, village houses and counter-castles. Adds dig jobs (needs a shovel, yields earth),
+    /// build jobs for what the stockpile can cover, and gathering plans for the rest. Returns false if nothing is left.
+    /// </summary>
+    private bool PlanPlacements(List<Placement> placements, string name, double pri, WorldSnapshot snap, List<Job> jobs, string label)
+    {
+        foreach (var p in placements.Where(p => !MaterialRules.IsDig(p.Material) && materials.ItemFor(p.Material) == null))
+            state.Placed.Add(FactionState.Key(p.Pos)); // openings (doors in v0.1)
+        var todo = placements.Where(p => !state.Placed.Contains(FactionState.Key(p.Pos))).ToList();
+        if (todo.Count == 0) return false;
+
+        // Dig first: the ditch comes before the bank and the motte is made of its spoil.
+        var digs = todo.Where(p => MaterialRules.IsDig(p.Material)).OrderByDescending(p => p.Pos.Y).ToList();
+        if (digs.Count > 0)
+        {
+            foreach (var chunk in digs.Chunk(24).Take(3))
+            {
+                var list = chunk.ToList();
+                jobs.Add(new Job { Label = $"{label}: dig", Priority = pri, PracticeKey = "dig", Where = list[0].Pos.Center,
+                    Affinity = t => 0.5 + t.Diligence * 0.6,
+                    CanDo = k => k.HasShovel && k.FreeSlots > 2,
+                    Make = _ => new Order { Kind = OrderKind.Build, Placements = list, Target = list[0].Pos.Center, Reason = $"dig the ditch of the {name}" } });
+            }
+            if (!snap.Knights.Any(k => k.HasShovel)) Wanted(GearSlot.Shovel, pri + 0.5, snap, jobs);
         }
 
-        // How much do we want this stage right now? Walls matter more when enemies are about.
-        double threat = state.Intel.Values.Count(i => snap.TotalDays - i.LastSeenDays < 3);
-        double pri = next switch { 0 => 6, 1 => 4 + threat, 2 => 3.5, 3 => 3 + threat * 0.7, 4 => 2.5 + threat, _ => 2 } * D.FortifyUrgency;
-
-        // Materials: which are missing for the remaining blocks?
         var need = new Dictionary<string, int>();
-        foreach (var p in todo)
+        foreach (var p in todo.Where(p => !MaterialRules.IsDig(p.Material)))
             if (materials.ItemFor(p.Material) is (string key, int q)) need[key] = (need.TryGetValue(key, out int v) ? v : 0) + q;
 
-        var buildable = new List<Placement>();
-        var virtualStock = new Dictionary<string, int>(snap.Stockpile);
-        foreach (var p in todo.OrderBy(p => p.Pos.Y))
-        {
-            if (materials.ItemFor(p.Material) is not (string key, int q)) continue;
-            if (TakeVirtual(virtualStock, key, q)) buildable.Add(p);
-        }
-
+        var stock = new Dictionary<string, int>(snap.Stockpile);
+        var buildable = todo.Where(p => !MaterialRules.IsDig(p.Material)).OrderBy(p => p.Pos.Y)
+            .Where(p => materials.ItemFor(p.Material) is (string key, int q) && TakeVirtual(stock, key, q)).ToList();
         if (buildable.Count > 0)
         {
             int crews = Math.Clamp(buildable.Count / 12 + 1, 1, 4);
-            var chunks = buildable.Chunk(Math.Max(1, buildable.Count / crews)).ToList();
-            foreach (var chunk in chunks)
+            foreach (var chunk in buildable.Chunk(Math.Max(1, buildable.Count / crews)))
             {
                 var list = chunk.ToList();
-                jobs.Add(new Job { Label = $"Build {stage.Name}", Priority = pri, PracticeKey = "build", Where = list[0].Pos.Center,
+                jobs.Add(new Job { Label = label, Priority = pri, PracticeKey = "build", Where = list[0].Pos.Center,
                     Affinity = t => 0.5 + t.Diligence * 0.5 + t.Piety * 0.2,
-                    Make = _ => new Order { Kind = OrderKind.Build, Placements = list, Target = list[0].Pos.Center, Reason = $"raise the {stage.Name}" } });
+                    Make = _ => new Order { Kind = OrderKind.Build, Placements = list, Target = list[0].Pos.Center, Reason = $"raise the {name}" } });
             }
         }
 
         foreach (var (key, qty) in need)
         {
-            int have = CountMatching(snap.Stockpile, key);
-            int missing = qty - have;
+            int missing = qty - CountMatching(snap.Stockpile, key);
             if (missing <= 0) continue;
             var plan = planner.Plan(key, Math.Min(missing, 32), snap.Stockpile);
-            if (plan != null) AddPlanJobs(plan, pri - 0.3, $"Materials for {stage.Name}", jobs);
+            if (plan != null) AddPlanJobs(plan, pri - 0.3, $"Materials for {name}", jobs);
         }
+        return true;
+    }
+
+    private void Wanted(GearSlot slot, double pri, WorldSnapshot snap, List<Job> jobs)
+    {
+        if (!equipment.BootstrapTargets.TryGetValue(slot, out var target)) return;
+        var plan = planner.Plan(target, 1, snap.Stockpile);
+        if (plan != null) AddPlanJobs(plan, pri, $"Make {slot}", jobs);
     }
 
     private void PlanRepairs(WorldSnapshot snap, List<Job> jobs)
     {
-        // Once everything is built, broken blocks show up as missing (the mod removes them from Placed).
-        // Nothing to do here beyond what PlanConstruction does for the last stage; kept for clarity.
+        // Counter-castles on contested ground, one at a time.
+        foreach (var op in state.Outposts)
+            if (PlanPlacements(op.Layout.Placements, $"counter-castle at {op.Name}", 2.5, snap, jobs, $"Build counter-castle {op.Name}")) break;
+    }
+
+    /// <summary>
+    /// Demesne plots are worked as week-work on the three-field rotation (one plot fallow each year).
+    /// When crops are ripe the whole community turns out to reap (boon work). Serfs work their own strips on their own days.
+    /// </summary>
+    private void PlanFarming(WorldSnapshot snap, List<KnightState> alive, double food, List<Job> jobs)
+    {
+        if (state.Fields.Count == 0 || state.Home == null) return;
+        int seeds = Have(snap.Stockpile, new List<string> { EquipmentPolicy.SeedPattern });
+        bool canTill = alive.Any(k => k.HasHoe) && snap.FieldsUntilled > 0;
+        bool canSow = seeds > 0 && snap.FieldsEmpty > 0;
+        bool canReap = snap.FieldsRipe > 0;
+        if (!canTill && !canSow && !canReap) return;
+        double days = food / Math.Max(1, equipment.SatietyPerKnightPerDay * alive.Count);
+        foreach (var plot in state.Fields)
+        {
+            bool fallow = plot.IsFallow(currentYear);
+            if (fallow && !canReap) continue;
+            string label = canReap && snap.FieldsRipe >= 8 && plot.Demesne ? "Farm: boon harvest of the demesne"
+                         : plot.Demesne ? "Farm: demesne" : "Farm: own strips";
+            double pri = label.Contains("boon") ? 7 : canReap ? 5.5 : days < 4 ? 4.5 : 3;
+            var placements = plot.Cells.Select(c => new Placement(c, Material.Floor, -1)).ToList();
+            var center = plot.Cells[plot.Cells.Count / 2].Center;
+            jobs.Add(new Job { Label = label, Priority = pri, Slots = label.Contains("boon") ? 4 : 1, PracticeKey = "farm", Where = center,
+                Affinity = t => 0.6 + t.Diligence * 0.6,
+                CanDo = k => k.FreeSlots > 1 && (canReap || canSow || k.HasHoe),
+                Make = _ => new Order { Kind = OrderKind.Farm, Placements = placements, Target = center,
+                    ResourceKind = fallow ? "fallow" : "sow", Reason = fallow ? $"reap the {plot.Name}, then let it lie fallow" : $"work the {plot.Name}" } });
+        }
+    }
+
+    private void PlanVillage(WorldSnapshot snap, List<Job> jobs)
+    {
+        if (state.Home == null || state.CompletedStage < 1 || lastTerrain == null) return;
+        int serfs = state.Knights.Values.Count(k => k.Estate == Estate.Serf);
+        // One cottage per two serfs, at least two once the palisade stands: the village grows with the Order.
+        int wanted = Math.Max(2, (serfs + 1) / 2);
+        while (state.Village.Count < Math.Min(wanted, 12))
+        {
+            var cottage = CastlePlanner.Cottage(state.Village.Count, state.Home.Value, lastTerrain.GroundY, state.GateDirection, state.Knights.Count);
+            state.Village.Add(cottage);
+            state.Fields.Add(CastlePlanner.Strip(cottage, lastTerrain.GroundY));
+        }
+        foreach (var house in state.Village)
+            if (PlanPlacements(house.Placements, house.Name, 2.8, snap, jobs, $"Build {house.Name}")) break; // one house at a time
+    }
+
+    private List<string> HoldingsWithoutLord()
+    {
+        var holdings = new List<string>();
+        var lords = state.Knights.Values.Where(k => k.Title != null).Select(k => k.Title!).ToHashSet();
+        int builtHouses = state.Village.Count(h => h.Placements.All(p => state.Placed.Contains(FactionState.Key(p.Pos))));
+        if (builtHouses >= 2 && !lords.Contains("Lord of " + state.VillageName)) holdings.Add(state.VillageName);
+        for (int i = 0; i < state.Outposts.Count; i++)
+        {
+            if (string.IsNullOrEmpty(state.Outposts[i].Name)) state.Outposts[i].Name = new[] { "the Eastern March", "the Western March", "the Northern Watch", "the Southern Reach" }[i % 4];
+            if (!lords.Contains("Lord of " + state.Outposts[i].Name)) holdings.Add(state.Outposts[i].Name);
+        }
+        return holdings;
     }
 
     private void PlanMilitary(WorldSnapshot snap, List<KnightState> alive, List<Job> jobs)
@@ -299,18 +470,24 @@ public sealed class GrandMaster
         if (state.CompletedStage < 3 || alive.Count < 5 || snap.TotalDays - state.LastCrusadeDays < 4) return;
         var target = state.Intel.Values
             .Where(i => i.Sightings >= 3 && snap.TotalDays - i.LastSeenDays < 10)
-            .OrderByDescending(i => i.RaidsOnUs * 2 + i.MaxSeenTogether)
+            .OrderByDescending(i => (D.IsHated(i.Group) ? 10 : 0) + i.RaidsOnUs * 2 + i.MaxSeenTogether)
             .FirstOrDefault();
         if (target == null) return;
         int armed = alive.Count(k => k.Weapon.Class != WeaponClass.None && k.HealthFraction > 0.8);
         double ourStrength = alive.Where(k => k.Weapon.Class != WeaponClass.None).Sum(BattleCommander.KnightStrength);
         double estEnemy = target.MaxSeenTogether * 15 * 2 * D.ThreatOf(target.Group); // 15hp * ~2dps per head, scaled by what we learned
         double ratio = Math.Sqrt(ourStrength / Math.Max(1, estEnemy));
-        if (armed < 4 || ratio < D.EngageRatio * 1.2) return;
+        if (armed < 4 || ratio < D.EngageRatioVs(target.Group) * 1.2) return;
 
         state.LastCrusadeDays = snap.TotalDays;
-        D.Note($"The Grand Master proclaims a crusade against the {target.Group}. Odds by our reckoning: {ratio:0.00}.");
-        var host = alive.Where(k => k.Weapon.Class != WeaponClass.None && k.HealthFraction > 0.8).OrderByDescending(k => k.ArmorCoverage).Skip(1).ToList();
+        var marshalName = state.Knights.Values.FirstOrDefault(p => p.Office == Office.Marshal)?.Styled ?? "the Grand Master";
+        D.Note(D.IsHated(target.Group)
+            ? $"Crusade! The {target.Group} defile the land. {marshalName} leads the host. Odds by our reckoning: {ratio:0.00}."
+            : $"The Grand Master proclaims a crusade against the {target.Group}, led by {marshalName}. Odds by our reckoning: {ratio:0.00}.");
+        // The castle-guard and the Steward stay home; the rest of the fighting men ride.
+        var host = alive.Where(k => k.Weapon.Class != WeaponClass.None && k.HealthFraction > 0.8 && !guardRoster.Contains(k.EntityId)
+                                    && state.Knights.TryGetValue(k.EntityId, out var hp) && hp.IsFighter && hp.Office != Office.Steward)
+            .OrderByDescending(k => k.ArmorCoverage).ToList();
         foreach (var k in host)
             jobs.Add(new Job { Label = $"Crusade vs {target.Group}", Priority = 8, Slots = 1,
                 CanDo = kk => kk.EntityId == k.EntityId,
@@ -350,12 +527,15 @@ public sealed class GrandMaster
                     jobs.Add(new Job { Label = $"{label}: gather {kind}", Priority = pri, Slots = Math.Clamp(g.Quantity / 8, 1, 3),
                         PracticeKey = "gather:" + kind, Where = NearestKnown(kind),
                         Affinity = t => 0.5 + t.Diligence * 0.7,
-                        CanDo = k => ToolOk(kind, k),
+                        CanDo = k => ToolOk(kind, k) && k.FreeSlots > 0,
                         Make = _ => new Order { Kind = OrderKind.Gather, ResourceKind = kind, Quantity = Math.Min(g.Quantity, 16), Target = NearestKnown(kind), Reason = label } });
                     break;
                 case CraftStep c when !plan.OfType<GatherStep>().Any() && c == plan.OfType<CraftStep>().First():
+                    var recipe = c.Recipe;
                     jobs.Add(new Job { Label = $"{label}: craft", Priority = pri + 0.2, Slots = 1, PracticeKey = "craft:" + c.Recipe.Method,
                         Affinity = t => 0.5 + t.Diligence * 0.5,
+                        // Without a chest the crafter must carry the ingredients himself.
+                        CanDo = k => chestExists || recipe.Inputs.All(i => k.Carried.Where(kv => recipes.Matches(i.MatchKey, kv.Key)).Sum(kv => kv.Value) >= (i.IsTool ? 1 : i.Quantity)),
                         Make = _ => new Order { Kind = OrderKind.Craft, RecipeId = c.Recipe.Id, Quantity = c.Times, Target = HomeV, Reason = label } });
                     break;
             }
@@ -364,12 +544,26 @@ public sealed class GrandMaster
 
     // ---------------------------------------------------------------- assignment
 
+    private int currentDay;
+
+    private void GuardJobs(List<Job> jobs)
+    {
+        if (state.Home == null) return;
+        foreach (var id in guardRoster)
+        {
+            long gid = id;
+            jobs.Add(new Job { Label = "Castle guard", Priority = 6, Slots = 1, PracticeKey = "patrol",
+                CanDo = k => k.EntityId == gid,
+                Make = _ => PatrolOrder("castle-guard duty") });
+        }
+    }
+
     private void AssignJobs(ThinkResult result, List<KnightState> idle, List<Job> jobs)
     {
         // Merge duplicate jobs (same label) by priority, then greedy: highest (priority * fit) pair first.
         var open = jobs.GroupBy(j => j.Label).Select(g => g.OrderByDescending(j => j.Priority).First()).ToList();
         // Some job kinds legitimately appear multiple times (build chunks): keep those.
-        open.AddRange(jobs.Where(j => j.Label.StartsWith("Build") || j.Label.StartsWith("Crusade")).Except(open));
+        open.AddRange(jobs.Where(j => j.Label.StartsWith("Build") || j.Label.StartsWith("Crusade") || j.Label == "Castle guard" || j.Label.StartsWith("Farm")).Except(open));
         var slots = open.ToDictionary(j => j, j => j.Slots);
         var remaining = new List<KnightState>(idle);
 
@@ -386,7 +580,9 @@ public sealed class GrandMaster
                     double practice = 1 + Math.Min(0.3, prof.PracticeIn(j.PracticeKey) * 0.01);
                     double dist = j.Where is V3 w ? k.Pos.HorizontalDistanceTo(w) : 0;
                     double noise = 0.9 + rng.NextDouble() * 0.2; // brothers are not identical machines
-                    double score = j.Priority * j.Affinity(traits) * practice * noise - dist / 80.0;
+                    double office = (prof.Office == Office.Reeve && j.Label.StartsWith("Farm")) || (prof.Office == Office.Steward && j.Label.Contains("craft")) ? 1.4 : 1;
+                    double score = j.Priority * j.Affinity(traits) * Society.WorkAffinity(prof.Estate, j.Label) * Society.WeekWorkFactor(prof.Estate, currentDay, j.Label)
+                                   * office * practice * noise - dist / 80.0;
                     if (score > best) { best = score; bk = k; bj = j; }
                 }
             }
@@ -424,6 +620,7 @@ public sealed class GrandMaster
             OrderKind.Scout => "scout",
             OrderKind.Craft => "craft",
             OrderKind.Patrol => "patrol",
+            OrderKind.Farm => "farm",
             _ => o.Kind.ToString().ToLowerInvariant()
         };
         p.AddPractice(key);
@@ -491,7 +688,16 @@ public sealed class GrandMaster
     private void OnBattleFinished(BattleOutcome o)
     {
         foreach (var id in o.Participants)
-            if (state.Knights.TryGetValue(id, out var p)) { p.BattlesSurvived++; p.UpdateRank(id == state.GrandMasterId); }
+            if (state.Knights.TryGetValue(id, out var p)) { p.BattlesSurvived++; }
+        // A won crusade far from home: plant an outpost on the taken ground.
+        if (o.Won && o.WeInitiated && !o.NearHome && lastTerrain != null && o.Where is V3 w && state.Outposts.Count < 4
+            && state.Outposts.All(p => p.Center.Center.HorizontalDistanceTo(w) > 48))
+        {
+            var c = w.ToBlock();
+            c = new BlockPos3(c.X, lastTerrain.GroundY(c.X, c.Z), c.Z);
+            state.Outposts.Add(new Outpost { Center = c, Layout = CastlePlanner.Outpost(c, lastTerrain.GroundY) });
+            D.Note($"We hold the field at {c}. An outpost will be raised there.");
+        }
         if (state.Intel.TryGetValue(o.EnemyGroup, out var intel))
         {
             if (o.Won) intel.TimesWeBeatThem++; else intel.TimesTheyBeatUs++;
@@ -541,6 +747,8 @@ public sealed class GrandMaster
         state.GateDirection = gate;
         state.Layout = CastlePlanner.Layout(site.Center, terrain.GroundY, gate, Math.Max(population, 6));
         state.FoundedDays = nowDays;
+        state.Fields = CastlePlanner.Fields(site.Center, terrain.GroundY, gate, Math.Max(population, 6));
+        state.VillageName = rng.Pick(new[] { "Ashford", "Saint Odo's Rest", "Candlemere", "Holyhollow", "Greywater", "Bellchurch", "Penance Field" });
         D.Note($"The Order plants its banner at {site.Center}. Here we build.");
     }
 
@@ -572,7 +780,7 @@ public sealed class GrandMaster
 
     private Traits Traits(KnightState k) => state.Knights.TryGetValue(k.EntityId, out var p) ? p.Traits : new Traits();
 
-    private int Have(WorldSnapshot snap, List<string> patterns) => snap.Stockpile.Where(kv => patterns.Any(p => Glob.Match(p, kv.Key))).Sum(kv => kv.Value);
+    private static int Have(Dictionary<string, int> stock, List<string> patterns) => stock.Where(kv => patterns.Any(p => Glob.Match(p, kv.Key))).Sum(kv => kv.Value);
 
     private int CountMatching(Dictionary<string, int> stock, string key) => stock.Where(kv => recipes.Matches(key, kv.Key)).Sum(kv => kv.Value);
 

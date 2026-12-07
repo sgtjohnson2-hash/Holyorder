@@ -1,0 +1,221 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HolyOrder.Core.Knowledge;
+using HolyOrder.Core.Tactics;
+using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
+using Vintagestory.API.MathTools;
+using Vintagestory.GameContent;
+
+namespace HolyOrder.Mod;
+
+/// <summary>
+/// Turns whatever is in a knight's hand into a WeaponProfile, and fires ranged weapons the same way the
+/// item would for a player: same damage numbers, same ammo consumption, same durability loss.
+/// New weapon mods plug in by adding an adapter (see FirearmAdapter / config "Firearms").
+/// </summary>
+public interface IWeaponAdapter
+{
+    bool Handles(ItemStack stack);
+    WeaponProfile Profile(EntityKnight knight, ItemSlot slot);
+    /// <summary>Releases one shot towards target. Returns false if it could not (no ammo, not ready).</summary>
+    bool Fire(EntityKnight knight, ItemSlot slot, Entity target);
+}
+
+public static class Weapons
+{
+    public static readonly List<IWeaponAdapter> Adapters = new();
+    private static HolyOrderConfig cfg;
+    private static Random rand = new();
+
+    public static void Init(HolyOrderConfig config)
+    {
+        cfg = config;
+        Adapters.Clear();
+        foreach (var f in config.Firearms) Adapters.Add(new FirearmAdapter(f, config));
+        Adapters.Add(new BowAdapter(config));
+        Adapters.Add(new MeleeAdapter(config));
+    }
+
+    public static IWeaponAdapter For(ItemStack stack) => stack == null ? null : Adapters.FirstOrDefault(a => a.Handles(stack));
+
+    public static WeaponProfile Profile(EntityKnight k, ItemSlot slot)
+    {
+        if (slot == null || slot.Empty) return WeaponProfile.Unarmed with { CooldownSeconds = cfg?.MeleeCooldown ?? 0.9f };
+        return For(slot.Itemstack)?.Profile(k, slot) ?? WeaponProfile.Unarmed;
+    }
+
+    /// <summary>Is this item something worth holding as a weapon?</summary>
+    public static bool IsWeapon(ItemStack s)
+    {
+        if (s == null) return false;
+        if (Adapters.OfType<FirearmAdapter>().Any(a => a.Handles(s))) return true;
+        if (s.Collectible is ItemBow) return true;
+        var t = s.Collectible.Tool;
+        return t is EnumTool.Sword or EnumTool.Spear or EnumTool.Club or EnumTool.Axe || s.Collectible.GetAttackPower(s) >= 2.5f;
+    }
+
+    /// <summary>Shoots a projectile entity from the knight's eyes with a human-like aim error.</summary>
+    internal static bool Launch(EntityKnight k, Entity target, string projectileCode, ItemStack projectileStack,
+        float damage, int tier, float speed, float dropOnImpactChance, ItemStack weaponStack)
+    {
+        var type = k.World.GetEntityType(new AssetLocation(projectileCode));
+        if (type == null) return false;
+        var e = k.World.ClassRegistry.CreateEntity(type);
+        if (e is IProjectile p)
+        {
+            p.FiredBy = k;
+            p.Damage = damage;
+            p.DamageTier = tier;
+            p.ProjectileStack = projectileStack;
+            p.DropOnImpactChance = dropOnImpactChance;
+            p.WeaponStack = weaponStack;
+        }
+
+        Vec3d from = k.Pos.XYZ.Add(0, k.LocalEyePos.Y, 0);
+        Vec3d to = target.Pos.XYZ.Add(0, target.LocalEyePos.Y * 0.7, 0);
+        double dist = from.DistanceTo(to);
+        double yaw = Math.Atan2(to.X - from.X, to.Z - from.Z);
+        double pitch = Math.Atan2(to.Y - from.Y, Math.Sqrt((to.X - from.X) * (to.X - from.X) + (to.Z - from.Z) * (to.Z - from.Z)));
+        pitch += 0.0045 * dist / Math.Max(0.3, speed); // arc compensation, a rule of thumb not a solver. GUESS: tune in game.
+        double err = cfg.AimErrorDegrees * GameMath.DEG2RAD;
+        yaw += Gauss() * err;
+        pitch += Gauss() * err;
+        var dir = new Vec3d(Math.Sin(yaw) * Math.Cos(pitch), Math.Sin(pitch), Math.Cos(yaw) * Math.Cos(pitch));
+
+        e.Pos.SetPosWithDimension(from);
+        e.Pos.Motion.Set(dir.X * speed, dir.Y * speed, dir.Z * speed);
+        e.World = k.World;
+        (e as IProjectile)?.PreInitialize();
+        k.World.SpawnPriorityEntity(e);
+        k.Pos.Yaw = (float)yaw;
+        return true;
+    }
+
+    private static double Gauss()
+    {
+        double u1 = 1.0 - rand.NextDouble(), u2 = rand.NextDouble();
+        return Math.Sqrt(-2.0 * Math.Log(u1)) * Math.Sin(2.0 * Math.PI * u2);
+    }
+}
+
+public class MeleeAdapter : IWeaponAdapter
+{
+    private readonly HolyOrderConfig cfg;
+    public MeleeAdapter(HolyOrderConfig cfg) { this.cfg = cfg; }
+
+    public bool Handles(ItemStack stack) => true;
+
+    public WeaponProfile Profile(EntityKnight k, ItemSlot slot)
+    {
+        var s = slot.Itemstack;
+        var c = s.Collectible;
+        var cls = c.Tool == EnumTool.Spear ? WeaponClass.Polearm : WeaponClass.Melee;
+        return new WeaponProfile(cls, Items.Key(s), c.GetAttackPower(s), Math.Max(1.5f, c.GetAttackRange(s)), 0, cfg.MeleeCooldown, false, 0);
+    }
+
+    public bool Fire(EntityKnight knight, ItemSlot slot, Entity target) => false;
+
+    /// <summary>
+    /// A melee strike goes through exactly the same code path as a player's left click on an entity
+    /// (Entity.OnInteract with Attack mode): same attack power, same tier, same armour handling on the target.
+    /// </summary>
+    public static float Strike(EntityKnight k, Entity target)
+    {
+        var slot = k.RightHandItemSlot;
+        float before = target.WatchedAttributes.GetTreeAttribute("health")?.GetFloat("currenthealth") ?? 0;
+        var hit = target.SelectionBox != null ? new Vec3d(0, target.SelectionBox.Y2 * 0.6, 0) : new Vec3d(0, 1, 0);
+        target.OnInteract(k, slot ?? new DummySlot(), hit, EnumInteractMode.Attack);
+        if (slot != null && !slot.Empty)
+        {
+            slot.Itemstack.Collectible.OnAttackingWith(k.World, k, target, slot);
+            slot.MarkDirty();
+        }
+        float after = target.WatchedAttributes.GetTreeAttribute("health")?.GetFloat("currenthealth") ?? 0;
+        return Math.Max(0, before - after);
+    }
+}
+
+public class BowAdapter : IWeaponAdapter
+{
+    private readonly HolyOrderConfig cfg;
+    public BowAdapter(HolyOrderConfig cfg) { this.cfg = cfg; }
+
+    public bool Handles(ItemStack stack) => stack.Collectible is ItemBow;
+
+    private static ItemSlot NextArrow(EntityKnight k) =>
+        Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry).FirstOrDefault(s => !s.Empty && s.Itemstack.Collectible.Code.Path.StartsWith("arrow-"));
+
+    public WeaponProfile Profile(EntityKnight k, ItemSlot slot)
+    {
+        int ammo = Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry).Where(s => !s.Empty && s.Itemstack.Collectible.Code.Path.StartsWith("arrow-")).Sum(s => s.StackSize);
+        float dmg = slot.Itemstack.Collectible.Attributes?["damage"].AsFloat(0) ?? 0;
+        var arrow = NextArrow(k);
+        if (arrow != null) dmg += arrow.Itemstack.Collectible.Attributes?["damage"].AsFloat(0) ?? 0;
+        return new WeaponProfile(WeaponClass.Ranged, Items.Key(slot.Itemstack), dmg, 1.5f, 24, cfg.BowDrawSeconds + 0.3f, true, ammo);
+    }
+
+    public bool Fire(EntityKnight k, ItemSlot slot, Entity target)
+    {
+        var arrowSlot = NextArrow(k);
+        if (arrowSlot == null) return false;
+        var bow = slot.Itemstack.Collectible;
+        float damage = (bow.Attributes?["damage"].AsFloat(0) ?? 0) + (arrowSlot.Itemstack.Collectible.Attributes?["damage"].AsFloat(0) ?? 0);
+        var stack = arrowSlot.TakeOut(1);
+        arrowSlot.MarkDirty();
+        float breakChance = stack.ItemAttributes?["breakChanceOnImpact"].AsFloat(0.5f) ?? 0.5f;
+        string code = stack.ItemAttributes?["arrowEntityCode"].AsString("arrow-" + stack.Collectible.Variant["material"]) ?? "arrow-flint";
+        float strength = k.Stats.GetBlended("bowDrawingStrength");
+        if (strength <= 0) strength = 1;
+        k.World.PlaySoundAt(new AssetLocation("sounds/bow-release"), k, null, false, 8);
+        bool ok = Weapons.Launch(k, target, code, stack, damage, bow.Attributes?["damageTier"].AsInt(0) ?? 0, strength, 1 - breakChance, slot.Itemstack);
+        bow.DamageItem(k.World, k, slot);
+        slot.MarkDirty();
+        return ok;
+    }
+}
+
+/// <summary>
+/// Generic gun support driven by config, because the gun mod is not chosen yet.
+/// Fires the gun mod's own projectile entity with the gun mod's own damage (read from item attributes by default).
+/// Once the gun mod is known, a dedicated adapter that calls its API is the better option.
+/// </summary>
+public class FirearmAdapter : IWeaponAdapter
+{
+    private readonly FirearmConfig f;
+    private readonly HolyOrderConfig cfg;
+    public FirearmAdapter(FirearmConfig f, HolyOrderConfig cfg) { this.f = f; this.cfg = cfg; }
+
+    public bool Handles(ItemStack stack) => f.Gun != null && Items.Matches(stack, f.Gun);
+
+    private int Ammo(EntityKnight k) => Items.Count(Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry), f.Ammo ?? "-");
+
+    private float DamageOf(ItemStack gun, ItemStack ammo)
+    {
+        if (f.Damage >= 0) return f.Damage;
+        float d = gun.Collectible.Attributes?["damage"].AsFloat(0) ?? 0;
+        if (ammo != null) d += ammo.Collectible.Attributes?["damage"].AsFloat(0) ?? 0;
+        return d;
+    }
+
+    public WeaponProfile Profile(EntityKnight k, ItemSlot slot)
+    {
+        var ammoSlot = Items.Find(Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry), f.Ammo ?? "-");
+        return new WeaponProfile(WeaponClass.Firearm, Items.Key(slot.Itemstack), DamageOf(slot.Itemstack, ammoSlot?.Itemstack),
+            1.5f, f.EffectiveRange, f.ReloadSeconds, true, Ammo(k));
+    }
+
+    public bool Fire(EntityKnight k, ItemSlot slot, Entity target)
+    {
+        var taken = Items.Take(Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry), f.Ammo ?? "-", 1);
+        if (taken.Count == 0) return false;
+        var ammo = taken[0];
+        string proj = f.ProjectileEntity ?? ammo.ItemAttributes?["projectileEntity"].AsString(null);
+        if (proj == null) { k.Api.Logger.Warning("[HolyOrder] No projectile entity configured for {0}", f.Gun); return false; }
+        bool ok = Weapons.Launch(k, target, proj, ammo, DamageOf(slot.Itemstack, ammo), f.DamageTier, f.MuzzleVelocity, 0, slot.Itemstack);
+        slot.Itemstack.Collectible.DamageItem(k.World, k, slot);
+        slot.MarkDirty();
+        return ok;
+    }
+}

@@ -18,6 +18,7 @@ public enum OrderKind
     Patrol,
     Rest,
     Warn,       // tell an outsider to leave
+    Farm,       // till, sow and reap the listed field cells
     Fight       // formation / combat order, see CombatOrder
 }
 

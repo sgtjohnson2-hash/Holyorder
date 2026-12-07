@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
+using HolyOrder.Core.Knowledge;
+
 namespace HolyOrder.Core.Learning;
 
 /// <summary>A battle plan the commander can pick. The geometry lives in Formations; this is the intent.</summary>
@@ -54,6 +56,14 @@ public sealed class Doctrine
     public List<string> Chronicle { get; set; } = new();
     public int BattlesFought { get; set; }
     public int BattlesWon { get; set; }
+
+    /// <summary>
+    /// Sworn enemies. The Order will accept slightly worse odds against them and seeks them out for crusade first.
+    /// Hatred moves the threshold a little; it does not make the Order stupid.
+    /// </summary>
+    public List<string> HatedGroups { get; set; } = new() { "orc*", "*orc", "ork*", "uruk*", "goblin*" };
+    public bool IsHated(string group) => HatedGroups.Any(h => Glob.Match(h, group));
+    public double EngageRatioVs(string group) => EngageRatio - (IsHated(group) ? 0.15 : 0);
 
     public double ThreatOf(string group) => ThreatFactor.TryGetValue(group, out var v) ? v : 1.0;
 
@@ -188,6 +198,7 @@ public sealed class BattleOutcome
     public double PredictedDamageTaken { get; init; }
     public int RotationsToRear { get; init; }
     public IReadOnlyCollection<long> Participants { get; init; } = Array.Empty<long>();
+    public V3? Where { get; init; }
 
     /// <summary>Win matters most, then cost. Kills matter a little: killing is not the goal, holding is.</summary>
     public double Reward

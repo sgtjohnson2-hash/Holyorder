@@ -305,7 +305,7 @@ public class GrandMasterTests
         var gm = NewGm(new FactionState { Home = new BlockPos3(0, 100, 0) });
         for (int i = 1; i <= 4; i++) gm.RegisterKnight(i, 0);
         var r = gm.Think(new WorldSnapshot { HourOfDay = 23, Knights = Enumerable.Range(1, 4).Select(i => Make.Knight(i)).ToList() }, new FlatTerrain());
-        Assert.Equal(1, r.Orders.Values.Count(o => o.Kind == OrderKind.Patrol));
+        Assert.Equal(1, r.Orders.Values.Count(o => o.Kind == OrderKind.Patrol)); // no walls yet: a single night watch
         Assert.Equal(3, r.Orders.Values.Count(o => o.Kind == OrderKind.Rest));
     }
 
@@ -321,5 +321,153 @@ public class GrandMasterTests
         }, new FlatTerrain());
         Assert.Single(r.Speech);
         Assert.Contains("McFizz", r.Speech[0].Text);
+    }
+}
+
+public class SocietyTests
+{
+    [Fact]
+    public void SerfsAreTakenAsSquiresAndEarnTheAccolade()
+    {
+        var d = new Doctrine();
+        var members = new Dictionary<long, KnightProfile>();
+        var rng = new Rng(5);
+        for (int i = 1; i <= 6; i++) members[i] = KnightProfile.Create(i, rng, 0);
+        members[1].Estate = Estate.Knight;
+        Society.Update(members, 1, 0, true, new List<string>(), 0, d);
+        Assert.Equal(Estate.Noble, members[1].Estate);
+        Assert.Equal("Grand Master", members[1].Title);
+        var squire = members.Values.Single(m => m.Estate == Estate.Squire);
+        Assert.Equal(1, squire.ServesKnightId);
+
+        // Not yet: too green.
+        squire.BattlesSurvived = 2;
+        Society.Update(members, 1, 0, true, new List<string>(), 1, d);
+        Assert.Equal(Estate.Squire, squire.Estate);
+        // After enough days and battles, and with arms in the armoury: knighted.
+        Society.Update(members, 1, 0, true, new List<string>(), 5, d);
+        Assert.Equal(Estate.Knight, squire.Estate);
+        Assert.StartsWith("Sir ", squire.Styled);
+        Assert.Contains(d.Chronicle, c => c.Contains("rises Sir"));
+    }
+
+    [Fact]
+    public void NoArmsNoAccolade()
+    {
+        var d = new Doctrine();
+        var members = new Dictionary<long, KnightProfile> { [1] = KnightProfile.Create(1, new Rng(1), 0), [2] = KnightProfile.Create(2, new Rng(2), 0) };
+        members[2].Estate = Estate.Squire; members[2].BattlesSurvived = 5;
+        Society.Update(members, 1, 0, false, new List<string>(), 10, d);
+        Assert.Equal(Estate.Squire, members[2].Estate);
+    }
+
+    [Fact]
+    public void VeteransBecomeLordsOfHoldings()
+    {
+        var d = new Doctrine();
+        var members = new Dictionary<long, KnightProfile> { [1] = KnightProfile.Create(1, new Rng(1), 0), [2] = KnightProfile.Create(2, new Rng(2), 0) };
+        members[2].Estate = Estate.Knight; members[2].BattlesSurvived = 12;
+        Society.Update(members, 1, 0, true, new List<string> { "Ashford" }, 10, d);
+        Assert.Equal(Estate.Noble, members[2].Estate);
+        Assert.Equal("Lord of Ashford", members[2].Title);
+    }
+
+    [Fact]
+    public void SerfsRunForTheWallsWhileKnightsFight()
+    {
+        var gm = new GrandMaster(new FactionState { Home = new BlockPos3(0, 100, 0) }, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(7));
+        for (int i = 1; i <= 4; i++) gm.RegisterKnight(i, 0);
+        gm.State.Knights[3].Estate = Estate.Serf;
+        gm.State.Knights[4].Estate = Estate.Serf;
+        gm.State.Knights[1].Estate = Estate.Knight;
+        gm.State.Knights[2].Estate = Estate.Knight;
+        var snap = new WorldSnapshot
+        {
+            HourOfDay = 12,
+            Knights = Enumerable.Range(1, 4).Select(i => Make.Knight(i, x: 20, z: 0)).ToList(),
+            Sightings = { Make.Orc(100, 22, 0, targeting: 3) }
+        };
+        var r = gm.Think(snap, new FlatTerrain());
+        Assert.Equal(CombatStance.FallBack, r.Orders[3].Combat!.Stance);
+        Assert.Equal(CombatStance.FallBack, r.Orders[4].Combat!.Stance);
+        Assert.NotEqual(CombatStance.FallBack, r.Orders[1].Combat!.Stance);
+    }
+}
+
+public class FarmingTests
+{
+    [Fact]
+    public void RipeFieldsGetReaped()
+    {
+        var gm = new GrandMaster(new FactionState { Home = new BlockPos3(0, 100, 0), CompletedStage = 5 }, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(7));
+        gm.State.Fields = CastlePlanner.Fields(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 4);
+        for (int i = 1; i <= 4; i++) gm.RegisterKnight(i, 0);
+        foreach (var p in gm.State.Knights.Values) p.Estate = Estate.Serf;
+        var snap = new WorldSnapshot
+        {
+            HourOfDay = 9, HomeChestExists = true, FieldsRipe = 20,
+            Knights = Enumerable.Range(1, 4).Select(i => Make.Knight(i, axe: true, knife: true)).ToList(),
+            Stockpile = { [EquipmentPolicy.FoodKey] = 2000 }
+        };
+        var r = gm.Think(snap, new FlatTerrain());
+        Assert.Contains(r.Orders.Values, o => o.Kind == OrderKind.Farm);
+        Assert.Equal(3, gm.State.Fields.Count(f => f.Demesne));
+        Assert.Single(gm.State.Fields.Where(f => f.IsFallow(0)));
+    }
+}
+
+public class HistoryTests
+{
+    [Fact]
+    public void CastleGrowsRingworkThenMotteFromTheDitchSpoil()
+    {
+        var stages = CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 6);
+        Assert.Equal(new[] { "Camp", "Ringwork", "Motte", "Hall", "Shell keep", "Stone curtain", "Chapel", "Concentric wall" }, stages.Select(s => s.Name));
+        int dug = stages[1].Placements.Count(p => p.Material == Material.Ditch);
+        int earth = stages[2].Placements.Count(p => p.Material == Material.Earth);
+        Assert.True(dug >= earth, $"ditch {dug} should yield enough spoil for the motte {earth}");
+        // The motte is stepped: every layer smaller than the one below, so it can be climbed.
+        var layers = stages[2].Placements.Where(p => p.Material == Material.Earth).GroupBy(p => p.Pos.Y).OrderBy(g => g.Key).Select(g => g.Count()).ToList();
+        Assert.Equal(new[] { 81, 49, 25 }, layers);
+    }
+
+    [Fact]
+    public void GarrisonRotatesDaily()
+    {
+        var gm = new GrandMaster(new FactionState { Home = new BlockPos3(0, 100, 0), CompletedStage = 2 }, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(7));
+        for (int i = 1; i <= 9; i++) gm.RegisterKnight(i, 0);
+        HashSet<long> Guards(double dayTime)
+        {
+            var r = gm.Think(new WorldSnapshot { TotalDays = dayTime, HourOfDay = 10, HomeChestExists = true,
+                Knights = Enumerable.Range(1, 9).Select(i => Make.Knight(i, axe: true, knife: true)).ToList(),
+                Stockpile = { [EquipmentPolicy.FoodKey] = 100000 } }, new FlatTerrain());
+            return gm.CurrentOrders.Where(o => o.Value.Reason == "castle-guard duty").Select(o => o.Key).ToHashSet();
+        }
+        var day1 = Guards(1.5);
+        foreach (var id in day1) gm.ReportJobDone(id, gm.CurrentOrders[id]);
+        var day2 = Guards(2.5);
+        Assert.NotEmpty(day1);
+        Assert.NotEmpty(day2);
+        Assert.False(day1.SetEquals(day2), "the same men should not stand guard every day");
+    }
+
+    [Fact]
+    public void NoServileWorkOnTheSabbath()
+    {
+        var gm = new GrandMaster(new FactionState { Home = new BlockPos3(0, 100, 0) }, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(7));
+        gm.State.Layout = CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 4);
+        for (int i = 1; i <= 3; i++) gm.RegisterKnight(i, 0);
+        var r = gm.Think(new WorldSnapshot { TotalDays = 6.4, HourOfDay = 10, Knights = Enumerable.Range(1, 3).Select(i => Make.Knight(i)).ToList(),
+            Stockpile = { [EquipmentPolicy.FoodKey] = 100000, ["game:log-placed-oak-ud"] = 100 } }, new FlatTerrain());
+        Assert.DoesNotContain(r.Orders.Values, o => o.Kind is OrderKind.Build or OrderKind.Craft);
+    }
+
+    [Fact]
+    public void OrcsAreHated()
+    {
+        var d = new Doctrine();
+        Assert.True(d.IsHated("orc"));
+        Assert.False(d.IsHated("wolf"));
+        Assert.True(d.EngageRatioVs("orc") < d.EngageRatioVs("wolf"));
     }
 }

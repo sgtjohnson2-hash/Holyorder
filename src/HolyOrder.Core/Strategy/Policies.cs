@@ -15,7 +15,7 @@ public interface IMaterialCatalog
     (string MatchKey, int Quantity)? ItemFor(Material m);
 }
 
-public enum GearSlot { Weapon, Sidearm, Axe, Pickaxe, Shovel, Knife, Shield, Head, Body, Legs, Bow, Ammo }
+public enum GearSlot { Weapon, Sidearm, Axe, Pickaxe, Shovel, Knife, Hoe, Shield, Head, Body, Legs, Bow, Ammo }
 
 /// <summary>
 /// What a knight should carry, best first. Filled from the mod config with vanilla codes by default,
@@ -30,6 +30,7 @@ public sealed class EquipmentPolicy
         [GearSlot.Pickaxe] = new() { "game:pickaxe-*" },
         [GearSlot.Shovel] = new() { "game:shovel-*" },
         [GearSlot.Knife] = new() { "game:knife-*" },
+        [GearSlot.Hoe] = new() { "game:hoe-*" },
         [GearSlot.Shield] = new() { "game:shield-*" },
         [GearSlot.Head] = new() { "game:armor-head-*" },
         [GearSlot.Body] = new() { "game:armor-body-*" },
@@ -51,6 +52,7 @@ public sealed class EquipmentPolicy
 
     /// <summary>Food items count by satiety; the mod puts total satiety in the stockpile under this key.</summary>
     public const string FoodKey = "#satiety";
+    public const string SeedPattern = "game:seeds-*";
     /// <summary>Roughly what a player burns per in-game day.</summary>
     public double SatietyPerKnightPerDay { get; set; } = 1200;
 }

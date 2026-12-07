@@ -1,0 +1,155 @@
+using System.Collections.Generic;
+using HolyOrder.Core.Knowledge;
+using HolyOrder.Core.Strategy;
+
+namespace HolyOrder.Mod;
+
+/// <summary>
+/// ModConfig/holyorder.json. Every number that touches fairness lives here so both players can audit it.
+/// Values marked GUESS need checking against the final mod list / in-game testing.
+/// </summary>
+public class HolyOrderConfig
+{
+    // ---------------- founding & growth
+    /// <summary>How many knights /holyorder found spawns. They arrive with empty hands. GUESS: agree this with your friend.</summary>
+    public int FoundingKnights = 3;
+    /// <summary>Recruiting a brother costs this much satiety worth of food taken from the Order's chests. GUESS.</summary>
+    public float RecruitFoodCost = 3000;
+    public double RecruitIntervalDays = 2;
+    /// <summary>Population the castle can house: base + perStage * completed stages.</summary>
+    public int PopulationBase = 4;
+    public int PopulationPerStage = 2;
+    public int PopulationHardCap = 30;
+
+    // ---------------- body (player-equivalent, never higher)
+    /// <summary>Vanilla player max health is 15. Knights get exactly the same.</summary>
+    public float MaxHealth = 15;
+    public bool RequireFood = true;
+    /// <summary>Satiety a knight burns per in-game day; roughly a player's. GUESS.</summary>
+    public float SatietyPerDay = 1200;
+    public float MaxSatiety = 1500;
+    /// <summary>Health lost per in-game hour while starving.</summary>
+    public float StarvationDamagePerHour = 0.5f;
+    /// <summary>Health regained per in-game hour when fed (players regen while satiated). GUESS.</summary>
+    public float RegenPerHour = 0.6f;
+    /// <summary>Walk/run speeds passed to the pathfinder. GUESS: tune to match a walking/sprinting player.</summary>
+    public float WalkSpeed = 0.02f;
+    public float RunSpeed = 0.032f;
+    /// <summary>Carry slots besides hands and armour. A player has 10 hotbar slots plus bags.</summary>
+    public int CarrySlots = 14;
+
+    // ---------------- senses
+    public float SightRange = 40;
+    public float HearingRange = 8;   // sees through walls only this close (footsteps, noise)
+    public float ResourceScanRadius = 12;
+
+    // ---------------- combat timing (player-equivalent)
+    /// <summary>Seconds between melee swings. A player clicking as fast as the swing animation allows is about this.</summary>
+    public float MeleeCooldown = 0.9f;
+    /// <summary>Bow draw time before release. Vanilla requires at least 0.65 s of draw.</summary>
+    public float BowDrawSeconds = 1.0f;
+    /// <summary>Aim error in degrees (1 standard deviation). Players are not aimbots, neither are knights.</summary>
+    public float AimErrorDegrees = 2.5f;
+
+    // ---------------- weapons from other mods
+    /// <summary>Firearms. Filled in once the server's gun mod is picked. See README "Guns".</summary>
+    public List<FirearmConfig> Firearms = new();
+
+    // ---------------- world mapping
+    /// <summary>Block code pattern -> resource kind the planner understands.</summary>
+    public Dictionary<string, List<string>> ResourceBlocks = new()
+    {
+        ["wood"] = new() { "game:log-grown-*", "game:log-resin-*", "game:log-resinharvested-*" },
+        ["sticks"] = new() { "game:loosestick*" },
+        ["stones"] = new() { "game:loosestones-*" },
+        ["flint"] = new() { "game:looseflints-*" },
+        ["clay"] = new() { "game:rawclay-*" },
+        ["rock"] = new() { "game:rock-*" },
+        ["fiber"] = new() { "game:tallplant-*", "game:tallgrass-*" },
+        ["food"] = new() { "game:smallberrybush-*-ripe", "game:bigberrybush-*-ripe", "game:mushroom-fieldmushroom-normal*", "game:mushroom-bolete-normal*" },
+        ["sand"] = new() { "game:sand-*" },
+        ["gravel"] = new() { "game:gravel-*" },
+        ["soil"] = new() { "game:soil-*" },
+        ["crop"] = new() { "game:crop-*" },
+    };
+
+    /// <summary>Item pattern -> resource kind (what gathering a kind yields). Used by the recipe planner.</summary>
+    public Dictionary<string, string> GatherableItems = new()
+    {
+        ["game:log-placed-*"] = "wood",
+        ["game:log-*"] = "wood",
+        ["game:stick"] = "sticks",
+        ["game:stone-*"] = "stones",
+        ["game:flint"] = "flint",
+        ["game:clay-*"] = "clay",
+        ["game:rock-*"] = "rock",
+        ["game:drygrass"] = "fiber",
+        ["game:cattailtops"] = "fiber",
+        ["game:fruit-*"] = "food",
+        ["game:mushroom-*"] = "food",
+        ["game:sand-*"] = "sand",
+        ["game:gravel-*"] = "gravel",
+        ["game:soil-*"] = "soil",
+        ["game:seeds-*"] = "crop",
+    };
+
+    /// <summary>Building material -> list of acceptable items, best first. The item itself is placed (it must be a block).</summary>
+    public Dictionary<string, List<MaterialOption>> Materials = new()
+    {
+        ["WoodWall"] = new() { new("game:log-placed-*-ud", 1), new("game:log-placed-*", 1) },
+        ["StoneWall"] = new() { new("game:cobblestone-*", 1), new("game:stonebricks-*", 1), new("game:rock-*", 1) },
+        ["Floor"] = new() { new("game:planks-*", 1), new("game:log-placed-*-ud", 1) },
+        ["Roof"] = new() { new("game:planks-*", 1), new("game:log-placed-*-ud", 1) },
+        ["Chest"] = new() { new("game:chest-*", 1), new("game:trunk-*", 1), new("game:storagevessel-*", 1), new("game:basket-*", 1) },
+        ["Torch"] = new() { new("game:torch-*", 1) },
+        ["Ladder"] = new() { new("game:ladder-*", 1) },
+        ["Altar"] = new() { new("game:cobblestone-*", 1), new("game:rock-*", 1) },
+        // Earthworks: the motte is heaped from the soil dug out of the ditch.
+        ["Earth"] = new() { new("game:soil-*", 1), new("game:gravel-*", 1), new("game:sand-*", 1) },
+        // Doors, gates and beds are multi-block or orientation-sensitive. v0.1 leaves an opening instead.
+    };
+
+    public EquipmentPolicy Equipment = new();
+    public Relations Relations = new();
+
+    /// <summary>Recipe methods the knights can execute. Others (smithing, clay forming, cooking) are planned for later versions.</summary>
+    public List<string> CraftMethods = new() { "grid", "knap" };
+    /// <summary>Seconds a knight spends knapping one recipe (a player clicks ~20-40 voxels).</summary>
+    public float KnapSeconds = 25;
+    /// <summary>Seconds a knight spends on one grid craft (moving items around).</summary>
+    public float GridCraftSeconds = 3;
+    /// <summary>Seconds a knight needs to place one block (players place ~3-4 per second when stocked; knights are slower and walk). </summary>
+    public float PlaceSeconds = 0.6f;
+
+    /// <summary>Seconds per field cell to till, sow or reap (walking included separately).</summary>
+    public float FarmCellSeconds = 1.5f;
+
+    public bool DebugChat = false;
+}
+
+public class MaterialOption
+{
+    public string Item;
+    public int Quantity;
+    public MaterialOption() { }
+    public MaterialOption(string item, int qty) { Item = item; Quantity = qty; }
+}
+
+public class FirearmConfig
+{
+    /// <summary>Item code pattern of the gun, e.g. "maltiezfirearms:musket-*".</summary>
+    public string Gun;
+    /// <summary>Item code pattern of its ammunition.</summary>
+    public string Ammo;
+    /// <summary>Entity code spawned as the projectile. If null, ammo item attribute "projectileEntity" is tried.</summary>
+    public string ProjectileEntity;
+    /// <summary>
+    /// Damage per shot. Leave at -1 to read it from the gun's/ammo's own item attributes ("damage").
+    /// Only set by hand if the gun mod stores damage elsewhere, and then copy the gun mod's number exactly.
+    /// </summary>
+    public float Damage = -1;
+    public float ReloadSeconds = 8;
+    public float MuzzleVelocity = 2.5f;
+    public float EffectiveRange = 30;
+    public int DamageTier = 3;
+}

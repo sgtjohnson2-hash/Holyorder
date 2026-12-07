@@ -10,7 +10,13 @@ namespace HolyOrder.Core.Building;
 /// Abstract building materials. The mod maps each to concrete block codes and the items they consume,
 /// based on what exists on the server (vanilla or modded). Nothing is ever placed without consuming the item.
 /// </summary>
-public enum Material { WoodWall, StoneWall, Floor, Roof, Door, Gate, Chest, Bed, Torch, Ladder, Altar }
+public enum Material { WoodWall, StoneWall, Floor, Roof, Door, Gate, Chest, Bed, Torch, Ladder, Altar, Earth, Ditch }
+
+public static class MaterialRules
+{
+    /// <summary>Ditch placements are dug out, not filled: they need a shovel and no material, and yield earth.</summary>
+    public static bool IsDig(Material m) => m == Material.Ditch;
+}
 
 public sealed record Placement(BlockPos3 Pos, Material Material, int Stage);
 
@@ -23,7 +29,7 @@ public sealed record CastleStage(int Index, string Name, List<Placement> Placeme
 /// </summary>
 public static class CastlePlanner
 {
-    public static readonly string[] StageNames = { "Camp", "Palisade", "Hall", "Keep", "Curtain wall", "Chapel" };
+    public static readonly string[] StageNames = { "Camp", "Ringwork", "Motte", "Hall", "Shell keep", "Stone curtain", "Chapel", "Concentric wall" };
 
     /// <summary>Choose the best site among surveyed candidates, using learned weights.</summary>
     public static SiteSurvey? ChooseSite(IEnumerable<SiteSurvey> candidates, Doctrine d)
@@ -42,61 +48,84 @@ public static class CastlePlanner
             .FirstOrDefault();
     }
 
-    /// <param name="center">Ground-level centre of the site.</param>
-    /// <param name="groundY">Ground height lookup (top solid block Y + 1) for x,z.</param>
-    /// <param name="gateDir">Direction the gate faces (unit-ish, horizontal); away from known danger.</param>
-    /// <param name="brothers">Current or expected population; sets the radius.</param>
+    /// <summary>
+    /// The castle grows the way Norman-era castles did:
+    ///  0 Camp: a stockpile and fire.
+    ///  1 Ringwork: a ditch dug around the site, the spoil kept, a timber palisade inside it (the oldest castle form).
+    ///  2 Motte: the ditch spoil heaped into a stepped mound in the rear of the enclosure, a timber tower on top.
+    ///     The ring becomes the bailey: motte and bailey.
+    ///  3 Hall: the lord's hall and stores in the bailey.
+    ///  4 Shell keep: the timber tower replaced by a stone ring on the motte top.
+    ///  5 Stone curtain: the palisade line rebuilt in stone, corner towers, a twin-towered gatehouse.
+    ///  6 Chapel.
+    ///  7 Concentric outer wall: a second, lower ring (only worth it for a large Order under threat).
+    /// Sources: worldhistory.org "Motte and Bailey Castle" and "Medieval Castle".
+    /// </summary>
     public static List<CastleStage> Layout(BlockPos3 center, Func<int, int, int> groundY, V3 gateDir, int brothers)
     {
         int r = Math.Clamp(7 + brothers / 2, 7, 14);
         var stages = new List<CastleStage>();
         var gd = gateDir.HorizontalNormalized();
-        // Snap gate direction to an axis so walls are straight.
         (int gx, int gz) = Math.Abs(gd.X) > Math.Abs(gd.Z) ? (Math.Sign(gd.X), 0) : (0, gd.Z >= 0 ? 1 : -1);
 
-        // Stage 0: camp. Chest at centre, a torch, beds for everyone.
-        var camp = new List<Placement>
+        // 0 Camp
+        stages.Add(new CastleStage(0, StageNames[0], new List<Placement>
         {
             new(At(center.X, center.Z, groundY), Material.Chest, 0),
             new(At(center.X + 1, center.Z, groundY), Material.Torch, 0)
-        };
-        for (int i = 0; i < Math.Min(brothers, 8); i++)
-            camp.Add(new(At(center.X - 3 + (i % 4) * 2, center.Z - 3 - (i / 4) * 2 - gz * 0, groundY), Material.Bed, 0));
-        stages.Add(new CastleStage(0, StageNames[0], camp));
+        }));
 
-        // Stage 1: log palisade ring, 3 high, with a 3-wide gate gap.
-        var pal = new List<Placement>();
+        // 1 Ringwork: ditch two wide, two deep, at r+2..r+3 (causeway left at the gate), palisade at r.
+        var ring = new List<Placement>();
+        foreach (int dr in new[] { 2, 3 })
+            foreach (var (x, z) in SquareRing(center.X, center.Z, r + dr))
+            {
+                if (IsGate(x - center.X, z - center.Z, r + dr, gx, gz, 1)) continue;
+                int top = groundY(x, z) - 1;
+                ring.Add(new(new BlockPos3(x, top, z), Material.Ditch, 1));
+                ring.Add(new(new BlockPos3(x, top - 1, z), Material.Ditch, 1));
+            }
         foreach (var (x, z) in SquareRing(center.X, center.Z, r))
         {
             if (IsGate(x - center.X, z - center.Z, r, gx, gz, 1)) continue;
             int y0 = groundY(x, z);
-            for (int h = 0; h < 3; h++) pal.Add(new(new BlockPos3(x, y0 + h, z), Material.WoodWall, 1));
+            for (int h = 0; h < 3; h++) ring.Add(new(new BlockPos3(x, y0 + h, z), Material.WoodWall, 1));
         }
-        stages.Add(new CastleStage(1, StageNames[1], pal));
+        stages.Add(new CastleStage(1, StageNames[1], ring));
 
-        // Stage 2: wooden hall near the back wall: 7x5, walls 3 high, plank roof, door facing the gate.
+        // 2 Motte: stepped earth mound (9x9, 7x7, 5x5 layers) at the rear of the bailey, timber tower on top.
+        int mx = center.X - gx * (r - 5), mz = center.Z - gz * (r - 5);
+        int my = groundY(mx, mz);
+        var motte = new List<Placement>();
+        for (int layer = 0; layer < 3; layer++)
+        {
+            int half = 4 - layer;
+            for (int dx = -half; dx <= half; dx++)
+                for (int dz = -half; dz <= half; dz++)
+                    motte.Add(new(new BlockPos3(mx + dx, my + layer, mz + dz), Material.Earth, 2));
+        }
+        int towerY = my + 3;
+        BuildBox(motte, mx, towerY, mz, 1, 1, 4, Material.WoodWall, Material.Floor, 2, doorDir: (gx, gz));
+        stages.Add(new CastleStage(2, StageNames[2], motte));
+
+        // 3 Hall in the bailey, to one side of the motte.
         var hall = new List<Placement>();
-        int hx = center.X - gx * (r - 4), hz = center.Z - gz * (r - 4);
-        int hy = groundY(hx, hz);
-        BuildBox(hall, hx, hy, hz, 3, 2, 3, Material.WoodWall, Material.Roof, 2, doorDir: (gx, gz));
-        stages.Add(new CastleStage(2, StageNames[2], hall));
+        int hx = center.X + (gz != 0 ? (r - 4) : 0), hz = center.Z + (gx != 0 ? (r - 4) : 0);
+        BuildBox(hall, hx, groundY(hx, hz), hz, 2, 3, 3, Material.WoodWall, Material.Roof, 3, doorDir: (gz != 0 ? -1 : 0, gx != 0 ? -1 : 0));
+        hall.Add(new(At(hx, hz, groundY), Material.Chest, 3)); // the stores
+        stages.Add(new CastleStage(3, StageNames[3], hall));
 
-        // Stage 3: stone keep 7x7, 8 high, with an interior ladder and a mid floor. Built offset to one side of the hall.
-        var keep = new List<Placement>();
-        int kx = center.X + (gz != 0 ? (r - 5) : 0), kz = center.Z + (gx != 0 ? (r - 5) : 0);
-        int ky = groundY(kx, kz);
-        BuildBox(keep, kx, ky, kz, 3, 3, 8, Material.StoneWall, Material.Floor, 3, doorDir: (gx, gz));
-        for (int h = 0; h < 8; h++) keep.Add(new(new BlockPos3(kx - 2, ky + h, kz - 2), Material.Ladder, 3));
-        for (int dx = -2; dx <= 2; dx++)
-            for (int dz = -2; dz <= 2; dz++)
-                if (!(dx == -2 && dz == -2)) keep.Add(new(new BlockPos3(kx + dx, ky + 4, kz + dz), Material.Floor, 3));
-        // Crenellations on top
-        foreach (var (x, z) in SquareRing(kx, kz, 3))
-            if (((x + z) & 1) == 0) keep.Add(new(new BlockPos3(x, ky + 9, z), Material.StoneWall, 3));
-        keep.RemoveAll(p => p.Material == Material.Floor && p.Pos.X == kx - 2 && p.Pos.Z == kz - 2); // hatch above the ladder
-        stages.Add(new CastleStage(3, StageNames[3], keep));
+        // 4 Shell keep: stone ring around the motte top, three high, crenellated.
+        var shell = new List<Placement>();
+        foreach (var (x, z) in SquareRing(mx, mz, 2))
+        {
+            if (x == mx + gx * 2 && z == mz + gz * 2) continue; // entrance facing the bailey
+            for (int h = 0; h < 3; h++) shell.Add(new(new BlockPos3(x, towerY + h, z), Material.StoneWall, 4));
+            if (((x + z) & 1) == 0) shell.Add(new(new BlockPos3(x, towerY + 3, z), Material.StoneWall, 4));
+        }
+        stages.Add(new CastleStage(4, StageNames[4], shell));
 
-        // Stage 4: stone curtain wall one block outside the palisade, 4 high, corner towers 6 high, crenels.
+        // 5 Stone curtain on the palisade line + corner towers + twin-towered gatehouse.
         var curtain = new List<Placement>();
         int cr = r + 1;
         foreach (var (x, z) in SquareRing(center.X, center.Z, cr))
@@ -105,40 +134,128 @@ public static class CastlePlanner
             int y0 = groundY(x, z);
             bool corner = Math.Abs(x - center.X) >= cr - 1 && Math.Abs(z - center.Z) >= cr - 1;
             int height = corner ? 6 : 4;
-            for (int h = 0; h < height; h++) curtain.Add(new(new BlockPos3(x, y0 + h, z), Material.StoneWall, 4));
-            if (((x + z) & 1) == 0) curtain.Add(new(new BlockPos3(x, y0 + height, z), Material.StoneWall, 4));
+            for (int h = 0; h < height; h++) curtain.Add(new(new BlockPos3(x, y0 + h, z), Material.StoneWall, 5));
+            if (((x + z) & 1) == 0) curtain.Add(new(new BlockPos3(x, y0 + height, z), Material.StoneWall, 5));
         }
-        // Gate leaves
+        foreach (int side in new[] { -1, 1 })
+        {
+            int tx = center.X + gx * cr + (gz != 0 ? side * 3 : 0), tz = center.Z + gz * cr + (gx != 0 ? side * 3 : 0);
+            int ty = groundY(tx, tz);
+            foreach (var (x, z) in SquareRing(tx, tz, 1))
+                for (int h = 0; h < 6; h++) curtain.Add(new(new BlockPos3(x, ty + h, z), Material.StoneWall, 5));
+        }
         foreach (var off in new[] { -1, 0, 1 })
         {
             int x = center.X + gx * cr + (gz != 0 ? off : 0), z = center.Z + gz * cr + (gx != 0 ? off : 0);
-            curtain.Add(new(At(x, z, groundY), Material.Gate, 4));
+            curtain.Add(new(At(x, z, groundY), Material.Gate, 5));
         }
-        stages.Add(new CastleStage(4, StageNames[4], curtain));
+        stages.Add(new CastleStage(5, StageNames[5], curtain));
 
-        // Stage 5: chapel, small stone room with an altar, opposite the keep.
+        // 6 Chapel opposite the hall.
         var chapel = new List<Placement>();
-        int cx = center.X - (gz != 0 ? (r - 5) : 0), cz = center.Z - (gx != 0 ? (r - 5) : 0);
-        int cy = groundY(cx, cz);
-        BuildBox(chapel, cx, cy, cz, 2, 3, 4, Material.StoneWall, Material.Roof, 5, doorDir: (gx, gz));
-        chapel.Add(new(new BlockPos3(cx - gx * 2, cy, cz - gz * 2), Material.Altar, 5));
-        stages.Add(new CastleStage(5, StageNames[5], chapel));
+        int px = center.X - (gz != 0 ? (r - 4) : 0), pz = center.Z - (gx != 0 ? (r - 4) : 0);
+        int py = groundY(px, pz);
+        BuildBox(chapel, px, py, pz, 2, 2, 4, Material.StoneWall, Material.Roof, 6, doorDir: (gz != 0 ? 1 : 0, gx != 0 ? 1 : 0));
+        chapel.Add(new(new BlockPos3(px, py, pz), Material.Altar, 6));
+        stages.Add(new CastleStage(6, StageNames[6], chapel));
 
-        // Later placements win where shapes overlap (e.g. crenels on a tower corner).
+        // 7 Concentric outer wall beyond the ditch, three high.
+        var outer = new List<Placement>();
+        int or = r + 6;
+        foreach (var (x, z) in SquareRing(center.X, center.Z, or))
+        {
+            if (IsGate(x - center.X, z - center.Z, or, gx, gz, 1)) continue;
+            int y0 = groundY(x, z);
+            for (int h = 0; h < 3; h++) outer.Add(new(new BlockPos3(x, y0 + h, z), Material.StoneWall, 7));
+        }
+        stages.Add(new CastleStage(7, StageNames[7], outer));
+
+        // Later placements win where shapes overlap.
         return stages.Select(st => st with { Placements = st.Placements.GroupBy(p => p.Pos).Select(g => g.Last()).ToList() }).ToList();
     }
 
-    /// <summary>Small fortified outpost on conquered ground: ring of logs radius 4 with a chest.</summary>
+    /// <summary>
+    /// The demesne: three 6x6 plots outside the walls on the gate side, for the three-field rotation.
+    /// Cells are the soil blocks that become farmland.
+    /// </summary>
+    public static List<Strategy.FieldPlot> Fields(BlockPos3 center, Func<int, int, int> groundY, V3 gateDir, int brothers)
+    {
+        int r = Math.Clamp(7 + brothers / 2, 7, 14) + 7; // beyond the ditch (and the future outer wall)
+        var gd = gateDir.HorizontalNormalized();
+        (int gx, int gz) = Math.Abs(gd.X) > Math.Abs(gd.Z) ? (Math.Sign(gd.X), 0) : (0, gd.Z >= 0 ? 1 : -1);
+        var plots = new List<Strategy.FieldPlot>();
+        string[] names = { "North field", "Middle field", "South field" };
+        for (int plot = 0; plot < 3; plot++)
+        {
+            int side = plot - 1; // -1, 0, +1 across the front, the road runs between
+            int ox = center.X + gx * (r + 3) + (gz != 0 ? side * 9 : 0);
+            int oz = center.Z + gz * (r + 3) + (gx != 0 ? side * 9 : 0);
+            if (side == 0) { ox += gx * 9; oz += gz * 9; } // middle plot further out, leaving the road clear
+            var cells = new List<BlockPos3>();
+            for (int dx = -2; dx <= 3; dx++)
+                for (int dz = -2; dz <= 3; dz++)
+                {
+                    int x = ox + dx, z = oz + dz;
+                    cells.Add(new BlockPos3(x, groundY(x, z) - 1, z));
+                }
+            plots.Add(new Strategy.FieldPlot { Name = names[plot], Demesne = true, RotationIndex = plot, Cells = cells });
+        }
+        return plots;
+    }
+
+    /// <summary>A household strip beside a cottage (4x4).</summary>
+    public static Strategy.FieldPlot Strip(CastleStage cottage, Func<int, int, int> groundY)
+    {
+        var walls = cottage.Placements.Where(p => p.Material == Material.WoodWall).ToList();
+        int minX = walls.Min(p => p.Pos.X), maxZ = walls.Max(p => p.Pos.Z);
+        var cells = new List<BlockPos3>();
+        for (int dx = 0; dx < 4; dx++)
+            for (int dz = 2; dz < 6; dz++)
+            {
+                int x = minX + dx, z = maxZ + dz;
+                cells.Add(new BlockPos3(x, groundY(x, z) - 1, z));
+            }
+        return new Strategy.FieldPlot { Name = cottage.Name + " strip", Demesne = false, Cells = cells };
+    }
+
+    /// <summary>A serf's cottage: 3x3 inside, log walls two high, plank roof, an opening for a door.</summary>
+    public static CastleStage Cottage(int index, BlockPos3 center, Func<int, int, int> groundY, V3 gateDir, int brothers)
+    {
+        int r = Math.Clamp(7 + brothers / 2, 7, 14) + 4;
+        var gd = gateDir.HorizontalNormalized();
+        (int gx, int gz) = Math.Abs(gd.X) > Math.Abs(gd.Z) ? (Math.Sign(gd.X), 0) : (0, gd.Z >= 0 ? 1 : -1);
+        // Houses line the road beyond the fields: alternate sides, step outwards.
+        int side = index % 2 == 0 ? -1 : 1;
+        int along = r + 20 + (index / 2) * 7;
+        int hx = center.X + gx * along + (gz != 0 ? side * 5 : 0);
+        int hz = center.Z + gz * along + (gx != 0 ? side * 5 : 0);
+        var list = new List<Placement>();
+        BuildBox(list, hx, groundY(hx, hz), hz, 2, 2, 2, Material.WoodWall, Material.Roof, 10 + index, doorDir: (gz != 0 ? -side : 0, gx != 0 ? -side : 0));
+        return new CastleStage(10 + index, $"Cottage {index + 1}", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
+    }
+
+    /// <summary>
+    /// Counter-castle on contested ground (historically: a fort raised in a rival's territory to block him).
+    /// A small ringwork: ditch, palisade, a lookout tower, a chest for supplies.
+    /// </summary>
     public static CastleStage Outpost(BlockPos3 center, Func<int, int, int> groundY)
     {
         var list = new List<Placement> { new(At(center.X, center.Z, groundY), Material.Chest, 0), new(At(center.X + 1, center.Z, groundY), Material.Torch, 0) };
+        foreach (var (x, z) in SquareRing(center.X, center.Z, 6))
+        {
+            if (z - center.Z == 6 && Math.Abs(x - center.X) <= 1) continue;
+            int top = groundY(x, z) - 1;
+            list.Add(new(new BlockPos3(x, top, z), Material.Ditch, 1));
+        }
         foreach (var (x, z) in SquareRing(center.X, center.Z, 4))
         {
             if (z - center.Z == 4 && Math.Abs(x - center.X) <= 1) continue;
             int y0 = groundY(x, z);
-            for (int h = 0; h < 2; h++) list.Add(new(new BlockPos3(x, y0 + h, z), Material.WoodWall, 1));
+            for (int h = 0; h < 3; h++) list.Add(new(new BlockPos3(x, y0 + h, z), Material.WoodWall, 1));
         }
-        return new CastleStage(1, "Outpost", list);
+        int ty = groundY(center.X - 2, center.Z - 2);
+        BuildBox(list, center.X - 2, ty, center.Z - 2, 1, 1, 4, Material.WoodWall, Material.Floor, 1, doorDir: (0, 1));
+        return new CastleStage(1, "Counter-castle", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
     }
 
     private static BlockPos3 At(int x, int z, Func<int, int, int> groundY) => new(x, groundY(x, z), z);

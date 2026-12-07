@@ -1,0 +1,255 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HolyOrder.Core;
+using HolyOrder.Core.Knowledge;
+using HolyOrder.Core.Learning;
+using HolyOrder.Core.Strategy;
+using HolyOrder.Core.Tactics;
+using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
+using Vintagestory.API.MathTools;
+using Vintagestory.GameContent;
+
+namespace HolyOrder.Mod;
+
+/// <summary>
+/// What knights can perceive. Sight needs line of sight (blocks in the way hide you), hearing works through
+/// walls only at short range. They know nothing a player standing in the same place could not see.
+/// </summary>
+public class WorldSense : ITerrain
+{
+    private readonly ICoreAPI api;
+    private readonly HolyOrderConfig cfg;
+    public WorldSense(ICoreAPI api, HolyOrderConfig cfg) { this.api = api; this.cfg = cfg; }
+
+    public static V3 V(Vec3d v) => new(v.X, v.Y, v.Z);
+    public static V3 V(EntityPos p) => new(p.X, p.Y, p.Z);
+    public static Vec3d Vd(V3 v) => new(v.X, v.Y, v.Z);
+    public static BlockPos B(BlockPos3 p) => new(p.X, p.Y, p.Z);
+    public static BlockPos3 B3(BlockPos p) => new(p.X, p.Y, p.Z);
+
+    public bool CanSee(Entity from, Entity to)
+    {
+        var a = from.Pos.XYZ.Add(0, from.LocalEyePos.Y, 0);
+        var b = to.Pos.XYZ.Add(0, (to.LocalEyePos?.Y ?? 1) * 0.8, 0);
+        double dist = a.DistanceTo(b);
+        if (dist <= cfg.HearingRange) return true;
+        if (dist > cfg.SightRange) return false;
+        var ba = api.World.BlockAccessor;
+        var step = (b - a) / Math.Max(1, dist * 2);
+        var p = a.Clone();
+        var bp = new BlockPos(0);
+        for (int i = 1; i < dist * 2; i++)
+        {
+            p.Add(step);
+            bp.Set((int)Math.Floor(p.X), (int)Math.Floor(p.Y), (int)Math.Floor(p.Z));
+            var block = ba.GetBlock(bp);
+            if (block.Id != 0 && block.SideOpaque.All && block.CollisionBoxes != null) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Everything any knight currently perceives, deduplicated.</summary>
+    public List<Sighting> Perceive(IEnumerable<EntityKnight> knights, HashSet<long> memberIds, Dictionary<long, (long knightId, double at)> lastAttackers, double now)
+    {
+        var seen = new Dictionary<long, Sighting>();
+        foreach (var k in knights)
+        {
+            var around = api.World.GetEntitiesAround(k.Pos.XYZ, cfg.SightRange, 12, e => e.Alive && e is EntityAgent && e.EntityId != k.EntityId);
+            foreach (var e in around)
+            {
+                if (seen.ContainsKey(e.EntityId) || memberIds.Contains(e.EntityId)) continue;
+                if (!CanSee(k, e)) continue;
+                var ag = (EntityAgent)e;
+                string playerName = (e as EntityPlayer)?.Player?.PlayerName;
+                if (e is EntityPlayer ep && (ep.Player?.WorldData?.CurrentGameMode == EnumGameMode.Creative || ep.Player?.WorldData?.CurrentGameMode == EnumGameMode.Spectator)) continue;
+                var health = e.WatchedAttributes.GetTreeAttribute("health");
+                var held = ag.RightHandItemSlot?.Itemstack;
+                var wclass = held == null ? WeaponClass.Melee
+                    : held.Collectible is ItemBow ? WeaponClass.Ranged
+                    : cfg.Firearms.Any(f => Items.Matches(held, f.Gun)) ? WeaponClass.Firearm
+                    : held.Collectible.Tool == EnumTool.Spear ? WeaponClass.Polearm : WeaponClass.Melee;
+                float wdmg = held?.Collectible.GetAttackPower(held) ?? 0;
+                if (held == null || wdmg < 1) wdmg = EstimateCreatureDamage(e);
+                long? targeting = lastAttackers.TryGetValue(e.EntityId, out var la) && now - la.at < 15 ? la.knightId : null;
+                seen[e.EntityId] = new Sighting
+                {
+                    EntityId = e.EntityId,
+                    Code = e.Code.ToString(),
+                    PlayerName = playerName,
+                    Pos = V(e.Pos),
+                    Health = health?.GetFloat("currenthealth") ?? 10,
+                    MaxHealth = health?.GetFloat("maxhealth") ?? 10,
+                    WeaponClass = wclass,
+                    WeaponDamage = wdmg,
+                    GroupKey = Relations.GroupKeyFor(e.Code.ToString(), playerName),
+                    TargetingEntityId = targeting
+                };
+            }
+        }
+        return seen.Values.ToList();
+    }
+
+    /// <summary>Creatures don't hold weapons; read the damage of their melee AI task from their own JSON if present.</summary>
+    private static float EstimateCreatureDamage(Entity e)
+    {
+        try
+        {
+            var tasks = e.Properties.Server?.BehaviorsAsJsonObj?.FirstOrDefault(b => b["code"].AsString() == "taskai")?["aitasks"];
+            if (tasks != null)
+                foreach (var t in tasks.AsArray())
+                    if (t["code"].AsString("").Contains("meleeattack")) return t["damage"].AsFloat(3);
+        }
+        catch { }
+        return 3;
+    }
+
+    /// <summary>Notes harvestable blocks near a knight.</summary>
+    public List<ResourceSighting> ScanResources(EntityKnight k, double nowDays)
+    {
+        var list = new List<ResourceSighting>();
+        int r = (int)cfg.ResourceScanRadius;
+        var ba = api.World.BlockAccessor;
+        var center = k.Pos.AsBlockPos;
+        var pos = new BlockPos(0);
+        var found = new Dictionary<string, int>();
+        // Coarse scan (every other column) to keep it cheap.
+        for (int dx = -r; dx <= r; dx += 2)
+            for (int dz = -r; dz <= r; dz += 2)
+                for (int dy = -4; dy <= 8; dy++)
+                {
+                    pos.Set(center.X + dx, center.Y + dy, center.Z + dz);
+                    var block = ba.GetBlock(pos);
+                    if (block.Id == 0) continue;
+                    string kind = KindOf(block);
+                    if (kind == null) continue;
+                    if (found.TryGetValue(kind, out int n) && n >= 3) continue;
+                    found[kind] = n + 1;
+                    list.Add(new ResourceSighting(kind, B3(pos), nowDays));
+                }
+        return list;
+    }
+
+    public string KindOf(Block block)
+    {
+        string code = block.Code?.ToString();
+        if (code == null) return null;
+        foreach (var (kind, patterns) in cfg.ResourceBlocks)
+            if (patterns.Any(p => Glob.Match(p, code))) return kind;
+        return null;
+    }
+
+    /// <summary>Finds the closest block of a kind near a point that a knight can reach.</summary>
+    public BlockPos FindNearest(string kind, Vec3d near, int radius, HashSet<string> exclude)
+    {
+        var ba = api.World.BlockAccessor;
+        var c = new BlockPos((int)near.X, (int)near.Y, (int)near.Z);
+        var pos = new BlockPos(0);
+        BlockPos best = null;
+        double bestD = double.MaxValue;
+        for (int dx = -radius; dx <= radius; dx++)
+            for (int dz = -radius; dz <= radius; dz++)
+            {
+                if (dx * dx + dz * dz > radius * radius) continue;
+                for (int dy = -6; dy <= 10; dy++)
+                {
+                    pos.Set(c.X + dx, c.Y + dy, c.Z + dz);
+                    var block = ba.GetBlock(pos);
+                    if (block.Id == 0 || KindOf(block) != kind) continue;
+                    if (exclude.Contains($"{pos.X},{pos.Y},{pos.Z}")) continue;
+                    // Trees: cut from the bottom log, the axe fells the rest.
+                    if (kind == "wood" && KindOf(ba.GetBlock(pos.DownCopy())) == "wood") continue;
+                    double d = dx * dx + dz * dz + dy * dy * 2;
+                    if (d < bestD) { bestD = d; best = pos.Copy(); }
+                }
+            }
+        return best;
+    }
+
+    public int GroundY(int x, int z)
+    {
+        var ba = api.World.BlockAccessor;
+        int y = ba.GetTerrainMapheightAt(new BlockPos(x, 0, z));
+        var pos = new BlockPos(x, y, z);
+        // Walk up through plants/snow, down through air, to the first solid surface.
+        for (int i = 0; i < 12; i++)
+        {
+            var b = ba.GetBlock(pos);
+            if (b.Id == 0 || b.Replaceable >= 5000) { pos.Y--; continue; }
+            break;
+        }
+        return pos.Y + 1;
+    }
+
+    /// <summary>Measures candidate castle sites in rings around a point.</summary>
+    public List<SiteSurvey> SurveySites(V3 around, Doctrine d, double nowDays)
+    {
+        var list = new List<SiteSurvey>();
+        var ba = api.World.BlockAccessor;
+        for (int ring = 0; ring <= 64; ring += 16)
+        {
+            int count = ring == 0 ? 1 : 8;
+            for (int i = 0; i < count; i++)
+            {
+                double a = 2 * Math.PI * i / count;
+                int cx = (int)(around.X + Math.Cos(a) * ring), cz = (int)(around.Z + Math.Sin(a) * ring);
+                if (!ba.IsValidPos(new BlockPos(cx, 1, cz)) || ba.GetChunkAtBlockPos(new BlockPos(cx, 1, cz)) == null) continue;
+                var heights = new List<int>();
+                for (int dx = -12; dx <= 12; dx += 4)
+                    for (int dz = -12; dz <= 12; dz += 4) heights.Add(GroundY(cx + dx, cz + dz));
+                double mean = heights.Average();
+                double std = Math.Sqrt(heights.Average(h => (h - mean) * (h - mean)));
+                var outer = new List<int>();
+                for (int j = 0; j < 8; j++) outer.Add(GroundY(cx + (int)(Math.Cos(j * Math.PI / 4) * 36), cz + (int)(Math.Sin(j * Math.PI / 4) * 36)));
+                int cy = GroundY(cx, cz);
+                bool underwater = ba.GetBlock(new BlockPos(cx, cy, cz), BlockLayersAccess.Fluid).IsLiquid();
+                if (underwater) continue;
+                list.Add(new SiteSurvey
+                {
+                    Center = new BlockPos3(cx, cy, cz),
+                    Flatness = Math.Clamp(1 - std / 4.0, 0, 1),
+                    RelativeElevation = mean - outer.Average(),
+                    WaterDistance = WaterDistance(cx, cy, cz),
+                    WoodDensity = Density(cx, cy, cz, "wood"),
+                    StoneAccess = Math.Max(Density(cx, cy, cz, "stones"), Density(cx, cy, cz, "rock") * 0.5),
+                    DangerNearby = d.Danger.At(new V3(cx, cy, cz), nowDays)
+                });
+            }
+        }
+        return list;
+    }
+
+    private double WaterDistance(int x, int y, int z)
+    {
+        var ba = api.World.BlockAccessor;
+        for (int r = 4; r <= 48; r += 4)
+            for (int j = 0; j < 8; j++)
+            {
+                int px = x + (int)(Math.Cos(j * Math.PI / 4) * r), pz = z + (int)(Math.Sin(j * Math.PI / 4) * r);
+                int py = GroundY(px, pz);
+                if (ba.GetBlock(new BlockPos(px, py, pz), BlockLayersAccess.Fluid).IsLiquid() ||
+                    ba.GetBlock(new BlockPos(px, py - 1, pz), BlockLayersAccess.Fluid).IsLiquid()) return r;
+            }
+        return 64;
+    }
+
+    private double Density(int x, int y, int z, string kind)
+    {
+        var ba = api.World.BlockAccessor;
+        int hits = 0, samples = 0;
+        var pos = new BlockPos(0);
+        for (int dx = -24; dx <= 24; dx += 6)
+            for (int dz = -24; dz <= 24; dz += 6)
+            {
+                samples++;
+                int gy = GroundY(x + dx, z + dz);
+                for (int dy = -1; dy <= 3; dy++)
+                {
+                    pos.Set(x + dx, gy + dy, z + dz);
+                    if (KindOf(ba.GetBlock(pos)) == kind) { hits++; break; }
+                }
+            }
+        return samples == 0 ? 0 : Math.Min(1, hits * 3.0 / samples);
+    }
+}

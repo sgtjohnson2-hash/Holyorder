@@ -1,0 +1,14 @@
+{
+  "type": "code",
+  "modid": "holyorder",
+  "name": "The Holy Order (AI knight faction)",
+  "version": "0.1.0",
+  "side": "universal",
+  "requiredOnClient": true,
+  "requiredOnServer": true,
+  "authors": [ "Bill" ],
+  "description": "An AI-run faction of xenophobic holy knights. They gather, craft, build a castle, fight in formation and learn from their battles. No free items, no stat buffs.",
+  "dependencies": {
+    "game": "1.22.0"
+  }
+}

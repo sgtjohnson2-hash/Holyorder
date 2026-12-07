@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The Vintage Story mod. Compiles the engine-free brain (HolyOrder.Core) into the same DLL.
+    Set VINTAGE_STORY to your game folder (the one containing VintagestoryAPI.dll), e.g.
+      Windows: set VINTAGE_STORY=%APPDATA%\Vintagestory
+      Linux:   export VINTAGE_STORY=$HOME/.local/share/vintagestory
+    Build:  dotnet build -c Release    -> bin/Release/Mods/holyorder/ (copy that folder or the zip to your Mods folder)
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>HolyOrder</AssemblyName>
+    <RootNamespace>HolyOrder.Mod</RootNamespace>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>bin\$(Configuration)\Mods\holyorder</OutputPath>
+    <VINTAGE_STORY Condition="'$(VINTAGE_STORY)' == ''">/opt/vsref</VINTAGE_STORY>
+    <VsLibDir Condition="Exists('$(VINTAGE_STORY)/Lib/Newtonsoft.Json.dll')">$(VINTAGE_STORY)/Lib</VsLibDir>
+    <VsLibDir Condition="'$(VsLibDir)' == ''">$(VINTAGE_STORY)</VsLibDir>
+    <VsModDir Condition="Exists('$(VINTAGE_STORY)/Mods/VSSurvivalMod.dll')">$(VINTAGE_STORY)/Mods</VsModDir>
+    <VsModDir Condition="'$(VsModDir)' == ''">$(VINTAGE_STORY)</VsModDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../HolyOrder.Core/**/*.cs" Exclude="../HolyOrder.Core/obj/**;../HolyOrder.Core/bin/**" LinkBase="Core" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="assets/**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="modinfo.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="VintagestoryAPI"><HintPath>$(VINTAGE_STORY)/VintagestoryAPI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="VSSurvivalMod"><HintPath>$(VsModDir)/VSSurvivalMod.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="VSEssentials"><HintPath>$(VsModDir)/VSEssentials.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>$(VsLibDir)/Newtonsoft.Json.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="protobuf-net"><HintPath>$(VsLibDir)/protobuf-net.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <Target Name="ZipMod" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <MakeDir Directories="$(MSBuildProjectDirectory)/../../dist" />
+    <ZipDirectory SourceDirectory="$(OutputPath)" DestinationFile="$(MSBuildProjectDirectory)/../../dist/holyorder_0.1.0.zip" Overwrite="true" />
+  </Target>
+</Project>

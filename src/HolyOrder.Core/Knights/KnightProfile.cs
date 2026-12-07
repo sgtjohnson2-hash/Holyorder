@@ -3,7 +3,18 @@ using System.Collections.Generic;
 
 namespace HolyOrder.Core.Knights;
 
-public enum Rank { Squire, Brother, Sergeant, Marshal, GrandMaster }
+/// <summary>
+/// The estates of the Order. Serfs work the land and flee from battle, squires labour and train in the rear rank,
+/// knights fight and lead, nobles hold land (the castle, an outpost or a village) and command.
+/// </summary>
+public enum Estate { Serf, Squire, Knight, Noble }
+
+/// <summary>
+/// Household and manor offices (after the English castle household: steward, marshal, chaplain; and the manor's reeve).
+/// Steward: runs the economy and holds the castle when the lord rides out. Marshal: leads the men-at-arms in the field.
+/// Chaplain: keeps the hours and the chapel. Reeve: a serf chosen to oversee the fields.
+/// </summary>
+public enum Office { None, Steward, Marshal, Chaplain, Reeve }
 
 /// <summary>Personality axes. 0..1. They change what a knight prefers to do, never how hard he hits.</summary>
 public sealed class Traits
@@ -30,7 +41,13 @@ public sealed class KnightProfile
 {
     public long EntityId { get; set; }
     public string Name { get; set; } = "";
-    public Rank Rank { get; set; } = Rank.Squire;
+    public Estate Estate { get; set; } = Estate.Serf;
+    /// <summary>Noble title, e.g. "Grand Master", "Lord of the Eastern March". Null for commoners.</summary>
+    public string? Title { get; set; }
+    public Office Office { get; set; }
+    /// <summary>The knight this squire serves (follows to battle, learns from).</summary>
+    public long? ServesKnightId { get; set; }
+    public double EstateSinceDays { get; set; }
     public Traits Traits { get; set; } = new();
     /// <summary>Counts of completed work by job kind (e.g. "gather:wood": 31). Used for preference only.</summary>
     public Dictionary<string, int> Practice { get; set; } = new();
@@ -41,19 +58,17 @@ public sealed class KnightProfile
     public int PracticeIn(string key) => Practice.TryGetValue(key, out int v) ? v : 0;
     public void AddPractice(string key, int n = 1) => Practice[key] = PracticeIn(key) + n;
 
-    /// <summary>Promotion follows service, not power.</summary>
-    public void UpdateRank(bool isGrandMaster)
+    public bool IsFighter => Estate != Estate.Serf;
+
+    /// <summary>Name as others call him: "Serf Odo", "Squire Odo", "Sir Odo the Stern", "Lord Odo the Stern, Grand Master".</summary>
+    public string Styled => Estate switch
     {
-        if (isGrandMaster) { Rank = Rank.GrandMaster; return; }
-        int service = BattlesSurvived * 3 + Kills;
-        Rank = service switch
-        {
-            >= 40 => Rank.Marshal,
-            >= 15 => Rank.Sergeant,
-            >= 3 => Rank.Brother,
-            _ => Rank.Squire
-        };
-    }
+        Estate.Serf => $"Serf {Given1}",
+        Estate.Squire => $"Squire {Given1}",
+        Estate.Knight => $"Sir {Name}",
+        _ => $"Lord {Name}{(Title != null ? ", " + Title : "")}"
+    };
+    private string Given1 => Name.Split(' ')[0];
 
     private static readonly string[] Given =
     {
@@ -70,7 +85,7 @@ public sealed class KnightProfile
     public static KnightProfile Create(long entityId, Rng rng, double nowDays) => new()
     {
         EntityId = entityId,
-        Name = $"Brother {rng.Pick(Given)} {rng.Pick(Epithet)}",
+        Name = $"{rng.Pick(Given)} {rng.Pick(Epithet)}",
         Traits = Traits.Random(rng),
         JoinedTotalDays = nowDays
     };

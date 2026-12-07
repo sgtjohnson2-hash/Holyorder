@@ -32,6 +32,9 @@ public sealed class KnightState
     public bool HasPickaxe { get; init; }
     public bool HasShovel { get; init; }
     public bool HasKnife { get; init; }
+    public bool HasHoe { get; init; }
+    /// <summary>Item key -> count carried by this knight (hands, armour, pack).</summary>
+    public Dictionary<string, int> Carried { get; init; } = new();
     public string? CurrentJobId { get; init; }
     public bool JobFinishedOrFailed { get; init; }
     public string? LastJobFailure { get; init; }
@@ -76,6 +79,7 @@ public sealed class WorldSnapshot
 {
     public double TotalDays { get; init; }
     public double HourOfDay { get; init; }
+    public int Year { get; init; }
     /// <summary>Server uptime in real seconds, for short timeouts.</summary>
     public double RealSeconds { get; init; }
     public List<KnightState> Knights { get; init; } = new();
@@ -84,8 +88,13 @@ public sealed class WorldSnapshot
     public List<SiteSurvey> SiteCandidates { get; init; } = new();
     /// <summary>Item key -> count, summed over the Order's chests and knights' packs.</summary>
     public Dictionary<string, int> Stockpile { get; init; } = new();
-    public int BedsAvailable { get; init; }
+    /// <summary>Only what sits in the home chest (what can be handed out).</summary>
+    public Dictionary<string, int> ChestStock { get; init; } = new();
     public bool HomeChestExists { get; init; }
+    /// <summary>Field cells still plain soil (need a hoe), tilled but empty (need seed), and ripe (ready to reap).</summary>
+    public int FieldsUntilled { get; init; }
+    public int FieldsEmpty { get; init; }
+    public int FieldsRipe { get; init; }
     /// <summary>Knights that died since last tick, with where and what killed them.</summary>
     public List<DeathReport> Deaths { get; init; } = new();
     /// <summary>Kills our knights made since last tick.</summary>
