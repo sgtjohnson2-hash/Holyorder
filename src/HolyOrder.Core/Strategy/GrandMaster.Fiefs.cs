@@ -113,6 +113,8 @@ public sealed partial class GrandMaster
                 V3 p = home + new V3(Math.Cos(a), 0, Math.Sin(a)) * r.Distance;
                 if (Unreachable(p)) continue;
                 if (state.Fiefs.Any(f => f.Center.Center.HorizontalDistanceTo(p) < r.Distance * 0.7)) continue;
+                if (state.Ruins.Any(ru => ru.Center.HorizontalDistanceTo(p) < StrifeSettings.RuinExclusion)) continue; // nobody builds on a traitor's ruin
+                if (state.Bands.Any(b => b.Camp.HorizontalDistanceTo(p) < StrifeSettings.RuinExclusion)) continue;
                 double score = D.Danger.At(p, snap.TotalDays) * 10 - state.Resources.Count(m => m.Pos.Center.HorizontalDistanceTo(p) < 40) * 0.5 + rng.NextDouble();
                 if (score < bestScore) { bestScore = score; best = p; }
             }

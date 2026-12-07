@@ -48,6 +48,15 @@ public sealed class FactionState
     public List<Letter> Letters { get; set; } = new();
     public List<Flight> Flights { get; set; } = new();
     public List<Loft> Lofts { get; set; } = new();
+    // Strife: those who left the Order (rebels, brigands, risen serfs), their bands, the slighted holds and the ruins.
+    public Dictionary<long, KnightProfile> Outlaws { get; set; } = new();
+    public List<OutlawBand> Bands { get; set; } = new();
+    public List<Slighting> Slightings { get; set; } = new();
+    public List<Ruin> Ruins { get; set; } = new();
+    public double HungryDays { get; set; }
+    public double LastHungerCheckDays { get; set; } = -1;
+    public double StrikeUntilDays { get; set; } = -1;
+    public double LastStrifeDays { get; set; }
     public List<Waystation> Waystations { get; set; } = new();
     /// <summary>Noble houses by family name.</summary>
     public Dictionary<string, NobleHouse> Houses { get; set; } = new();

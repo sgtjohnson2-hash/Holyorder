@@ -113,13 +113,19 @@ public sealed class KnightProfile
     public string? Arm { get; set; }
 
     /// <summary>Name as others call him: "Serf Odo", "Archer Odo", "Sergeant Odo", "Squire Odo", "Sir Odo the Stern", "Lord Odo the Stern, Grand Master".</summary>
-    public string Styled => !Adult ? $"Young {Given1}" : Clergy switch
+    /// <summary>A Ranger of the Order: any birth, chosen for proven bow, woodcraft and sword.</summary>
+    public bool Ranger { get; set; }
+    public double RangerSinceDays { get; set; }
+    /// <summary>Set when he has left the Order as a rebel or brigand: how he is now known.</summary>
+    public string? OutlawTitle { get; set; }
+
+    public string Styled => OutlawTitle ?? (!Adult ? $"Young {Given1}" : Ranger && Estate.Rank() < Estate.Knight.Rank() && Clergy == ClergyRank.None ? $"Ranger {Given1}" : Clergy switch
     {
         ClergyRank.Acolyte => $"Acolyte {Given1}",
         ClergyRank.Priest => $"{(Female ? "Mother" : "Father")} {Given1}{(Title != null ? ", " + Title : "")}",
         ClergyRank.Bishop => $"Bishop {Given1}{(Title != null ? ", " + Title : "")}",
-        _ => LayStyle
-    };
+        _ => LayStyle + (Ranger ? ", Ranger" : "")
+    });
 
     private string Ep => Epithet != null ? " " + Epithet : "";
 
