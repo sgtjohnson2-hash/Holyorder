@@ -956,6 +956,28 @@ public class HolyOrderSystem : ModSystem
                     return TextCommandResult.Success($"Spawned {type.Code} ({e.EntityId}) {d} blocks east of knight {k.EntityId}");
                 })
             .EndSubCommand()
+            .BeginSubCommand("testmurmur")
+                .WithDescription("TEST ONLY: /murmur needs a player. Console stand-ins: testmurmur seed <dx> <dz> (a heart that far from home), testmurmur stats")
+                .WithArgs(p.Word("what"), p.OptionalInt("dx", 20), p.OptionalInt("dz", 0))
+                .HandleWith(args =>
+                {
+                    var ms = api.ModLoader.Mods.Select(m => m.Systems).SelectMany(x => x).FirstOrDefault(x => x.GetType().FullName == "Murmur.MurmurSystem");
+                    if (ms == null) return TextCommandResult.Error("Murmur is not installed.");
+                    var t = ms.GetType();
+                    if ((string)args[0] == "seed")
+                    {
+                        if (state.Home is not BlockPos3 h) return TextCommandResult.Error("No home.");
+                        var g = new BlockPos(h.X + (int)args[1], 0, h.Z + (int)args[2]);
+                        g.Y = api.World.BlockAccessor.GetTerrainMapheightAt(g);
+                        var a = new object[] { g, true, null };
+                        bool ok = (bool)t.GetMethod("TryCreateHeart").Invoke(ms, a);
+                        return ok ? TextCommandResult.Success($"Heart planted at {g}") : TextCommandResult.Error("Could not plant: " + a[2]);
+                    }
+                    var hearts = (System.Collections.ICollection)t.GetProperty("Hearts").GetValue(ms);
+                    var knights = LoadedKnights().Select(k => $"{k.EntityId}:{(float?)t.GetMethod("InfectionOf").Invoke(null, new object[] { k }):0.00}");
+                    return TextCommandResult.Success($"Hearts {hearts.Count}, infected tracked {t.GetProperty("InfectedCount").GetValue(ms)}, burn queue {t.GetProperty("BurnQueueSize").GetValue(ms)}; knight infection {string.Join(" ", knights)}");
+                })
+            .EndSubCommand()
             .BeginSubCommand("testscan")
                 .WithDescription("TEST ONLY: count blocks matching a code pattern within a radius of home (or the first knight). /holyorder testscan <pattern> [radius]")
                 .WithArgs(p.Word("pattern"), p.OptionalInt("radius", 48))
