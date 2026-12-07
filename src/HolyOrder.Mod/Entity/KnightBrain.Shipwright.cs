@@ -109,7 +109,7 @@ public partial class EntityBehaviorKnightBrain
             if (HullCenter?.Invoke(hull, null) is Vec3f c) HullLaunchPos?.SetValue(hull, c);
             hull.StartAnimation("launch");
             shipLaunched = true;
-            if (Cfg.DebugChat) Sys.Say(K, "Launching the ship.");
+            Sys.Debug(K, "Launching the ship.");
             return false;
         }
 

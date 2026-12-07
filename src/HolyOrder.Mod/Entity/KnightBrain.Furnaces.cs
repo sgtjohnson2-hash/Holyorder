@@ -105,7 +105,7 @@ public partial class EntityBehaviorKnightBrain
         double now = entity.World.Calendar.TotalDays;
         // No outputs are recorded: whoever collects takes what the game's block actually made.
         state.Processes.Add(new TimedProcess { RecipeId = w.Option.Id, Station = spotKey, Pos = WorldSense.B3(at), StartDays = now, ReadyDays = now + hours / 24.0, Times = workTimes });
-        if (Cfg.DebugChat) Sys.Say(K, $"The {family} is lit; ready in about {hours:0.#} h.");
+        Sys.Debug(K, $"The {family} is lit; ready in about {hours:0.#} h.");
     }
 
     private static bool SoundPit(IBlockAccessor ba, BlockPos pos)

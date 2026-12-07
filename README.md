@@ -368,9 +368,10 @@ is set by reflection. All of this compiles but is UNTESTED in a live game.
 - **Quern:** grain in, and he turns the stone; the game grinds at a player's speed while he does.
 - **Ships:** five rollers laid where the game's slipway test passes, each construction stage's materials added in turn,
   then the launch. The game rolls the hull in and makes the boat. A half-built hull stays and is carried on later.
-- **Animals:** led only on a real rope. If the game's rope won't take (it refuses non-players for ownable animals such as
-  horses), he gives up; nothing walks after him by itself any more. Tack goes into the same slots a player fills.
-  Animals owned by a player are never touched.
+- **Animals and horses:** led on a real rope. The game's seat code only lets players mount, so knights get their own
+  mount check that copies the game's rules (seat free, animal alive, tamed enough generation, not owned by anyone) and
+  then mounts the same way a player does. Riding uses the game's own rideable controls. A horse the rope won't take is
+  ridden to the paddock instead. Tack goes into the same slots a player fills. Animals owned by a player are never touched.
 - Still not physical: grid crafting takes 3 s with the ingredients taken from the chest he is standing at (a player does
   the same in the crafting grid).
 

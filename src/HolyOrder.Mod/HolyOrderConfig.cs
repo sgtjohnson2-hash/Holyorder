@@ -335,7 +335,12 @@ public class HolyOrderConfig
     /// <summary>Clothing per estate/office (cosmetic only). Null = built-in defaults from base game villager clothes.</summary>
     public Dictionary<string, Dictionary<string, string[]>>? OutfitsByRank = null;
 
+    /// <summary>Debug lines (failures, focus, workshop notes) go to the server log when on. Never to chat.</summary>
     public bool DebugChat = false;
+    /// <summary>Seconds before the same knight may speak again (replies to a player excepted).</summary>
+    public float SpeechCooldownSeconds = 45;
+    /// <summary>Seconds between any two lines from the whole Order (replies to a player excepted).</summary>
+    public float OrderSpeechGapSeconds = 6;
 }
 
 public class MaterialOption

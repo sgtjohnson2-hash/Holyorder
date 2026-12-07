@@ -89,7 +89,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     }
 
     private void Done() { Finished = true; StopMoving(); Sys?.OnJobDone(K, Order); }
-    private void Fail(string why) { Finished = true; Failure = why; StopMoving(); if (Cfg.DebugChat) { Sys?.Say(K, $"[{Order?.Kind}] failed: {why}"); entity.World.Logger.Notification("[HolyOrder] knight {0} {1} failed: {2}", entity.EntityId, Order, why); } }
+    private void Fail(string why) { Finished = true; Failure = why; StopMoving(); Sys?.Debug(K, $"[{Order?.Kind}] failed: {why}"); }
 
     private float throttledDt;
     private int throttleCount;

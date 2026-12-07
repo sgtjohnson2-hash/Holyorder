@@ -27,6 +27,46 @@ public class EntityKnight : EntityDressedHumanoid
     /// </summary>
     public override bool AlwaysActive => HolyOrderSystem.Instance?.Config?.KnightsAlwaysActive ?? true;
 
+    /// <summary>
+    /// Getting on a horse. The game's seat refuses anything that isn't a player (EntityRideableSeat.CanMount starts
+    /// with "is not EntityPlayer: no"), which kept cavalry on foot. A knight is let on by the same rules a player
+    /// meets, checked here: a free seat, an animal tame enough to ride (the game's own MinGeneration), and not owned
+    /// by a player. Saddle and bridle are still the game's business: without them the horse won't move (its own
+    /// CanRide checks), and an unbroken horse still bucks and throws him. Then the same mounting steps the game takes.
+    /// </summary>
+    public override bool TryMount(IMountableSeat onmount)
+    {
+        if (onmount == null) return false;
+        if (onmount.CanMount(this)) return base.TryMount(onmount);
+        var mount = onmount.Entity;
+        var rideable = mount?.GetBehavior<EntityBehaviorRideable>();
+        if (rideable == null || !mount.Alive) return false;
+        if (onmount.Passenger != null && onmount.Passenger != this) return false;
+        if (mount.WatchedAttributes.GetInt("generation") < rideable.MinGeneration) return false;
+        if (mount.WatchedAttributes.GetTreeAttribute("ownedby")?.GetString("uid") != null) return false;
+
+        onmount.Controls.FromInt(Controls.ToInt());
+        if (MountedOn != null && MountedOn != onmount)
+        {
+            if (!TryUnmount()) return false;
+        }
+        doMount(onmount);
+        var tree = new TreeAttribute();
+        onmount.MountableToTreeAttributes(tree);
+        WatchedAttributes["mountedOn"] = tree;
+        if (World.Side == EnumAppSide.Server)
+        {
+            var sebh = MountedOn?.MountSupplier.OnEntity?.GetBehavior("seatable");
+            if (sebh != null)
+            {
+                sebh.ToBytes(true);
+                MountedOn?.MountSupplier.OnEntity.WatchedAttributes.MarkPathDirty("seatdata");
+            }
+            WatchedAttributes.MarkPathDirty("mountedOn");
+        }
+        return true;
+    }
+
     /// <summary>An arrow or ball loosed by a knight (vanilla sets CauseEntity, but read the projectile too).</summary>
     private bool FromABrothersShot(DamageSource src)
     {

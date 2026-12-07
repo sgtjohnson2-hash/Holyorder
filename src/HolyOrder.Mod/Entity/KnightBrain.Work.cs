@@ -313,7 +313,7 @@ public partial class EntityBehaviorKnightBrain
                 RecipeId = o.Id, Station = spotKey, Pos = spot, StartDays = now, ReadyDays = now + o.WaitHours / 24.0, Times = workTimes,
                 Outputs = outputs.Select(Store).ToList()
             });
-            if (Cfg.DebugChat) Sys.Say(K, $"Left {o.OutputKey} at the {spotKey}; ready in {o.WaitHours:0.#} h.");
+            Sys.Debug(K, $"Left {o.OutputKey} at the {spotKey}; ready in {o.WaitHours:0.#} h.");
         }
         else Deliver(outputs);
         phase = 4;
@@ -636,8 +636,9 @@ public partial class EntityBehaviorKnightBrain
     private bool fetchedA, fetchedB;
 
     /// <summary>
-    /// Lead an animal on a rope to the paddock, like a player does. If the game's rope won't take (it refuses
-    /// non-players for animals that can be owned, such as horses), he gives up: nothing is steered without a rope.
+    /// Lead an animal on a rope to the paddock, like a player does (the game's rope works for a knight: its ownership
+    /// check only applies to players). If the rope won't hold it and it can be ridden, he rides it in. Nothing is
+    /// steered without a rope or a rider.
     /// </summary>
     private void Lead(EntityAgent animal, float dt)
     {
@@ -657,8 +658,23 @@ public partial class EntityBehaviorKnightBrain
             StopMoving();
             SwapIntoHand(s => Items.Matches(s, rope));
             ropeAttached = TryRope(animal);
-            if (!ropeAttached) { Fail("the rope won't take on that animal"); return; }
+            if (!ropeAttached)
+            {
+                // No rope will hold it: if it can be ridden (tame, saddled), he rides it in instead.
+                if (animal.GetBehavior<EntityBehaviorRideable>() != null && MountOn(animal)) { phase = 3; return; }
+                Fail("the rope won't take on that animal");
+                return;
+            }
             phase = 2;
+            return;
+        }
+        if (phase == 3)
+        {
+            var pen3 = Order.Target ?? WorldSense.V(K.Pos);
+            if (!Riding) { Fail("thrown off"); return; }
+            var target = new Vec3d(pen3.X, pen3.Y, pen3.Z);
+            if (K.Pos.XYZ.HorizontalSquareDistanceTo(target.X, target.Z) < 3 * 3) { RideStop(); K.TryUnmount(); Done(); return; }
+            RideTo(target, 2.5f);
             return;
         }
         var pen = Order.Target ?? WorldSense.V(K.Pos);
