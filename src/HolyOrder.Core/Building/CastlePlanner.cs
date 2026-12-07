@@ -10,15 +10,23 @@ namespace HolyOrder.Core.Building;
 /// Abstract building materials. The mod maps each to concrete block codes and the items they consume,
 /// based on what exists on the server (vanilla or modded). Nothing is ever placed without consuming the item.
 /// </summary>
-public enum Material { WoodWall, StoneWall, Floor, Roof, Door, Gate, Chest, Bed, Torch, Ladder, Altar, Earth, Ditch }
+public enum Material { WoodWall, StoneWall, Floor, Roof, Door, Gate, Chest, Bed, Torch, Ladder, Altar, Earth, Ditch,
+    /// <summary>A workshop block (firepit, anvil, forge, barrel, quern, trough...). Which one is in Placement.StationKind.</summary>
+    Station,
+    Fence, FenceGate,
+    /// <summary>Remove whatever block is here (breaching an enemy wall, clearing a path). Needs the right tool.</summary>
+    Breach }
 
 public static class MaterialRules
 {
     /// <summary>Ditch placements are dug out, not filled: they need a shovel and no material, and yield earth.</summary>
-    public static bool IsDig(Material m) => m == Material.Ditch;
+    public static bool IsDig(Material m) => m is Material.Ditch or Material.Breach;
 }
 
-public sealed record Placement(BlockPos3 Pos, Material Material, int Stage);
+public sealed record Placement(BlockPos3 Pos, Material Material, int Stage)
+{
+    public string? StationKind { get; init; }
+}
 
 public sealed record CastleStage(int Index, string Name, List<Placement> Placements);
 
@@ -232,6 +240,56 @@ public static class CastlePlanner
         var list = new List<Placement>();
         BuildBox(list, hx, groundY(hx, hz), hz, 2, 2, 2, Material.WoodWall, Material.Roof, 10 + index, doorDir: (gz != 0 ? -side : 0, gx != 0 ? -side : 0));
         return new CastleStage(10 + index, $"Cottage {index + 1}", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
+    }
+
+    /// <summary>
+    /// Where the workshops go. Hot and smoky work (kiln, charcoal, bloomery) outside the walls downwind of the hall;
+    /// smithy, larder and brewhouse inside the bailey along the side wall; the paddock outside on the other flank.
+    /// </summary>
+    public static Dictionary<string, BlockPos3> Workshop(BlockPos3 center, Func<int, int, int> groundY, V3 gateDir, int brothers)
+    {
+        int r = Math.Clamp(7 + brothers / 2, 7, 14);
+        var gd = gateDir.HorizontalNormalized();
+        (int fx, int fz) = Math.Abs(gd.X) > Math.Abs(gd.Z) ? (Math.Sign(gd.X), 0) : (0, gd.Z >= 0 ? 1 : -1);
+        (int rx, int rz) = (-fz, fx); // right of the gate direction
+        var spots = new Dictionary<string, BlockPos3>();
+        void Spot(string kind, int right, int forward)
+        {
+            int x = center.X + rx * right + fx * forward, z = center.Z + rz * right + fz * forward;
+            spots[kind] = new BlockPos3(x, groundY(x, z), z);
+        }
+        int inner = r - 2;
+        Spot(Strategy.StationKind.Firepit, inner, 0);
+        Spot(Strategy.StationKind.Forge, inner, 2);
+        Spot(Strategy.StationKind.Anvil, inner - 1, 2);
+        Spot(Strategy.StationKind.Barrel, inner, -2);
+        Spot(Strategy.StationKind.Barrel2, inner, -3);
+        Spot(Strategy.StationKind.Barrel3, inner - 1, -3);
+        Spot(Strategy.StationKind.Quern, inner - 1, -1);
+        Spot(Strategy.StationKind.Firepit2, inner - 2, 0);
+        // Outside the walls (fire risk): beyond the ditch on the right flank.
+        Spot(Strategy.StationKind.Kiln, r + 6, 0);
+        Spot(Strategy.StationKind.Charcoal, r + 6, 3);
+        Spot(Strategy.StationKind.Bloomery, r + 6, -3);
+        return spots;
+    }
+
+    /// <summary>A fenced paddock with a gate and a trough, outside the walls on the left flank.</summary>
+    public static CastleStage Paddock(int index, BlockPos3 center, Func<int, int, int> groundY, V3 gateDir, int brothers)
+    {
+        int r = Math.Clamp(7 + brothers / 2, 7, 14);
+        var gd = gateDir.HorizontalNormalized();
+        (int fx, int fz) = Math.Abs(gd.X) > Math.Abs(gd.Z) ? (Math.Sign(gd.X), 0) : (0, gd.Z >= 0 ? 1 : -1);
+        (int rx, int rz) = (-fz, fx);
+        int cx = center.X - rx * (r + 10) + fx * index * 10, cz = center.Z - rz * (r + 10) + fz * index * 10;
+        var list = new List<Placement>();
+        foreach (var (x, z) in SquareRing(cx, cz, 4))
+        {
+            bool gate = (x - cx) * rx + (z - cz) * rz == 4 && Math.Abs((x - cx) * fx + (z - cz) * fz) == 0; // gate faces the castle
+            list.Add(new(new BlockPos3(x, groundY(x, z), z), gate ? Material.FenceGate : Material.Fence, 20 + index));
+        }
+        list.Add(new(new BlockPos3(cx, groundY(cx, cz), cz), Material.Station, 20 + index) { StationKind = Strategy.StationKind.Trough });
+        return new CastleStage(20 + index, index == 0 ? "Paddock" : $"Paddock {index + 1}", list);
     }
 
     /// <summary>

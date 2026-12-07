@@ -28,7 +28,7 @@ public sealed class ThinkResult
 /// turns the winners into concrete jobs, and hands jobs to the brothers best suited and closest to them.
 /// Nothing here is scripted as a fixed build order: the sequence emerges from needs, stock, threats and doctrine.
 /// </summary>
-public sealed class GrandMaster
+public sealed partial class GrandMaster
 {
     private readonly FactionState state;
     private readonly Relations relations;
@@ -210,8 +210,17 @@ public sealed class GrandMaster
         // 5. Build the job list from needs, then hand out jobs to whoever is free.
         var jobs = new List<Job>();
         GuardJobs(jobs);
+        double foodDays = food / Math.Max(1, equipment.SatietyPerKnightPerDay * alive.Count);
+        PlanWorkshops(snap, jobs);
+        PlanCollect(snap, jobs);
         PlanFood(snap, alive.Count, food, jobs);
         PlanEquipment(snap, alive, jobs);
+        PlanUseStock(snap, alive.Count, foodDays, jobs);
+        PlanArmoury(snap, alive, threatLevel, jobs);
+        PlanHerd(snap, alive, foodDays, jobs);
+        PlanSea(snap, alive, foodDays, jobs);
+        NoteStrongholds(snap);
+        PlanSiege(snap, alive, jobs);
         PlanConstruction(snap, jobs);
         PlanFarming(snap, alive, food, jobs);
         PlanVillage(snap, jobs);
@@ -221,7 +230,7 @@ public sealed class GrandMaster
         if (Society.IsSabbath(day)) jobs.RemoveAll(j => Society.IsLabour(j.Label) && !j.Label.Contains("Forage") && !j.Label.StartsWith("Hunt"));
 
         var needOrders = free.Where(k => !current.ContainsKey(k.EntityId) || k.JobFinishedOrFailed || current[k.EntityId].Kind is OrderKind.Idle or OrderKind.Rest).ToList();
-        foreach (var k in free.Where(k => k.JobFinishedOrFailed && k.LastJobFailure != null)) LearnFromJobFailure(k);
+        foreach (var k in free.Where(k => k.JobFinishedOrFailed && k.LastJobFailure != null)) { LearnFromJobFailure(k); LearnUnreachable(k); }
 
         AssignJobs(result, needOrders, jobs);
         result.Focus = jobs.Count > 0 ? jobs.OrderByDescending(j => j.Priority).First().Label : "Idle";
@@ -334,7 +343,7 @@ public sealed class GrandMaster
     /// </summary>
     private bool PlanPlacements(List<Placement> placements, string name, double pri, WorldSnapshot snap, List<Job> jobs, string label)
     {
-        foreach (var p in placements.Where(p => !MaterialRules.IsDig(p.Material) && materials.ItemFor(p.Material) == null))
+        foreach (var p in placements.Where(p => !MaterialRules.IsDig(p.Material) && materials.ItemForPlacement(p) == null))
             state.Placed.Add(FactionState.Key(p.Pos)); // openings (doors in v0.1)
         var todo = placements.Where(p => !state.Placed.Contains(FactionState.Key(p.Pos))).ToList();
         if (todo.Count == 0) return false;
@@ -348,19 +357,19 @@ public sealed class GrandMaster
                 var list = chunk.ToList();
                 jobs.Add(new Job { Label = $"{label}: dig", Priority = pri, PracticeKey = "dig", Where = list[0].Pos.Center,
                     Affinity = t => 0.5 + t.Diligence * 0.6,
-                    CanDo = k => k.HasShovel && k.FreeSlots > 2,
-                    Make = _ => new Order { Kind = OrderKind.Build, Placements = list, Target = list[0].Pos.Center, Reason = $"dig the ditch of the {name}" } });
+                    CanDo = k => (list[0].Material == Material.Breach ? k.HasPickaxe || k.HasAxe : k.HasShovel) && k.FreeSlots > 2,
+                    Make = _ => new Order { Kind = OrderKind.Build, Placements = list, Target = list[0].Pos.Center, Reason = list[0].Material == Material.Breach ? $"breach the {name}" : $"dig the ditch of the {name}" } });
             }
             if (!snap.Knights.Any(k => k.HasShovel)) Wanted(GearSlot.Shovel, pri + 0.5, snap, jobs);
         }
 
         var need = new Dictionary<string, int>();
         foreach (var p in todo.Where(p => !MaterialRules.IsDig(p.Material)))
-            if (materials.ItemFor(p.Material) is (string key, int q)) need[key] = (need.TryGetValue(key, out int v) ? v : 0) + q;
+            if (materials.ItemForPlacement(p) is (string key, int q)) need[key] = (need.TryGetValue(key, out int v) ? v : 0) + q;
 
         var stock = new Dictionary<string, int>(snap.Stockpile);
         var buildable = todo.Where(p => !MaterialRules.IsDig(p.Material)).OrderBy(p => p.Pos.Y)
-            .Where(p => materials.ItemFor(p.Material) is (string key, int q) && TakeVirtual(stock, key, q)).ToList();
+            .Where(p => materials.ItemForPlacement(p) is (string key, int q) && TakeVirtual(stock, key, q)).ToList();
         if (buildable.Count > 0)
         {
             int crews = Math.Clamp(buildable.Count / 12 + 1, 1, 4);
@@ -464,7 +473,7 @@ public sealed class GrandMaster
         if (state.Home != null && (recentThreat || alive.Count >= 4))
             jobs.Add(new Job { Label = "Patrol", Priority = recentThreat ? 4 : 1.5, Slots = recentThreat ? 2 : 1, PracticeKey = "patrol",
                 Affinity = t => 0.4 + t.Discipline * 0.6 + t.Zeal * 0.3,
-                Make = _ => PatrolOrder("walk the walls") });
+                Make = _ => PatrolOrder(recentThreat ? "ride the bounds" : "walk the walls", mounted: recentThreat) });
 
         // Crusade: take the fight to a known enemy home when we're strong and our own home is safe.
         if (state.CompletedStage < 3 || alive.Count < 5 || snap.TotalDays - state.LastCrusadeDays < 4) return;
@@ -480,6 +489,7 @@ public sealed class GrandMaster
         if (armed < 4 || ratio < D.EngageRatioVs(target.Group) * 1.2) return;
 
         state.LastCrusadeDays = snap.TotalDays;
+        if (TryStartSiege(target, ratio, snap.TotalDays)) return; // behind walls: a siege, not a march
         var marshalName = state.Knights.Values.FirstOrDefault(p => p.Office == Office.Marshal)?.Styled ?? "the Grand Master";
         D.Note(D.IsHated(target.Group)
             ? $"Crusade! The {target.Group} defile the land. {marshalName} leads the host. Odds by our reckoning: {ratio:0.00}."
@@ -488,10 +498,16 @@ public sealed class GrandMaster
         var host = alive.Where(k => k.Weapon.Class != WeaponClass.None && k.HealthFraction > 0.8 && !guardRoster.Contains(k.EntityId)
                                     && state.Knights.TryGetValue(k.EntityId, out var hp) && hp.IsFighter && hp.Office != Office.Steward)
             .OrderByDescending(k => k.ArmorCoverage).ToList();
+        // Across water the host goes by ship, as many as the ships carry.
+        var ship = Unreachable(target.LastSeen) ? snap.Boats.FirstOrDefault(b => !b.UnderConstruction && b.Occupied == 0) : null;
+        if (Unreachable(target.LastSeen) && ship == null) { D.Note($"The {target.Group} lie beyond water we cannot cross. We need ships."); return; }
+        if (ship != null) host = host.Take(Math.Max(1, ship.Seats)).ToList();
         foreach (var k in host)
             jobs.Add(new Job { Label = $"Crusade vs {target.Group}", Priority = 8, Slots = 1,
                 CanDo = kk => kk.EntityId == k.EntityId,
-                Make = _ => new Order { Kind = OrderKind.MoveTo, Target = target.LastSeen, Reason = $"crusade against the {target.Group}", Priority = 8 } });
+                Make = _ => ship != null
+                    ? new Order { Kind = OrderKind.Sail, BoatId = ship.EntityId, Target = target.LastSeen, Waypoints = new() { target.LastSeen }, Reason = $"crusade over the water against the {target.Group}", Priority = 8 }
+                    : new Order { Kind = OrderKind.MoveTo, Target = target.LastSeen, Mounted = true, Reason = $"crusade against the {target.Group}", Priority = 8 } });
     }
 
     private void PlanScouting(WorldSnapshot snap, List<Job> jobs)
@@ -532,11 +548,14 @@ public sealed class GrandMaster
                     break;
                 case CraftStep c when !plan.OfType<GatherStep>().Any() && c == plan.OfType<CraftStep>().First():
                     var recipe = c.Recipe;
-                    jobs.Add(new Job { Label = $"{label}: craft", Priority = pri + 0.2, Slots = 1, PracticeKey = "craft:" + c.Recipe.Method,
+                    // A process waiting on its station (a kiln firing, a sealed barrel) can't take a second batch.
+                    if (c.Recipe.Station != null && StationBusy(c.Recipe.Station)) break;
+                    jobs.Add(new Job { Label = $"{label}: {CraftVerb(c.Recipe.Method)}", Priority = pri + 0.2, Slots = 1, PracticeKey = "craft:" + c.Recipe.Method,
                         Affinity = t => 0.5 + t.Diligence * 0.5,
                         // Without a chest the crafter must carry the ingredients himself.
                         CanDo = k => chestExists || recipe.Inputs.All(i => k.Carried.Where(kv => recipes.Matches(i.MatchKey, kv.Key)).Sum(kv => kv.Value) >= (i.IsTool ? 1 : i.Quantity)),
-                        Make = _ => new Order { Kind = OrderKind.Craft, RecipeId = c.Recipe.Id, Quantity = c.Times, Target = HomeV, Reason = label } });
+                        Make = _ => new Order { Kind = OrderKind.Craft, RecipeId = c.Recipe.Id, ResourceKind = c.Recipe.Method, Quantity = Math.Min(c.Times, c.Recipe.MaxBatch),
+                        Target = c.Recipe.Station != null && state.StationSpots.TryGetValue(c.Recipe.Station, out var sp) ? sp.Center : HomeV, Reason = label } });
                     break;
             }
         }
@@ -618,7 +637,7 @@ public sealed class GrandMaster
             OrderKind.Build => "build",
             OrderKind.Hunt => "hunt",
             OrderKind.Scout => "scout",
-            OrderKind.Craft => "craft",
+            OrderKind.Craft => "craft" + (o.ResourceKind != null ? ":" + o.ResourceKind : ""),
             OrderKind.Patrol => "patrol",
             OrderKind.Farm => "farm",
             _ => o.Kind.ToString().ToLowerInvariant()
@@ -752,13 +771,13 @@ public sealed class GrandMaster
         D.Note($"The Order plants its banner at {site.Center}. Here we build.");
     }
 
-    private Order PatrolOrder(string why)
+    private Order PatrolOrder(string why, bool mounted = false)
     {
         V3 h = HomeV ?? V3.Zero;
         double r = 12;
         var wps = Enumerable.Range(0, 4).Select(i => h + new V3(Math.Cos(i * Math.PI / 2) * r, 0, Math.Sin(i * Math.PI / 2) * r)).ToList();
         if (rng.Next(2) == 0) wps.Reverse();
-        return new Order { Kind = OrderKind.Patrol, Waypoints = wps, Target = wps[0], Reason = why };
+        return new Order { Kind = OrderKind.Patrol, Waypoints = wps, Target = wps[0], Reason = why, Mounted = mounted };
     }
 
     private V3? NearestKnown(string kind)

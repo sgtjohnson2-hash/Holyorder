@@ -35,6 +35,10 @@ public sealed class KnightState
     public bool HasHoe { get; init; }
     /// <summary>Item key -> count carried by this knight (hands, armour, pack).</summary>
     public Dictionary<string, int> Carried { get; init; } = new();
+    /// <summary>Riding an animal (entity id of the mount) or sitting in a boat.</summary>
+    public long? MountId { get; init; }
+    public bool IsMounted => MountId != null;
+    public bool InBoat { get; init; }
     public string? CurrentJobId { get; init; }
     public bool JobFinishedOrFailed { get; init; }
     public string? LastJobFailure { get; init; }
@@ -57,6 +61,52 @@ public sealed class Sighting
     /// <summary>Faction key used for remembering grudges: "player:Name" or the entity code family ("orc", "drifter").</summary>
     public string GroupKey { get; init; } = "";
     public long? TargetingEntityId { get; init; }
+    public bool IsMounted { get; init; }
+}
+
+/// <summary>An animal near home or seen by a knight.</summary>
+public sealed class AnimalSighting
+{
+    public long EntityId { get; init; }
+    public string Code { get; init; } = "";
+    public V3 Pos { get; init; }
+    public int Generation { get; init; }
+    public bool IsBaby { get; init; }
+    public bool CanLead { get; init; }       // takes a rope
+    public bool Rideable { get; init; }
+    public bool HasSaddle { get; init; }
+    public bool HasBridle { get; init; }
+    public int SaddleBreaksLeft { get; init; }
+    public double LastSaddleBreakDays { get; init; }
+    public long? RiderId { get; init; }
+    public long? LeadBy { get; init; }
+    public bool Milkable { get; init; }
+    public bool Hungry { get; init; }
+    public float Health { get; init; }
+}
+
+/// <summary>A boat the Order owns or has found.</summary>
+public sealed class BoatSighting
+{
+    public long EntityId { get; init; }
+    public string Code { get; init; } = "";
+    public V3 Pos { get; init; }
+    public int Seats { get; init; }
+    public int Occupied { get; init; }
+    public bool UnderConstruction { get; init; }
+    public int ConstructionStage { get; init; }
+    public int ConstructionStages { get; init; }
+}
+
+/// <summary>Built (non-natural) blocks seen around an enemy group: their camp or fort.</summary>
+public sealed class StructureSighting
+{
+    public string Group { get; init; } = "";
+    public V3 Center { get; init; }
+    public int BlockCount { get; init; }
+    /// <summary>Wall/door blocks on the side facing the Order (candidates to breach or scale).</summary>
+    public List<BlockPos3> Walls { get; init; } = new();
+    public int WallHeight { get; init; }
 }
 
 /// <summary>Something worth harvesting that a knight noticed while walking around.</summary>
@@ -100,6 +150,15 @@ public sealed class WorldSnapshot
     /// <summary>Kills our knights made since last tick.</summary>
     public List<KillReport> Kills { get; init; } = new();
     /// <summary>Damage taken/dealt since last tick, for battle accounting.</summary>
+    /// <summary>Workshops standing at home (station kinds from StationKind).</summary>
+    public HashSet<string> StationsBuilt { get; init; } = new();
+    public List<AnimalSighting> Animals { get; init; } = new();
+    public List<BoatSighting> Boats { get; init; } = new();
+    public List<StructureSighting> Structures { get; init; } = new();
+    /// <summary>Nearest shoreline spot to home that is suitable for a slipway, if any (found by the mod).</summary>
+    public BlockPos3? ShoreNearHome { get; init; }
+    /// <summary>Water cells (centers of 32-block cells) a knight has seen, for coastal exploration.</summary>
+    public List<V3> WaterSeen { get; init; } = new();
     public float DamageDealt { get; init; }
     public float DamageTaken { get; init; }
 }

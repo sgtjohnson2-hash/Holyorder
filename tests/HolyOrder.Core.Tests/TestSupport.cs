@@ -61,11 +61,11 @@ public sealed class FakeMaterials : IMaterialCatalog
 
 public static class Make
 {
-    public static KnightState Knight(long id, double x = 0, double z = 0, float hp = 15, WeaponProfile? w = null, bool axe = false, bool knife = false) => new()
+    public static KnightState Knight(long id, double x = 0, double z = 0, float hp = 15, WeaponProfile? w = null, bool axe = false, bool knife = false, bool idle = false) => new()
     {
         EntityId = id, Pos = new V3(x, 100, z), Health = hp, MaxHealth = 15,
         Weapon = w ?? new WeaponProfile(WeaponClass.Polearm, "game:spear-generic-flint", 4, 3, 0, 1.0f, false, 0),
-        FreeSlots = 8, HasAxe = axe, HasKnife = knife
+        FreeSlots = 8, HasAxe = axe, HasKnife = knife, JobFinishedOrFailed = idle
     };
 
     public static Sighting Orc(long id, double x, double z, long? targeting = null) => new()

@@ -15,7 +15,16 @@ public enum BattlePlan
     Schiltron,     // ring, used when outnumbered or facing fast flankers
     SkirmishKite,  // ranged harass, back off when melee closes
     FixAndFlank,   // line pins them, a third of the force hits the side
-    FallBackToKeep // withdraw to the castle and hold the gate
+    FallBackToKeep, // withdraw to the castle and hold the gate
+    CombinedArms,  // foot line holds, archers shoot over it, horse waits on a wing and charges the flank once they are pinned
+    CavalryCharge, // the horse charges in a wedge, breaks through, wheels, rallies and charges again; foot follows up
+    PikeAndShot    // gunners fire by ranks and reload behind the pikes/shields; foot screen closes only if rushed
+}
+
+/// <summary>What our side brings to a fight. Drives which plans make sense (you do not charge without horses).</summary>
+public readonly record struct ArmsMix(double RangedShare, double CavalryShare, double FirearmShare, int Count)
+{
+    public static ArmsMix Foot(double rangedShare) => new(rangedShare, 0, 0, 0);
 }
 
 /// <summary>Beta posterior for one (context, plan) pair. Thompson sampling picks plans.</summary>
@@ -67,16 +76,25 @@ public sealed class Doctrine
 
     public double ThreatOf(string group) => ThreatFactor.TryGetValue(group, out var v) ? v : 1.0;
 
-    public static string ContextKey(string enemyGroup, double ratio, double enemyRangedShare, bool nearHome)
+    public static string ContextKey(string enemyGroup, double ratio, double enemyRangedShare, bool nearHome, string ourArms = "")
     {
         string r = ratio < 0.7 ? "outnumbered" : ratio < 1.3 ? "even" : "superior";
         string rg = enemyRangedShare > 0.3 ? "ranged" : "melee";
-        return $"{enemyGroup}|{r}|{rg}|{(nearHome ? "home" : "field")}";
+        return $"{enemyGroup}|{r}|{rg}|{(nearHome ? "home" : "field")}{(ourArms.Length > 0 ? "|" + ourArms : "")}";
     }
 
     /// <summary>Plans that make sense at all in a context. Knowledge, not learning: you don't kite without bows.</summary>
-    public static IEnumerable<BattlePlan> Candidates(double ratio, double ourRangedShare, bool nearHome, bool haveKeep)
+    public static IEnumerable<BattlePlan> Candidates(double ratio, double ourRangedShare, bool nearHome, bool haveKeep) =>
+        Candidates(ratio, ArmsMix.Foot(ourRangedShare), nearHome, haveKeep);
+
+    public static IEnumerable<BattlePlan> Candidates(double ratio, ArmsMix mix, bool nearHome, bool haveKeep)
     {
+        double ourRangedShare = mix.RangedShare;
+        // Combined arms needs at least two of the three arms in useful numbers.
+        int arms = (mix.RangedShare >= 0.2 ? 1 : 0) + (mix.CavalryShare >= 0.15 ? 1 : 0) + (1 - mix.RangedShare - mix.CavalryShare >= 0.25 ? 1 : 0);
+        if (arms >= 2 && mix.Count >= 4) yield return BattlePlan.CombinedArms;
+        if (mix.CavalryShare >= 0.3 && ratio >= 0.8) yield return BattlePlan.CavalryCharge;
+        if (mix.FirearmShare >= 0.25) yield return BattlePlan.PikeAndShot;
         yield return BattlePlan.LineHold;
         yield return BattlePlan.LineAdvance;
         if (ratio >= 0.9) yield return BattlePlan.WedgeCharge;
@@ -96,15 +114,23 @@ public sealed class Doctrine
         BattlePlan.Schiltron => ratio < 0.8 ? (2.5, 1.2) : (1, 1.5),
         BattlePlan.SkirmishKite => ourRangedShare >= 0.5 ? (2.5, 1.2) : (1.2, 1.5),
         BattlePlan.FallBackToKeep => nearHome ? (2.5, 1) : (1.5, 1.5),
+        // Drill-book knowledge: combined arms is the doctrine of every successful medieval and early modern army.
+        BattlePlan.CombinedArms => (3, 1.2),
+        BattlePlan.CavalryCharge => ratio >= 1.2 ? (2.8, 1.2) : (1.6, 1.5),
+        BattlePlan.PikeAndShot => (3, 1.2),
         _ => (1, 1)
     };
 
-    public BattlePlan ChoosePlan(Rng rng, string context, double ratio, double ourRangedShare, bool nearHome, bool haveKeep)
+    public BattlePlan ChoosePlan(Rng rng, string context, double ratio, double ourRangedShare, bool nearHome, bool haveKeep) =>
+        ChoosePlan(rng, context, ratio, ArmsMix.Foot(ourRangedShare), nearHome, haveKeep);
+
+    public BattlePlan ChoosePlan(Rng rng, string context, double ratio, ArmsMix mix, bool nearHome, bool haveKeep)
     {
+        double ourRangedShare = mix.RangedShare;
         if (!PlanArms.TryGetValue(context, out var arms)) PlanArms[context] = arms = new();
         BattlePlan best = BattlePlan.LineHold;
         double bestSample = -1;
-        foreach (var plan in Candidates(ratio, ourRangedShare, nearHome, haveKeep))
+        foreach (var plan in Candidates(ratio, mix, nearHome, haveKeep))
         {
             if (!arms.TryGetValue(plan, out var arm))
             {

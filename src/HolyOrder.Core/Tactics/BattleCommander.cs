@@ -33,7 +33,16 @@ public sealed class Battle
     public int EnemyDeaths { get; set; }
     public HashSet<long> RotatedToRear { get; } = new();
     public HashSet<long> FlankGroup { get; } = new();
+    /// <summary>Cavalry cycle per rider: waiting on the wing, charging, or rallying back to re-form.</summary>
+    public Dictionary<long, (CombatStance Phase, double Since)> Horse { get; } = new();
+    /// <summary>Which rank of gunners fires next (pike and shot countermarch).</summary>
+    public int VolleyRank { get; set; }
+    public double LastVolleySeconds { get; set; }
+    public ArmsMix Mix { get; set; }
 }
+
+/// <summary>Arm of service, from what the knight carries and whether he is mounted.</summary>
+public enum ServiceArm { Foot, Pike, Archer, Shot, Horse, HorseArcher }
 
 /// <summary>
 /// The marshal. Turns sightings into a battle decision (fight, hold, avoid), picks a plan from doctrine,
@@ -54,8 +63,33 @@ public sealed class BattleCommander
     {
         double hp = Math.Max(0.5, k.Health) * (1 + 0.6 * k.ArmorCoverage + (k.HasShield ? 0.25 : 0));
         var w = k.Weapon.CanShoot ? k.Weapon : (k.Sidearm ?? k.Weapon);
-        return hp * Math.Max(0.5, w.Dps);
+        // A mounted man is worth more: speed to choose where to strike, and the mount's own body between him and harm.
+        // The bonus is a judgement for planning only; in the fight the game's own rules decide every blow.
+        return hp * Math.Max(0.5, w.Dps) * (k.IsMounted ? 1.4 : 1.0);
     }
+
+    public static ServiceArm ArmOf(KnightState k)
+    {
+        if (k.IsMounted) return k.Weapon.CanShoot ? ServiceArm.HorseArcher : ServiceArm.Horse;
+        if (k.Weapon.Class == WeaponClass.Firearm && k.Weapon.CanShoot) return ServiceArm.Shot;
+        if (k.Weapon.CanShoot) return ServiceArm.Archer;
+        if (k.Weapon.Class == WeaponClass.Polearm) return ServiceArm.Pike;
+        return ServiceArm.Foot;
+    }
+
+    public static ArmsMix MixOf(IReadOnlyCollection<KnightState> fighters)
+    {
+        if (fighters.Count == 0) return default;
+        double n = fighters.Count;
+        var arms = fighters.Select(ArmOf).ToList();
+        return new ArmsMix(
+            arms.Count(a => a is ServiceArm.Archer or ServiceArm.Shot or ServiceArm.HorseArcher) / n,
+            arms.Count(a => a is ServiceArm.Horse or ServiceArm.HorseArcher) / n,
+            arms.Count(a => a == ServiceArm.Shot) / n,
+            fighters.Count);
+    }
+
+    private static string ArmsTag(ArmsMix m) => m.FirearmShare >= 0.25 ? "shot" : m.CavalryShare >= 0.15 ? "horse" : "foot";
 
     public static double EnemyStrength(Sighting s, Doctrine d)
     {
@@ -106,6 +140,7 @@ public sealed class BattleCommander
         bool beingAttacked = hostiles.Any(s => s.TargetingEntityId is long t && fighters.Any(f => f.EntityId == t)) || nearHome;
         double enemyRanged = hostiles.Count(s => s.WeaponClass is WeaponClass.Ranged or WeaponClass.Firearm) / (double)hostiles.Count;
         double ourRanged = fighters.Count(k => k.Weapon.CanShoot) / (double)fighters.Count;
+        var mix = MixOf(fighters);
         string group = hostiles.GroupBy(s => s.GroupKey).OrderByDescending(g => g.Count()).First().Key;
 
         if (Current == null)
@@ -117,7 +152,8 @@ public sealed class BattleCommander
                 StartRatio = ratio,
                 NearHome = nearHome,
                 WeInitiated = !beingAttacked,
-                ContextKey = Doctrine.ContextKey(group, ratio, enemyRanged, nearHome),
+                ContextKey = Doctrine.ContextKey(group, ratio, enemyRanged, nearHome, ArmsTag(mix)),
+                Mix = mix,
                 Facing = (enemyCentre - Centroid(fighters.Select(f => f.Pos))).HorizontalNormalized()
             };
             double ourDps = fighters.Sum(k => (k.Weapon.CanShoot ? k.Weapon : (k.Sidearm ?? k.Weapon)).Dps);
@@ -132,7 +168,7 @@ public sealed class BattleCommander
             }
             else
             {
-                Current.Plan = doctrine.ChoosePlan(rng, Current.ContextKey, ratio, ourRanged, nearHome, haveKeep);
+                Current.Plan = doctrine.ChoosePlan(rng, Current.ContextKey, ratio, mix, nearHome, haveKeep);
                 Current.Formation = FormationFor(Current.Plan);
                 Current.Anchor = InitialAnchor(Current.Plan, fighters, enemyCentre, gatePos);
                 doctrine.Note($"Battle joined vs {hostiles.Count} {group} at odds {ratio:0.00}. Plan: {Current.Plan}.");
@@ -148,7 +184,7 @@ public sealed class BattleCommander
         if (b.Avoiding && beingAttacked)
         {
             b.Avoiding = false;
-            b.Plan = doctrine.ChoosePlan(rng, b.ContextKey, ratio, ourRanged, nearHome, haveKeep);
+            b.Plan = doctrine.ChoosePlan(rng, b.ContextKey, ratio, mix, nearHome, haveKeep);
             b.Formation = FormationFor(b.Plan);
             b.Anchor = InitialAnchor(b.Plan, fighters, enemyCentre, gatePos);
         }
@@ -167,6 +203,7 @@ public sealed class BattleCommander
         double distToEnemy = b.Anchor.HorizontalDistanceTo(enemyCentre);
         switch (b.Plan)
         {
+            case BattlePlan.CavalryCharge:
             case BattlePlan.LineAdvance:
             case BattlePlan.FixAndFlank:
                 if (distToEnemy > 3) b.Anchor += b.Facing * Math.Min(1.5, distToEnemy - 3); // walking pace, ranks kept
@@ -184,22 +221,34 @@ public sealed class BattleCommander
                 break;
         }
 
-        // Slots
-        int rangedCount = fighters.Count(f => f.Weapon.CanShoot);
-        var mainBody = fighters;
+        // Slots. Horse fights apart from the foot in the combined-arms plans; gunners are handled by ranks below.
+        bool horseApart = b.Plan is BattlePlan.CombinedArms or BattlePlan.CavalryCharge or BattlePlan.PikeAndShot or BattlePlan.LineHold or BattlePlan.LineAdvance;
+        var horse = horseApart ? fighters.Where(f => f.IsMounted && f.HealthFraction >= doctrine.RetreatHealth).ToList() : new List<KnightState>();
+        int rangedCount = fighters.Count(f => f.Weapon.CanShoot && !horse.Contains(f));
+        var mainBody = fighters.Where(f => !horse.Contains(f)).ToList();
         if (b.Plan == BattlePlan.FixAndFlank && fighters.Count >= 4)
         {
             if (b.FlankGroup.Count == 0)
                 foreach (var f in fighters.Where(f => !f.Weapon.IsRanged).OrderByDescending(f => f.HealthFraction).Take(fighters.Count / 3))
                     b.FlankGroup.Add(f.EntityId);
-            mainBody = fighters.Where(f => !b.FlankGroup.Contains(f.EntityId)).ToList();
+            mainBody = mainBody.Where(f => !b.FlankGroup.Contains(f.EntityId)).ToList();
         }
+        bool pikeAndShot = b.Plan == BattlePlan.PikeAndShot;
+        var shot = pikeAndShot ? mainBody.Where(f => ArmOf(f) == ServiceArm.Shot).ToList() : new List<KnightState>();
+        if (pikeAndShot) mainBody = mainBody.Where(f => !shot.Contains(f)).ToList();
+        if (pikeAndShot) rangedCount = mainBody.Count(f => f.Weapon.CanShoot);
 
         var slots = FormationGeometry.Slots(b.Formation, mainBody.Count, rangedCount);
         var assignment = FormationGeometry.Assign(mainBody, slots);
 
+        double lineHalfWidth = Math.Max(2, mainBody.Count * 0.6 * FormationGeometry.Spacing / 2);
+        var horseOrders = HorseOrders(b, horse, hostiles, mainBody, enemyCentre, lineHalfWidth, snap.RealSeconds);
+        var shotOrders = pikeAndShot ? ShotOrders(b, shot, hostiles, snap.RealSeconds) : new Dictionary<long, Order>();
+
         foreach (var k in fighters)
         {
+            if (horseOrders.TryGetValue(k.EntityId, out var ho)) { orders[k.EntityId] = ho; continue; }
+            if (shotOrders.TryGetValue(k.EntityId, out var so)) { orders[k.EntityId] = so; continue; }
             profiles.TryGetValue(k.EntityId, out var prof);
             double discipline = prof?.Traits.Discipline ?? 0.5;
             double zeal = prof?.Traits.Zeal ?? 0.5;
@@ -260,9 +309,105 @@ public sealed class BattleCommander
         return orders;
     }
 
-    private static Order Make(Battle b, CombatStance stance, KnightState k, long? target, V3? fallBack, V3 slotOffset, string why) => new()
+    /// <summary>
+    /// The horse. Waits on a wing out of bow range of the enemy's front, charges when the foot has pinned the enemy
+    /// (or at once in a cavalry charge), drives through, then rallies back to re-form and charges again: the
+    /// charge-rally cycle that heavy cavalry used because a horse stopped in a melee is a horse lost.
+    /// Horse archers skirmish on their own.
+    /// </summary>
+    private static Dictionary<long, Order> HorseOrders(Battle b, List<KnightState> horse, List<Sighting> hostiles,
+        List<KnightState> foot, V3 enemyCentre, double lineHalfWidth, double now)
+    {
+        var orders = new Dictionary<long, Order>();
+        if (horse.Count == 0) return orders;
+        // Which wing: the side where the enemy is thinner (fewer of them right of their centre or left).
+        V3 right = b.Facing.RightPerpendicular();
+        int onRight = hostiles.Count(s => (s.Pos - enemyCentre).X * right.X + (s.Pos - enemyCentre).Z * right.Z > 0);
+        double side = onRight <= hostiles.Count - onRight ? 1 : -1;
+        V3 wing = b.Anchor + right * side * (lineHalfWidth + 6) - b.Facing * 2;
+        bool pinned = foot.Count == 0 || hostiles.Any(s => s.Pos.HorizontalDistanceTo(b.Anchor) < 5)
+                      || b.Plan == BattlePlan.CavalryCharge || b.EnemyDeaths * 3 >= Math.Max(1, b.EnemiesSeen.Count);
+
+        int i = 0;
+        foreach (var k in horse)
+        {
+            V3 slot = new((i % 3 - 1) * FormationGeometry.Spacing * 1.5, 0, -(i / 3) * FormationGeometry.Spacing * 1.5);
+            i++;
+            if (k.Weapon.CanShoot)
+            {
+                // Horse archer: keep 12-20 blocks from the nearest enemy, shoot, ride off when approached.
+                var tgt = hostiles.OrderBy(s => s.Pos.HorizontalDistanceTo(k.Pos)).First();
+                double d = tgt.Pos.HorizontalDistanceTo(k.Pos);
+                orders[k.EntityId] = d < 10
+                    ? Make(b, CombatStance.FallBack, k, null, k.Pos + (k.Pos - tgt.Pos).HorizontalNormalized() * 8, V3.Zero, "horse archers wheel away", mounted: true)
+                    : d <= k.Weapon.EffectiveRange
+                        ? Make(b, CombatStance.Shoot, k, tgt.EntityId, null, V3.Zero, "shoot from the saddle", mounted: true)
+                        : Make(b, CombatStance.Pursue, k, tgt.EntityId, null, V3.Zero, "close to bow range", mounted: true);
+                continue;
+            }
+
+            var (phase, since) = b.Horse.TryGetValue(k.EntityId, out var st) ? st : (CombatStance.HoldSlot, now);
+            // Charge at the enemy's flank: archers and gunners first (horse is their bane), else the nearest to the wing.
+            var target = hostiles.OrderBy(s => (s.WeaponClass is WeaponClass.Ranged or WeaponClass.Firearm ? -10 : 0) + s.Pos.HorizontalDistanceTo(wing)).First();
+            switch (phase)
+            {
+                case CombatStance.HoldSlot when pinned:
+                case CombatStance.Rally when now - since > 6 && k.Pos.HorizontalDistanceTo(wing) < 6 && pinned:
+                    phase = CombatStance.Charge; since = now; break;
+                case CombatStance.Charge when now - since > 8:
+                    phase = CombatStance.Rally; since = now; break; // drove through or got stuck: break off before it becomes a melee
+            }
+            b.Horse[k.EntityId] = (phase, since);
+            orders[k.EntityId] = phase switch
+            {
+                CombatStance.Charge => Make(b, CombatStance.Charge, k, target.EntityId, null, V3.Zero, "charge!", mounted: true),
+                CombatStance.Rally => Make(b, CombatStance.Rally, k, null, wing + right * side * slot.X - b.Facing * slot.Z, V3.Zero, "rally on the wing", mounted: true),
+                _ => Make(b, CombatStance.HoldSlot, k, null, null, new V3(side * (lineHalfWidth + 6) + slot.X, 0, -2 + slot.Z), "horse waits on the wing", mounted: true)
+            };
+        }
+        return orders;
+    }
+
+    /// <summary>
+    /// Pike and shot. Gunners stand in ranks; one rank fires a volley, then files to the rear to reload while the
+    /// next steps up (the countermarch). If enemy melee closes inside 8 blocks the gunners fall back behind the
+    /// pikes and shields and fire from there.
+    /// </summary>
+    private static Dictionary<long, Order> ShotOrders(Battle b, List<KnightState> shot, List<Sighting> hostiles, double now)
+    {
+        var orders = new Dictionary<long, Order>();
+        if (shot.Count == 0) return orders;
+        int ranks = Math.Clamp((int)Math.Ceiling(shot.Count / 4.0), 1, 3);
+        double reload = shot.Max(s => s.Weapon.CooldownSeconds);
+        if (now - b.LastVolleySeconds >= reload / ranks)
+        {
+            b.VolleyRank = (b.VolleyRank + 1) % ranks;
+            b.LastVolleySeconds = now;
+        }
+        bool rushed = hostiles.Any(s => (s.WeaponClass is WeaponClass.Melee or WeaponClass.Polearm or WeaponClass.None) && s.Pos.HorizontalDistanceTo(b.Anchor) < 8);
+        double frontZ = rushed ? -FormationGeometry.Spacing * 2 : FormationGeometry.Spacing * 1.5;
+        var ordered = shot.OrderBy(s => s.EntityId).ToList();
+        int perRank = (int)Math.Ceiling(ordered.Count / (double)ranks);
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            var k = ordered[i];
+            int rank = i / perRank;
+            // The firing rank is always the front one; the others queue behind it in order.
+            int place = (rank - b.VolleyRank + ranks) % ranks;
+            V3 slot = new((i % perRank - (perRank - 1) / 2.0) * FormationGeometry.Spacing, 0, frontZ - place * FormationGeometry.Spacing);
+            var target = hostiles.Where(s => s.Pos.HorizontalDistanceTo(k.Pos) <= k.Weapon.EffectiveRange)
+                .OrderBy(s => s.Pos.HorizontalDistanceTo(b.Anchor)).FirstOrDefault();
+            orders[k.EntityId] = place == 0 && target != null && k.Weapon.CanShoot
+                ? Make(b, CombatStance.Shoot, k, target.EntityId, null, slot, rushed ? "fire from behind the pikes" : "front rank, give fire!")
+                : Make(b, CombatStance.Reload, k, null, null, slot, place == 0 ? "make ready" : "file to the rear and reload");
+        }
+        return orders;
+    }
+
+    private static Order Make(Battle b, CombatStance stance, KnightState k, long? target, V3? fallBack, V3 slotOffset, string why, bool mounted = false) => new()
     {
         Kind = OrderKind.Fight,
+        Mounted = mounted || k.IsMounted,
         Reason = why,
         TargetEntityId = target,
         Combat = new CombatOrder { BattleId = b.Id, Anchor = b.Anchor, Facing = b.Facing, SlotOffset = slotOffset, Stance = stance, TargetId = target, FallBackTo = fallBack }
@@ -295,6 +440,8 @@ public sealed class BattleCommander
         BattlePlan.Schiltron => Formation.Schiltron,
         BattlePlan.SkirmishKite => Formation.Skirmish,
         BattlePlan.FallBackToKeep => Formation.HoldGate,
+        BattlePlan.CavalryCharge => Formation.Line,
+        BattlePlan.PikeAndShot => Formation.Line,
         _ => Formation.Line
     };
 

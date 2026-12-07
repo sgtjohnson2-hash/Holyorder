@@ -29,6 +29,19 @@ public sealed class FactionState
     public List<ResourceMemory> Resources { get; set; } = new();
     public Doctrine Doctrine { get; set; } = new();
 
+    /// <summary>Where each workshop goes (assigned at founding).</summary>
+    public Dictionary<string, BlockPos3> StationSpots { get; set; } = new();
+    public List<TimedProcess> Processes { get; set; } = new();
+    public List<CastleStage> Paddocks { get; set; } = new();
+    /// <summary>Animals the Order keeps: entity id -> what we know (assigned rider, saddle-breaking progress).</summary>
+    public Dictionary<long, KeptAnimal> Herd { get; set; } = new();
+    /// <summary>Shore spot where boats are built and moored, once water has been found near home.</summary>
+    public BlockPos3? Dock { get; set; }
+    public List<long> Fleet { get; set; } = new();
+    /// <summary>Coastline/lands surveyed by explorers: cell key -> day explored.</summary>
+    public Dictionary<string, double> Explored { get; set; } = new();
+    public List<SiegeState> Sieges { get; set; } = new();
+
     public double FoundedDays { get; set; } = -1;
     public int TotalRecruited { get; set; }
     public int TotalFallen { get; set; }
@@ -69,6 +82,34 @@ public sealed class EnemyIntel
     public int RaidsOnUs { get; set; }
     public int TimesWeBeatThem { get; set; }
     public int TimesTheyBeatUs { get; set; }
+    /// <summary>Their fort or camp, if seen: built blocks around where they gather.</summary>
+    public V3? Stronghold { get; set; }
+    public int StrongholdSize { get; set; }
+    public int StrongholdWallHeight { get; set; }
+    public List<BlockPos3> StrongholdWalls { get; set; } = new();
+}
+
+public sealed class KeptAnimal
+{
+    public long EntityId { get; set; }
+    public string Code { get; set; } = "";
+    public long? RiderId { get; set; }
+    public double AcquiredDays { get; set; }
+    public bool Penned { get; set; }
+}
+
+/// <summary>An enemy stronghold the Order has decided to take.</summary>
+public sealed class SiegeState
+{
+    public string Group { get; set; } = "";
+    public V3 Target { get; set; }
+    public BlockPos3? Camp { get; set; }
+    public double StartedDays { get; set; }
+    /// <summary>Wall blocks seen between the camp and the enemy (what must be breached or climbed).</summary>
+    public List<BlockPos3> WallBlocks { get; set; } = new();
+    public List<BlockPos3> Breach { get; set; } = new();
+    public string Phase { get; set; } = "invest"; // invest -> camp -> assault -> done
+    public int Assaults { get; set; }
 }
 
 public sealed class ResourceMemory
