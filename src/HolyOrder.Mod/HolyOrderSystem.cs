@@ -428,6 +428,11 @@ public class HolyOrderSystem : ModSystem
                 .WithDescription("Toggle chat debug output.")
                 .HandleWith(_ => { Config.DebugChat = !Config.DebugChat; return TextCommandResult.Success("Debug " + Config.DebugChat); })
             .EndSubCommand()
+            .BeginSubCommand("items")
+                .WithDescription("List item/entity codes matching a pattern, with weapon-relevant attributes. For filling the Firearms config.")
+                .WithArgs(p.Word("pattern"))
+                .HandleWith(args => TextCommandResult.Success(DumpCodes((string)args[0])))
+            .EndSubCommand()
             .BeginSubCommand("forget")
                 .WithDescription("Wipe what the Order has learned (keeps knights and castle).")
                 .HandleWith(_ => { state.Doctrine = new(); return TextCommandResult.Success("Doctrine reset."); })
@@ -443,6 +448,27 @@ public class HolyOrderSystem : ModSystem
                     return TextCommandResult.Success("The Order is no more.");
                 })
             .EndSubCommand();
+    }
+
+    /// <summary>Writes matching collectibles and entity types to the server log and returns a short summary.</summary>
+    private string DumpCodes(string pattern)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var c in sapi.World.Collectibles)
+        {
+            if (c?.Code == null || !HolyOrder.Core.Knowledge.Glob.Match(pattern, c.Code.ToString())) continue;
+            sb.Append(c.Code).Append("  class=").Append(c.Class).Append(" tool=").Append(c.Tool)
+              .Append(" attackPower=").Append(c.AttackPower).Append(" range=").Append(c.AttackRange);
+            var attrs = c.Attributes?.Token?.ToString(Newtonsoft.Json.Formatting.None);
+            if (attrs != null) sb.Append(" attrs=").Append(attrs.Length > 400 ? attrs[..400] + "..." : attrs);
+            sb.AppendLine();
+        }
+        foreach (var e in sapi.World.EntityTypes)
+            if (HolyOrder.Core.Knowledge.Glob.Match(pattern, e.Code.ToString())) sb.Append("entity ").Append(e.Code).Append(" class=").AppendLine(e.Class);
+        string text = sb.ToString();
+        sapi.Logger.Notification("[HolyOrder] /holyorder items {0}:\n{1}", pattern, text);
+        var lines = text.Split('\n');
+        return lines.Length > 40 ? string.Join("\n", lines.Take(40)) + $"\n... {lines.Length - 40} more in server-main.log" : text;
     }
 
     private string Status()
