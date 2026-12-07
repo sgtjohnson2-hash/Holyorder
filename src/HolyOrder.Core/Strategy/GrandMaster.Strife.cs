@@ -24,7 +24,8 @@ public sealed class StrifeRules
     public double FleeChancePerDay = 0.35;
     /// <summary>Days of hunger after which the serfs rise in arms.</summary>
     public double RiseAfterHungryDays = 4;
-    public int MaxBands = 3;
+    /// <summary>Below 0 = no limit.</summary>
+    public int MaxBands = -1;
     /// <summary>Ruins frighten would-be rebels: up to this much less likely, fading over RuinsMemoryDays.</summary>
     public double RuinsDeterrence = 0.8;
     public double RuinsMemoryDays = 60;
@@ -245,7 +246,7 @@ public sealed partial class GrandMaster
     private OutlawBand JoinOrFoundBand(V3 near, WorldSnapshot snap, string why)
     {
         var existing = state.Bands.Where(b => b.Kind == "bandits").OrderBy(b => b.Camp.HorizontalDistanceTo(near)).FirstOrDefault();
-        if (existing != null && (state.Bands.Count(b => b.Kind == "bandits") >= StrifeSettings.MaxBands || existing.Camp.HorizontalDistanceTo(near) < 150))
+        if (existing != null && (StrifeSettings.MaxBands >= 0 && state.Bands.Count(b => b.Kind == "bandits") >= StrifeSettings.MaxBands || existing.Camp.HorizontalDistanceTo(near) < 150))
         {
             D.Note($"{why}, and joins {existing.Name}.");
             return existing;
@@ -486,8 +487,8 @@ public sealed partial class GrandMaster
         int have = fighters.Count(p => p.Ranger);
         var lords = state.Fiefs.Select(f => f.LordId).ToHashSet();
         foreach (var p in fighters.Where(p => !p.Ranger && p.Office == Office.None && !lords.Contains(p.EntityId) && p.EntityId != state.GrandMasterId)
-                     .Where(p => Bow(p) >= sr.RangerBow && Woodcraft(p) >= sr.RangerWoodcraft && Sword(p) >= sr.RangerSword)
-                     .OrderByDescending(p => Bow(p) + Woodcraft(p) + Sword(p)))
+                     .Where(p => Bow(p) >= sr.RangerBow && Woodcraft(p) + Math.Min(2, p.TavernNights / 4) >= sr.RangerWoodcraft && Sword(p) >= sr.RangerSword)
+                     .OrderByDescending(p => Bow(p) + Woodcraft(p) + Sword(p) + Math.Min(3, p.TavernNights / 3)))
         {
             if (have >= cap) break;
             p.Ranger = true; p.RangerSinceDays = now; have++;

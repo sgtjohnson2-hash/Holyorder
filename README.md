@@ -654,6 +654,55 @@ is set by reflection. All of this compiles but is UNTESTED in a live game.
 - Still not physical: grid crafting takes 3 s with the ingredients taken from the chest he is standing at (a player does
   the same in the crafting grid).
 
+## Rangers' places, captives and the shared load governor (0.8.0)
+
+**Lodges and hideouts.** The Rangers raise their own places in the wilds, by hand, from the Order's stores, one at a time:
+- **Lodges:** a log hut out on the marches with two beds, a chest and a torch. If ashenregalia is installed, a Ranger banner stands by the door. There is one lodge for every three Rangers.
+- **Hideouts:** a low sod hut with a bed and a chest, built farther out. There is one hideout for every four Rangers. Only Rangers work on these places. A hideout is a secret: if anyone who knows of it turns outlaw, it is given up and another is made.
+
+A Ranger more than 70 blocks from home at night sleeps at the nearest lodge or hideout within 80 blocks.
+
+**The tavern.** Once the village has two houses, a tavern is built there. Between 18:00 and 21:30, Rangers who are home and anyone else who fancies it spend the evening there. Everyone present grows closer. A man who keeps the Rangers' company is noted, and that counts for him when Rangers are chosen. No ale is conjured.
+
+**Ranger livery.** Rangers wear the ashenregalia 0.2.0 kit once it has been crafted: jerkin, hooded cloak and quiver. They use vanilla bows.
+
+**Captives (wyrmbond).** A man with `wyrmbondCaptiveOf` set is held at the `wyrmbondPen` spot. He takes no work and does not fight, and the marshal leaves him out.
+1. When a free man of ours comes within 40 blocks of the pen, it becomes news.
+2. That news travels home like any sighting, and the seat it reaches raises a call to arms for the pen.
+3. Once no ork is within 15 blocks, the nearest man of ours goes to the captive.
+4. Once he stands within 3 blocks and no ork is within 8, the mod removes both wyrmbond attributes, and the captive is free.
+
+**The Murmur's voice (murmur 0.3).** When the hive mind asks an infected member "will you carry us?", a blight cultist says yes. A faithless man who is far gone with the rot sometimes does too. Everyone else refuses.
+
+**No caps: the shared load governor.** Fiefs, outlaw bands, cults, waystations and recruits no longer have fixed limits. Old config files are migrated once; a 0 that means "none" is kept. Load is controlled instead by one governor shared by every faction mod.
+- It is published in `sapi.ObjectCache` under three keys:
+  - `holyorder.governor.factor` (`Func<double>`, 0..1 headroom)
+  - `holyorder.governor.report` (`Action<string,double>`, consumer and ms spent)
+  - `holyorder.governor.share` (`Func<string,double>`, a consumer's fair-share headroom)
+- Headroom is the lower of two measures:
+  - Timer lag, from config `GovernorLagLowMs`/`GovernorLagHighMs` (defaults 20 and 80, both guesses).
+  - All mods' reported ms against `GovernorBudgetMsPerSecond` (default 200).
+- Thinking depends on distance from players:
+  - Within `LodNear` (48 blocks), and in any fight, a member acts every tick.
+  - Out to `LodFar` (128), he acts every 1 to 4 ticks.
+  - Beyond that, he acts every 2 to 12 ticks; idle and sleeping men act half as often again.
+  - Time is added up across skipped ticks, so they walk and work at the same speed in coarser steps.
+- New path searches out of players' sight are budgeted by `PathSearchesPerSecond` (20 at full headroom).
+- New fiefs wait while headroom is under 0.5, and new Ranger places while it is under 0.3.
+- `/holyorder load` shows headroom, ms per mod, the slowest parts of the think, and how many members are in each thinking tier.
+
+**What was found and fixed.** The job assignment was men × men × jobs. A thousand souls took 0.77 s per think; it now takes 0.04 s. The think now grows linearly. Measured in the cloud sandbox, not on the hosted Xeon:
+
+| Souls | Median think |
+| --- | --- |
+| 125 | 9 ms |
+| 500 | 37 ms |
+| 1000 | 38 ms |
+| 2000 | 94 ms |
+| 4000 | 195 ms |
+
+These numbers are the brain only. The bodies (vanilla physics, pathfinding, animation) are not measured here. Those can only be measured on a real server, with `/holyorder load`.
+
 ## The Murmur (blight mod, optional)
 If the Murmur mod is installed, the Order treats it as an abomination:
 - Knights see hearts and pods within 40 blocks and rot on the ground within 24. Hearts are burned first, since only fire kills them and they feed the rest. Pods come next, since they hatch crawlers. Then rot near home.

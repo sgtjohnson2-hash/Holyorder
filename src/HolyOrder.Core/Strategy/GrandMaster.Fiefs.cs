@@ -28,8 +28,8 @@ public sealed class Fief
 /// <summary>Fief settings (the mod copies them from its config).</summary>
 public sealed class FiefRules
 {
-    /// <summary>Most fiefs the Order will grant. Each is more men working and pathing far from home: CPU on a small server.</summary>
-    public int MaxFiefs = 3;
+    /// <summary>Most fiefs the Order will grant; below 0 = no limit (Bill: no caps; the load governor's headroom gates new grants instead). 0 = none.</summary>
+    public int MaxFiefs = -1;
     /// <summary>The Order must be at least this big before it grants land.</summary>
     public int MinPopulation = 12;
     /// <summary>Knights and nobles who must remain at the motherhouse after a grant.</summary>
@@ -82,7 +82,7 @@ public sealed partial class GrandMaster
     {
         var r = FiefSettings;
         if (state.Home == null || lastTerrain == null || marshal.Current != null) return;
-        if (state.CompletedStage < 2 || alive.Count < r.MinPopulation || state.Fiefs.Count >= r.MaxFiefs) return;
+        if (state.CompletedStage < 2 || alive.Count < r.MinPopulation || r.MaxFiefs >= 0 && state.Fiefs.Count >= r.MaxFiefs || Headroom < 0.5) return;
         if (snap.TotalDays - lastGrantDays < r.DaysBetweenGrants) return;
         var aliveIds = alive.Select(k => k.EntityId).ToHashSet();
         var homeLords = state.Knights.Values.Where(p => p.Estate.IsLord() && p.FiefName == null && aliveIds.Contains(p.EntityId)).ToList();

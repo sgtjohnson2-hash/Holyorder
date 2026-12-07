@@ -13,7 +13,8 @@ public sealed class RoadRules
 {
     /// <summary>A waystation every this many blocks of road (none on shorter roads).</summary>
     public int WaystationEvery = 40;
-    public int MaxWaystationsPerRoad = 2;
+    /// <summary>Below 0 = no limit (one every WaystationEvery blocks).</summary>
+    public int MaxWaystationsPerRoad = -1;
     /// <summary>Days a man holds a waystation before he is relieved.</summary>
     public double PostDays = 3;
     /// <summary>Days of food a fief's chest should hold for its people before carts... before porters carry more.</summary>
@@ -66,7 +67,8 @@ public sealed partial class GrandMaster
                     road.Done = true;
                     D.Note($"The road to {road.To} is finished.");
                     // Waystations along it.
-                    int n = Math.Min(rr.MaxWaystationsPerRoad, road.Cells.Count / Math.Max(10, rr.WaystationEvery));
+                    int n = road.Cells.Count / Math.Max(10, rr.WaystationEvery);
+                    if (rr.MaxWaystationsPerRoad >= 0) n = Math.Min(rr.MaxWaystationsPerRoad, n);
                     for (int i = 1; i <= n; i++)
                     {
                         var c = road.Cells[road.Cells.Count * i / (n + 1)].Pos;

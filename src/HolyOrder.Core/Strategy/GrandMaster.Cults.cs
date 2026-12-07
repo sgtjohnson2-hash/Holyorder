@@ -41,7 +41,8 @@ public sealed class CultRules
     public bool Enabled = true;
     /// <summary>Daily chance a cult forms when its conditions hold (per kind). Rare: most years see none.</summary>
     public double FormChancePerDay = 0.02;
-    public int MaxCults = 4;
+    /// <summary>Below 0 = no limit.</summary>
+    public int MaxCults = -1;
     /// <summary>Days between rites.</summary>
     public double RiteEveryDays = 7;
     /// <summary>Daily chance each member tries to draw in a friend.</summary>
@@ -121,7 +122,7 @@ public sealed partial class GrandMaster
     /// <summary>Who could found a cult of each kind, and does one now?</summary>
     private void FormCults(double now, double days, HashSet<long> infected)
     {
-        if (state.Cults.Count(c => !c.Ended) >= CultSettings.MaxCults) return;
+        if (CultSettings.MaxCults >= 0 && state.Cults.Count(c => !c.Ended) >= CultSettings.MaxCults) return;
         var people = state.Knights.Values.Where(p => p.Adult && !InAnyCult(p.EntityId) && p.EntityId != state.GrandMasterId).ToList();
         double chance = CultSettings.FormChancePerDay * days;
         double hardTimes = (state.HungryDays > 0.5 ? 1 : 0) + Math.Min(1, state.Intel.Values.Sum(i => i.TimesTheyBeatUs) * 0.2) + (state.Blight.Count > 3 ? 0.5 : 0);
@@ -455,5 +456,18 @@ public sealed partial class GrandMaster
                 foreach (var p in state.Knights.Values.Where(p => p.BondWith(a.EntityId) >= Social.Friend || p.FatherId == a.EntityId || p.MotherId == a.EntityId || p.SpouseId == a.EntityId))
                     p.Bonds[inq.EntityId] = p.BondWith(inq.EntityId) - 15;
         }
+    }
+
+    /// <summary>
+    /// The Murmur (its 0.3 hive mind) asks an infected member "will you carry us?". A blight cultist says yes; a man of
+    /// little faith far gone with the rot sometimes does; everyone else refuses. Returns the answer.
+    /// </summary>
+    public bool AnswerTheMurmur(long id, double infection)
+    {
+        if (!state.Knights.TryGetValue(id, out var p)) return false;
+        bool cultist = state.Cults.Any(c => !c.Ended && c.Kind == "blight" && c.Members.Contains(id));
+        bool yes = cultist || p.Traits.Piety < 0.25 && infection > 0.5 && rng.NextDouble() < 0.15;
+        if (yes) D.Note($"{p.Name} has given himself to the voice in the rot.");
+        return yes;
     }
 }

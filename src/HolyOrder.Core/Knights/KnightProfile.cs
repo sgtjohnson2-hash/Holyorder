@@ -135,6 +135,8 @@ public sealed class KnightProfile
     /// <summary>Name as others call him: "Serf Odo", "Archer Odo", "Sergeant Odo", "Squire Odo", "Sir Odo the Stern", "Lord Odo the Stern, Grand Master".</summary>
     /// <summary>A Ranger of the Order: any birth, chosen for proven bow, woodcraft and sword.</summary>
     public bool Ranger { get; set; }
+    /// <summary>Evenings spent at the tavern in the Rangers' company: such a man is more readily chosen as a Ranger.</summary>
+    public int TavernNights { get; set; }
     public double RangerSinceDays { get; set; }
     /// <summary>Set when he has left the Order as a rebel or brigand: how he is now known.</summary>
     public string? OutlawTitle { get; set; }

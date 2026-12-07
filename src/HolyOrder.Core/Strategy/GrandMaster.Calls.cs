@@ -64,7 +64,7 @@ public sealed partial class GrandMaster
     private void NoteCall(string seat, NewsItem n)
     {
         if (!CallSettings.Enabled) return;
-        if (n.Kind == "enemy" || n.Kind == "summons" && n.Place == seat) pendingCalls.Add((seat, n.Id));
+        if (n.Kind is "enemy" or "captive" || n.Kind == "summons" && n.Place == seat) pendingCalls.Add((seat, n.Id));
     }
 
     /// <summary>What a group is, for the purpose of answering it.</summary>

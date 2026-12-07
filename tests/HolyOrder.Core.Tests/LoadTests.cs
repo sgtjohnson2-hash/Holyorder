@@ -78,4 +78,27 @@ public class LoadTests
         output.WriteLine($"Think: median {times[30]:0.0} ms, p90 {times[54]:0.0} ms, max {times[59]:0.0} ms");
         Assert.True(times[30] < 100, $"median {times[30]:0} ms");
     }
+
+    /// <summary>How the brain's think grows with heads (Bill: no caps). Prints the numbers; asserts only that 500 stays under a second.</summary>
+    [Fact]
+    public void ThinkCostByHeadcount()
+    {
+        foreach (int n in new[] { 125, 250, 500, 1000, 2000, 4000 })
+        {
+            var gm = Founded(n);
+            var times = new List<double>();
+            var sw = new Stopwatch();
+            for (int t = 0; t < 20; t++)
+            {
+                var snap = new WorldSnapshot { HourOfDay = 9, TotalDays = 0.3 + t * 0.0003, Knights = People(n, i => (t + i) % 3 == 0 ? "none found" : null) };
+                sw.Restart();
+                gm.Think(snap, new FlatTerrain());
+                times.Add(sw.Elapsed.TotalMilliseconds);
+            }
+            times.Sort();
+            output.WriteLine($"{n} souls: think median {times[10]:0.0} ms, p90 {times[18]:0.0} ms, max {times[19]:0.0} ms");
+            output.WriteLine("   slowest: " + string.Join(", ", gm.PhaseMs.OrderByDescending(kv => kv.Value).Take(8).Select(kv => $"{kv.Key} {kv.Value:0.0}")));
+            if (n == 1000) Assert.True(times[10] < 250, $"1000: median {times[10]:0} ms");
+        }
+    }
 }

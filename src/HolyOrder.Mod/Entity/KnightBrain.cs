@@ -101,20 +101,28 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     {
         if (entity.World.Side != EnumAppSide.Server || !entity.Alive || Sys == null || path == null) return;
         // Load valve: on a struggling server, members far from players and not fighting act every Nth tick.
-        if (Sys.MayThrottle(K, Finished ? null : Order))
+        int every = Sys.ThinkEvery(K, Finished ? null : Order);
+        if (every > 1)
         {
             throttledDt += dt;
-            if (++throttleCount % Math.Max(1, Cfg.ThrottleEveryNthTick) != 0) return;
+            if (++throttleCount % every != 0) return;
             dt = throttledDt;
         }
         throttledDt = 0;
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        try { Act(dt, every); }
+        finally { Sys.BodyMs += System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds; }
+    }
+
+    private void Act(float dt, int every)
+    {
         attackCooldown -= dt;
         Body(dt);
 
         scanTimer -= dt;
         if (scanTimer <= 0)
         {
-            scanTimer = (6 + (float)entity.World.Rand.NextDouble() * 3) * (Sys.ServerSlow ? Math.Max(1, Cfg.ThrottleEveryNthTick) : 1);
+            scanTimer = (6 + (float)entity.World.Rand.NextDouble() * 3) * Math.Max(1, every) * (Sys.ServerSlow ? Math.Max(1, Cfg.ThrottleEveryNthTick) : 1);
             Watchdog.Enter($"knight {entity.EntityId} scanning resources");
             Sys.NoteResources(Sys.Sense.ScanResources(K, entity.World.Calendar.TotalDays));
             Watchdog.Exit();
@@ -205,6 +213,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (Riding) { RideTo(target, Math.Max(1.5f, targetDist)); return; }
         if (InBoat) return;
         if (moving && moveTarget != null && moveTarget.SquareDistanceTo(target) < 1 && path.Active) return;
+        if (!Sys.TryPathSearch(K, Order)) return; // over the path budget: ask again next tick
         moveTarget = target;
         moving = true;
         bool ok = path.NavigateTo(target, speed, targetDist,

@@ -16,9 +16,10 @@ public sealed partial class GrandMaster
 {
     public LiveryRules LiverySettings { get; } = new();
 
-    /// <summary>The livery rank a member dresses as: Grand Master, Chaplain, Noble, Knight, Sergeant, ManAtArms, Squire; null for none.</summary>
+    /// <summary>The livery rank a member dresses as: Ranger, Grand Master, Chaplain, Noble, Knight, Sergeant, ManAtArms, Squire; null for none.</summary>
     public string? LiveryRank(KnightProfile p) =>
-        p.OutlawTitle != null || p.Ranger || !p.Adult ? null
+        p.OutlawTitle != null || !p.Adult ? null
+        : p.Ranger && p.Clergy == ClergyRank.None ? "Ranger"
         : state.GrandMasterId == p.EntityId ? "GrandMaster"
         : p.Office == Office.Chaplain || p.Clergy >= ClergyRank.Priest ? "Chaplain"
         : p.Clergy != ClergyRank.None ? null

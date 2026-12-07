@@ -17,7 +17,9 @@ public enum Material { WoodWall, StoneWall, Floor, Roof, Door, Gate, Chest, Bed,
     /// <summary>Remove whatever block is here (breaching an enemy wall, clearing a path). Needs the right tool.</summary>
     Breach,
     /// <summary>A road surface: the turf at ground level is cut with a shovel and replaced (gravel by default).</summary>
-    Road }
+    Road,
+    /// <summary>A standing banner (ashenregalia's Ranger banner). Skipped when the server has no banner item configured.</summary>
+    Banner }
 
 public static class MaterialRules
 {
@@ -464,6 +466,43 @@ public static class CastlePlanner
         BuildBox(list, at.X, y, at.Z, 1, 1, 4, Material.WoodWall, Material.Roof, 52, doorDir: (0, 1));
         list.Add(new(new BlockPos3(at.X, y, at.Z), Material.Ladder, 52));
         return new CastleStage(52, "Dovecote", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
+    }
+
+    /// <summary>A Rangers' lodge: a log hut (5x5 outside, three high, roofed) with two beds, a chest and a torch. Stage 60.</summary>
+    public static CastleStage RangerLodge(BlockPos3 at, Func<int, int, int> groundY)
+    {
+        var list = new List<Placement>();
+        int y = groundY(at.X, at.Z);
+        BuildBox(list, at.X, y, at.Z, 2, 2, 3, Material.WoodWall, Material.Roof, 60, doorDir: (0, 1));
+        list.Add(new(new BlockPos3(at.X - 1, y, at.Z), Material.Bed, 60) { Facing = (0, -1) });
+        list.Add(new(new BlockPos3(at.X + 1, y, at.Z), Material.Bed, 60) { Facing = (0, -1) });
+        list.Add(new(new BlockPos3(at.X, y, at.Z - 1), Material.Chest, 60));
+        list.Add(new(new BlockPos3(at.X + 1, y, at.Z + 1), Material.Torch, 60));
+        list.Add(new(new BlockPos3(at.X + 2, y, at.Z + 4), Material.Banner, 60)); // outside, by the door: this is the Rangers' house
+        return new CastleStage(60, "Lodge", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
+    }
+
+    /// <summary>A hideout: a low sod hut (earth walls, two high, turf-and-thatch roof), a bed and a chest, no light. Stage 61.</summary>
+    public static CastleStage Hideout(BlockPos3 at, Func<int, int, int> groundY)
+    {
+        var list = new List<Placement>();
+        int y = groundY(at.X, at.Z);
+        BuildBox(list, at.X, y, at.Z, 2, 1, 2, Material.Earth, Material.Roof, 61, doorDir: (0, 1));
+        list.Add(new(new BlockPos3(at.X - 1, y, at.Z), Material.Bed, 61) { Facing = (1, 0) });
+        list.Add(new(new BlockPos3(at.X + 1, y, at.Z), Material.Chest, 61));
+        return new CastleStage(61, "Hideout", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
+    }
+
+    /// <summary>The village tavern: a log hall (9x7 outside, three high), a chest for the tavern's stores and torches. Stage 62.</summary>
+    public static CastleStage Tavern(BlockPos3 at, Func<int, int, int> groundY)
+    {
+        var list = new List<Placement>();
+        int y = groundY(at.X, at.Z);
+        BuildBox(list, at.X, y, at.Z, 4, 3, 3, Material.WoodWall, Material.Roof, 62, doorDir: (0, 1));
+        list.Add(new(new BlockPos3(at.X - 3, y, at.Z - 2), Material.Chest, 62));
+        list.Add(new(new BlockPos3(at.X + 3, y, at.Z - 2), Material.Torch, 62));
+        list.Add(new(new BlockPos3(at.X - 3, y, at.Z + 2), Material.Torch, 62));
+        return new CastleStage(62, "Tavern", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
     }
 
     private static int fz2(int gx, int gz) => gz;   // left of (gx, gz) is (gz, -gx)

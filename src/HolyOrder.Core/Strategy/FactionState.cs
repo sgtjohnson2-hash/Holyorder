@@ -45,6 +45,12 @@ public sealed class FactionState
     /// <summary>Men sent out at a call to arms.</summary>
     public List<Muster> Musters { get; set; } = new();
     public int LastMusterId { get; set; }
+    /// <summary>The Rangers' lodges and hideouts out in the wilds.</summary>
+    public List<RangerPlace> RangerPlaces { get; set; } = new();
+    public CastleStage? Tavern { get; set; }
+    public BlockPos3? TavernCenter { get; set; }
+    public bool TavernDone { get; set; }
+    public double LastTavernNightDays { get; set; } = -1;
     public Dictionary<long, KnightProfile> Knights { get; set; } = new();
     public long? GrandMasterId { get; set; }
 

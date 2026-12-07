@@ -33,6 +33,8 @@ public sealed class ThinkResult
     public List<(string Seat, double Satiety)> BirdFeed { get; } = new();
     /// <summary>Things members say in local chat to a player nearby: (speaker, player, text).</summary>
     public List<(long KnightId, string Player, string Text)> Talk { get; } = new();
+    /// <summary>Members held by an ork clan (wyrmbond) whom our men have just freed: the mod removes the captive marks.</summary>
+    public List<long> FreeCaptives { get; } = new();
 }
 
 /// <summary>
@@ -54,6 +56,21 @@ public sealed partial class GrandMaster
     private readonly Dictionary<long, double> warnedAt = new();
 
     public FactionState State => state;
+    /// <summary>Time spent in each part of the think, smoothed ms (for /holyorder load and the load tests).</summary>
+    public Dictionary<string, double> PhaseMs { get; } = new();
+    private PhaseTimer Phase(string name) => new(this, name);
+    internal readonly struct PhaseTimer : IDisposable
+    {
+        private readonly GrandMaster gm; private readonly string name; private readonly long t0;
+        public PhaseTimer(GrandMaster gm, string name) { this.gm = gm; this.name = name; t0 = System.Diagnostics.Stopwatch.GetTimestamp(); }
+        public void Dispose()
+        {
+            double ms = System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
+            gm.PhaseMs[name] = gm.PhaseMs.GetValueOrDefault(name) * 0.8 + ms * 0.2;
+        }
+    }
+    /// <summary>Server headroom 0..1 from the shared load governor (the mod sets it each think). Growth that adds standing work far from home waits while it is low.</summary>
+    public double Headroom { get; set; } = 1;
     public BattleCommander Marshal => marshal;
     /// <summary>Family tunables (the mod copies them from its config).</summary>
     public FamilyRules Families { get; } = new();
@@ -164,12 +181,14 @@ public sealed partial class GrandMaster
         lastTerrain = terrain;
         var result = new ThinkResult();
         foreach (var k in snap.Knights) lastWeapon[k.EntityId] = k.Weapon.Class;
-        Remember(snap);
-        CountTrappedDoves(snap);
-        NoteBurnedHalls(snap);
-        HandleDeaths(snap);
+        using (Phase("Remember")) Remember(snap);
+        using (Phase("CountTrappedDoves")) CountTrappedDoves(snap);
+        using (Phase("NoteBurnedHalls")) NoteBurnedHalls(snap);
+        using (Phase("HandleDeaths")) HandleDeaths(snap);
         var alive = snap.Knights.Where(k => k.Alive && state.Knights.ContainsKey(k.EntityId)).ToList();
         if (alive.Count == 0) return result;
+        alive = HoldCaptives(snap, alive, result); // men in an ork pen take no work and do not fight
+        snap.Knights.RemoveAll(k => k.Captive); // nor does the marshal count them in a battle
         // Fruitless searches are noted whatever else this hour brings (prayer, night), or they'd be missed.
         foreach (var k in alive.Where(k => k.JobFinishedOrFailed && k.LastJobFailure != null)) { NoteFruitlessSearch(k, snap.TotalDays); NoteJobFailure(k, snap.TotalDays); }
         foreach (var k in alive.Where(k => k.JobFinishedOrFailed && k.LastJobFailure == null)) NoteJobSucceeded(k.EntityId);
@@ -179,31 +198,31 @@ public sealed partial class GrandMaster
         foreach (var s in snap.Sightings)
             s.Stance = relations.Classify(s.Code, s.PlayerName, state.Knights.ContainsKey(s.EntityId));
         // Men of the mod's other factions (the Order, a rival kingdom) are enemies, known by their realm's name.
-        PolityStances(snap);
+        using (Phase("PolityStances")) PolityStances(snap);
         foreach (var s in snap.Sightings.Where(s => s.Faction != null && s.Faction != state.Name)) { s.GroupKey = s.Faction!; s.Stance = Stance.Unclean; }
         // A tamed or bonded beast (a player's dragon) is left alone unless it has gone for one of ours.
         foreach (var s in snap.Sightings.Where(s => s.Tamed && s.TargetingEntityId == null && s.Stance != Stance.Tolerated)) s.Stance = Stance.Tolerated;
-        NoteLairs(snap);
-        MarkOutlaws(snap);
-        ReportSightings(snap); // after the stances are known (before, the mod's sightings were never classified in time)
+        using (Phase("NoteLairs")) NoteLairs(snap);
+        using (Phase("MarkOutlaws")) MarkOutlaws(snap);
+        using (Phase("ReportSightings")) ReportSightings(snap); // after the stances are known (before, the mod's sightings were never classified in time)
 
         // 0. The estates: promotions, knighthood, nobility.
         double threatLevel = Math.Min(3, state.Intel.Values.Count(i => snap.TotalDays - i.LastSeenDays < 3) + state.Intel.Values.Sum(i => i.RaidsOnUs) * 0.2);
         bool armoury = Have(snap.ChestStock, equipment.Preferences[GearSlot.Weapon]) > 0 || alive.Any(k => k.Sidearm != null && k.Weapon.Class != WeaponClass.None);
-        NoteBefore();
+        using (Phase("NoteBefore")) NoteBefore();
         Society.Update(state.Knights, state.GrandMasterId, threatLevel, armoury, HoldingsWithoutLord(), snap.TotalDays, D);
         Society.AssignOffices(state.Knights, state.GrandMasterId, D);
-        GrantFiefs(snap, alive);
-        Strife(snap, alive, result);
-        Towns(snap, alive, result);
-        Money(snap, alive);
-        PolityDaily(snap, alive, result);
-        Repute(snap, alive);
-        CultsDaily(snap, alive, result);
+        using (Phase("GrantFiefs")) GrantFiefs(snap, alive);
+        using (Phase("Strife")) Strife(snap, alive, result);
+        using (Phase("Towns")) Towns(snap, alive, result);
+        using (Phase("Money")) Money(snap, alive);
+        using (Phase("PolityDaily")) PolityDaily(snap, alive, result);
+        using (Phase("Repute")) Repute(snap, alive);
+        using (Phase("CultsDaily")) CultsDaily(snap, alive, result);
         alive = alive.Where(k => state.Knights.ContainsKey(k.EntityId)).ToList(); // the exiled and condemned are gone
         alive = alive.Where(k => state.Knights.ContainsKey(k.EntityId)).ToList(); // rebels and deserters have gone
-        ChooseRangers(snap.TotalDays, alive.Count);
-        OutlawOrders(snap, result);
+        using (Phase("ChooseRangers")) ChooseRangers(snap.TotalDays, alive.Count);
+        using (Phase("OutlawOrders")) OutlawOrders(snap, result);
         foreach (var k in alive)
         {
             var p = state.Knights[k.EntityId];
@@ -226,15 +245,15 @@ public sealed partial class GrandMaster
             var (common, lordly) = Dwellings();
             double lw = state.LastWeddingDays;
             var aliveIds = alive.Select(k => k.EntityId).ToHashSet();
-            UpdateHouses(snap.TotalDays);
-            Courtship(snap.TotalDays, aliveIds);
+            using (Phase("UpdateHouses")) UpdateHouses(snap.TotalDays);
+            using (Phase("Courtship")) Courtship(snap.TotalDays, aliveIds);
             result.Births.AddRange(Knights.Family.Update(state.Knights, aliveIds, state.GrandMasterId, snap.TotalDays, elapsed,
                 foodDays0, common, lordly, Families, rng, D, ref lw, state.People, HouseStanding, MayWed));
-            SettleBetrothals(aliveIds);
+            using (Phase("SettleBetrothals")) SettleBetrothals(aliveIds);
             state.LastWeddingDays = lw;
         }
-        RitesForChanges();
-        PlanClergy(snap.TotalDays);
+        using (Phase("RitesForChanges")) RitesForChanges();
+        using (Phase("PlanClergy")) PlanClergy(snap.TotalDays);
         Social.GrantEpithets(state.Knights.Values, rng, D);
         // A man who has come to hate his lord asks to serve another.
         foreach (var p in state.Knights.Values.Where(p => p.ServesKnightId is long l && p.BondWith(l) <= -40).ToList())
@@ -269,23 +288,23 @@ public sealed partial class GrandMaster
                 Assign(result, serf.EntityId, new Order { Kind = OrderKind.Fight, Reason = "serfs to the keep",
                     Combat = new CombatOrder { BattleId = battle.Id, Stance = CombatStance.FallBack, FallBackTo = refuge, Anchor = refuge, Facing = battle.Facing } }, force: true);
         }
-        NoteAttacks(snap);
+        using (Phase("NoteAttacks")) NoteAttacks(snap);
         var inCombat = new HashSet<long>(result.Orders.Where(o => o.Value.Kind == OrderKind.Fight).Select(o => o.Key));
 
-        WarnOutsiders(snap, alive, result);
-        AskPassersBy(snap, alive, result);
+        using (Phase("WarnOutsiders")) WarnOutsiders(snap, alive, result);
+        using (Phase("AskPassersBy")) AskPassersBy(snap, alive, result);
 
         var free = alive.Where(k => !inCombat.Contains(k.EntityId)).ToList();
-        AnswerMuster(free, result);
+        using (Phase("AnswerMuster")) AnswerMuster(free, result);
         free.RemoveAll(k => result.Orders.TryGetValue(k.EntityId, out var mo) && mo.Reason.StartsWith("answer the muster"));
-        SpreadNews(snap, alive, free, result);
-        Calls(snap, alive);
+        using (Phase("SpreadNews")) SpreadNews(snap, alive, free, result);
+        using (Phase("Calls")) Calls(snap, alive);
         // A rider with a letter keeps riding until he is there.
         free.RemoveAll(k => current.TryGetValue(k.EntityId, out var lo) && lo.Reason.StartsWith("carry a letter")
                             && (!k.JobFinishedOrFailed || result.Orders.ContainsKey(k.EntityId)));
         // Territory before the night: subjects are defended at any hour.
         var territoryJobs = new List<Job>();
-        PlanTerritory(snap, alive, free, result, territoryJobs);
+        using (Phase("PlanTerritory")) PlanTerritory(snap, alive, free, result, territoryJobs);
         result.Notices.AddRange(notices); notices.Clear();
         if (marshal.Current == null)
             foreach (var k in alive.Where(k => current.TryGetValue(k.EntityId, out var o) && o.Kind == OrderKind.Fight))
@@ -333,7 +352,7 @@ public sealed partial class GrandMaster
             else
             {
                 var site = CastlePlanner.ChooseSite(snap.SiteCandidates, D)!;
-                Found(site, terrain, Math.Max(1, alive.Count(k => state.Knights[k.EntityId].Estate != Estate.Serf)), snap.TotalDays); // the castle is sized for the fighting men; serfs get cottages
+                using (Phase("Found")) Found(site, terrain, Math.Max(1, alive.Count(k => state.Knights[k.EntityId].Estate != Estate.Serf)), snap.TotalDays); // the castle is sized for the fighting men; serfs get cottages
             }
         }
 
@@ -350,12 +369,12 @@ public sealed partial class GrandMaster
                     if (!IsBusyWith(k, OrderKind.MoveTo)) Assign(result, k.EntityId, new Order { Kind = OrderKind.MoveTo, Target = AltarPos() ?? HomeV, Reason = "the vigil of arms" });
                     free.Remove(k);
                 }
-            MusterOrders(free, result);
-            CultNight(snap, free, watchers, result);
-            NightBurning(snap, alive, free, watchers, result);
+            using (Phase("MusterOrders")) MusterOrders(free, result);
+            using (Phase("CultNight")) CultNight(snap, free, watchers, result);
+            using (Phase("NightBurning")) NightBurning(snap, alive, free, watchers, result);
             foreach (var k in free)
             {
-                var seat = SeatOf(state.Knights[k.EntityId]);
+                var seat = state.Knights[k.EntityId].Ranger && RangerShelter(k) is V3 lodge ? lodge : SeatOf(state.Knights[k.EntityId]);
                 if (watchers.Contains(k)) Assign(result, k.EntityId, PatrolOrder("night watch", center: seat));
                 else if (!IsBusyWith(k, OrderKind.Rest))
                 {
@@ -372,40 +391,41 @@ public sealed partial class GrandMaster
 
         // 5. Build the job list from needs, then hand out jobs to whoever is free.
         var jobs = new List<Job>(territoryJobs);
-        GuardJobs(jobs);
+        using (Phase("GuardJobs")) GuardJobs(jobs);
         double foodDays = food / Math.Max(1, equipment.SatietyPerKnightPerDay * alive.Count);
-        PlanWorkshops(snap, jobs);
-        PlanCollect(snap, jobs);
-        PlanFood(snap, alive.Count, food, jobs);
-        PlanEquipment(snap, alive, jobs);
-        PlanUseStock(snap, alive.Count, foodDays, jobs);
-        PlanArmoury(snap, alive, threatLevel, jobs);
-        PlanHerd(snap, alive, foodDays, jobs);
-        PlanSea(snap, alive, foodDays, jobs);
-        NoteStrongholds(snap);
-        PlanSiege(snap, alive, jobs);
-        PlanBlight(snap, alive, jobs);
-        PlanConstruction(snap, jobs);
-        PlanFarming(snap, alive, food, jobs);
-        PlanVillage(snap, jobs);
-        PlanTown(snap, jobs);
-        PlanMint(snap, jobs);
-        PlanPayouts(jobs);
-        PlanFiefs(snap, alive, jobs);
-        PlanFaithBuildings(snap, jobs);
-        PlanRoads(snap, alive, jobs);
-        PlanTrade(snap, alive, jobs);
-        PlanLofts(snap, jobs, result);
-        PlanLetterRiders(snap.TotalDays, alive, jobs);
-        PlanStrife(snap, alive, jobs);
-        PlanRangers(snap, alive, jobs);
-        PlanMarchWatch(snap.TotalDays, alive, jobs);
-        PlanMusters(snap.TotalDays, jobs);
-        PlanLivery(snap, alive, jobs);
-        PlanMilitary(snap, alive, jobs);
-        PlanScouting(snap, jobs);
-        PlanProspecting(snap, jobs);
-        PlanParties(snap, alive, jobs, result);
+        using (Phase("PlanWorkshops")) PlanWorkshops(snap, jobs);
+        using (Phase("PlanCollect")) PlanCollect(snap, jobs);
+        using (Phase("PlanFood")) PlanFood(snap, alive.Count, food, jobs);
+        using (Phase("PlanEquipment")) PlanEquipment(snap, alive, jobs);
+        using (Phase("PlanUseStock")) PlanUseStock(snap, alive.Count, foodDays, jobs);
+        using (Phase("PlanArmoury")) PlanArmoury(snap, alive, threatLevel, jobs);
+        using (Phase("PlanHerd")) PlanHerd(snap, alive, foodDays, jobs);
+        using (Phase("PlanSea")) PlanSea(snap, alive, foodDays, jobs);
+        using (Phase("NoteStrongholds")) NoteStrongholds(snap);
+        using (Phase("PlanSiege")) PlanSiege(snap, alive, jobs);
+        using (Phase("PlanBlight")) PlanBlight(snap, alive, jobs);
+        using (Phase("PlanConstruction")) PlanConstruction(snap, jobs);
+        using (Phase("PlanFarming")) PlanFarming(snap, alive, food, jobs);
+        using (Phase("PlanVillage")) PlanVillage(snap, jobs);
+        using (Phase("PlanTown")) PlanTown(snap, jobs);
+        using (Phase("PlanMint")) PlanMint(snap, jobs);
+        using (Phase("PlanPayouts")) PlanPayouts(jobs);
+        using (Phase("PlanFiefs")) PlanFiefs(snap, alive, jobs);
+        using (Phase("PlanFaithBuildings")) PlanFaithBuildings(snap, jobs);
+        using (Phase("PlanRoads")) PlanRoads(snap, alive, jobs);
+        using (Phase("PlanTrade")) PlanTrade(snap, alive, jobs);
+        using (Phase("PlanLofts")) PlanLofts(snap, jobs, result);
+        using (Phase("PlanLetterRiders")) PlanLetterRiders(snap.TotalDays, alive, jobs);
+        using (Phase("PlanStrife")) PlanStrife(snap, alive, jobs);
+        using (Phase("PlanRangers")) PlanRangers(snap, alive, jobs);
+        using (Phase("PlanRangerPlaces")) PlanRangerPlaces(snap, alive, jobs);
+        using (Phase("PlanMarchWatch")) PlanMarchWatch(snap.TotalDays, alive, jobs);
+        using (Phase("PlanMusters")) PlanMusters(snap.TotalDays, jobs);
+        using (Phase("PlanLivery")) PlanLivery(snap, alive, jobs);
+        using (Phase("PlanMilitary")) PlanMilitary(snap, alive, jobs);
+        using (Phase("PlanScouting")) PlanScouting(snap, jobs);
+        using (Phase("PlanProspecting")) PlanProspecting(snap, jobs);
+        using (Phase("PlanParties")) PlanParties(snap, alive, jobs, result);
         // The Lord's day: no servile work. Guards still guard, the hungry still eat, the sick still get food.
         if (Society.IsSabbath(day) || today != null) jobs.RemoveAll(j => Society.IsLabour(j.Label) && !j.Label.Contains("Forage") && !j.Label.StartsWith("Hunt"));
 
@@ -414,11 +434,11 @@ public sealed partial class GrandMaster
 
         LastJobs = jobs.Select(j => (j.Label, j.Priority, j.Make)).ToList();
         if (state.Rule != null) foreach (var j in jobs) j.Priority *= PolityPriority(j.Label);
-        FireBeforeTheRot(snap, jobs);
+        using (Phase("FireBeforeTheRot")) FireBeforeTheRot(snap, jobs);
         var fleeing = AvoidSporeClouds(snap, alive, result);
         needOrders.RemoveAll(k => fleeing.Contains(k.EntityId));
-        AssignJobs(result, needOrders, jobs);
-        KeepTheSickOffTheRot(alive, result);
+        using (Phase("AssignJobs")) AssignJobs(result, needOrders, jobs);
+        using (Phase("KeepTheSickOffTheRot")) KeepTheSickOffTheRot(alive, result);
         result.Focus = jobs.Count > 0 ? jobs.OrderByDescending(j => j.Priority).First().Label : "Idle";
 
         // 6. Growth.
@@ -836,35 +856,44 @@ public sealed partial class GrandMaster
             baseScore[k.EntityId] = row;
         }
 
-        while (remaining.Count > 0 && slots.Values.Any(v => v > 0))
+        // Greedy, best (man, job) pair first, as before, but with a heap instead of rescanning every man and job after
+        // each assignment (that was men x men x jobs: 0.7 s a think at a thousand souls). A pair's key is an upper
+        // bound of its score (the crew factor is at most 1.15, and 0.8 for a negative score); when it comes up, its
+        // real score with the crew as it stands now is worked out, and it is taken if nothing left can beat it.
+        var heap = new PriorityQueue<(int K, int J), double>();
+        var byIndex = remaining.ToArray();
+        var taken = new bool[byIndex.Length];
+        for (int ki = 0; ki < byIndex.Length; ki++)
         {
-            double best = double.NegativeInfinity; KnightState? bk = null; Job? bj = null;
-            foreach (var k in remaining)
-            {
-                var row = baseScore[k.EntityId];
-                var prof = state.Knights[k.EntityId];
-                for (int ji = 0; ji < open.Count; ji++)
-                {
-                    var j = open[ji];
-                    if (slots[j] <= 0 || double.IsNaN(row[ji])) continue;
-                    double score = row[ji];
-                    // Friends like to work together; men who hate each other don't.
-                    if (assignedTo.TryGetValue(j, out var crew) && crew.Count > 0)
-                    {
-                        int bond = crew.Max(c => prof.BondWith(c)), worst = crew.Min(c => prof.BondWith(c));
-                        score *= worst <= Social.Grudge ? 0.8 : bond >= Social.Friend ? 1.15 : 1;
-                    }
-                    if (score > best) { best = score; bk = k; bj = j; }
-                }
-            }
-            if (bk == null || bj == null) break;
-            Assign(result, bk.EntityId, bj.Make(bk));
-            jobOf[bk.EntityId] = bj.Label;
-            if (!assignedTo.TryGetValue(bj, out var cr)) assignedTo[bj] = cr = new List<long>();
-            cr.Add(bk.EntityId);
-            slots[bj]--;
-            remaining.Remove(bk);
+            var row = baseScore[byIndex[ki].EntityId];
+            for (int ji = 0; ji < open.Count; ji++)
+                if (!double.IsNaN(row[ji])) heap.Enqueue((ki, ji), -(row[ji] >= 0 ? row[ji] * 1.15 : row[ji] * 0.8));
         }
+        var tries = new Dictionary<(int, int), int>();
+        while (heap.TryDequeue(out var e, out var negKey))
+        {
+            var j = open[e.J];
+            if (taken[e.K] || slots[j] <= 0) continue;
+            var k = byIndex[e.K];
+            var prof = state.Knights[k.EntityId];
+            double score = baseScore[k.EntityId][e.J];
+            // Friends like to work together; men who hate each other don't.
+            if (assignedTo.TryGetValue(j, out var crew) && crew.Count > 0)
+            {
+                int bond = crew.Max(c => prof.BondWith(c)), worst = crew.Min(c => prof.BondWith(c));
+                score *= worst <= Social.Grudge ? 0.8 : bond >= Social.Friend ? 1.15 : 1;
+            }
+            bool beatsRest = !heap.TryPeek(out _, out var nextNeg) || score >= -nextNeg - 1e-9;
+            int n = tries.GetValueOrDefault(e);
+            if (!beatsRest && n < 3) { tries[e] = n + 1; heap.Enqueue(e, -score); continue; }
+            Assign(result, k.EntityId, j.Make(k));
+            jobOf[k.EntityId] = j.Label;
+            if (!assignedTo.TryGetValue(j, out var cr)) assignedTo[j] = cr = new List<long>();
+            cr.Add(k.EntityId);
+            slots[j]--;
+            taken[e.K] = true;
+        }
+        remaining = byIndex.Where((_, i) => !taken[i]).ToList();
 
         if (fallback)
         foreach (var k in remaining)

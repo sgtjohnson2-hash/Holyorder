@@ -43,6 +43,9 @@ public sealed class KnightState
     public bool InBoat { get; init; }
     /// <summary>Murmur blight infection 0..1 (at 1 he dies and rises as a thrall).</summary>
     public double Infection { get; init; }
+    /// <summary>Held captive by an ork clan (wyrmbond): he stays at the pen and does not fight until freed.</summary>
+    public bool Captive { get; init; }
+    public V3? Pen { get; init; }
     /// <summary>Entity variant is female (the mod reads it from the entity code).</summary>
     public bool Female { get; init; }
     public string? CurrentJobId { get; init; }

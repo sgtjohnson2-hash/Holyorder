@@ -90,7 +90,8 @@ public class HolyOrderConfig
     /// </summary>
     public int PopulationBase = 4;
     public int PopulationPerStage = 2;
-    public int PopulationHardCap = 30;
+    /// <summary>-1 = no limit.</summary>
+    public int PopulationHardCap = -1;
 
     // ---------------- families (in-game days; a vanilla month is 9 days, a year 108)
     /// <summary>Conception to birth. GUESS: a month, so growth is visible; a real nine months would be ~80 days.</summary>
@@ -105,9 +106,9 @@ public class HolyOrderConfig
     // ---------------- fiefs
     /// <summary>
     /// Most fiefs the Grand Master will grant. Each fief is a lord's household working and pathing far from the
-    /// motherhouse, so this is the main CPU knob for a small server. 0 = no fiefs.
+    /// motherhouse. -1 = no limit (default since 0.8.0: the load governor holds new grants back while the server is loaded). 0 = no fiefs.
     /// </summary>
-    public int MaxFiefs = 3;
+    public int MaxFiefs = -1;
     /// <summary>The Order must number this many before it grants land.</summary>
     public int FiefMinPopulation = 12;
     public int FiefRetinueMenAtArms = 2;
@@ -142,7 +143,8 @@ public class HolyOrderConfig
 
     // ---------------- roads and logistics
     public int WaystationEvery = 40;
-    public int MaxWaystationsPerRoad = 2;
+    /// <summary>-1 = no limit.</summary>
+    public int MaxWaystationsPerRoad = -1;
     /// <summary>Days a man holds a waystation before he is relieved.</summary>
     public double WaystationPostDays = 3;
     /// <summary>Days of food porters keep in each fief's chest.</summary>
@@ -173,6 +175,8 @@ public class HolyOrderConfig
         ["Sergeant"] = new() { new("ashenregalia:surcoat-sergeant", "upperbodyover", "upperbodyover-{sex}-ashen-surcoat-sergeant"), new("ashenregalia:mantle-sergeant", "neck", "neck-ashen-mantle-sergeant") },
         ["ManAtArms"] = new() { new("ashenregalia:surcoat-manatarms", "upperbodyover", "upperbodyover-{sex}-ashen-surcoat-manatarms") },
         ["Squire"] = new() { new("ashenregalia:surcoat-squire", "upperbodyover", "upperbodyover-{sex}-ashen-surcoat-squire") },
+        ["Ranger"] = new() { new("ashenregalia:rangerjerkin", "upperbodyover", "upperbodyover-{sex}-ashen-ranger-jerkin"), new("ashenregalia:rangercloak", "neck", "neck-ashen-ranger-cloak"),
+            new("ashenregalia:quiver-ranger", "waist", "waist-ashen-quiver-ranger") },
         ["Chaplain"] = new() { new("ashenregalia:robe-chaplain", "upperbodyover", "upperbodyover-{sex}-ashen-robe-chaplain"), new("ashenregalia:coif-white", "head", "head-ashen-coif-white") },
     };
     private HashSet<string> liveryItems;
@@ -198,7 +202,8 @@ public class HolyOrderConfig
     public double StrikeAfterHungryDays = 1.5;
     public double SerfsFleeChancePerDay = 0.35;
     public double SerfsRiseAfterHungryDays = 4;
-    public int MaxOutlawBands = 3;
+    /// <summary>-1 = no limit.</summary>
+    public int MaxOutlawBands = -1;
     /// <summary>A rebel baron's band becomes a realm of its own with its own Grand Master, stores and works (false: the Order runs it as a band, as before 0.3.1).</summary>
     public bool RebelKingdoms = true;
     /// <summary>Towns: the village may be chartered; craftsmen become burghers and form guilds; merchant houses; market and fair; liberties.</summary>
@@ -231,6 +236,19 @@ public class HolyOrderConfig
     /// <summary>Block searches (a gatherer looking about him for wood, stone, food) allowed per real second across all members.
     /// Lower it on a weak CPU; men whose search would go over it wait a moment.</summary>
     public int BlockScansPerSecond = 12;
+    /// <summary>
+    /// The shared load governor (Holy Order, wyrmbond, Mages Guild; see README). Milliseconds of main-thread time per
+    /// real second all faction mods together may use before they start doing less (200 = a fifth of one core).
+    /// </summary>
+    public double GovernorBudgetMsPerSecond = 200;
+    /// <summary>Set once 0.8.0 has lifted the old fixed limits in this file. Leave it.</summary>
+    public bool CapsLifted;
+    /// <summary>How late a 100 ms timer may fire (smoothed, ms) before the governor cuts back, and the lateness at which headroom is 0. GUESS: tune from /holyorder load.</summary>
+    public double GovernorLagLowMs = 20, GovernorLagHighMs = 80;
+    /// <summary>Thinking by distance: within LodNear of a player a member acts every tick; between LodNear and LodFar, every 1-4 ticks; beyond, every 2-12 (by headroom).</summary>
+    public double LodNear = 48, LodFar = 128;
+    /// <summary>New path searches per real second across all members out of players' sight (scaled down to a quarter by headroom).</summary>
+    public double PathSearchesPerSecond = 20;
     /// <summary>Secret cults among the people, and the Church's inquiries (see README).</summary>
     public CultRules Cults = new();
     /// <summary>Calls to arms: when lords send men against an enemy seen near their lands (see README).</summary>
@@ -376,6 +394,7 @@ public class HolyOrderConfig
     /// <summary>Building material -> list of acceptable items, best first. The item itself is placed (it must be a block).</summary>
     public Dictionary<string, List<MaterialOption>> Materials = new()
     {
+        // Added at startup only when ashenregalia is installed: ["Banner"] = ashenregalia:orderbanner-ranger-ground-north.
         ["WoodWall"] = new() { new("game:log-placed-*-ud", 1), new("game:log-placed-*", 1) },
         ["StoneWall"] = new() { new("game:cobblestone-*", 1), new("game:stonebricks-*", 1), new("game:rock-*", 1) },
         ["Floor"] = new() { new("game:planks-*", 1), new("game:log-placed-*-ud", 1) },

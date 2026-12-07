@@ -168,6 +168,9 @@ public class HolyOrderSystem : ModSystem
         api.Event.PlayerChat += OnPlayerChat;
         api.Event.ServerRunPhase(EnumServerRunPhase.RunGame, () =>
         {
+            // The Rangers' banner by their lodges, only if ashenregalia is there to make it (else the spot is skipped).
+            if (api.ModLoader.IsModEnabled("ashenregalia") && !Config.Materials.ContainsKey("Banner"))
+                Config.Materials["Banner"] = new() { new("ashenregalia:orderbanner-ranger-ground-north", 1) };
             Recipes = new VsRecipeBook(api, Config);
             foreach (var f in AllFactions()) { cur = f; Master = NewMaster(); }
             cur = order;
@@ -175,6 +178,8 @@ public class HolyOrderSystem : ModSystem
             if (Config.KeepWorldRunningWhenEmpty) KeepWorldRunning(api);
             api.Event.RegisterGameTickListener(Think, 1000, 2000);
             api.Event.RegisterGameTickListener(MeasureLoad, 1000, 1000);
+            Gov.BudgetMsPerSecond = Config.GovernorBudgetMsPerSecond; Gov.LagLowMs = Config.GovernorLagLowMs; Gov.LagHighMs = Config.GovernorLagHighMs;
+            Gov.Install(api);
             if (Config.WakeCreaturesNearKnights > 0)
             {
                 CreatureWaker.Install(api);
@@ -184,7 +189,7 @@ public class HolyOrderSystem : ModSystem
         RegisterCommands(api);
     }
 
-    public override void Dispose() { CreatureWaker.Uninstall(); base.Dispose(); }
+    public override void Dispose() { CreatureWaker.Uninstall(); if (sapi != null) Gov.Uninstall(sapi); base.Dispose(); }
 
     /// <summary>PassTimeWhenEmpty isn't in the public API (IServerConfig), so set it on the server's config object by name.</summary>
     private static void KeepWorldRunning(ICoreServerAPI api)
@@ -209,6 +214,16 @@ public class HolyOrderSystem : ModSystem
         try { cfg = api.LoadModConfig<HolyOrderConfig>("holyorder.json"); }
         catch (Exception e) { api.Logger.Error("[HolyOrder] Bad config, using defaults: {0}", e.Message); }
         cfg ??= new HolyOrderConfig();
+        // 0.8.0, Bill: no caps on any numbers. Old configs still carry the old limits; lift them once (a 0 = "none" is kept).
+        if (!cfg.CapsLifted)
+        {
+            if (cfg.MaxFiefs > 0) cfg.MaxFiefs = -1;
+            if (cfg.MaxWaystationsPerRoad > 0) cfg.MaxWaystationsPerRoad = -1;
+            if (cfg.MaxOutlawBands > 0) cfg.MaxOutlawBands = -1;
+            if (cfg.PopulationHardCap > 0) cfg.PopulationHardCap = -1;
+            if (cfg.Cults != null && cfg.Cults.MaxCults > 0) cfg.Cults.MaxCults = -1;
+            cfg.CapsLifted = true;
+        }
         api.StoreModConfig(cfg, "holyorder.json");
         return cfg;
     }
@@ -266,8 +281,9 @@ public class HolyOrderSystem : ModSystem
     private void Think(float dt)
     {
         Watchdog.Enter("Think (snapshot)");
-        try { ThinkInner(); }
-        finally { Watchdog.Exit(); }
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        try { RefreshPlayerDistances(); HearTheMurmur(); ThinkInner(); }
+        finally { Watchdog.Exit(); Gov.Report("holyorder", System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds + BodyMs); BodyMs = 0; }
     }
 
     private void ThinkInner()
@@ -367,6 +383,7 @@ public class HolyOrderSystem : ModSystem
         newResources.Clear(); deaths.Clear(); kills.Clear(); damageDealt = damageTaken = 0;
 
         Watchdog.Enter("GrandMaster.Think");
+        Master.Headroom = Gov.Factor;
         var result = Master.Think(snap, Sense);
         Watchdog.Enter("Think (applying orders)");
 
@@ -387,6 +404,14 @@ public class HolyOrderSystem : ModSystem
         if (result.WantsRecruit && cur == order) TryRecruit(knights, stock);
         foreach (var name in result.NewKingdoms) FoundKingdom(cur, name);
         foreach (var birth in result.Births) TryBirth(knights, birth);
+        // Freed from an ork pen by our men (wyrmbond's marks: both removed means free).
+        foreach (var id in result.FreeCaptives)
+            if (knights.FirstOrDefault(k => k.EntityId == id) is EntityKnight freed)
+            {
+                freed.WatchedAttributes.RemoveAttribute("wyrmbondCaptiveOf");
+                freed.WatchedAttributes.RemoveAttribute("wyrmbondPen");
+                freed.WatchedAttributes.MarkPathDirty("wyrmbondCaptiveOf");
+            }
         if (result.Feast.Count > 0) GiveFeast(knights, result.Feast);
         // Dovecotes eat real food from the stores (paid in lumps; unfed for long, the birds are lost).
         birdFeedOwed += result.BirdFeed.Sum(b => b.Satiety);
@@ -495,6 +520,10 @@ public class HolyOrderSystem : ModSystem
             MountId = k.MountedOn?.Entity is EntityBoat ? null : k.MountedOn?.Entity?.EntityId,
             InBoat = k.MountedOn?.Entity is EntityBoat,
             Infection = Blight.InfectionOf(k),
+            // wyrmbond (soft dependency): a man taken by an ork clan and held in its pen.
+            Captive = !string.IsNullOrEmpty(k.WatchedAttributes.GetString("wyrmbondCaptiveOf")),
+            Pen = k.WatchedAttributes.GetTreeAttribute("wyrmbondPen") is ITreeAttribute pen && pen.HasAttribute("x")
+                ? new V3(pen.GetDouble("x"), pen.GetDouble("y"), pen.GetDouble("z")) : null,
             Female = IsFemale(k),
             Livery = new HashSet<string>(Items.Slots(k.KnightInv.Inventory).Where(x => !x.Empty && Config.LiveryItems().Contains(x.Itemstack.Collectible.Code.ToString())).Select(x => x.Itemstack.Collectible.Code.ToString())),
             CurrentJobId = brain?.Order?.Id,
@@ -907,11 +936,87 @@ public class HolyOrderSystem : ModSystem
         return true;
     }
 
+    // ------------------------------------------------------------------ the Murmur's voice (murmur 0.3, soft dependency)
+
+    private bool murmurHooked;
+    private void HearTheMurmur()
+    {
+        if (murmurHooked || !sapi.ObjectCache.TryGetValue("murmur.voice.listeners", out var o) || o is not List<Action<long, string, string>> listeners) return;
+        murmurHooked = true;
+        listeners.Add((id, kind, text) =>
+        {
+            if (kind != "join" || !sapi.ObjectCache.TryGetValue("murmur.answer", out var a) || a is not Action<long, string, bool> answer) return;
+            var f = AllFactions().FirstOrDefault(f => f.State?.Knights.ContainsKey(id) == true);
+            if (f?.Master == null) return;
+            var inf = sapi.World.GetEntityById(id)?.WatchedAttributes.GetAttribute("murmur:infection");
+            double infection = inf is FloatAttribute fa ? fa.value : inf is DoubleAttribute da ? da.value : 0;
+            answer(id, kind, f.Master.AnswerTheMurmur(id, infection));
+        });
+        sapi.Logger.Notification("[HolyOrder] Listening for the Murmur's voice: blight cultists answer it.");
+    }
+
     // ------------------------------------------------------------------ load valve
+
+    /// <summary>The shared load governor (see Game/Governor.cs): one headroom figure for every faction mod on the server.</summary>
+    public readonly Governor Gov = new();
+    /// <summary>Ms the members' own ticks spent since the last think (summed here, reported once a second).</summary>
+    public double BodyMs;
+    private readonly Dictionary<long, double> playerDist = new();
+    private double pathTokens;
+    private long pathTokenTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+
+    /// <summary>Once a second: how far each loaded member is from the nearest player (for the thinking tiers).</summary>
+    private void RefreshPlayerDistances()
+    {
+        playerDist.Clear();
+        var players = sapi.World.AllOnlinePlayers.Where(p => p.Entity != null).Select(p => p.Entity.Pos.XYZ).ToList();
+        foreach (var k in LoadedKnights())
+        {
+            double best = double.MaxValue;
+            foreach (var p in players) best = Math.Min(best, p.DistanceTo(k.Pos.XYZ));
+            playerDist[k.EntityId] = best;
+        }
+    }
+
+    public double PlayerDistance(EntityKnight k) => playerDist.TryGetValue(k.EntityId, out var d) ? d : double.MaxValue;
+
+    /// <summary>
+    /// Thinking by distance (level of detail). Fighting, hunting, sailing and burning men, and anyone within
+    /// LodNear of a player, act every tick. Further out they act every Nth tick (time added up, so they walk and
+    /// work at the same speed, only in coarser steps), N growing as the server's headroom shrinks; idle or resting men
+    /// far away the least often. With full headroom everyone within LodFar acts every tick.
+    /// </summary>
+    public int ThinkEvery(EntityKnight k, Order? o)
+    {
+        if (!Config.ThrottleWhenSlow) return 1;
+        if (o != null && o.Kind is OrderKind.Fight or OrderKind.Hunt or OrderKind.Sail or OrderKind.Burn) return 1;
+        double d = PlayerDistance(k), f = Gov.Factor;
+        if (d < Config.LodNear) return 1;
+        bool quiet = o == null || o.Kind is OrderKind.Rest or OrderKind.Idle;
+        int n = d < Config.LodFar ? 1 + (int)Math.Round((1 - f) * 3) : 2 + (int)Math.Round((1 - f) * 10);
+        return quiet ? n * 2 : n;
+    }
+
+    /// <summary>
+    /// Path searches are budgeted: PathSearchesPerSecond at full headroom, a quarter of that when there is none. Men near
+    /// a player or fighting always get theirs; the rest wait a tick and ask again.
+    /// </summary>
+    public bool TryPathSearch(EntityKnight k, Order? o)
+    {
+        if (PlayerDistance(k) < Config.LodNear || o?.Kind is OrderKind.Fight or OrderKind.Hunt) return true;
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        double secs = (now - pathTokenTicks) / (double)System.Diagnostics.Stopwatch.Frequency;
+        pathTokenTicks = now;
+        double perSec = Config.PathSearchesPerSecond * (0.25 + 0.75 * Gov.Factor);
+        pathTokens = Math.Min(perSec, pathTokens + secs * perSec);
+        if (pathTokens < 1) return false;
+        pathTokens -= 1;
+        return true;
+    }
 
     /// <summary>Seconds the 1 s tick listener ran late, smoothed. Above Config.SlowServerLagSeconds the server is struggling.</summary>
     public double ServerLag { get; private set; }
-    public bool ServerSlow => Config.ThrottleWhenSlow && ServerLag > Config.SlowServerLagSeconds;
+    public bool ServerSlow => Config.ThrottleWhenSlow && (ServerLag > Config.SlowServerLagSeconds || Gov.Factor < 0.5);
     private string foundLoadColumn;
     private int foundLoadTries;
 
@@ -929,7 +1034,7 @@ public class HolyOrderSystem : ModSystem
     private void TryRecruit(List<EntityKnight> knights, Dictionary<string, int> stock)
     {
         if (HomeChest == null || state.Home is not BlockPos3 home) return;
-        int cap = Math.Min(Config.PopulationHardCap, Config.PopulationBase + Config.PopulationPerStage * Math.Max(0, state.CompletedStage + 1));
+        int cap = Math.Min(Config.PopulationHardCap < 0 ? int.MaxValue : Config.PopulationHardCap, Config.PopulationBase + Config.PopulationPerStage * Math.Max(0, state.CompletedStage + 1));
         if (state.Knights.Values.Count(m => m.BornDays == null) >= cap) return; // only newcomers count; births have no cap
         // Bill's rule: newcomers only for the founding band; after that the Order grows by births alone.
         if (state.Recruited < 0) state.Recruited = state.Knights.Values.Count(m => m.BornDays == null);
@@ -1222,6 +1327,18 @@ public class HolyOrderSystem : ModSystem
                         $"{c.Members.Count} members{(c.LeaderId is long l ? ", led by " + Who(l) : "")}; known to the Church: {(c.Known.Count > 0 ? string.Join(", ", c.Known.Select(Who)) : "none")}; " +
                         $"suspicion {c.Suspicion:0}; {c.Rites} rites{(c.MeetingSpot is V3 m ? $" at {m.X:0},{m.Z:0}" : "")}" +
                         string.Concat(c.History.TakeLast(3).Select(h => "\n  " + h)))));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("load")
+                .WithDescription("The shared load governor: headroom, timer lag, ms per second by mod, and how members are thinking.")
+                .HandleWith(_ =>
+                {
+                    var ks = LoadedKnights().ToList();
+                    var tiers = ks.GroupBy(k => ThinkEvery(k, k.GetBehavior<EntityBehaviorKnightBrain>()?.Order)).OrderBy(g => g.Key).Select(g => $"every {g.Key}: {g.Count()}");
+                    return TextCommandResult.Success($"Headroom {Gov.Factor:0.00} (lag {Gov.LagMs:0.0} ms -> {Gov.LagFactor:0.00}, budget -> {Gov.BudgetFactor:0.00} of {Gov.BudgetMsPerSecond:0} ms/s)\n" +
+                        "Ms per second: " + string.Join(", ", Gov.Rates.Select(kv => $"{kv.Key} {kv.Value:0.0}")) + "\n" +
+                        "Slowest parts of the think (ms): " + string.Join(", ", Master.PhaseMs.OrderByDescending(kv => kv.Value).Take(6).Select(kv => $"{kv.Key} {kv.Value:0.0}")) + "\n" +
+                        $"Members loaded: {ks.Count}; thinking {string.Join(", ", tiers)}; rangers' places {state.RangerPlaces.Count(p => p.Done)}/{state.RangerPlaces.Count}");
                 })
             .EndSubCommand()
             .BeginSubCommand("calls")
