@@ -179,6 +179,11 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private void MoveTo(V3 t, float speed, float targetDist)
     {
         var target = WorldSense.Vd(t);
+        // Far targets from the strategy layer (scout points, patrol rounds) carry the home's height, which is inside a
+        // hill or in mid-air elsewhere, and the pathfinder refuses them. Walk to the ground at that spot instead.
+        if (target.HorizontalSquareDistanceTo(K.Pos.X, K.Pos.Z) > 6 * 6
+            && entity.World.BlockAccessor.GetChunkAtBlockPos(target.AsBlockPos) != null)
+            target = new Vec3d(target.X, Sys.Sense.GroundY((int)Math.Floor(target.X), (int)Math.Floor(target.Z)), target.Z);
         if (Riding) { RideTo(target, Math.Max(1.5f, targetDist)); return; }
         if (InBoat) return;
         if (moving && moveTarget != null && moveTarget.SquareDistanceTo(target) < 1 && path.Active) return;
@@ -186,11 +191,23 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         moving = true;
         bool ok = path.NavigateTo(target, speed, targetDist,
             () => { moving = false; },
-            () => { moving = false; stuckCount++; if (stuckCount > 4) { stuckCount = 0; Fail("stuck"); } },
-            onNoPath: () => { moving = false; Fail("no path"); },
+            () => { moving = false; stuckCount++; if (stuckCount > 4) { stuckCount = 0; if (!SkipUnreachableWork()) Fail("stuck"); } },
+            onNoPath: () => { moving = false; if (!SkipUnreachableWork()) Fail("no path"); },
             giveUpWhenNoPath: true);
         if (!ok) { moving = false; path.WalkTowards(target, speed, targetDist, () => moving = false, () => moving = false); moving = true; }        if (Cfg.DebugChat) entity.World.Logger.Notification("[HolyOrder] knight {0} ({1}) at {2} navigate to {3} speed {4} dist {5}: NavigateTo={6} active={7}",
             entity.EntityId, Order?.Kind, K.Pos.XYZ.ToString(), target, speed, targetDist, ok, path.Active);
+    }
+
+    /// <summary>
+    /// Walking to one block to gather it and there's no way there: try the next block of that kind instead of
+    /// abandoning the job (the order failed 753 times in ten minutes over unreachable leaves before this).
+    /// </summary>
+    private bool SkipUnreachableWork()
+    {
+        if (Order?.Kind != OrderKind.Gather || phase != 1 || workPos == null) return false;
+        badBlocks.Add($"{workPos.X},{workPos.Y},{workPos.Z}");
+        phase = 0;
+        return true;
     }
 
     /// <summary>Short-range direct movement for combat footwork.</summary>
@@ -274,8 +291,11 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             case 1: // walk there
             {
                 var c = workPos.ToVec3d().Add(0.5, 0, 0.5);
-                if (K.Pos.XYZ.SquareDistanceTo(c) < 2.8 * 2.8) { StopMoving(); phase = 2; timer = BreakSeconds(workPos); Face(c); break; }
-                MoveTo(WorldSense.V(c), Cfg.WalkSpeed, 2f);
+                // Up to 3 blocks overhead counts as in reach (low branches); walk to the ground under it, not into the air.
+                var stand = Sys.Sense.StandBelow(workPos) ?? workPos;
+                double reach = workPos.Y > stand.Y ? 3.8 : 2.8;
+                if (K.Pos.XYZ.SquareDistanceTo(c) < reach * reach) { StopMoving(); phase = 2; timer = BreakSeconds(workPos); Face(c); break; }
+                MoveTo(WorldSense.V(stand.ToVec3d().Add(0.5, 0, 0.5)), Cfg.WalkSpeed, 2f);
                 if (Failure != null) { badBlocks.Add($"{workPos.X},{workPos.Y},{workPos.Z}"); Finished = false; Failure = null; phase = 0; }
                 break;
             }
@@ -660,11 +680,14 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private void Craft(float dt)
     {
         if (Sys.Recipes.WorkById.TryGetValue(Order.RecipeId ?? "", out var workshop)) { WorkCraft(workshop, dt); return; }
-        if (phase == 0) { AtChest(() => phase = 1); return; }
+        // A player crafts knives and axes in his own inventory grid; so does a knight with no chest yet (the chest
+        // itself needs tools, so requiring one deadlocked a new Order at "no chest").
+        if (phase == 0) { if (Sys.HomeChest == null) { StopMoving(); phase = 1; } else AtChest(() => phase = 1); return; }
         if (phase == 1)
         {
             var chest = ChestInv;
-            var sources = Items.Slots(chest).Concat(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry)).ToList();
+            var own = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry);
+            var sources = (chest != null ? Items.Slots(chest).Concat(own) : own).ToList();
             ItemStack output = null;
             if (Sys.Recipes.GridById.TryGetValue(Order.RecipeId ?? "", out var grid)) output = CraftGrid(grid, sources);
             else if (Sys.Recipes.KnapById.TryGetValue(Order.RecipeId ?? "", out var knap)) output = CraftKnap(knap, sources);

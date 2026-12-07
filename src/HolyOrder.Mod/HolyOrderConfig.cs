@@ -105,7 +105,7 @@ public class HolyOrderConfig
     public Dictionary<string, List<string>> ResourceBlocks = new()
     {
         ["wood"] = new() { "game:log-grown-*", "game:log-resin-*", "game:log-resinharvested-*" },
-        ["sticks"] = new() { "game:loosestick*" },
+        ["sticks"] = new() { "game:loosestick*", "game:leavesbranchy-grown*" }, // branchy leaves always drop a stick; some places have no loose sticks at all
         ["stones"] = new() { "game:loosestones-*" },
         ["flint"] = new() { "game:looseflints-*" },
         ["clay"] = new() { "game:rawclay-*" },
