@@ -69,6 +69,8 @@ public sealed class FactionState
     /// <summary>Where we have repeatedly seen an enemy group in numbers: their likely home.</summary>
     public Dictionary<string, EnemyIntel> Intel { get; set; } = new();
     public List<ResourceMemory> Resources { get; set; } = new();
+    /// <summary>What a man has seen far from home and not yet told: known to the Order only when he gets back.</summary>
+    public Dictionary<long, List<ResourceMemory>> UntoldFinds { get; set; } = new();
     public Doctrine Doctrine { get; set; } = new();
 
     /// <summary>Where each workshop goes (assigned at founding).</summary>

@@ -85,6 +85,8 @@ public class Survey
             if (inv == null) continue;
             var buys = new Dictionary<string, (int, int)>();
             var sells = new Dictionary<string, (int, int)>();
+            // 1.22 traders that have not been opened yet have no trade lists (null slots): nothing to read until they do.
+            if (inv.BuyingSlots == null || inv.SellingSlots == null) continue;
             foreach (var s in inv.BuyingSlots) if (s?.TradeItem?.Stack != null) buys[s.TradeItem.Stack.Collectible.Code.ToString()] = (s.TradeItem.Price, s.TradeItem.Stock);
             foreach (var s in inv.SellingSlots) if (s?.TradeItem?.Stack != null) sells[s.TradeItem.Stack.Collectible.Code.ToString()] = (s.TradeItem.Price, s.TradeItem.Stock);
             int assets = 0;

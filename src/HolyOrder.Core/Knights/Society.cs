@@ -14,7 +14,7 @@ namespace HolyOrder.Core.Knights;
 public static class Society
 {
     /// <summary>Wanted share of fighters (men-at-arms, sergeants, squires, knights, nobles) given the threat level. The rest work the land.</summary>
-    public static double DesiredFighterShare(double threat) => Math.Clamp(0.35 + 0.1 * threat, 0.35, 0.7);
+    public static double DesiredFighterShare(double threat) => Math.Clamp(0.25 + 0.1 * threat, 0.25, 0.7);
 
     public const int BattlesForAccolade = 2;
     public const int KillsForAccolade = 3;
@@ -40,7 +40,7 @@ public static class Society
 
         // Serf -> Man-at-arms: when the Order needs more fighting men, the boldest serf is taken into paid service.
         int fighters = members.Values.Count(m => m.IsFighter);
-        double want = DesiredFighterShare(threat) * members.Count;
+        double want = DesiredFighterShare(threat) * members.Values.Count(m => m.Adult); // children don't count
         if (fighters < want)
         {
             var serf = members.Values.Where(m => m.Estate == Estate.Serf && m.IsAdult)

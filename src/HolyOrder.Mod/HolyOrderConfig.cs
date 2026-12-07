@@ -19,8 +19,28 @@ public class StationConfig
 public class HolyOrderConfig
 {
     // ---------------- founding & growth
-    /// <summary>How many knights /holyorder found spawns. They arrive with empty hands and build a barracks for themselves first (Bill: 20).</summary>
+    /// <summary>
+    /// How many fighting men /holyorder found spawns (Bill: 20). The first <see cref="FoundingLords"/> are knights (the
+    /// first of them Grand Master); the rest are men-at-arms sworn into their lances. They arrive empty-handed and
+    /// build a barracks for themselves first.
+    /// </summary>
     public int FoundingKnights = 20;
+    /// <summary>Lords (nobles, the first of them Grand Master) among the founding men. Each leads a work gang at the start (gangs of about 10).</summary>
+    public int FoundingLords = 6;
+    /// <summary>Serfs who come with the founders (Bill: 50). Empty-handed too; they build their own cottages, two to a house.</summary>
+    public int FoundingSerfs = 50;
+    /// <summary>
+    /// The founders come with their families (Bill): every lord married, most with children; some men-at-arms marry
+    /// wives who come along; some serfs come as couples. Wives and children are extra people (more load on the server).
+    /// </summary>
+    public bool FoundingFamilies = true;
+    /// <summary>Rangers who come with the founders (Bill: 5), on top of the men and serfs. From day one they range out for flint, stone, clay, ore and ruins and bring word home.</summary>
+    public int FoundingRangers = 5;
+    public double FoundingMenAtArmsMarried = 0.4;
+    /// <summary>Share of the founding serfs who are married couples (paired among the 50).</summary>
+    public double FoundingSerfsMarried = 0.5;
+    public int FoundingMaxChildrenLord = 4;
+    public int FoundingMaxChildrenCommon = 3;
     /// <summary>Recruiting a brother costs this much satiety worth of food taken from the Order's chests. GUESS.</summary>
     public float RecruitFoodCost = 3000;
     public double RecruitIntervalDays = 2;
@@ -183,8 +203,10 @@ public class HolyOrderConfig
     /// own pick or shovel. Nobody rescues him: without a tool that can break the way, he stays (and starves).
     /// </summary>
     public float TrappedDigOutAfterSeconds = 45;
-    /// <summary>Newcomers who may join for food, counting the founders. With 20 founders nobody else joins: the Order grows by births only.</summary>
+    /// <summary>Old setting, no longer used: nobody joins after the founding (see <see cref="RecruitsAfterFounding"/>).</summary>
     public int FoundingRecruits = 20;
+    /// <summary>Newcomers who may join for food after the founding. 0: the Order grows by births only (Bill's rule).</summary>
+    public int RecruitsAfterFounding = 0;
 
     // ---------------- body (player-equivalent, never higher)
     /// <summary>Vanilla player max health is 15. Knights get exactly the same.</summary>
@@ -244,6 +266,9 @@ public class HolyOrderConfig
     {
         ["wood"] = new() { "game:log-grown-*", "game:log-resin-*", "game:log-resinharvested-*" },
         ["sticks"] = new() { "game:loosestick*", "game:leavesbranchy-grown*" }, // branchy leaves always drop a stick; some places have no loose sticks at all
+        // Loose stones of rock hard enough to knap (stone tools where there is no flint). Listed before "stones" so they
+        // are known apart; a search for plain stones takes these too.
+        ["knapstone"] = new() { "game:loosestones-granite-*", "game:loosestones-andesite-*", "game:loosestones-basalt-*", "game:loosestones-chert-*", "game:loosestones-peridotite-*", "game:loosestones-obsidian-*" },
         ["stones"] = new() { "game:loosestones-*" },
         ["flint"] = new() { "game:looseflints-*" },
         ["clay"] = new() { "game:rawclay-*" },
@@ -254,6 +279,10 @@ public class HolyOrderConfig
         ["gravel"] = new() { "game:gravel-*" },
         ["soil"] = new() { "game:soil-*" },
         ["crop"] = new() { "game:crop-*" },
+        // Ore showing in the rock near the surface (mined only with a pickaxe).
+        ["ore"] = new() { "game:ore-*" },
+        // Signs of ruins: aged timber and the old pots found in them. GUESS at the codes; extend if the server's ruins use others.
+        ["ruin"] = new() { "game:*-aged*", "game:lootvessel-*", "game:agedwood*" },
     };
 
     /// <summary>Item pattern -> resource kind (what gathering a kind yields). Used by the recipe planner.</summary>
@@ -262,6 +291,12 @@ public class HolyOrderConfig
         ["game:log-placed-*"] = "wood",
         ["game:log-*"] = "wood",
         ["game:stick"] = "sticks",
+        ["game:stone-granite"] = "knapstone",
+        ["game:stone-andesite"] = "knapstone",
+        ["game:stone-basalt"] = "knapstone",
+        ["game:stone-chert"] = "knapstone",
+        ["game:stone-peridotite"] = "knapstone",
+        ["game:stone-obsidian"] = "knapstone",
         ["game:stone-*"] = "stones",
         ["game:flint"] = "flint",
         ["game:clay-*"] = "clay",

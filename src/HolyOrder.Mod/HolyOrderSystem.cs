@@ -707,7 +707,7 @@ public class HolyOrderSystem : ModSystem
         if (state.Knights.Values.Count(m => m.BornDays == null) >= cap) return; // only newcomers count; births have no cap
         // Bill's rule: newcomers only for the founding band; after that the Order grows by births alone.
         if (state.Recruited < 0) state.Recruited = state.Knights.Values.Count(m => m.BornDays == null);
-        if (state.Recruited >= Config.FoundingRecruits) return;
+        if (state.Recruited >= Config.FoundingKnights + Config.FoundingSerfs + Config.FoundingRangers + Config.RecruitsAfterFounding) return;
         if (sapi.World.Calendar.TotalDays - state.LastRecruitDays < Config.RecruitIntervalDays) return;
 
         // Pay the cost in real food from the chest. If we can't, no recruit.
@@ -781,13 +781,59 @@ public class HolyOrderSystem : ModSystem
                         HomeChest = null;
                         lessons.Note("The Order had died out. It is founded anew.");
                     }
-                    for (int i = 0; i < Config.FoundingKnights; i++)
+                    // The men first (the first of them is Grand Master), then the serfs, spread over a few blocks.
+                    int men = Math.Max(1, Config.FoundingKnights), lords = Math.Clamp(Config.FoundingLords, 1, men), serfs = Math.Max(0, Config.FoundingSerfs);
+                    double now = api.World.Calendar.TotalDays;
+                    Vec3d Near(Vec3d c, double spread) => c.AddCopy(rng.NextDouble() * 2 * spread - spread, 0, rng.NextDouble() * 2 * spread - spread);
+                    for (int i = 0; i < men + serfs; i++)
                     {
-                        var k = Spawn(at.AddCopy(rng.NextDouble() * 3 - 1.5, 0, rng.NextDouble() * 3 - 1.5));
-                        if (k != null) Master.RegisterKnight(k.EntityId, api.World.Calendar.TotalDays, IsFemale(k));
+                        // The fighting men are men (Bill: "20 men"); the serfs are men and women.
+                        var k = Spawn(Near(at, i < men ? 1.5 : 4), i < men ? false : null);
+                        var estate = i < lords ? Estate.Noble : i < men ? Estate.ManAtArms : Estate.Serf;
+                        if (k != null) Master.RegisterKnight(k.EntityId, now, IsFemale(k), estate);
                     }
-                    state.Doctrine.Note($"The {state.Name} is founded with {Config.FoundingKnights} brothers and nothing else.");
-                    return TextCommandResult.Success($"Founded with {Config.FoundingKnights} knights.");
+                    // The Rangers: men-at-arms of proven woodcraft, sworn into the lances, sent out at once.
+                    for (int i = 0; i < Math.Max(0, Config.FoundingRangers); i++)
+                    {
+                        var r = Spawn(Near(at, 1.5), false);
+                        if (r == null) continue;
+                        Master.RegisterKnight(r.EntityId, now, false, Estate.ManAtArms);
+                        var rp = state.Knights[r.EntityId];
+                        rp.Ranger = true; rp.RangerSinceDays = now;
+                    }
+                    // Their households: every lord brings a wife, most bring children; some men-at-arms and serfs too.
+                    int wives = 0, children = 0;
+                    if (Config.FoundingFamilies)
+                    {
+                        var ff = Master.FoundingFamilies;
+                        ff.MenAtArmsMarried = Config.FoundingMenAtArmsMarried; ff.SerfsMarried = Config.FoundingSerfsMarried;
+                        ff.MaxChildrenLord = Config.FoundingMaxChildrenLord; ff.MaxChildrenCommon = Config.FoundingMaxChildrenCommon;
+                        var byId = new Dictionary<long, EntityKnight>();
+                        foreach (var e in api.World.GetEntitiesAround(at, 12, 6, e => e is EntityKnight)) byId[e.EntityId] = (EntityKnight)e;
+                        foreach (var h in Master.PlanFoundingHouseholds())
+                        {
+                            var where = byId.TryGetValue(h.HusbandId, out var hb) ? hb.Pos.XYZ : at;
+                            long? wifeId = h.WifeId;
+                            if (wifeId == null)
+                            {
+                                var w = Spawn(Near(where, 1), true);
+                                if (w == null) continue;
+                                Master.RegisterKnight(w.EntityId, now, true, h.WifeEstate);
+                                wifeId = w.EntityId; wives++;
+                            }
+                            Master.MarryFounders(h.HusbandId, wifeId.Value);
+                            foreach (var (female, age) in h.Children)
+                            {
+                                var c = Spawn(Near(where, 1.5), female);
+                                if (c == null) continue;
+                                Master.RegisterFoundingChild(c.EntityId, h.HusbandId, wifeId, female, age, now);
+                                children++;
+                            }
+                        }
+                    }
+                    state.Recruited = state.Knights.Count;
+                    state.Doctrine.Note($"The {state.Name} is founded: {lords} lords, {men - lords} men-at-arms, {Config.FoundingRangers} Rangers and {serfs} serfs, with {wives} wives who came with their husbands and {children} children, and nothing else.");
+                    return TextCommandResult.Success($"Founded with {men} men ({lords} lords), {Config.FoundingRangers} Rangers, {serfs} serfs, {wives} more wives and {children} children: {state.Knights.Count} souls.");
                 })
             .EndSubCommand()
             .BeginSubCommand("status")
@@ -1104,6 +1150,8 @@ public class HolyOrderSystem : ModSystem
                 sb.AppendLine($"     debug: state {k.State}, alwaysActive {k.AlwaysActive}, onGround {k.OnGround}, motion {k.Pos.Motion}, feet {ba.GetBlock(bp).Code}, below {ba.GetBlock(bp.DownCopy()).Code}, head {ba.GetBlock(bp.UpCopy()).Code}, pathActive {k.GetBehavior<EntityBehaviorTaskAI>()?.PathTraverser?.Active}, physicsTicks {k.GetBehavior<EntityBehaviorKnightPhysics>()?.PhysicsTicks.ToString() ?? "n/a"}");
             }
         }
+        foreach (var g in Master.Parties)
+            sb.AppendLine($" Gang of {(state.Knights.TryGetValue(g.LeaderId, out var gl) ? gl.Styled : g.LeaderId.ToString())}: {g.Focus}, {g.Size} people");
         foreach (var i in state.Intel.Values) sb.AppendLine($" Intel: {i.Group} seen {i.Sightings}x, max {i.MaxSeenTogether} together, raids on us {i.RaidsOnUs}");
         return sb.ToString();
     }

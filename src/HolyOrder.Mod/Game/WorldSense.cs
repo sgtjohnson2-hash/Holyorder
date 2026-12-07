@@ -127,7 +127,7 @@ public class WorldSense : ITerrain
                     if (found.TryGetValue(kind, out int n) && n >= 3) continue;
                     if (!ReachableFromGround(pos)) continue;
                     found[kind] = n + 1;
-                    list.Add(new ResourceSighting(kind, B3(pos), nowDays));
+                    list.Add(new ResourceSighting(kind, B3(pos), nowDays, k.EntityId));
                 }
         return list;
     }
@@ -178,7 +178,9 @@ public class WorldSense : ITerrain
                 {
                     pos.Set(c.X + dx, c.Y + dy, c.Z + dz);
                     var block = ba.GetBlock(pos);
-                    if (block.Id == 0 || KindOf(block) != kind) continue;
+                    if (block.Id == 0) continue;
+                    string bk = KindOf(block);
+                    if (bk != kind && !(kind == "stones" && bk == "knapstone")) continue; // any loose stone will do for walls
                     if (exclude.Contains($"{pos.X},{pos.Y},{pos.Z}")) continue;
                     if (!ReachableFromGround(pos)) continue; // canopy leaves, cliff faces
                     // Trees: cut from the bottom log, the axe fells the rest.

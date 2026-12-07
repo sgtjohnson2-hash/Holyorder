@@ -206,7 +206,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         moving = true;
         bool ok = path.NavigateTo(target, speed, targetDist,
             () => { moving = false; trappedSince = -1; },
-            () => { moving = false; stuckCount++; if (stuckCount > 4) { stuckCount = 0; if (!SkipUnreachableWork()) Fail("stuck"); } },
+            () => { moving = false; stuckCount++; if (stuckCount > 4) { stuckCount = 0; NoteNoPath(); if (!SkipUnreachableWork()) Fail("stuck"); } },
             onNoPath: () => { moving = false; NoteNoPath(); if (!SkipUnreachableWork()) Fail("no path"); },
             giveUpWhenNoPath: true);
         if (!ok) { moving = false; path.WalkTowards(target, speed, targetDist, () => moving = false, () => moving = false); moving = true; }        if (Cfg.DebugChat) entity.World.Logger.Notification("[HolyOrder] knight {0} ({1}) at {2} navigate to {3} speed {4} dist {5}: NavigateTo={6} active={7}",
@@ -220,6 +220,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private float digOutTimer;
     private int digOutDir = -1;
     private double digOutRetryAt;
+    /// <summary>The height he has to reach to be out: the surface for a pit or cave, the lowest rim for a hollow.</summary>
+    private int digOutTargetY;
 
     /// <summary>
     /// Every route out failing while well below the surface: he's in a pit, a cave or a ravine. Nobody comes for him.
@@ -230,8 +232,14 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     {
         if (Riding || InBoat || diggingOut) return;
         double now = entity.World.ElapsedMilliseconds / 1000.0;
-        int surface = Sys.Sense.GroundY((int)Math.Floor(K.Pos.X), (int)Math.Floor(K.Pos.Z));
-        if (K.Pos.Y > surface - 3) { trappedSince = -1; return; }
+        int x = (int)Math.Floor(K.Pos.X), y = (int)Math.Floor(K.Pos.Y + 0.01), z = (int)Math.Floor(K.Pos.Z);
+        int surface = Sys.Sense.GroundY(x, z);
+        // Trapped is about where he is, not what he was sent to do: deep below the surface, or in a hollow whose
+        // walls are too high to step up on any side (a sinkhole, a rock basin, a pit he fell in).
+        bool deep = K.Pos.Y <= surface - 3;
+        int rim = deep ? surface : RimHeight(x, y, z);
+        if (!deep && rim < 0) { trappedSince = -1; return; }
+        digOutTargetY = rim;
         if (trappedSince < 0) { trappedSince = now; return; }
         if (now - trappedSince < Cfg.TrappedDigOutAfterSeconds) return;
         diggingOut = true; digOutDir = -1; digOutBlock = null;
@@ -247,7 +255,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         var world = entity.World; var ba = world.BlockAccessor;
         double now = world.ElapsedMilliseconds / 1000.0;
         int x = (int)Math.Floor(K.Pos.X), y = (int)Math.Floor(K.Pos.Y + 0.01), z = (int)Math.Floor(K.Pos.Z);
-        int surface = Sys.Sense.GroundY(x, z);
+        int surface = Math.Max(digOutTargetY, 0);
         if (y >= surface - 1 && ba.GetBlock(new BlockPos(x, y + 1, z, 0)).Id == 0)
         {
             diggingOut = false; trappedSince = -1;
@@ -303,6 +311,30 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         return true;
 
         bool Solid(BlockPos p) { var b = ba.GetBlock(p); return b.Id != 0 && b.Replaceable < 5000 && !b.IsLiquid(); }
+    }
+
+    /// <summary>
+    /// Walks out from where he stands in the four directions over the ground heights. Returns -1 if some direction
+    /// lets him walk out (no step up of more than one block within 10 blocks); else the lowest wall top around him,
+    /// which is the height a stair has to reach.
+    /// </summary>
+    private int RimHeight(int x, int y, int z)
+    {
+        int lowest = int.MaxValue;
+        for (int d = 0; d < 4; d++)
+        {
+            int prev = y, top = -1;
+            for (int i = 1; i <= 10; i++)
+            {
+                int h = Sys.Sense.GroundY(x + Dirs[d, 0] * i, z + Dirs[d, 1] * i);
+                if (top < 0 && h - prev > 1) top = h; // a wall: how high does it go?
+                else if (top >= 0) { if (h > top) top = h; else break; }
+                if (top < 0) prev = h;
+            }
+            if (top < 0) return -1; // open this way
+            lowest = Math.Min(lowest, top);
+        }
+        return lowest;
     }
 
     private bool CanDigStep(int x, int y, int z, int dir)

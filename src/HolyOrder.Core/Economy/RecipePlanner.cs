@@ -56,6 +56,11 @@ public sealed class RecipePlanner
     private int budget;
     /// <summary>Stations already standing at home. A recipe at a missing station needs the station item made first.</summary>
     public ISet<string> StationsAvailable { get; set; } = new HashSet<string>();
+    /// <summary>
+    /// Extra cost of gathering a kind (by resource kind): what the Order knows of where to find it. A kind nobody has
+    /// seen, or one a search just failed to find, makes another way to the same item (knapping basalt instead of flint) the better plan.
+    /// </summary>
+    public Func<string, double>? GatherPenalty { get; set; }
 
     public RecipePlanner(IRecipeBook book, IEnumerable<string> supportedMethods)
     {
@@ -90,7 +95,7 @@ public sealed class RecipePlanner
 
         // Option A: gather directly.
         string? kind = book.GatherKindFor(key);
-        double gatherCost = kind != null ? need : double.PositiveInfinity;
+        double gatherCost = kind != null ? need + (GatherPenalty?.Invoke(kind) ?? 0) : double.PositiveInfinity;
 
         // Option B: cheapest recipe, trial-planned on a copy of the stockpile.
         List<PlanStep>? bestSteps = null;
@@ -136,9 +141,9 @@ public sealed class RecipePlanner
         return false;
     }
 
-    private static double StepsCost(List<PlanStep> steps) => steps.Sum(s => s switch
+    private double StepsCost(List<PlanStep> steps) => steps.Sum(s => s switch
     {
-        GatherStep g => g.Quantity,
+        GatherStep g => g.Quantity + (GatherPenalty?.Invoke(g.Kind) ?? 0),
         CraftStep cs => 0.5 + cs.Recipe.LabourSeconds * cs.Times / 60.0 + cs.Recipe.WaitHours / 6.0,
         _ => 0
     });

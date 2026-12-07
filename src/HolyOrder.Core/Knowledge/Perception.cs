@@ -137,7 +137,8 @@ public sealed class StructureSighting
 }
 
 /// <summary>Something worth harvesting that a knight noticed while walking around.</summary>
-public sealed record ResourceSighting(string Kind, BlockPos3 Pos, double SeenAtDays);
+/// <summary>A resource someone saw. SeenBy: who; far from home, it is only known once he brings word back.</summary>
+public sealed record ResourceSighting(string Kind, BlockPos3 Pos, double SeenAtDays, long? SeenBy = null);
 
 /// <summary>A candidate place to found the castle, with terrain features measured by the mod.</summary>
 public sealed class SiteSurvey

@@ -96,10 +96,12 @@ public sealed class EquipmentPolicy
     /// <summary>The cheapest item the Order should actually try to make for each slot early on.</summary>
     public Dictionary<GearSlot, string> BootstrapTargets { get; set; } = new()
     {
-        [GearSlot.Knife] = "game:knife-generic-flint",
-        [GearSlot.Axe] = "game:axe-felling-flint",
-        [GearSlot.Weapon] = "game:spear-generic-flint",
-        [GearSlot.Shovel] = "game:shovel-flint",
+        // Any material the game can make them from: flint, or knapped stone (granite, andesite, basalt, chert,
+        // peridotite, obsidian) where there is no flint. The planner picks the way the land allows.
+        [GearSlot.Knife] = "game:knife-generic-*",
+        [GearSlot.Axe] = "game:axe-felling-*",
+        [GearSlot.Weapon] = "game:spear-generic-*",
+        [GearSlot.Shovel] = "game:shovel-*",
         [GearSlot.Bow] = "game:bow-simple",
         [GearSlot.Ammo] = "game:arrow-flint",
     };

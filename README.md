@@ -400,7 +400,27 @@ If the Murmur mod is installed, the Order treats it as an abomination:
 - Arrows/bullets are consumed. Aim has error (2.5 degrees default).
 - Sight needs line of sight within 40 blocks; hearing 8 blocks.
 - Recruits cost 3000 satiety of food from the chest (config).
-- `/holyorder found` spawns 20 brothers (`FoundingKnights`). Nobody else joins (`FoundingRecruits` 20 counts the founders); the Order grows by births only. Beds are real crafted beds laid head and foot; the knights don't mount them to sleep (they rest near home at night).
+- `/holyorder found` spawns the founding band: 20 men (6 lords, the first of them Grand Master, and 14 men-at-arms
+  sworn into their lances), 5 Rangers and 50 serfs (`FoundingKnights`, `FoundingLords`, `FoundingRangers`, `FoundingSerfs`).
+  They come with their families (`FoundingFamilies`): every lord with a wife of his own rank, most with children; some
+  men-at-arms with wives; about half the serfs as couples, many with children. Children are under age and grow up like
+  any child born here. Nobody joins after the founding (`RecruitsAfterFounding` 0); the Order grows by births only.
+  Expect 110-130 people at the start: that is real load on a slow server.
+- **The opening.** The lords split the people into gangs of about ten (sworn men go with their lord) and each lord leads
+  his gang to one kind of work: the woods, stone and flint, food, tools, the camp and castle works, the serfs' cottages,
+  the fields. How many gangs go to each follows what is needed, re-weighed every few game hours, and lords work with
+  their gangs until the hall stands. Each gang has standing work (stockpiling what the next works need, up to a cap),
+  so nobody stands about while there is work. `/holyorder status` lists the gangs.
+- **Finding things.** When a search for a resource comes back empty, plans that need it cost more (stone tools knapped
+  from basalt, granite, andesite, chert or peridotite beat flint that isn't there) and a pair is sent further out
+  each time to look for it. The Rangers prospect in all four directions from day one for flint, knappable stone, clay,
+  ore and ruins. Anything seen more than 64 blocks from home is only known once the man who saw it is back; if he dies
+  out there, it dies with him. Ruin detection (aged timber, old pots) is a guess at the block codes. Settling into a
+  ruin is not done yet.
+- **Food before the stores.** With no chest yet, a hungry man who carries nothing finds his own food and eats it.
+- **Trapped.** A man is trapped when he is deep below the surface, or in a hollow whose walls are too high to step out
+  of on any side. After `TrappedDigOutAfterSeconds` of failed routes he digs a stair up the lowest wall with his own
+  tools. With no tool that can break the rock, he stays there.
 
 ## Guesses and known gaps (honest list)
 - Tithe: payments are detected through the chest's open/close events (InventoryBase.OnInventoryOpened/Closed). This is

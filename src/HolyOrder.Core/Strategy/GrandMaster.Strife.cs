@@ -473,6 +473,7 @@ public sealed partial class GrandMaster
         if (rangers.Count == 0) return;
         bool IsRanger(KnightState k) => state.Knights[k.EntityId].Ranger;
         double reach = Territory().Select(c => c.Radius).DefaultIfEmpty(48).First() + 60;
+        PlanProspectingRangers(snap, rangers, home, jobs);
 
         // Bring word: a ranger who knows what the Grand Master doesn't goes home with it.
         foreach (var k in rangers.Where(k => NewsSettings.Enabled && CarriedBy(k.EntityId).Keys.Any(id => !KnownAt(Motherhouse).ContainsKey(id))))

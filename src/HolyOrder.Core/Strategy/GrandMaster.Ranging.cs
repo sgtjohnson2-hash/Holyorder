@@ -1,0 +1,77 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HolyOrder.Core.Knowledge;
+
+namespace HolyOrder.Core.Strategy;
+
+/// <summary>
+/// The founding Rangers' first work: range out and find what the land holds (flint, workable stone, clay, ore,
+/// and ruins of those who came before), then bring word home. Nothing seen far from home is known to the Order until
+/// the man who saw it gets back; if he dies out there, it dies with him.
+/// </summary>
+public sealed partial class GrandMaster
+{
+    /// <summary>Beyond this many blocks from home, what a man sees stays in his head until he returns.</summary>
+    public double FarFromHome { get; set; } = 64;
+    /// <summary>Kinds the Rangers look for while the Order is young.</summary>
+    public static readonly string[] ProspectKinds = { "flint", "knapstone", "clay", "ore", "ruin" };
+
+    private void TellFinds(WorldSnapshot snap, Dictionary<long, V3> where)
+    {
+        if (HomeV is not V3 home) return;
+        foreach (var id in state.UntoldFinds.Keys.ToList())
+        {
+            if (!state.Knights.ContainsKey(id)) { state.UntoldFinds.Remove(id); continue; } // died (or left) with it
+            if (!where.TryGetValue(id, out var at) || at.HorizontalDistanceTo(home) > 24) continue;
+            var finds = state.UntoldFinds[id];
+            state.UntoldFinds.Remove(id);
+            foreach (var f in finds)
+            {
+                var existing = state.Resources.FirstOrDefault(m => m.Kind == f.Kind && m.Pos.Equals(f.Pos));
+                if (existing != null) existing.SeenDays = Math.Max(existing.SeenDays, f.SeenDays);
+                else state.Resources.Add(f);
+            }
+            var told = finds.GroupBy(f => f.Kind).Where(g => ProspectKinds.Contains(g.Key) || g.Key is "wood").ToList();
+            if (told.Count == 0) continue;
+            string Where(ResourceMemory m) => $"{m.Pos.X - home.X:+0;-0} {m.Pos.Z - home.Z:+0;-0}";
+            D.Note($"{state.Knights[id].Styled} comes home and reports " + string.Join(", ", told.Select(g => g.Key switch
+            {
+                "ruin" => $"ruins of an older people at {Where(g.First())}",
+                "ore" => $"ore in the rock at {Where(g.First())}",
+                "knapstone" => $"hard stone fit for knapping at {Where(g.First())}",
+                _ => $"{g.Key} at {Where(g.First())}"
+            })) + ".");
+        }
+    }
+
+    /// <summary>
+    /// While the Order is young (or still lacks something it needs), the Rangers prospect: each takes a quarter and
+    /// ranges further out each day, then comes home with what he saw.
+    /// </summary>
+    private void PlanProspectingRangers(WorldSnapshot snap, List<KnightState> rangers, V3 home, List<Job> jobs)
+    {
+        bool lacking = ProspectKinds.Where(k => k != "ruin").Any(k => !Known(k));
+        if (!Founding && !lacking) return;
+        // Someone carrying finds goes home with them first.
+        foreach (var k in rangers.Where(k => state.UntoldFinds.TryGetValue(k.EntityId, out var f) && f.Count >= 6))
+        {
+            long id = k.EntityId;
+            jobs.Add(new Job { Label = $"Ranger's finds ({state.Knights[id].FirstName})", Priority = 5.8, Slots = 1, CanDo = kk => kk.EntityId == id,
+                Make = _ => new Order { Kind = OrderKind.MoveTo, Target = home, Reason = "bring word of what the land holds" } });
+        }
+        double age = state.FoundedDays >= 0 ? snap.TotalDays - state.FoundedDays : 0;
+        double reach = Math.Min(260, 70 + 45 * age);
+        string[] dirs = { "east", "south", "west", "north" };
+        for (int q = 0; q < 4; q++)
+        {
+            double ang = q * Math.PI / 2 + (age * 0.7 % 1) * 0.8; // a little further round each day
+            var c = home + new V3(Math.Cos(ang), 0, Math.Sin(ang)) * reach;
+            if (D.Danger.At(c, snap.TotalDays) > 2) continue;
+            string d = dirs[q];
+            jobs.Add(new Job { Label = $"Rangers: prospect the {d}", Priority = Founding ? 5 : 3.8, Slots = Math.Max(1, (rangers.Count + 3) / 4),
+                CanDo = k => state.Knights[k.EntityId].Ranger, PracticeKey = "scout", Affinity = t => 0.5 + t.Curiosity * 0.5,
+                Make = _ => new Order { Kind = OrderKind.Patrol, Waypoints = Ring(c, 35, 6), Target = c, Reason = $"prospect the {d}" } });
+        }
+    }
+}

@@ -14,6 +14,8 @@ public sealed class FakeRecipeBook : IRecipeBook
     {
         new("knap-knifeblade", "game:knifeblade-flint", 1, "knap", new() { new("game:flint", 1) }),
         new("grid-knife", "game:knife-generic-flint", 1, "grid", new() { new("game:knifeblade-flint", 1), new("game:stick", 1) }),
+        new("knap-knifeblade-basalt", "game:knifeblade-basalt", 1, "knap", new() { new("game:stone-basalt", 1) }),
+        new("grid-knife-basalt", "game:knife-generic-basalt", 1, "grid", new() { new("game:knifeblade-basalt", 1), new("game:stick", 1) }),
         new("knap-axehead", "game:axehead-flint", 1, "knap", new() { new("game:flint", 1) }),
         new("grid-axe", "game:axe-felling-flint", 1, "grid", new() { new("game:axehead-flint", 1), new("game:stick", 1) }),
         new("knap-spearhead", "game:spearhead-flint", 1, "knap", new() { new("game:flint", 1) }),
@@ -29,6 +31,7 @@ public sealed class FakeRecipeBook : IRecipeBook
         "game:flint" => "flint",
         "game:stick" => "sticks",
         "game:log-*" => "wood",
+        "game:stone-basalt" => "knapstone",
         "game:stone-*" => "stones",
         _ => null
     };

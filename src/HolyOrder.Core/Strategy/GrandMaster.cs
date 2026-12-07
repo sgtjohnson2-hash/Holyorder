@@ -66,14 +66,15 @@ public sealed partial class GrandMaster
         this.recipes = recipes;
         this.materials = materials;
         this.rng = rng;
-        planner = new RecipePlanner(recipes, supportedCraftMethods);
+        planner = new RecipePlanner(recipes, supportedCraftMethods) { GatherPenalty = GatherPenalty };
         marshal = new BattleCommander(rng);
     }
 
     private Doctrine D => state.Doctrine;
     private V3? HomeV => state.Home?.Center;
 
-    public void RegisterKnight(long entityId, double nowDays, bool female = false)
+    /// <param name="estate">The estate a founder starts in; null: a knight if the Order is not founded yet, else a serf.</param>
+    public void RegisterKnight(long entityId, double nowDays, bool female = false, Estate? estate = null)
     {
         if (state.Knights.ContainsKey(entityId)) return;
         var p = KnightProfile.Create(entityId, rng, nowDays, female);
@@ -81,7 +82,8 @@ public sealed partial class GrandMaster
         state.People[entityId] = new PersonRecord { Id = entityId, Name = p.Name, Female = female, JoinedDays = nowDays };
         state.TotalRecruited++;
         // The founders are knights (the first of them Grand Master); everyone recruited later starts as a serf.
-        if (state.FoundedDays < 0) { p.Estate = Estate.Knight; p.EstateSinceDays = nowDays; }
+        if (estate is Estate e) { p.Estate = e; p.EstateSinceDays = nowDays; }
+        else if (state.FoundedDays < 0) { p.Estate = Estate.Knight; p.EstateSinceDays = nowDays; }
         state.GrandMasterId ??= entityId;
     }
 
@@ -134,7 +136,7 @@ public sealed partial class GrandMaster
     /// </summary>
     private HashSet<long> GarrisonRoster(List<KnightState> alive, int day, double threat)
     {
-        var fighters = alive.Where(k => state.Knights.TryGetValue(k.EntityId, out var p) && p.IsFighter && p.FiefName == null && k.EntityId != state.GrandMasterId)
+        var fighters = alive.Where(k => state.Knights.TryGetValue(k.EntityId, out var p) && p.IsFighter && !p.Ranger && p.FiefName == null && k.EntityId != state.GrandMasterId) // rangers range; they don't stand guard
             .OrderBy(k => k.EntityId).ToList();
         // No walls yet, nothing to garrison: everyone works (a camp keeps only the night watch).
         if (state.Home == null || fighters.Count == 0 || state.CompletedStage < 1) return new();
@@ -163,6 +165,8 @@ public sealed partial class GrandMaster
         HandleDeaths(snap);
         var alive = snap.Knights.Where(k => k.Alive && state.Knights.ContainsKey(k.EntityId)).ToList();
         if (alive.Count == 0) return result;
+        // Fruitless searches are noted whatever else this hour brings (prayer, night), or they'd be missed.
+        foreach (var k in alive.Where(k => k.JobFinishedOrFailed && k.LastJobFailure != null)) NoteFruitlessSearch(k, snap.TotalDays);
 
         relations.Subjects.Clear();
         foreach (var sub in state.Subjects.Values) if (sub.IsProtected(snap.TotalDays)) relations.Subjects.Add(sub.Name);
@@ -276,7 +280,14 @@ public sealed partial class GrandMaster
         double hungry = today?.Kind == "Fast" ? 0.2 : 0.3; // a fast day: only the truly hungry eat
         foreach (var k in free.ToList())
         {
-            if (k.Satiety < hungry && food > 0)
+            if (k.Satiety < hungry && !snap.HomeChestExists && current.TryGetValue(k.EntityId, out var last) && last.Kind == OrderKind.Eat
+                && k.JobFinishedOrFailed && k.LastJobFailure != null)
+            {
+                // Nothing in his pack and no stores yet: he finds his own food, then eats it.
+                Assign(result, k.EntityId, new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 4, Target = NearestKnown("food") ?? k.Pos, Reason = "hungry: find food" });
+                free.Remove(k);
+            }
+            else if (k.Satiety < hungry && (food > 0 || !snap.HomeChestExists))
             {
                 Assign(result, k.EntityId, new Order { Kind = OrderKind.Eat, Reason = "hungry", Target = HomeV });
                 free.Remove(k);
@@ -298,7 +309,7 @@ public sealed partial class GrandMaster
             else
             {
                 var site = CastlePlanner.ChooseSite(snap.SiteCandidates, D)!;
-                Found(site, terrain, alive.Count, snap.TotalDays);
+                Found(site, terrain, Math.Max(1, alive.Count(k => state.Knights[k.EntityId].Estate != Estate.Serf)), snap.TotalDays); // the castle is sized for the fighting men; serfs get cottages
             }
         }
 
@@ -355,6 +366,8 @@ public sealed partial class GrandMaster
         PlanLivery(snap, alive, jobs);
         PlanMilitary(snap, alive, jobs);
         PlanScouting(snap, jobs);
+        PlanProspecting(snap, jobs);
+        PlanParties(snap, alive, jobs, result);
         // The Lord's day: no servile work. Guards still guard, the hungry still eat, the sick still get food.
         if (Society.IsSabbath(day) || today != null) jobs.RemoveAll(j => Society.IsLabour(j.Label) && !j.Label.Contains("Forage") && !j.Label.StartsWith("Hunt"));
 
@@ -578,8 +591,10 @@ public sealed partial class GrandMaster
 
     private void PlanVillage(WorldSnapshot snap, List<Job> jobs)
     {
-        if (state.Home == null || state.CompletedStage < 1 || lastTerrain == null) return;
+        if (state.Home == null || lastTerrain == null) return;
         int serfs = state.Knights.Values.Count(k => k.Estate == Estate.Serf && k.Adult);
+        // Before the ringwork, cottages only for serfs who came with the founders (they need roofs from the start).
+        if (state.CompletedStage < 1 && serfs == 0) return;
         int commonCouples = state.Knights.Values.Count(k => !k.Female && k.SpouseId != null && !k.Estate.IsLord());
         // A cottage per household, one spare for the next wedding, and room for unmarried serfs: the village grows
         // with the Order, without a cap. Houses go up one at a time, so growth is limited by the builders and materials.
@@ -590,8 +605,10 @@ public sealed partial class GrandMaster
             state.Village.Add(cottage);
             state.Fields.Add(CastlePlanner.Strip(cottage, lastTerrain.GroundY));
         }
+        // One house at a time for a small village; a big founding band raises two at once.
+        int atOnce = serfs >= 16 ? 2 : 1;
         foreach (var house in state.Village)
-            if (PlanPlacements(house.Placements, house.Name, 2.8, snap, jobs, $"Build {house.Name}")) break; // one house at a time
+            if (PlanPlacements(house.Placements, house.Name, 2.8, snap, jobs, $"Build {house.Name}") && --atOnce <= 0) break;
     }
 
     private List<string> HoldingsWithoutLord()
@@ -656,7 +673,7 @@ public sealed partial class GrandMaster
     private void PlanScouting(WorldSnapshot snap, List<Job> jobs)
     {
         // Explore when we don't know where to get what we need, or rarely out of curiosity.
-        bool lacking = !state.Resources.Any(r => r.Kind == "wood") || !state.Resources.Any(r => r.Kind == "stone");
+        bool lacking = !state.Resources.Any(r => r.Kind == "wood") || !state.Resources.Any(r => r.Kind is "stones" or "knapstone");
         double pri = lacking ? 3 : 1;
         jobs.Add(new Job { Label = "Scout", Priority = pri, Slots = 1, PracticeKey = "scout",
             Affinity = t => 0.3 + t.Curiosity,
@@ -755,7 +772,7 @@ public sealed partial class GrandMaster
                     double dist = j.Where is V3 w ? k.Pos.HorizontalDistanceTo(w) : 0;
                     double noise = 0.9 + rng.NextDouble() * 0.2; // brothers are not identical machines
                     double office = (prof.Office == Office.Reeve && j.Label.StartsWith("Farm")) || (prof.Office == Office.Steward && j.Label.Contains("craft")) ? 1.4 : 1;
-                    double score = j.Priority * j.Affinity(traits) * Society.WorkAffinity(prof.Estate, j.Label) * Society.WeekWorkFactor(prof.Estate, currentDay, j.Label)
+                    double score = j.Priority * j.Affinity(traits) * EstateWorkAffinity(prof, j) * GangFactor(prof, j) * Society.WeekWorkFactor(prof.Estate, currentDay, j.Label)
                                    * office * practice * noise - dist / 80.0;
                     // Friends like to work together; men who hate each other don't.
                     if (assignedTo.TryGetValue(j, out var crew) && crew.Count > 0)
@@ -829,12 +846,21 @@ public sealed partial class GrandMaster
 
     private void Remember(WorldSnapshot snap)
     {
+        var where = snap.Knights.ToDictionary(k => k.EntityId, k => k.Pos);
         foreach (var r in snap.NewResources)
         {
+            // Seen far from home: he carries it in his head until he is back.
+            if (HomeV is V3 hv && r.SeenBy is long by && where.TryGetValue(by, out var at) && at.HorizontalDistanceTo(hv) > FarFromHome)
+            {
+                if (!state.UntoldFinds.TryGetValue(by, out var list)) state.UntoldFinds[by] = list = new();
+                if (!list.Any(m => m.Kind == r.Kind && m.Pos.Center.HorizontalDistanceTo(r.Pos.Center) < 6)) list.Add(new ResourceMemory { Kind = r.Kind, Pos = r.Pos, SeenDays = r.SeenAtDays });
+                continue;
+            }
             var existing = state.Resources.FirstOrDefault(m => m.Kind == r.Kind && m.Pos.Equals(r.Pos));
             if (existing != null) existing.SeenDays = r.SeenAtDays;
             else state.Resources.Add(new ResourceMemory { Kind = r.Kind, Pos = r.Pos, SeenDays = r.SeenAtDays });
         }
+        TellFinds(snap, where);
         if (state.Resources.Count > 400)
             state.Resources = state.Resources.OrderByDescending(m => m.SeenDays - m.Failures * 5).Take(300).ToList();
 
@@ -1002,7 +1028,7 @@ public sealed partial class GrandMaster
     private V3? NearestKnown(string kind)
     {
         V3 from = gatherOrigin ?? HomeV ?? V3.Zero;
-        return state.Resources.Where(r => r.Kind == kind && r.Failures < 3)
+        return state.Resources.Where(r => KindIs(r.Kind, kind) && r.Failures < 3)
             .OrderBy(r => r.Pos.Center.HorizontalDistanceTo(from) + D.Danger.At(r.Pos.Center, r.SeenDays) * 30)
             .Select(r => (V3?)r.Pos.Center).FirstOrDefault() ?? HomeV;
     }
