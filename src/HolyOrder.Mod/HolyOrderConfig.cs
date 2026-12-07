@@ -320,6 +320,10 @@ public class HolyOrderConfig
     public float VoxelStrokeSeconds = 0.3f;
     /// <summary>Real seconds a knight tends a firepit before giving up on food that won't cook (casting gets twice this).</summary>
     public float HearthGiveUpSeconds = 600;
+    /// <summary>Seconds between hammer strokes at the anvil (GUESS: a player strikes about twice a second).</summary>
+    public float HammerStrokeSeconds = 0.5f;
+    /// <summary>Damage from handling hot metal without tongs (GUESS, players are burned too).</summary>
+    public float HotMetalBurn = 1f;
     /// <summary>Seconds a knight spends on one grid craft (moving items around).</summary>
     public float GridCraftSeconds = 3;
     /// <summary>Seconds a knight needs to place one block (players place ~3-4 per second when stocked; knights are slower and walk). </summary>

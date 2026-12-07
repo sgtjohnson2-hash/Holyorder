@@ -23,6 +23,8 @@ public class VsRecipeBook : IRecipeBook
     public readonly Dictionary<string, KnappingRecipe> KnapById = new();
     /// <summary>Clay forming recipes by option id, worked voxel by voxel on a real clay form.</summary>
     public readonly Dictionary<string, ClayFormingRecipe> ClayById = new();
+    /// <summary>Smithing recipes by option id, worked on a real anvil.</summary>
+    public readonly Dictionary<string, SmithingRecipe> SmithById = new();
     /// <summary>Workshop recipes (everything that is not grid or knapping), by id.</summary>
     public readonly Dictionary<string, WorkRecipe> WorkById = new();
     /// <summary>Codes of liquids (anything stored in a barrel/bucket rather than a chest slot).</summary>
@@ -222,8 +224,9 @@ public class VsRecipeBook : IRecipeBook
             if (!r.Enabled || outStack == null || ing == null) continue;
             int voxels = CountVoxels(r.Voxels);
             int work = Math.Max(1, (int)Math.Ceiling(voxels / 42.0));
+            SmithById["smith:" + K(outStack.Collectible) + ":" + r.RecipeId] = r;
             AddWork(new RecipeOption("smith:" + K(outStack.Collectible) + ":" + r.RecipeId, K(outStack.Collectible), outStack.StackSize, "smith",
-                new() { new(ing.Code.ToString(), work), new("game:hammer-*", 1, IsTool: true), new("game:charcoal", 1) })
+                new() { new(ing.Code.ToString(), work), new("game:hammer-*", 1, IsTool: true), new("game:charcoal", 2 + work), new("game:firestarter", 1, IsTool: true) })
                 { Station = StationKind.Anvil, LabourSeconds = voxels * 0.4, MaxBatch = 1 }, new() { outStack });
         }
 

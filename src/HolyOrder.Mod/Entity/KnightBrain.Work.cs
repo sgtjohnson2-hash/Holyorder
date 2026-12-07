@@ -179,6 +179,12 @@ public partial class EntityBehaviorKnightBrain
                     stationPos = FindBlockNear(K.Pos.AsBlockPos, 4, b => Glob.Match(sc.Block, b.Code.ToString()) && !(b is BlockFirepit fpc && fpc.Stage < 5));
                     if (stationPos == null) { Fail("no " + station); return; }
                 }
+                if (o.Method == "smith" && Sys.Recipes.SmithById.ContainsKey(o.Id))
+                {
+                    StartSmithy();
+                    phase = 9;
+                    return;
+                }
                 if (o.Method is "kiln" or "charcoal" or "bloomery")
                 {
                     // Built and lit at the real pit or furnace; the game's block burns it; someone collects later.
@@ -241,6 +247,10 @@ public partial class EntityBehaviorKnightBrain
                 phase = 3;
                 return;
             }
+            case 9:
+                StopMoving();
+                if (Smith(w, dt) && !Finished) phase = 4;
+                return;
             case 8:
             {
                 bool done = o.Method switch { "kiln" => PitKiln(w, dt), "charcoal" => CharcoalPit(w, dt), _ => Bloomery(w, dt) };
