@@ -78,7 +78,7 @@ public sealed class Doctrine
     /// Sworn enemies. The Order will accept slightly worse odds against them and seeks them out for crusade first.
     /// Hatred moves the threshold a little; it does not make the Order stupid.
     /// </summary>
-    public List<string> HatedGroups { get; set; } = new() { "orc*", "*orc", "ork*", "uruk*", "*goblin*" };
+    public List<string> HatedGroups { get; set; } = new() { "orc*", "*orc", "ork*", "uruk*", "*goblin*", "thrall", "crawler" };
     public bool IsHated(string group) => HatedGroups.Any(h => Glob.Match(h, group));
     public double EngageRatioVs(string group) => EngageRatio - (IsHated(group) ? 0.15 : 0);
 

@@ -34,6 +34,8 @@ public sealed class FactionState
     public List<TimedProcess> Processes { get; set; } = new();
     /// <summary>Liquids the Order has made (beer, brine, lime water, ...), by code, in portions. Kept in the barrels at home.</summary>
     public Dictionary<string, int> Cellar { get; set; } = new();
+    /// <summary>Murmur blight the Order knows of, by block key.</summary>
+    public Dictionary<string, BlightSite> Blight { get; set; } = new();
     public List<CastleStage> Paddocks { get; set; } = new();
     /// <summary>Animals the Order keeps: entity id -> what we know (assigned rider, saddle-breaking progress).</summary>
     public Dictionary<long, KeptAnimal> Herd { get; set; } = new();
@@ -89,6 +91,16 @@ public sealed class EnemyIntel
     public int StrongholdSize { get; set; }
     public int StrongholdWallHeight { get; set; }
     public List<BlockPos3> StrongholdWalls { get; set; } = new();
+}
+
+public sealed class BlightSite
+{
+    public BlockPos3 Pos { get; set; }
+    public bool Heart { get; set; }
+    public bool Pod { get; set; }
+    public int Size { get; set; }
+    public double LastSeenDays { get; set; }
+    public int BurnAttempts { get; set; }
 }
 
 public sealed class KeptAnimal

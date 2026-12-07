@@ -222,6 +222,7 @@ public sealed partial class GrandMaster
         PlanSea(snap, alive, foodDays, jobs);
         NoteStrongholds(snap);
         PlanSiege(snap, alive, jobs);
+        PlanBlight(snap, alive, jobs);
         PlanConstruction(snap, jobs);
         PlanFarming(snap, alive, food, jobs);
         PlanVillage(snap, jobs);
@@ -234,6 +235,7 @@ public sealed partial class GrandMaster
         foreach (var k in free.Where(k => k.JobFinishedOrFailed && k.LastJobFailure != null)) { LearnFromJobFailure(k); LearnUnreachable(k); }
 
         AssignJobs(result, needOrders, jobs);
+        KeepTheSickOffTheRot(alive, result);
         result.Focus = jobs.Count > 0 ? jobs.OrderByDescending(j => j.Priority).First().Label : "Idle";
 
         // 6. Growth.

@@ -762,4 +762,124 @@ public partial class EntityBehaviorKnightBrain
             _ => EnumTool.Shovel
         };
     }
+
+    // ------------------------------------------------------------------ the Murmur
+
+    private const string LitTorch = "game:torch-*-lit-*";
+    private bool IsLitTorch(ItemStack s) => s != null && Items.Matches(s, LitTorch);
+
+    /// <summary>
+    /// Light an extinct torch from a burning hearth, as a player does by touching it to the fire. Needs a lit firepit
+    /// (or any fire) within reach. Returns true if a lit torch is now in the pack.
+    /// </summary>
+    private bool LightTorchAt(BlockPos firePos)
+    {
+        var be = entity.World.BlockAccessor.GetBlockEntity(firePos) as BlockEntityFirepit;
+        var fireBlock = entity.World.BlockAccessor.GetBlock(firePos);
+        if (be?.IsBurning != true && fireBlock?.Code?.Path != "fire") return false;
+        var slot = Items.Slots(K.KnightInv.Inventory).FirstOrDefault(s => !s.Empty && s.Itemstack.Block is BlockTorch t && t.IsExtinct
+                                                                             && s.Itemstack.Block.Variant["state"] == "extinct");
+        if (slot == null) return false;
+        var lit = entity.World.GetBlock(slot.Itemstack.Block.CodeWithVariant("state", "lit"));
+        if (lit == null) return false;
+        var one = slot.TakeOut(1); slot.MarkDirty();
+        GiveOrDrop(new ItemStack(lit));
+        entity.World.PlaySoundAt(new AssetLocation("sounds/torch-ignite"), K, null, false, 16);
+        return true;
+    }
+
+    /// <summary>
+    /// Purge a patch of the Murmur: fetch a lit torch (or light one at the hearth), walk up to the blight without
+    /// standing in it, and set it alight like a player right-clicking it with the torch. Then step back from the fire.
+    /// </summary>
+    private void Burn(float dt)
+    {
+        var target = Order.Target is V3 t ? WorldSense.B(new BlockPos3((int)Math.Floor(t.X), (int)t.Y, (int)Math.Floor(t.Z))) : null;
+        if (target == null) { Done(); return; }
+        switch (phase)
+        {
+            case 0:
+            {
+                if (Items.Slots(K.KnightInv.Inventory).Any(s => IsLitTorch(s.Itemstack))) { phase = 2; return; }
+                if (ChestInv == null) { phase = 1; return; }
+                AtChest(() =>
+                {
+                    var got = Items.Take(Items.Slots(ChestInv), LitTorch, 1);
+                    if (got.Count == 0) got = Items.Take(Items.Slots(ChestInv), "game:torch-*-extinct-*", 1);
+                    foreach (var st in got) GiveOrDrop(st);
+                    phase = 1;
+                });
+                return;
+            }
+            case 1:
+            {
+                // An extinct torch is lit at the nearest burning hearth.
+                if (Items.Slots(K.KnightInv.Inventory).Any(s => IsLitTorch(s.Itemstack))) { phase = 2; return; }
+                var spot = Sys.Master.State.StationSpots.Where(kv => StationKind.Family(kv.Key) == StationKind.Firepit).Select(kv => kv.Value).Cast<BlockPos3?>().FirstOrDefault();
+                if (spot is not BlockPos3 sp) { Fail("no lit torch"); return; }
+                if (!Reached(sp.Center, 3)) { MoveTo(sp.Center, Cfg.WalkSpeed, 2); return; }
+                StopMoving();
+                var fp = FindBlockNear(K.Pos.AsBlockPos, 4, b => b.Code.Path.StartsWith("firepit") || b.Code.Path == "fire");
+                if (fp != null && entity.World.BlockAccessor.GetBlockEntity(fp) is BlockEntityFirepit f && !f.IsBurning)
+                {
+                    // Light the hearth with a piece of the Order's own firewood.
+                    var wood = Items.Take(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry), "game:firewood", 1);
+                    if (wood.Count == 0 && ChestInv != null) wood = Items.Take(Items.Slots(ChestInv), "game:firewood", 1);
+                    if (wood.Count > 0) f.igniteWithFuel(wood[0]);
+                }
+                if (fp == null || !LightTorchAt(fp)) { Fail("no fire to light a torch"); return; }
+                phase = 2;
+                return;
+            }
+            case 2:
+            {
+                // Close in on the edge of the blight, not onto it: the rot sickens whoever stands on it.
+                var aim = target.ToVec3d().Add(0.5, 0.5, 0.5);
+                if (K.Pos.XYZ.HorizontalSquareDistanceTo(aim.X, aim.Z) > 3.5 * 3.5)
+                {
+                    var standOn = K.Pos.AsBlockPos.DownCopy();
+                    if (Blight.IsBlightBlock(entity.World.Api, standOn) && K.Pos.XYZ.HorizontalSquareDistanceTo(aim.X, aim.Z) < 6 * 6) { StopMoving(); phase = 3; return; }
+                    MoveTo(WorldSense.V(aim), Cfg.WalkSpeed, 3);
+                    return;
+                }
+                StopMoving();
+                phase = 3;
+                return;
+            }
+            case 3:
+            {
+                if (!SwapIntoHand(s => IsLitTorch(s))) { phase = 0; return; }
+                // The nearest blight block to the mark within reach is what the torch touches.
+                var touch = Blight.IsBlightBlock(entity.World.Api, target) ? target
+                    : FindBlockNear(target, 3, b => b.Code.Domain == "murmur");
+                if (touch == null) { Done(); return; } // already burned or withered
+                Face(touch.ToVec3d().Add(0.5, 0.5, 0.5));
+                K.AnimManager.StartAnimation("hit");
+                Blight.Ignite(entity.World.Api, touch);
+                timer = 2;
+                phase = 4;
+                return;
+            }
+            case 4:
+            {
+                // Step back from the fire, upwind of nothing in particular: away from the mark.
+                timer -= dt;
+                var away = K.Pos.XYZ + (K.Pos.XYZ - target.ToVec3d().Add(0.5, 0, 0.5)).Normalize() * 8;
+                if (timer > 0) { StepTo(away, Cfg.RunSpeed, 1); return; }
+                Done();
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Against the Murmur's creatures: fire does three times the harm, so a knight with a lit torch strikes first
+    /// with it to set the thing alight, then fights on with his weapon.
+    /// </summary>
+    private void PreferFireAgainst(Entity target)
+    {
+        if (!Blight.IsBlightEntity(target)) return;
+        if (!target.IsOnFire) SwapIntoHand(s => IsLitTorch(s));
+        else if (IsLitTorch(K.RightHandItemSlot?.Itemstack)) SwapIntoHand(s => Weapons.IsWeapon(s) && s.Collectible is not ItemBow && !Weapons.IsFirearm(s));
+    }
 }

@@ -106,6 +106,14 @@ and the game's recipe output is handed out:
   the same slots directly. If the rope refuses, he leads by walking the animal's own pathfinder after him (a rope is still required).
   Animals owned by a player are never touched.
 
+## The Murmur (blight mod, optional)
+If the Murmur mod is installed, the Order treats it as an abomination:
+- Knights see hearts and pods within 40 blocks and rot on the ground within 24. Hearts are burned first, since only fire kills them and they feed the rest. Pods come next, since they hatch crawlers. Then rot near home.
+- Burners carry a lit torch. An extinct torch is lit at a burning hearth, and the hearth is lit with the Order's own firewood if needed. They stop at the edge of the rot and set it alight through Murmur's public `Ignite` call, the same as a player right-clicking with a lit torch. Then they step back from the fire. Hearts get two burners.
+- Thralls and crawlers are hated enemies. Against them a knight strikes first with a lit torch to set them on fire (fire does 3x damage), then fights on with his weapon.
+- A knight with infection 0.25 or more is not sent to burn. At 0.4 or more he is pulled off his work to rest until it fades.
+- Without Murmur installed, none of this runs.
+
 ## Recommended test mods
 - Orc stand-in: Fantasy Creatures Reborn 0.8.3 (`ork-normal`, `surfacegoblin`, `cavegoblin`, `lonehuntergoblin` match the default hated list).
 - Guns: Gearlock Firearms 2.0.0 (`forgottenfirearms`) is wired in by default: rifle, double barrel, repeater, pistol.

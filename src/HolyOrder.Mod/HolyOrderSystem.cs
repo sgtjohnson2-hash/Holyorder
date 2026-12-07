@@ -55,6 +55,7 @@ public class HolyOrderSystem : ModSystem
     private List<StructureSighting> structures = new();
     private List<V3> waterSeen = new();
     private BlockPos3? shore;
+    private List<BlightSighting> blight = new();
     private (int untilled, int empty, int ripe) fieldStatus;
 
     private Dictionary<string, int> ChestStock()
@@ -211,6 +212,7 @@ public class HolyOrderSystem : ModSystem
             if (surveyTick % 5 == 2) boats = survey.Boats(knights, state.Home);
             if (surveyTick % 20 == 3) (waterSeen, shore) = survey.Water(knights, state.Home);
             if (surveyTick % 30 == 4) structures = survey.Structures(knights, state);
+            if (surveyTick % 5 == 0) blight = Blight.Survey(sapi, knights);
         }
         catch (Exception e) { sapi.Logger.Warning("[HolyOrder] survey failed: {0}", e.Message); }
         foreach (var (liquid, n) in state.Cellar) stock[liquid] = (stock.TryGetValue(liquid, out int have) ? have : 0) + n;
@@ -239,7 +241,8 @@ public class HolyOrderSystem : ModSystem
             Boats = boats,
             Structures = structures,
             WaterSeen = waterSeen,
-            ShoreNearHome = shore
+            ShoreNearHome = shore,
+            Blight = blight
         };
         newResources.Clear(); deaths.Clear(); kills.Clear(); damageDealt = damageTaken = 0;
 
@@ -297,6 +300,7 @@ public class HolyOrderSystem : ModSystem
             Carried = all.GroupBy(s => Items.Key(s.Itemstack)).ToDictionary(g => g.Key, g => g.Sum(s => s.StackSize)),
             MountId = k.MountedOn?.Entity is EntityBoat ? null : k.MountedOn?.Entity?.EntityId,
             InBoat = k.MountedOn?.Entity is EntityBoat,
+            Infection = Blight.InfectionOf(k),
             CurrentJobId = brain?.Order?.Id,
             JobFinishedOrFailed = brain?.Finished ?? true,
             LastJobFailure = brain?.Failure

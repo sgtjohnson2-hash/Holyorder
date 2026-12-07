@@ -39,6 +39,8 @@ public sealed class KnightState
     public long? MountId { get; init; }
     public bool IsMounted => MountId != null;
     public bool InBoat { get; init; }
+    /// <summary>Murmur blight infection 0..1 (at 1 he dies and rises as a thrall).</summary>
+    public double Infection { get; init; }
     public string? CurrentJobId { get; init; }
     public bool JobFinishedOrFailed { get; init; }
     public string? LastJobFailure { get; init; }
@@ -86,6 +88,16 @@ public sealed class AnimalSighting
 }
 
 /// <summary>A boat the Order owns or has found.</summary>
+/// <summary>A patch of Murmur blight seen by a knight. Hearts can only be killed by fire; pods hatch crawlers.</summary>
+public sealed class BlightSighting
+{
+    public BlockPos3 Pos { get; init; }
+    public bool Heart { get; init; }
+    public bool Pod { get; init; }
+    /// <summary>Blight blocks seen in this patch.</summary>
+    public int Size { get; init; }
+}
+
 public sealed class BoatSighting
 {
     public long EntityId { get; init; }
@@ -159,6 +171,7 @@ public sealed class WorldSnapshot
     public BlockPos3? ShoreNearHome { get; init; }
     /// <summary>Water cells (centers of 32-block cells) a knight has seen, for coastal exploration.</summary>
     public List<V3> WaterSeen { get; init; } = new();
+    public List<BlightSighting> Blight { get; init; } = new();
     public float DamageDealt { get; init; }
     public float DamageTaken { get; init; }
 }

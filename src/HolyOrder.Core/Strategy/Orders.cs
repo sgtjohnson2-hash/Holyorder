@@ -24,7 +24,8 @@ public enum OrderKind
     Tend,       // animal work, see AnimalTask
     Fish,       // fish with rod and bait at the given water
     Sail,       // board a boat and sail it (or ride along) to Target
-    Explore     // ride/walk/sail a list of waypoints and report what is there
+    Explore,    // ride/walk/sail a list of waypoints and report what is there
+    Burn        // set Murmur blight alight with a lit torch at Target (ResourceKind: heart, pod or rot)
 }
 
 public enum CombatStance { HoldSlot, Engage, Shoot, FallBack, Pursue, Charge, Rally, Reload }

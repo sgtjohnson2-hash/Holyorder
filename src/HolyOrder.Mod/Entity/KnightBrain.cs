@@ -165,6 +165,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             case OrderKind.Fish: Fish(dt); break;
             case OrderKind.Sail: Sail(dt); break;
             case OrderKind.Explore: Explore(); break;
+            case OrderKind.Burn: Burn(dt); break;
             default: Done(); break;
         }
     }
@@ -476,6 +477,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         // Melee needs a melee weapon in hand: put the bow away if needed.
         if (K.RightHandItemSlot?.Itemstack?.Collectible is ItemBow || Weapons.IsFirearm(K.RightHandItemSlot?.Itemstack))
             SwapIntoHand(s => Weapons.IsWeapon(s) && s.Collectible is not ItemBow && !Weapons.IsFirearm(s));
+        PreferFireAgainst(target);
         var w = Weapons.Profile(K, K.RightHandItemSlot);
         double dist = K.Pos.XYZ.DistanceTo(target.Pos.XYZ);
         double reach = w.Reach + target.SelectionBox.XSize / 2;
