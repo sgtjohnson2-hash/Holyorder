@@ -124,6 +124,9 @@ public class HolyOrderConfig
     /// <summary>Seconds per field cell to till, sow or reap (walking included separately).</summary>
     public float FarmCellSeconds = 1.5f;
 
+    /// <summary>Clothing per estate/office (cosmetic only). Null = built-in defaults from base game villager clothes.</summary>
+    public Dictionary<string, Dictionary<string, string[]>>? OutfitsByRank = null;
+
     public bool DebugChat = false;
 }
 

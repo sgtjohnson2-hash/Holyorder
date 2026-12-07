@@ -321,6 +321,13 @@ public class HolyOrderSystem : ModSystem
         var tag = k.GetBehavior<EntityBehaviorNameTag>();
         string styled = p.Styled + (p.Office != Office.None ? $" ({p.Office})" : "");
         if (tag != null && tag.DisplayName != styled) tag.SetName(styled);
+        string look = $"{p.Estate}/{p.Office}/{state.GrandMasterId == k.EntityId}";
+        if (k.WatchedAttributes.GetString("holyorder-look") != look)
+        {
+            bool smith = p.Practice.TryGetValue("smith", out var sp) && sp >= 3;
+            Outfits.Apply(k, p, state.GrandMasterId == k.EntityId, smith, Config.OutfitsByRank ??= Outfits.Defaults());
+            k.WatchedAttributes.SetString("holyorder-look", look);
+        }
     }
 
     public void Say(EntityKnight k, string text)
