@@ -440,6 +440,16 @@ public static class CastlePlanner
         return new CastleStage(51, "Waystation", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
     }
 
+    /// <summary>A small timber dovecote, raised on posts (stage 52).</summary>
+    public static CastleStage Dovecote(BlockPos3 at, Func<int, int, int> groundY)
+    {
+        var list = new List<Placement>();
+        int y = groundY(at.X, at.Z);
+        BuildBox(list, at.X, y, at.Z, 1, 1, 4, Material.WoodWall, Material.Roof, 52, doorDir: (0, 1));
+        list.Add(new(new BlockPos3(at.X, y, at.Z), Material.Ladder, 52));
+        return new CastleStage(52, "Dovecote", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
+    }
+
     private static void BuildBox(List<Placement> list, int cx, int y0, int cz, int hx, int hz, int height,
         Material wall, Material top, int stage, (int x, int z) doorDir)
     {

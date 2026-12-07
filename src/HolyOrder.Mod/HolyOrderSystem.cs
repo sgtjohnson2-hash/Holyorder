@@ -283,6 +283,13 @@ public class HolyOrderSystem : ModSystem
         if (result.WantsRecruit) TryRecruit(knights, stock);
         foreach (var birth in result.Births) TryBirth(knights, birth);
         if (result.Feast.Count > 0) GiveFeast(knights, result.Feast);
+        // Dovecotes eat real food from the stores (paid in lumps; unfed for long, the birds are lost).
+        birdFeedOwed += result.BirdFeed.Sum(b => b.Satiety);
+        if (birdFeedOwed >= 100)
+        {
+            if (PayFood(knights, (float)birdFeedOwed)) birdFeedOwed = 0;
+            else if (birdFeedOwed > 1500) { Master.BirdsStarve(); birdFeedOwed = 0; }
+        }
         foreach (var n in result.Notices)
             (sapi.World.AllOnlinePlayers.FirstOrDefault(p => p.PlayerName == n.PlayerName) as IServerPlayer)?.SendMessage(GlobalConstants.GeneralChatGroup, $"<strong>{state.Name}:</strong> {n.Text}", EnumChatType.Notification);
         foreach (var k in knights) UpdateNameTag(k);
@@ -507,6 +514,10 @@ public class HolyOrderSystem : ModSystem
         var tr = m.TerritorySettings;
         tr.HomeBase = Config.TerritoryHomeBase; tr.HomePerStage = Config.TerritoryHomePerStage; tr.HomeMax = Config.TerritoryHomeMax;
         tr.FiefBase = Config.TerritoryFiefBase; tr.FiefPerStage = Config.TerritoryFiefPerStage;
+        m.NewsSettings.Enabled = Config.NewsTravels;
+        m.NewsSettings.MessengerBirds = Config.MessengerBirds;
+        m.NewsSettings.GarbleChance = Config.RumourGarbleChance;
+        m.NewsSettings.BirdLoss = Config.BirdLossChance;
         m.TradeSettings.Enabled = Config.TradeWithTraders;
         m.TradeSettings.KeepAtLeast = Config.TradeKeepAtLeast;
         var rd = m.RoadSettings;
@@ -542,6 +553,8 @@ public class HolyOrderSystem : ModSystem
         foreach (var k in present)
             if (k.GetBehavior<EntityBehaviorKnightBrain>() is { } b) b.Satiety += Config.FeastSatietyPerHead;
     }
+
+    private double birdFeedOwed;
 
     private static bool IsFemale(Entity e) => e.Code.Path.EndsWith("female");
 
@@ -709,6 +722,26 @@ public class HolyOrderSystem : ModSystem
                 .HandleWith(_ => TextCommandResult.Success(Master == null ? "No Grand Master." :
                     string.Join("\n", Master.LastJobs.GroupBy(j => j.Label).Select(g => (g.Key, g.Max(j => j.Priority), g.Count()))
                         .OrderByDescending(x => x.Item2).Select(x => $"{x.Item2:0.0}  {x.Key}" + (x.Item3 > 1 ? $" (x{x.Item3})" : "")))))
+            .EndSubCommand()
+            .BeginSubCommand("news")
+                .WithDescription("What the motherhouse and each fief know, letters on the road, birds in the air, dovecotes.")
+                .HandleWith(_ =>
+                {
+                    var lines = new List<string>();
+                    double now = sapi.World.Calendar.TotalDays;
+                    foreach (var (seat, known) in state.SeatNews)
+                    {
+                        lines.Add($"{(seat == GrandMaster.Motherhouse ? "The motherhouse" : seat)} knows:");
+                        foreach (var h in known.Values.OrderByDescending(h => h.Seen).Take(8))
+                            if (state.NewsItems.TryGetValue(h.Id, out var n))
+                                lines.Add($"  {n.Kind} {n.Group} x{h.Count} at {h.Pos.X:0},{h.Pos.Z:0}, seen {(now - h.Seen) * 24:0}h ago, heard {(now - h.HeardDays) * 24:0}h ago{(h.Hops > 0 ? $", rumour ({h.Hops} tellings)" : "")}");
+                    }
+                    foreach (var l in state.Letters) lines.Add($"Letter {l.From} -> {l.To}: {(l.RiderId == -1 ? "by bird" : l.RiderId is long r && state.Knights.TryGetValue(r, out var p) ? "carried by " + p.Styled : "waiting for a rider")}");
+                    foreach (var f in state.Flights) lines.Add($"A bird is flying to {f.To}, due in {(f.ArriveDays - now) * 24 * 60:0} game minutes.");
+                    foreach (var lo in state.Lofts) lines.Add($"Dovecote at {lo.Seat}: {(lo.Done ? $"{lo.Birds} of its own birds home, holding {string.Join(", ", lo.Holding.Select(kv => kv.Value + " of " + kv.Key))}" : "being built")}");
+                    lines.Add($"{state.Carrying.Count(c => c.Value.Count > 0)} members carry news in their heads.");
+                    return TextCommandResult.Success(string.Join("\n", lines));
+                })
             .EndSubCommand()
             .BeginSubCommand("roads")
                 .WithDescription("Roads, waystations and who holds them.")

@@ -204,6 +204,30 @@ and crusades prefer them. Adjust the patterns once McFizz's entity codes are kno
   Gears and goods move between the two inventories. Nothing is created. Turn it off with `TradeWithTraders`.
 - `/holyorder jobs` lists the work the Grand Master planned on his last think, by priority, so you can see why someone isn't doing something.
 
+## News: word of mouth, letters, riders and birds
+Nobody knows everything at once. Each seat (the motherhouse and each fief) acts only on what has reached it.
+- **Seen.** When members see a band of the unclean, the men who saw it know: how many, where, and when.
+  Anything seen or told within 32 blocks of a seat is known there at once, from the walls or at the gate.
+- **Word of mouth.** Two people within 6 blocks share what they know. A retelling has a 20% chance of garbling the
+  count or the place by up to 15 blocks. Rumours stop after 4 retellings, and news older than 4 days isn't passed on.
+  The Grand Master's picture (and with it crusades, sieges, patrol priority and the threat level) is built only from
+  news that reached the motherhouse. It keeps when the thing was seen, not when it was told.
+- **Letters.** When a seat learns of a band of 3 or more, or of one within 120 blocks of another seat, it writes to that seat.
+  A man of the writing seat rides with the letter, and the news reaches the other seat when he does.
+  If he is killed on the way, the letter is lost. An attack on a seat, or the Grand Master's muster, goes at once,
+  day or night, with the nearest man.
+- **Musters.** Fief men answer a muster at the motherhouse only once the call has reached them, by rider, by bird,
+  or because they were there.
+- **Messenger birds.** Once a seat's motte stands, it builds a dovecote. A man traps a wild pair to start it.
+  The birds breed slowly (one every 3 days, up to 12) and eat real food from the stores (20 satiety per bird per day).
+  If they go unfed too long, half are lost. Homing birds only fly home, so a rider going to another seat takes two
+  birds with him (it always keeps a breeding pair). That seat can then send news back by bird almost at once.
+  10% of birds are lost on the way, and nobody knows a bird is lost, so its news only goes again after 2 days.
+- `/holyorder news` shows what each seat knows (with rumour tellings), letters on the road, birds in flight and the dovecotes.
+- Config: `NewsTravels` (off means all-knowing, the old behaviour), `MessengerBirds`, `RumourGarbleChance`, `BirdLossChance`.
+- Fixed on the way: before this, the Grand Master's enemy intelligence never filled in game, because sightings were
+  recorded before they were classified. Crusades and sieges could never be called. Now they can.
+
 ## New in v0.2
 - **Workshops.** Hearths, anvil, forge, barrels, quern, trough, pit kiln, charcoal pit, bloomery and a dock, laid out
   inside and outside the bailey. The planner chains backwards through the game's own clayforming, kiln, cooking,
@@ -279,6 +303,10 @@ If the Murmur mod is installed, the Order treats it as an abomination:
   Trading works directly on the trader's inventory (DeductFromTrader / GiveToTrader, stock counted down). The client may not
   see the trader's stock change until the trade window is reopened. Porters carry goods in their packs. Pack animals and carts aren't used yet.
   Waystation guards hold their post but don't sleep there.
+- News (GUESSES): bird speed (20,000 blocks a day), breeding and feed rates, and garble ranges are picked for play, not measured.
+  Birds are kept as counts, not entities (vanilla has no pigeon). They cost a building, a trapping trip and real food,
+  give no combat edge, and only carry information. Waystation guards pass news to riders who come within 6 blocks.
+  The membership roster (who has died) stays exact, because the mod needs it. Only strategy waits for news.
 - Untested in game. Animation names, move speeds (0.02 walk / 0.032 run), projectile arc compensation are guesses.
 - Chest recipe may need a saw (metal) for planks. If they can't make a chest the camp stalls; fall back is pack-only work.
 - v0.2 guesses: horse steering sign (left = yaw up), gait choice by distance, boat sail settings, fishing cast strength,

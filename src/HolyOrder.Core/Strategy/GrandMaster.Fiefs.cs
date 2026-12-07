@@ -270,6 +270,8 @@ public sealed partial class GrandMaster
             var p = state.Knights[k.EntityId];
             if (p.FiefName == null || !p.IsFighter || k.Pos.HorizontalDistanceTo(home) < 30) continue;
             if (FiefKeeper(p.FiefName) == p.EntityId) continue; // one man holds the fief
+            // Only once the call has reached them: by rider, by bird, or a man who was there.
+            if (!KnowsOfAttack(p.FiefName, Motherhouse, currentDayExact) && !CarriedBy(k.EntityId).Keys.Any(id => state.NewsItems.TryGetValue(id, out var n) && n.Kind is "attack" or "muster" && n.Place == Motherhouse)) continue;
             Assign(result, k.EntityId, new Order { Kind = OrderKind.MoveTo, Target = home, Mounted = true, Priority = 8, Reason = "answer the muster: the motherhouse is attacked" });
         }
     }

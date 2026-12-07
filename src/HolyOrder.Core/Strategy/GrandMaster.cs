@@ -27,6 +27,8 @@ public sealed class ThinkResult
     public List<long> Feast { get; } = new();
     /// <summary>Children due to be born: the mod pays the food, spawns them by the mother and calls RegisterChild.</summary>
     public List<BirthDue> Births { get; } = new();
+    /// <summary>Food (satiety) the dovecotes ate since the last think, by seat: the mod takes it from that seat's chest.</summary>
+    public List<(string Seat, double Satiety)> BirdFeed { get; } = new();
 }
 
 /// <summary>
@@ -152,6 +154,7 @@ public sealed partial class GrandMaster
         lastTerrain = terrain;
         var result = new ThinkResult();
         Remember(snap);
+        CountTrappedDoves(snap);
         HandleDeaths(snap);
         var alive = snap.Knights.Where(k => k.Alive && state.Knights.ContainsKey(k.EntityId)).ToList();
         if (alive.Count == 0) return result;
@@ -160,6 +163,7 @@ public sealed partial class GrandMaster
         foreach (var sub in state.Subjects.Values) if (sub.IsProtected(snap.TotalDays)) relations.Subjects.Add(sub.Name);
         foreach (var s in snap.Sightings)
             s.Stance = relations.Classify(s.Code, s.PlayerName, state.Knights.ContainsKey(s.EntityId));
+        ReportSightings(snap); // after the stances are known (before, the mod's sightings were never classified in time)
 
         // 0. The estates: promotions, knighthood, nobility.
         double threatLevel = Math.Min(3, state.Intel.Values.Count(i => snap.TotalDays - i.LastSeenDays < 3) + state.Intel.Values.Sum(i => i.RaidsOnUs) * 0.2);
@@ -229,6 +233,7 @@ public sealed partial class GrandMaster
                 Assign(result, serf.EntityId, new Order { Kind = OrderKind.Fight, Reason = "serfs to the keep",
                     Combat = new CombatOrder { BattleId = battle.Id, Stance = CombatStance.FallBack, FallBackTo = refuge, Anchor = refuge, Facing = battle.Facing } }, force: true);
         }
+        NoteAttacks(snap);
         var inCombat = new HashSet<long>(result.Orders.Where(o => o.Value.Kind == OrderKind.Fight).Select(o => o.Key));
 
         WarnOutsiders(snap, alive, result);
@@ -236,6 +241,9 @@ public sealed partial class GrandMaster
         var free = alive.Where(k => !inCombat.Contains(k.EntityId)).ToList();
         AnswerMuster(free, result);
         free.RemoveAll(k => result.Orders.TryGetValue(k.EntityId, out var mo) && mo.Reason.StartsWith("answer the muster"));
+        SpreadNews(snap, alive, free, result);
+        // A rider with a letter keeps riding until he is there.
+        free.RemoveAll(k => current.TryGetValue(k.EntityId, out var lo) && lo.Reason.StartsWith("carry a letter") && !k.JobFinishedOrFailed);
         // Territory before the night: subjects are defended at any hour.
         var territoryJobs = new List<Job>();
         PlanTerritory(snap, alive, free, result, territoryJobs);
@@ -328,6 +336,8 @@ public sealed partial class GrandMaster
         PlanFaithBuildings(snap, jobs);
         PlanRoads(snap, alive, jobs);
         PlanTrade(snap, alive, jobs);
+        PlanLofts(snap, jobs, result);
+        PlanLetterRiders(snap.TotalDays, alive, jobs);
         PlanMilitary(snap, alive, jobs);
         PlanScouting(snap, jobs);
         // The Lord's day: no servile work. Guards still guard, the hungry still eat, the sick still get food.
@@ -809,14 +819,6 @@ public sealed partial class GrandMaster
         if (state.Resources.Count > 400)
             state.Resources = state.Resources.OrderByDescending(m => m.SeenDays - m.Failures * 5).Take(300).ToList();
 
-        foreach (var group in snap.Sightings.Where(s => s.Stance is Stance.Unclean).GroupBy(s => s.GroupKey))
-        {
-            if (!state.Intel.TryGetValue(group.Key, out var intel)) state.Intel[group.Key] = intel = new EnemyIntel { Group = group.Key };
-            intel.LastSeen = BattleCommander.Centroid(group.Select(s => s.Pos));
-            intel.LastSeenDays = snap.TotalDays;
-            intel.Sightings++;
-            intel.MaxSeenTogether = Math.Max(intel.MaxSeenTogether, group.Count());
-        }
         if (snap.TotalDays % 1 < 0.01) D.Danger.Prune(snap.TotalDays);
     }
 

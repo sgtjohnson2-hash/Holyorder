@@ -40,6 +40,14 @@ public sealed class FactionState
     public int FoundedMonth { get; set; }
     public int FoundedDayOfMonth { get; set; }
     public List<RoadWork> Roads { get; set; } = new();
+    // News: what happened, who carries which version of it, what each seat knows, letters and birds on the way.
+    public Dictionary<int, NewsItem> NewsItems { get; set; } = new();
+    public int LastNewsId { get; set; }
+    public Dictionary<long, Dictionary<int, Heard>> Carrying { get; set; } = new();
+    public Dictionary<string, Dictionary<int, Heard>> SeatNews { get; set; } = new();
+    public List<Letter> Letters { get; set; } = new();
+    public List<Flight> Flights { get; set; } = new();
+    public List<Loft> Lofts { get; set; } = new();
     public List<Waystation> Waystations { get; set; } = new();
     /// <summary>Noble houses by family name.</summary>
     public Dictionary<string, NobleHouse> Houses { get; set; } = new();

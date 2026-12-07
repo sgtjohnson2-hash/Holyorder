@@ -93,6 +93,14 @@ public class HolyOrderConfig
     /// <summary>The Order keeps at least this many of anything before selling it.</summary>
     public int TradeKeepAtLeast = 48;
 
+    // ---------------- news
+    /// <summary>News travels by word of mouth, riders and birds; the Grand Master and lords act only on what has reached them. Off: all-knowing.</summary>
+    public bool NewsTravels = true;
+    /// <summary>Dovecotes at seats with a motte; birds are trapped wild, bred, fed from the stores and carried between seats by riders.</summary>
+    public bool MessengerBirds = true;
+    public double RumourGarbleChance = 0.2;
+    public double BirdLossChance = 0.1;
+
     // ---------------- load valve (no population cap, so this is what protects a slow server)
     /// <summary>When the server falls behind, members far from players and not fighting think and scan less often.</summary>
     public bool ThrottleWhenSlow = true;
