@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using HolyOrder.Core.Knowledge;
 using HolyOrder.Core.Strategy;
@@ -100,6 +101,32 @@ public class HolyOrderConfig
     public bool MessengerBirds = true;
     public double RumourGarbleChance = 0.2;
     public double BirdLossChance = 0.1;
+
+    // ---------------- livery (Regalia of the Ashen Sun, modid ashenregalia; does nothing if that mod isn't installed)
+    /// <summary>Members wear their rank's livery once they carry the crafted item; the Order crafts it from cloth and twine.</summary>
+    public bool Livery = true;
+    public Dictionary<string, List<LiveryPiece>> LiveryByRank = new()
+    {
+        ["Knight"] = new() { new("ashenregalia:surcoat-knight", "upperbodyover", "upperbodyover-{sex}-ashen-surcoat-knight"), new("ashenregalia:mantle-knight", "neck", "neck-ashen-mantle-knight") },
+        ["Noble"] = new() { new("ashenregalia:surcoat-noble", "upperbodyover", "upperbodyover-{sex}-ashen-surcoat-noble"), new("ashenregalia:mantle-noble", "neck", "neck-ashen-mantle-noble") },
+        ["GrandMaster"] = new() { new("ashenregalia:surcoat-noble", "upperbodyover", "upperbodyover-{sex}-ashen-surcoat-noble"), new("ashenregalia:mantle-grandmaster", "neck", "neck-ashen-mantle-grandmaster") },
+        ["Sergeant"] = new() { new("ashenregalia:surcoat-sergeant", "upperbodyover", "upperbodyover-{sex}-ashen-surcoat-sergeant"), new("ashenregalia:mantle-sergeant", "neck", "neck-ashen-mantle-sergeant") },
+        ["ManAtArms"] = new() { new("ashenregalia:surcoat-manatarms", "upperbodyover", "upperbodyover-{sex}-ashen-surcoat-manatarms") },
+        ["Squire"] = new() { new("ashenregalia:surcoat-squire", "upperbodyover", "upperbodyover-{sex}-ashen-surcoat-squire") },
+        ["Chaplain"] = new() { new("ashenregalia:robe-chaplain", "upperbodyover", "upperbodyover-{sex}-ashen-robe-chaplain"), new("ashenregalia:coif-white", "head", "head-ashen-coif-white") },
+    };
+    private HashSet<string> liveryItems;
+    public HashSet<string> LiveryItems() => liveryItems ??= LiveryByRank.Values.SelectMany(v => v).Select(v => v.Item).ToHashSet();
+
+    // ---------------- conversations (local chat, rule-based)
+    /// <summary>Members answer players who speak near them and ask them simple yes/no questions.</summary>
+    public bool Conversations = true;
+    /// <summary>Blocks: how close a player must stand to talk to a member.</summary>
+    public double TalkRange = 8;
+    /// <summary>Blocks: players this close hear the member's answer.</summary>
+    public double TalkHearRange = 16;
+    /// <summary>Real seconds between questions a member puts to the same player.</summary>
+    public double AskPlayersEverySeconds = 600;
 
     // ---------------- strife: rebels, brigands, risings, Rangers
     public bool Strife = true;

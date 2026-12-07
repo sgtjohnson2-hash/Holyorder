@@ -585,6 +585,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             var st = s.Itemstack;
             if (Weapons.ToolOf(st) is EnumTool t && keepTools.Add(t)) continue;           // keep one of each tool
             if (st.Collectible is ItemBow) continue;
+            if (Cfg.LiveryItems().Contains(st.Collectible.Code.ToString())) continue;        // his livery stays with him
             if (st.Collectible.Code.Path.StartsWith("arrow-") && Items.Count(K.KnightInv.Inventory.Take(2), "game:bow-*") > 0) continue;
             var left = Items.Give(Items.Slots(chest), st, entity.World);
             s.Itemstack = left;
@@ -619,6 +620,13 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         }
 
         var inv = K.KnightInv.Inventory;
+        // Livery: take the piece he was sent for, if he hasn't one (carried in the pack; worn as his outfit).
+        if (Order?.ResourceKind is string rk && rk.StartsWith("livery:"))
+        {
+            string code = rk["livery:".Length..];
+            if (!Items.Slots(inv).Any(s => !s.Empty && s.Itemstack.Collectible.Code.ToString() == code))
+                foreach (var st in Items.Take(Items.Slots(chest), code, 1)) Items.Give(pack, st, entity.World);
+        }
         TakeBest(GearSlot.Weapon, inv[KnightSlots.RightHand]);
         TakeBest(GearSlot.Shield, inv[KnightSlots.LeftHand]);
         TakeBest(GearSlot.Head, inv[KnightSlots.Head]);

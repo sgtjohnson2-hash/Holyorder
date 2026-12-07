@@ -110,6 +110,7 @@ public class HolyOrderSystem : ModSystem
         api.Event.SaveGameLoaded += OnLoaded;
         api.Event.GameWorldSave += Save;
         api.Event.OnEntityDeath += OnAnyEntityDeath;
+        api.Event.PlayerChat += OnPlayerChat;
         api.Event.ServerRunPhase(EnumServerRunPhase.RunGame, () =>
         {
             Recipes = new VsRecipeBook(api, Config);
@@ -279,6 +280,8 @@ public class HolyOrderSystem : ModSystem
         }
         foreach (var (id, text) in result.Speech)
             if (knights.FirstOrDefault(x => x.EntityId == id) is EntityKnight speaker) Say(speaker, text);
+        foreach (var (id, _, text) in result.Talk)
+            if (knights.FirstOrDefault(x => x.EntityId == id) is EntityKnight asker) Say(asker, text, Config.TalkHearRange, GlobalConstants.GeneralChatGroup);
 
         if (result.WantsRecruit) TryRecruit(knights, stock);
         foreach (var birth in result.Births) TryBirth(knights, birth);
@@ -331,6 +334,7 @@ public class HolyOrderSystem : ModSystem
             InBoat = k.MountedOn?.Entity is EntityBoat,
             Infection = Blight.InfectionOf(k),
             Female = IsFemale(k),
+            Livery = new HashSet<string>(Items.Slots(k.KnightInv.Inventory).Where(x => !x.Empty && Config.LiveryItems().Contains(x.Itemstack.Collectible.Code.ToString())).Select(x => x.Itemstack.Collectible.Code.ToString())),
             CurrentJobId = brain?.Order?.Id,
             JobFinishedOrFailed = brain?.Finished ?? true,
             LastJobFailure = brain?.Failure
@@ -496,22 +500,52 @@ public class HolyOrderSystem : ModSystem
         var tag = k.GetBehavior<EntityBehaviorNameTag>();
         string styled = p.Styled + (p.Office != Office.None ? $" ({p.Office})" : "");
         if (tag != null && tag.DisplayName != styled) tag.SetName(styled);
-        string look = $"{p.Estate}/{p.Office}/{p.Clergy}/{state.GrandMasterId == k.EntityId}/{p.Ranger}/{p.OutlawTitle != null}";
+        var livery = Items.Slots(k.KnightInv.Inventory).Where(x => !x.Empty && x.Itemstack.Collectible.Code.Domain == "ashenregalia" || !x.Empty && Config.LiveryItems().Contains(x.Itemstack.Collectible.Code.ToString()))
+            .Select(x => x.Itemstack.Collectible.Code.ToString()).ToHashSet();
+        string rank = Master.LiveryRank(p);
+        string look = $"{p.Estate}/{p.Office}/{p.Clergy}/{state.GrandMasterId == k.EntityId}/{p.Ranger}/{p.OutlawTitle != null}/{rank}:{string.Join(",", livery.OrderBy(x => x))}";
         if (k.WatchedAttributes.GetString("holyorder-look") != look)
         {
             bool smith = p.Practice.TryGetValue("craft:smith", out var sp) && sp >= 3;
-            Outfits.Apply(k, p, state.GrandMasterId == k.EntityId, smith, Config.OutfitsByRank ??= Outfits.Defaults());
+            Outfits.Apply(k, p, state.GrandMasterId == k.EntityId, smith, Config.OutfitsByRank ??= Outfits.Defaults(),
+                Config.Livery && rank != null && Config.LiveryByRank.TryGetValue(rank, out var pieces) ? pieces.Where(pc => livery.Contains(pc.Item)).ToList() : null);
             k.WatchedAttributes.SetString("holyorder-look", look);
         }
     }
 
-    public void Say(EntityKnight k, string text)
+    /// <summary>
+    /// Local chat: a player speaks; the nearest member within TalkRange (or one he names) may answer, a moment later,
+    /// to the players within TalkHearRange, on the channel the player used (so proximity-chat mods' tabs get it too).
+    /// </summary>
+    private void OnPlayerChat(IServerPlayer byPlayer, int channelId, ref string message, ref string data, Vintagestory.API.Datastructures.BoolRef consumed)
     {
-        string name = state != null && state.Knights.TryGetValue(k.EntityId, out var p) ? p.Styled : "A knight";
+        if (Master == null || state == null || byPlayer?.Entity == null || !Config.Conversations) return;
+        string name = byPlayer.PlayerName;
+        string text = System.Text.RegularExpressions.Regex.Replace(message ?? "", "<[^>]+>", "");
+        if (text.StartsWith(name + ":")) text = text[(name.Length + 1)..];
+        text = text.Trim();
+        if (text.Length == 0 || text.StartsWith("/")) return;
+        var pos = WorldSense.V(byPlayer.Entity.Pos);
+        var near = LoadedKnights().Where(k => k.Pos.DistanceTo(byPlayer.Entity.Pos) < Config.TalkRange + 2).Select(k => (k.EntityId, WorldSense.V(k.Pos))).ToList();
+        if (near.Count == 0) return;
+        var said = Master.Hear(name, pos, text, near, sapi.World.ElapsedMilliseconds / 1000.0, sapi.World.Calendar.TotalDays);
+        if (said is not (long id, string reply) || reply.Length == 0) return;
+        int channel = channelId;
+        sapi.Event.RegisterCallback(_ =>
+        {
+            if (LoadedKnights().FirstOrDefault(k => k.EntityId == id) is EntityKnight speaker) Say(speaker, reply, Config.TalkHearRange, channel);
+        }, 600 + rng.Next(900));
+    }
+
+    public void Say(EntityKnight k, string text) => Say(k, text, 48, GlobalConstants.GeneralChatGroup);
+
+    public void Say(EntityKnight k, string text, double range, int channel)
+    {
+        string name = state != null && (state.Knights.TryGetValue(k.EntityId, out var p) || state.Outlaws.TryGetValue(k.EntityId, out p)) ? p.Styled : "A knight";
         if (Config.DebugChat) sapi.Logger.Notification("[HolyOrder] SAYS {0} ({1}): {2}", name, k.EntityId, text);
         foreach (var plr in sapi.World.AllOnlinePlayers.OfType<IServerPlayer>())
-            if (plr.Entity != null && plr.Entity.Pos.DistanceTo(k.Pos) < 48)
-                plr.SendMessage(GlobalConstants.GeneralChatGroup, $"<strong>{name}:</strong> {text}", EnumChatType.Notification);
+            if (plr.Entity != null && plr.Entity.Pos.DistanceTo(k.Pos) < range)
+                plr.SendMessage(channel, $"<strong>{name}:</strong> {text}", EnumChatType.OthersMessage);
     }
 
     // ------------------------------------------------------------------ growth
@@ -537,6 +571,10 @@ public class HolyOrderSystem : ModSystem
         m.NewsSettings.MessengerBirds = Config.MessengerBirds;
         m.NewsSettings.GarbleChance = Config.RumourGarbleChance;
         m.NewsSettings.BirdLoss = Config.BirdLossChance;
+        m.LiverySettings.ItemsByRank = Config.Livery ? Config.LiveryByRank.ToDictionary(kv => kv.Key, kv => kv.Value.Select(pc => pc.Item).Distinct().ToList()) : new();
+        m.TalkSettings.Enabled = Config.Conversations;
+        m.TalkSettings.Range = Config.TalkRange;
+        m.TalkSettings.AskEverySeconds = Config.AskPlayersEverySeconds;
         m.StrifeSettings.Enabled = Config.Strife;
         m.StrifeSettings.MinFiefsForRebellion = Config.MinFiefsForRebellion;
         m.StrifeSettings.RebellionChancePerDay = Config.RebellionChancePerDay;

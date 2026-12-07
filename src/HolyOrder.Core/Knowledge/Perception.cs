@@ -16,6 +16,8 @@ public enum Stance
 /// <summary>Live state of one of our knights, filled in by the mod each think tick.</summary>
 public sealed class KnightState
 {
+    /// <summary>Livery items (crafted surcoats, mantles, robes, coifs) this member carries: he wears what he has.</summary>
+    public HashSet<string> Livery { get; init; } = new();
     public long EntityId { get; init; }
     public V3 Pos { get; init; }
     public float Health { get; init; }

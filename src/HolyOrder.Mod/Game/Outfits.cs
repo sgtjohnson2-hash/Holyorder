@@ -11,6 +11,16 @@ namespace HolyOrder.Mod;
 /// Face, hair and skin stay as rolled at birth. Clothing gives no stats; real armour the knight crafted renders on top.
 /// Every code here can be overridden in the config (OutfitsByRank) to use clothing from other mods.
 /// </summary>
+/// <summary>A crafted livery item and the NPC outfit code it shows as, in one clothing slot.</summary>
+public sealed class LiveryPiece
+{
+    public string Item { get; set; } = "";
+    public string Slot { get; set; } = "";
+    public string Outfit { get; set; } = "";
+    public LiveryPiece() { }
+    public LiveryPiece(string item, string slot, string outfit) { Item = item; Slot = slot; Outfit = outfit; }
+}
+
 public static class Outfits
 {
     public static readonly string[] ClothingSlots =
@@ -140,7 +150,7 @@ public static class Outfits
 
     /// <summary>Re-dresses the knight for his estate/office. Picks are stable per knight (seeded by entity id).</summary>
     public static void Apply(EntityDressedHumanoid e, KnightProfile p, bool isGrandMaster, bool isSmith,
-        Dictionary<string, Dictionary<string, string[]>> table)
+        Dictionary<string, Dictionary<string, string[]>> table, List<LiveryPiece> livery = null)
     {
         var slots = e.OutfitSlots?.ToList() ?? new List<string>();
         var codes = e.OutfitCodes?.ToList() ?? new List<string>();
@@ -162,6 +172,8 @@ public static class Outfits
         if (isGrandMaster) Layer("GrandMaster");
         if (p.Ranger) Layer("Ranger");
         if (p.OutlawTitle != null) Layer("Outlaw");
+        // Livery he actually carries (crafted from cloth): worn over the rest.
+        if (livery != null) foreach (var pc in livery) chosen[pc.Slot] = pc.Outfit.Replace("{sex}", sex);
 
         foreach (var kv in chosen)
         {

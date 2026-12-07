@@ -29,6 +29,8 @@ public sealed class ThinkResult
     public List<BirthDue> Births { get; } = new();
     /// <summary>Food (satiety) the dovecotes ate since the last think, by seat: the mod takes it from that seat's chest.</summary>
     public List<(string Seat, double Satiety)> BirdFeed { get; } = new();
+    /// <summary>Things members say in local chat to a player nearby: (speaker, player, text).</summary>
+    public List<(long KnightId, string Player, string Text)> Talk { get; } = new();
 }
 
 /// <summary>
@@ -245,6 +247,7 @@ public sealed partial class GrandMaster
         var inCombat = new HashSet<long>(result.Orders.Where(o => o.Value.Kind == OrderKind.Fight).Select(o => o.Key));
 
         WarnOutsiders(snap, alive, result);
+        AskPassersBy(snap, alive, result);
 
         var free = alive.Where(k => !inCombat.Contains(k.EntityId)).ToList();
         AnswerMuster(free, result);
@@ -349,6 +352,7 @@ public sealed partial class GrandMaster
         PlanLetterRiders(snap.TotalDays, alive, jobs);
         PlanStrife(snap, alive, jobs);
         PlanRangers(snap, alive, jobs);
+        PlanLivery(snap, alive, jobs);
         PlanMilitary(snap, alive, jobs);
         PlanScouting(snap, jobs);
         // The Lord's day: no servile work. Guards still guard, the hungry still eat, the sick still get food.

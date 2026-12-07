@@ -275,6 +275,45 @@ Every chance here is driven by what's already in the simulation, and every rate 
   They always carry a bow and wear the hunter's leathers instead of the tabard.
   "Forest movement" is route choice only. There's no speed or stealth bonus, because the contest rules forbid buffs.
 
+## Talking with the Order (local chat, for roleplay)
+These are rule-based templates, not an AI chatbot. Members recognise a handful of questions and yes or no, and answer only from what they themselves know.
+- **Talking to them.** Speak in chat within 8 blocks of a member (`TalkRange`). The nearest answers, or the one whose
+  first name you use. Players within 16 blocks hear the reply (`TalkHearRange`). Replies go out on the channel you spoke
+  on, so a proximity-chat mod's tab (for example The BASICs) gets them too. That compatibility is a guess: it's untested with The BASICs.
+  The unclean get no answer.
+- **What they understand:**
+  - "Any orcs / bandits / rebels / enemies about?" is answered from his own head and his seat's news, so a man who
+    stayed home may know nothing. He says how many, where (blocks and direction from you), how long ago, and whether
+    he saw it himself, heard it from a brother, or it's a rumour.
+  - "Am I protected?" / "the tithe" gives your status, and if you're not protected he asks you to pay.
+  - "Is it a holy day today?", "Who is your lord?", "Where is the motherhouse?" (distance and direction),
+    "Can I join?" (no), "Will you trade?" (no), "Are you a knight / a ranger?".
+  - Greetings: the warmth depends on whether you're a subject, tolerated, or a stranger.
+  - Any other question gets "I can't say."
+- **What they ask you (yes or no):** a member who meets a player asks him something, at most every 10 minutes per player.
+  - "Will you pay the tithe?" (a non-payer on the Order's land). Yes gets directions to the chest. No gets a warning.
+  - "Have you seen any of the unclean on your road?" Yes becomes a rumour placed where you stand. He carries it home
+    like any other news, so a player can mislead the Order. That's roleplay.
+  - "Will you pray with us?"
+  - Yes words: yes, aye, yea, sure, ok, I will, indeed. No words: no, nay, never, I won't. An answer counts within 2 minutes.
+
+## Livery (Regalia of the Ashen Sun, optional)
+If the `ashenregalia` mod is installed, members wear their rank's livery, but only once they actually carry the
+crafted item, so there are no free clothes.
+- The Order makes the pieces from cloth and twine by the same grid recipes a player uses, at low priority.
+- A member without his piece fetches it from the chest. It stays in his pack (he never deposits it).
+- Rank to pieces (`LiveryByRank`):
+  - Knight: knight surcoat and mantle.
+  - Noble: noble surcoat and mantle.
+  - Grand Master: noble surcoat and the Grand Master's mantle.
+  - Sergeant: sergeant surcoat and mantle.
+  - Man-at-arms: man-at-arms surcoat.
+  - Squire: squire surcoat.
+  - Chaplain (and priests): chaplain's robe and white coif.
+- Rangers keep their leathers, and outlaws tear the tabard off.
+- Without the mod, nothing changes: the recipes are unknown, so nothing is made or worn.
+- Guesses: the outfit codes come from the regalia mod's README. A promoted man keeps his old surcoat in his pack until he dies.
+
 ## New in v0.2
 - **Workshops.** Hearths, anvil, forge, barrels, quern, trough, pit kiln, charcoal pit, bloomery and a dock, laid out
   inside and outside the bailey. The planner chains backwards through the game's own clayforming, kiln, cooking,
