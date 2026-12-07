@@ -18,6 +18,11 @@ public sealed class FactionState
     public Charter? Charter { get; set; }
     /// <summary>When ringleaders were last hanged (terror that fades, like a ruin's).</summary>
     public double LastReprisalDays { get; set; } = -1;
+    /// <summary>The chartered town (the village grown up), its guilds and its merchant houses.</summary>
+    public Town? Town { get; set; }
+    public List<Guild> Guilds { get; set; } = new();
+    public List<MerchantHouse> MerchantHouses { get; set; } = new();
+    public double LastTownPetitionDays { get; set; } = -100;
     public Dictionary<long, KnightProfile> Knights { get; set; } = new();
     public long? GrandMasterId { get; set; }
 

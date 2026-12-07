@@ -10,7 +10,11 @@ namespace HolyOrder.Core.Knights;
 /// nobles hold land (the castle, a fief, an outpost or the village) and command.
 /// The numbers are stored in saves, so new estates go at the end. Use <see cref="EstateRank.Rank"/> to compare.
 /// </summary>
-public enum Estate { Serf, Squire, Knight, Noble, ManAtArms, Sergeant }
+/// <summary>Burgher (appended, so saved numbers keep their meaning): a free townsman who lives by a craft or by trade.</summary>
+public enum Estate { Serf, Squire, Knight, Noble, ManAtArms, Sergeant, Burgher }
+
+/// <summary>Standing in a craft guild.</summary>
+public enum GuildRank { None, Apprentice, Journeyman, Master }
 
 /// <summary>Holy orders of the Ashen Sun: acolytes learn the rites, priests keep a church, the bishop holds the cathedral.</summary>
 public enum ClergyRank { None, Acolyte, Priest, Bishop }
@@ -20,7 +24,7 @@ public static class EstateRank
     /// <summary>Standing in the Order: serf 0, man-at-arms 1, sergeant 2, squire 3, knight 4, noble 5.</summary>
     public static int Rank(this Estate e) => e switch
     {
-        Estate.Serf => 0, Estate.ManAtArms => 1, Estate.Sergeant => 2, Estate.Squire => 3, Estate.Knight => 4, Estate.Noble => 5, _ => 0
+        Estate.Serf => 0, Estate.Burgher => 1, Estate.ManAtArms => 1, Estate.Sergeant => 2, Estate.Squire => 3, Estate.Knight => 4, Estate.Noble => 5, _ => 0
     };
     public static bool IsLord(this Estate e) => e is Estate.Knight or Estate.Noble;
     public static bool IsRetainer(this Estate e) => e is Estate.ManAtArms or Estate.Sergeant or Estate.Squire;
@@ -81,7 +85,7 @@ public sealed class KnightProfile
     public int PracticeIn(string key) => Practice.TryGetValue(key, out int v) ? v : 0;
     public void AddPractice(string key, int n = 1) => Practice[key] = PracticeIn(key) + n;
 
-    public bool IsFighter => Estate != Estate.Serf && Adult && Clergy == ClergyRank.None;
+    public bool IsFighter => Estate is not (Estate.Serf or Estate.Burgher) && Adult && Clergy == ClergyRank.None;
 
     // ---------------- faith and standing (see Faith, Social)
     public ClergyRank Clergy { get; set; }
@@ -107,6 +111,10 @@ public sealed class KnightProfile
     public string? MaidenSurname { get; set; }
     /// <summary>A serf who won a charter in a rising (or whose people did).</summary>
     public bool Chartered { get; set; }
+    /// <summary>Guild membership: the craft (a recipe method, e.g. "smith"), the rank, and an apprentice's master.</summary>
+    public string? GuildCraft { get; set; }
+    public GuildRank GuildRank { get; set; }
+    public long? MasterId { get; set; }
     /// <summary>Day of birth for those born in the Order; null for those who came to it grown.</summary>
     public double? BornDays { get; set; }
     /// <summary>Children don't fight, take service or marry, and only do light work.</summary>
@@ -142,6 +150,7 @@ public sealed class KnightProfile
     private string LayStyle => Estate switch
     {
         Estate.Serf => $"Serf {Given1}",
+        Estate.Burgher => $"{(GuildRank == GuildRank.Master ? "Master" : Female ? "Goodwife" : "Goodman")} {Name}{(Title != null ? ", " + Title : "")}",
         Estate.ManAtArms => Arm switch { "archer" => "Archer", "crossbowman" => "Crossbowman", "gunner" => "Gunner", "pikeman" => "Pikeman", _ => "Man-at-arms" } + " " + Given1,
         Estate.Sergeant => $"Sergeant {Given1}",
         Estate.Squire => $"Squire {Given1}",

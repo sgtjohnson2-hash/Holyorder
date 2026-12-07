@@ -59,6 +59,8 @@ public sealed class OutlawBand
     public double LastReckonDays { get; set; } = -1;
     /// <summary>A realm with a seat (a rebel kingdom or a peasant commune) rather than a band in the woods.</summary>
     public bool IsRealm => Kind is "kingdom" or "commune";
+    /// <summary>A rising of the town's commons rather than the field serfs.</summary>
+    public bool Town { get; set; }
 }
 
 /// <summary>A slighted castle, left as it fell.</summary>

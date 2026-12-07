@@ -165,6 +165,7 @@ public static class Outfits
             foreach (var kv in parts)
                 if (kv.Value.Length > 0) chosen[kv.Key] = kv.Value[rnd.Next(kv.Value.Length)].Replace("{sex}", sex);
         }
+        if (p.Estate == Estate.Burgher) Layer("Serf"); // a townsman dresses as the commons do, unless the config gives burghers their own look
         Layer(p.Estate.ToString());
         if (isSmith) Layer("Smith");
         if (p.Office != Office.None) Layer(p.Office.ToString());

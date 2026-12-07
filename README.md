@@ -307,6 +307,39 @@ Every chance here is driven by what's already in the simulation, and every rate 
   They always carry a bow and wear the hunter's leathers instead of the tabard.
   "Forest movement" is route choice only. There's no speed or stealth bonus, because the contest rules forbid buffs.
 
+## Towns, guilds and merchant houses (v0.3.3, config `Towns`)
+Modelled on how medieval towns grew out of villages under a lord.
+- **Charter.** The village asks for a charter once it has 8 built cottages, 20 adult commoners and 3 or more skilled
+  craftsmen. The council votes on it. A charter pays its lord, so this vote leans yes, but clergy and nobles lean
+  against. If it is refused, the village asks again a week later. A chartered town gets a weekly market (the whole
+  town goes to its square in the morning) and a yearly fair on the charter's anniversary.
+- **Town air makes free.** A serf who has lived by a craft under the charter for a year and a day becomes a free
+  burgher (`TownAirDays`, by default one game year and a day). He no longer serves a lord, and he isn't a fighter.
+  At most 35% of the commoners can be burghers, because the fields need hands.
+- **Guilds.** A craft with 3 or more skilled hands forms a guild: smiths, founders, potters, bakers and cooks,
+  brewers and coopers, colliers, shipwrights. Ranks come from real practice at the craft:
+  - Apprentices are bound to a master, at most 2 each, kin first.
+  - Journeymen have 8 or more jobs at the craft.
+  - Masters have 25 or more, and the existing masters must vote them in. Kin of a master is favoured. The more masters
+    a guild already has, the more often the vote refuses: the closed shop.
+  - The guild's work goes to its masters first, then journeymen. Outsiders get it last. This only changes who is
+    chosen for a job, not how well the job is done.
+  - The most practised master is the warden. A guild 4 strong raises a hall, a real building in the town built like any cottage.
+- **Merchant houses.** A burgher family that has done a lot of the Order's trading and carrying (12 or more such
+  jobs) becomes a merchant house. Burghers prefer trade and carrying work.
+- **Mayor and liberties.** The Grand Master names a mayor, the burgher most loyal to him, until the town wins the
+  right to elect its own. Then the masters choose. Every 7 days the town petitions for one liberty, and the council votes:
+  - to elect its own mayor;
+  - freedom from castle works (burghers are no longer set to the lord's building);
+  - its own court (grievance grows half as fast).
+
+  The steward and merciful counsellors lean yes. Lords lean no, and the Church leans no harder.
+- **Town against lord.** Refused petitions (+15) and hunger (+4 a day) build grievance, which eases by 1 a day. At 80
+  the town's burghers and guildsmen rise. A town rising ends like a peasant rising: pardon, reprisal, or seizure. If
+  the Order grants terms, the town wins every liberty at once, as Flemish and Italian towns did.
+- Prices, market dues, wages, guild fees and toll freedom need coin. They come with the money work.
+- `/holyorder town` shows the charter, mayor, liberties, grievance, guilds and merchant houses.
+
 ## Talking with the Order (local chat, for roleplay)
 These are rule-based templates, not an AI chatbot. Members recognise a handful of questions and yes or no, and answer only from what they themselves know.
 - **Talking to them.** Speak in chat within 8 blocks of a member (`TalkRange`). The nearest answers, or the one whose

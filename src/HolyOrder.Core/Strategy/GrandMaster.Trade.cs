@@ -45,7 +45,7 @@ public sealed partial class GrandMaster
             {
                 int n = Math.Min(Math.Min(sell.Have - t.KeepAtLeast, sell.Stock), Math.Max(1, tr.Assets / sell.Price));
                 n = Math.Min(n, 32);
-                jobs.Add(new Job { Label = $"Trade: sell {Short(sell.Code)}", Priority = 2.2, Slots = 1, Where = at,
+                jobs.Add(new Job { Label = $"Trade: sell {Short(sell.Code)}", Priority = 2.2, Slots = 1, PracticeKey = "trade", Where = at,
                     Affinity = tt => 0.5 + tt.Diligence * 0.3 + tt.Curiosity * 0.3,
                     CanDo = k => k.FreeSlots >= 3 && state.Knights[k.EntityId].Adult,
                     Make = _ => new Order { Kind = OrderKind.Trade, TargetEntityId = tid, Target = at, RecipeId = "sell", ResourceKind = sell.Code, Quantity = n, Reason = $"sell {Short(sell.Code)} to the trader" } });
@@ -64,7 +64,7 @@ public sealed partial class GrandMaster
             if (buy.Key != null)
             {
                 string code = buy.Key; int price = buy.Value.Price;
-                jobs.Add(new Job { Label = $"Trade: buy {Short(code)}", Priority = 3.5, Slots = 1, Where = at,
+                jobs.Add(new Job { Label = $"Trade: buy {Short(code)}", Priority = 3.5, Slots = 1, PracticeKey = "trade", Where = at,
                     CanDo = k => k.FreeSlots >= 2 && state.Knights[k.EntityId].Adult,
                     Make = _ => new Order { Kind = OrderKind.Trade, TargetEntityId = tid, Target = at, RecipeId = "buy", ResourceKind = code, Quantity = 1, Reason = $"buy {Short(code)} for {price} gears" } });
             }

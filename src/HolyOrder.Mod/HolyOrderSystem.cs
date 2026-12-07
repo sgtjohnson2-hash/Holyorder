@@ -773,6 +773,11 @@ public class HolyOrderSystem : ModSystem
         m.TalkSettings.Range = Config.TalkRange;
         m.TalkSettings.AskEverySeconds = Config.AskPlayersEverySeconds;
         m.StrifeSettings.Enabled = Config.Strife;
+        m.TownSettings.Enabled = Config.Towns;
+        m.TownSettings.TownAirDays = Config.TownAirDays;
+        m.TownSettings.CharterCottages = Config.TownCharterCottages;
+        m.TownSettings.CharterCommoners = Config.TownCharterCommoners;
+        m.TownSettings.BurgherShare = Config.TownBurgherShare;
         m.StrifeSettings.MinFiefsForRebellion = Config.MinFiefsForRebellion;
         m.StrifeSettings.RebellionChancePerDay = Config.RebellionChancePerDay;
         m.StrifeSettings.DesertionChancePerDay = Config.DesertionChancePerDay;
@@ -1172,6 +1177,24 @@ public class HolyOrderSystem : ModSystem
                         $"{(state.Houses.ContainsKey(k.Surname) ? ", of House " + k.Surname : "")}{(k.FiefName != null ? ", lives at " + k.FiefName : "")}. " +
                         $"Friends: {string.Join(", ", k.Bonds.Where(b => b.Value >= Social.Friend).Select(b => N(b.Key)))}. " +
                         $"Grudges: {string.Join(", ", k.Bonds.Where(b => b.Value <= Social.Grudge).Select(b => N(b.Key)))}.")));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("town")
+                .WithDescription("The town: charter, mayor, liberties, grievance, guilds and their members, merchant houses.")
+                .HandleWith(_ =>
+                {
+                    var t = state.Town;
+                    if (t == null) return TextCommandResult.Success($"{state.VillageName} has no charter yet ({state.Village.Count} houses planned).");
+                    string Who(long? id) => id is long i && state.Knights.TryGetValue(i, out var p) ? p.Styled : "none";
+                    var lines = new List<string> { $"{t.Name}, chartered day {t.ChartedDays:0}. Mayor: {Who(t.MayorId)}. Liberties: {(t.Liberties.Count > 0 ? string.Join(", ", t.Liberties) : "none")}. Grievance {t.Grievance:0}/100. Market every week (day {t.MarketDay}), fair on day {t.FairDayOfYear} of the year.",
+                        $"Burghers: {state.Knights.Values.Count(p => p.Estate == Estate.Burgher)}." };
+                    foreach (var g in state.Guilds)
+                    {
+                        var m = state.Knights.Values.Where(p => p.GuildCraft == g.Craft).ToList();
+                        lines.Add($"{g.Name}: warden {Who(g.WardenId)}; {m.Count(p => p.GuildRank == GuildRank.Master)} masters, {m.Count(p => p.GuildRank == GuildRank.Journeyman)} journeymen, {m.Count(p => p.GuildRank == GuildRank.Apprentice)} apprentices; hall {(g.Hall == null ? "none" : state.Village.FirstOrDefault(h => h.Name == g.Hall)?.Placements.All(pl => state.Placed.Contains(FactionState.Key(pl.Pos))) == true ? "built" : "building")}");
+                    }
+                    foreach (var h in state.MerchantHouses) lines.Add($"Merchant house of {h.Surname}, head {Who(h.HeadId)}");
+                    return TextCommandResult.Success(string.Join("\n", lines));
                 })
             .EndSubCommand()
             .BeginSubCommand("kingdoms")

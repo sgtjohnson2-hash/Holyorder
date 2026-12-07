@@ -120,6 +120,15 @@ public sealed partial class GrandMaster
             state.Knights[p.EntityId] = p;
         }
         foreach (var p in state.Knights.Values.Where(x => x.Estate == Estate.Serf)) p.Chartered = true; // a charter is for all the serfs
+        if (band.Town && state.Town is Town town)
+        {
+            // A town's rising wins its liberties, all at once, as the Flemish and Italian towns won theirs.
+            foreach (var l in TownLiberties) if (!town.Liberties.Contains(l)) town.Liberties.Add(l);
+            town.Grievance = 0; town.MayorId = null;
+            band.Members.Clear(); state.Bands.Remove(band); state.Intel.Remove(band.GroupKey);
+            D.Note($"The Grand Master yields to {town.Name}: every liberty it asked for is sealed. {members.Count} who rose go home.");
+            return;
+        }
         state.Charter = new Charter { GrantedDays = now, Terms = "bread from the stores before the knights eat in a famine; no forfeit for a hungry man's idleness" };
         band.Members.Clear();
         state.Bands.Remove(band);

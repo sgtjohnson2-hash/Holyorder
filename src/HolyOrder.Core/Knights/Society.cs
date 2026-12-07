@@ -227,6 +227,7 @@ public static class Society
         {
             Estate.Serf => labour ? 1.5 : craft ? 1.1 : martial ? (jobLabel.StartsWith("Hunt") ? 0.6 : 0.15) : 1,
             Estate.ManAtArms => labour ? 0.8 : craft ? 0.9 : martial ? 1.4 : 1,
+            Estate.Burgher => labour ? 0.6 : craft ? 1.6 : martial ? 0.2 : jobLabel.StartsWith("Trade") || jobLabel.StartsWith("Carry") ? 1.4 : 1,
             Estate.Sergeant => labour ? 0.6 : craft ? 0.8 : martial ? 1.5 : 1,
             Estate.Squire => labour ? 1.0 : craft ? 1.0 : martial ? 1.1 : 1,
             Estate.Knight => labour ? 0.45 : craft ? 0.8 : martial ? 1.6 : 1,

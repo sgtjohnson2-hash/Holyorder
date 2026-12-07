@@ -127,7 +127,7 @@ public sealed partial class GrandMaster
             double homeFood = snap.Stockpile.TryGetValue(EquipmentPolicy.FoodKey, out int hf) ? hf : 0;
             double want = equipment.SatietyPerKnightPerDay * people * rr.FiefFoodDays;
             if (fiefFood < want && homeFood > want * 2)
-                jobs.Add(new Job { Label = $"Carry food to {f.Name}", Priority = fiefFood < want / 3 ? 4.5 : 3, Slots = 1, Where = homeChest.Center,
+                jobs.Add(new Job { Label = $"Carry food to {f.Name}", Priority = fiefFood < want / 3 ? 4.5 : 3, Slots = 1, PracticeKey = "trade", Where = homeChest.Center,
                     CanDo = k => k.FreeSlots >= 4,
                     Make = _ => new Order { Kind = OrderKind.Haul, ResourceKind = "food", Quantity = 32, Waypoints = new() { homeChest.Center }, Target = fc.Center, Reason = $"carry food to {f.Name}" } });
             // Goods for the fief's current works that the motherhouse has and the fief doesn't.
@@ -142,7 +142,7 @@ public sealed partial class GrandMaster
                 int spare = CountMatching(snap.ChestStock, key);
                 if (short_ <= 0 || spare < 8) continue;
                 var k2 = key;
-                jobs.Add(new Job { Label = $"Carry {key.Split(':').Last().TrimEnd('*', '-')} to {f.Name}", Priority = 2.8, Slots = 1, Where = homeChest.Center,
+                jobs.Add(new Job { Label = $"Carry {key.Split(':').Last().TrimEnd('*', '-')} to {f.Name}", Priority = 2.8, Slots = 1, PracticeKey = "trade", Where = homeChest.Center,
                     CanDo = k => k.FreeSlots >= 4,
                     Make = _ => new Order { Kind = OrderKind.Haul, ResourceKind = k2, Quantity = Math.Min(64, Math.Min(short_, spare)), Waypoints = new() { homeChest.Center }, Target = fc.Center, Reason = $"carry goods to {f.Name}" } });
                 break; // one load at a time per fief

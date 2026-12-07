@@ -190,6 +190,7 @@ public sealed partial class GrandMaster
         Society.AssignOffices(state.Knights, state.GrandMasterId, D);
         GrantFiefs(snap, alive);
         Strife(snap, alive, result);
+        Towns(snap, alive, result);
         alive = alive.Where(k => state.Knights.ContainsKey(k.EntityId)).ToList(); // rebels and deserters have gone
         ChooseRangers(snap.TotalDays, alive.Count);
         OutlawOrders(snap, result);
@@ -366,6 +367,7 @@ public sealed partial class GrandMaster
         PlanConstruction(snap, jobs);
         PlanFarming(snap, alive, food, jobs);
         PlanVillage(snap, jobs);
+        PlanTown(snap, jobs);
         PlanFiefs(snap, alive, jobs);
         PlanFaithBuildings(snap, jobs);
         PlanRoads(snap, alive, jobs);
@@ -612,7 +614,7 @@ public sealed partial class GrandMaster
         // A cottage per household, one spare for the next wedding, and room for unmarried serfs: the village grows
         // with the Order, without a cap. Houses go up one at a time, so growth is limited by the builders and materials.
         int wanted = Math.Max(2, Math.Max(commonCouples + 1, (serfs + 1) / 2));
-        while (state.Village.Count < wanted)
+        while (state.Village.Count(h => !h.Name.EndsWith(" hall")) < wanted) // guild halls stand in the village but house no one
         {
             var cottage = CastlePlanner.Cottage(state.Village.Count, state.Home.Value, lastTerrain.GroundY, state.GateDirection, state.Knights.Count);
             state.Village.Add(cottage);
@@ -783,13 +785,14 @@ public sealed partial class GrandMaster
                     // Each household works its own land; war and the Grand Master's summons reach everyone.
                     if (j.Fief != prof.Seat && !(j.Label.StartsWith("Crusade") || j.Label.StartsWith("Siege"))) continue;
                     // On strike: no bread, no work (they still forage and hunt for themselves).
+                    if (TownExempt(prof, j)) continue;
                     if (prof.Estate == Estate.Serf && state.StrikeUntilDays > currentDayExact && Society.IsLabour(j.Label) && !j.Label.StartsWith("Forage") && !j.Label.Contains("food")) continue;
                     double practice = 1 + Math.Min(0.3, prof.PracticeIn(j.PracticeKey) * 0.01);
                     double dist = j.Where is V3 w ? k.Pos.HorizontalDistanceTo(w) : 0;
                     double noise = 0.9 + rng.NextDouble() * 0.2; // brothers are not identical machines
                     double office = Society.OfficeAffinity(prof.Office, j.Label);
                     double score = j.Priority * j.Affinity(traits) * EstateWorkAffinity(prof, j) * GangFactor(prof, j) * Society.WeekWorkFactor(prof.Estate, currentDay, j.Label)
-                                   * office * practice * noise - dist / 80.0;
+                                   * office * practice * GuildFactor(prof, j) * noise - dist / 80.0;
                     // Friends like to work together; men who hate each other don't.
                     if (assignedTo.TryGetValue(j, out var crew) && crew.Count > 0)
                     {

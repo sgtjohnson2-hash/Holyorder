@@ -201,6 +201,13 @@ public class HolyOrderConfig
     public int MaxOutlawBands = 3;
     /// <summary>A rebel baron's band becomes a realm of its own with its own Grand Master, stores and works (false: the Order runs it as a band, as before 0.3.1).</summary>
     public bool RebelKingdoms = true;
+    /// <summary>Towns: the village may be chartered; craftsmen become burghers and form guilds; merchant houses; market and fair; liberties.</summary>
+    public bool Towns = true;
+    /// <summary>Days a craftsman must live under the charter to be free ("a year and a day"). Below 0: one game year and a day.</summary>
+    public double TownAirDays = -1;
+    public int TownCharterCottages = 8;
+    public int TownCharterCommoners = 20;
+    public double TownBurgherShare = 0.35;
     /// <summary>A fresh ruin makes rebellion this much less likely, fading over RuinsMemoryDays.</summary>
     public double RuinsDeterrence = 0.8;
     public double RuinsMemoryDays = 60;
