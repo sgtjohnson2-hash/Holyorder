@@ -131,7 +131,8 @@ public sealed partial class GrandMaster
             Sightings = snap.Sightings, Deaths = snap.Deaths, Kills = snap.Kills,
             DamageDealt = snap.DamageDealt, DamageTaken = snap.DamageTaken
         };
-        var combat = marshal.Tick(warSnap, state.Knights, D, HomeV, haveKeep, gate, OnBattleFinished);
+        var combat = marshal.Tick(warSnap, state.Knights, D, HomeV, haveKeep, gate, OnBattleFinished, state.GrandMasterId);
+        foreach (var shout in marshal.Shouts) result.Speech.Add(shout);
         foreach (var kv in combat) Assign(result, kv.Key, kv.Value, force: true);
         if (marshal.Current is Battle battle && !levy)
         {

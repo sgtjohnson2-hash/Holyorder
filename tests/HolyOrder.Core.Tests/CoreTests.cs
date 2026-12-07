@@ -348,8 +348,7 @@ public class GrandMasterTests
             HourOfDay = 12, RealSeconds = 100, Knights = { Make.Knight(1) },
             Sightings = { new Sighting { EntityId = 50, Code = "game:player", PlayerName = "McFizz", Pos = new V3(10, 100, 10), GroupKey = "player:McFizz", Health = 15, MaxHealth = 15 } }
         }, new FlatTerrain());
-        Assert.Single(r.Speech);
-        Assert.Contains("McFizz", r.Speech[0].Text);
+        Assert.Single(r.Speech, l => l.Text.Contains("McFizz"));
     }
 }
 

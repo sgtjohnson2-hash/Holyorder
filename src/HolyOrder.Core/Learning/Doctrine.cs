@@ -25,6 +25,14 @@ public enum BattlePlan
 public readonly record struct ArmsMix(double RangedShare, double CavalryShare, double FirearmShare, int Count)
 {
     public static ArmsMix Foot(double rangedShare) => new(rangedShare, 0, 0, 0);
+    /// <summary>Share of men fighting on foot with hand weapons (null: unknown, don't restrict).</summary>
+    public double? FootShare { get; init; }
+    /// <summary>Share carrying spears/pikes (a schiltron is a pike ring).</summary>
+    public double? PikeShare { get; init; }
+    /// <summary>Average armour coverage 0..1 (the wedge needs armoured men at its point).</summary>
+    public double? Armour { get; init; }
+    /// <summary>Share with shields.</summary>
+    public double? Shields { get; init; }
 }
 
 /// <summary>Beta posterior for one (context, plan) pair. Thompson sampling picks plans.</summary>
@@ -87,19 +95,33 @@ public sealed class Doctrine
     public static IEnumerable<BattlePlan> Candidates(double ratio, double ourRangedShare, bool nearHome, bool haveKeep) =>
         Candidates(ratio, ArmsMix.Foot(ourRangedShare), nearHome, haveKeep);
 
+    /// <summary>
+    /// The plans this host can actually carry out, from what it fields: no charge without horses, no pike ring
+    /// without pikes or shields, no wedge without armoured men to lead it, no flanking party from a handful.
+    /// </summary>
     public static IEnumerable<BattlePlan> Candidates(double ratio, ArmsMix mix, bool nearHome, bool haveKeep)
     {
         double ourRangedShare = mix.RangedShare;
+        double foot = mix.FootShare ?? 1, pikes = mix.PikeShare ?? 1, armour = mix.Armour ?? 1, shields = mix.Shields ?? 1;
+        if (mix.Count is > 0 and < 3)
+        {
+            // A handful of men: stand together, shoot if they can, or get behind the walls.
+            yield return BattlePlan.LineHold;
+            if (ourRangedShare >= 0.3) yield return BattlePlan.SkirmishKite;
+            if (haveKeep) yield return BattlePlan.FallBackToKeep;
+            yield break;
+        }
         // Combined arms needs at least two of the three arms in useful numbers.
         int arms = (mix.RangedShare >= 0.2 ? 1 : 0) + (mix.CavalryShare >= 0.15 ? 1 : 0) + (1 - mix.RangedShare - mix.CavalryShare >= 0.25 ? 1 : 0);
         if (arms >= 2 && mix.Count >= 4) yield return BattlePlan.CombinedArms;
         if (mix.CavalryShare >= 0.3 && ratio >= 0.8) yield return BattlePlan.CavalryCharge;
-        if (mix.FirearmShare >= 0.25) yield return BattlePlan.PikeAndShot;
+        // Shot needs a screen of pikes or shields to stand behind; without one, gunners skirmish.
+        if (mix.FirearmShare >= 0.25 && (foot >= 0.2 || mix.CavalryShare >= 0.2)) yield return BattlePlan.PikeAndShot;
         yield return BattlePlan.LineHold;
-        yield return BattlePlan.LineAdvance;
-        if (ratio >= 0.9) yield return BattlePlan.WedgeCharge;
-        if (ratio >= 1.2) yield return BattlePlan.FixAndFlank;
-        if (ratio < 1.2) yield return BattlePlan.Schiltron;
+        if (foot + mix.CavalryShare >= 0.4) yield return BattlePlan.LineAdvance;
+        if (ratio >= 0.9 && foot >= 0.5 && armour >= 0.34) yield return BattlePlan.WedgeCharge;
+        if (ratio >= 1.2 && foot >= 0.4 && (mix.Count == 0 || mix.Count >= 5)) yield return BattlePlan.FixAndFlank;
+        if (ratio < 1.2 && (pikes >= 0.25 || shields >= 0.5)) yield return BattlePlan.Schiltron;
         if (ourRangedShare >= 0.3) yield return BattlePlan.SkirmishKite;
         if (haveKeep && (nearHome || ratio < 0.8)) yield return BattlePlan.FallBackToKeep;
     }

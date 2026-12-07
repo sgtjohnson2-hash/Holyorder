@@ -39,6 +39,7 @@ public sealed class Battle
     public int VolleyRank { get; set; }
     public double LastVolleySeconds { get; set; }
     public ArmsMix Mix { get; set; }
+    public CommandState Command { get; } = new();
 }
 
 /// <summary>Arm of service, from what the knight carries and whether he is mounted.</summary>
@@ -49,7 +50,7 @@ public enum ServiceArm { Foot, Pike, Archer, Shot, Horse, HorseArcher }
 /// keeps the formation, assigns targets, rotates the wounded, and reports the outcome to the doctrine at the end.
 /// Everything here is decision making; strikes and shots are executed by the game's normal rules.
 /// </summary>
-public sealed class BattleCommander
+public sealed partial class BattleCommander
 {
     public const double DetectRadius = 40;
     public const double BattleEndQuietSeconds = 12;
@@ -86,7 +87,13 @@ public sealed class BattleCommander
             arms.Count(a => a is ServiceArm.Archer or ServiceArm.Shot or ServiceArm.HorseArcher) / n,
             arms.Count(a => a is ServiceArm.Horse or ServiceArm.HorseArcher) / n,
             arms.Count(a => a == ServiceArm.Shot) / n,
-            fighters.Count);
+            fighters.Count)
+        {
+            FootShare = arms.Count(a => a is ServiceArm.Foot or ServiceArm.Pike) / n,
+            PikeShare = arms.Count(a => a == ServiceArm.Pike) / n,
+            Armour = fighters.Average(k => k.ArmorCoverage),
+            Shields = fighters.Count(k => k.HasShield) / n
+        };
     }
 
     private static string ArmsTag(ArmsMix m) => m.FirearmShare >= 0.25 ? "shot" : m.CavalryShare >= 0.15 ? "horse" : "foot";
@@ -102,8 +109,9 @@ public sealed class BattleCommander
     /// or an empty dictionary if there is no fight.
     /// </summary>
     public Dictionary<long, Order> Tick(WorldSnapshot snap, IReadOnlyDictionary<long, KnightProfile> profiles,
-        Doctrine doctrine, V3? home, bool haveKeep, V3? gatePos, Action<BattleOutcome> onFinished)
+        Doctrine doctrine, V3? home, bool haveKeep, V3? gatePos, Action<BattleOutcome> onFinished, long? grandMasterId = null)
     {
+        Shouts.Clear();
         var orders = new Dictionary<long, Order>();
         var aliveKnights = snap.Knights.Where(k => k.Alive).ToList();
         V3 refPoint = home ?? (aliveKnights.Count > 0 ? Centroid(aliveKnights.Select(k => k.Pos)) : V3.Zero);
@@ -179,6 +187,11 @@ public sealed class BattleCommander
         b.LastContactSeconds = snap.RealSeconds;
         foreach (var f in fighters) b.OurFighters.Add(f.EntityId);
         foreach (var h in hostiles) b.EnemiesSeen.Add(h.EntityId);
+        double now = snap.RealSeconds;
+        var commander = EnsureCommander(b, fighters, profiles, grandMasterId, doctrine, now);
+        if (commander == null) return orders;
+        ComputeReach(b, commander, fighters, profiles, now);
+        if (b.Command.Issued.Count == 0 && !b.Avoiding) Shout(b, commander.EntityId, "plan", PlanCall(b.Plan), now, 0);
 
         // If we were avoiding but they come at us, we fight.
         if (b.Avoiding && beingAttacked)
@@ -195,8 +208,12 @@ public sealed class BattleCommander
             foreach (var f in fighters)
                 orders[f.EntityId] = new Order { Kind = OrderKind.Fight, Reason = "withdraw from superior foe",
                     Combat = new CombatOrder { BattleId = b.Id, Stance = CombatStance.FallBack, FallBackTo = safe, Anchor = safe, Facing = b.Facing } };
-            return orders;
+            Shout(b, commander.EntityId, "withdraw", "Too many. Back, quietly. We watch them.", now, 30);
+            return Deliver(b, orders, commander, fighters, hostiles, now);
         }
+
+        // The commander looks at the fight and changes the plan if it no longer fits what we have or how it goes.
+        Review(b, commander, fighters, ratio, mix, nearHome, haveKeep, doctrine, enemyCentre, gatePos, now);
 
         // Update anchor and facing.
         b.Facing = (enemyCentre - b.Anchor).HorizontalNormalized();
@@ -300,13 +317,16 @@ public sealed class BattleCommander
         }
 
         // Rout: we lost more than half and the rest are hurt. Fall back home and record the defeat when it ends.
-        if (b.OurDeaths > 0 && b.OurDeaths * 2 >= b.OurFighters.Count && fighters.Average(f => f.HealthFraction) < 0.5)
+        // Losing the commander shakes a host: with him gone and the fight going badly, it breaks sooner.
+        bool shaken = b.Command.CommandersLost > 0 && ratio < 0.8 && b.OurDeaths * 3 >= b.OurFighters.Count;
+        if (b.OurDeaths > 0 && (shaken || (b.OurDeaths * 2 >= b.OurFighters.Count && fighters.Average(f => f.HealthFraction) < 0.5)))
         {
             V3 safe = gatePos ?? home ?? (b.Anchor - b.Facing * 30);
             foreach (var f in fighters)
                 orders[f.EntityId] = Make(b, CombatStance.FallBack, f, null, safe, V3.Zero, "retreat!");
         }
-        return orders;
+        Calls(b, commander, orders, now);
+        return Deliver(b, orders, commander, fighters, hostiles, now);
     }
 
     /// <summary>
