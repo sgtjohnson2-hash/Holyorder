@@ -178,6 +178,12 @@ public class HolyOrderConfig
     /// to let them.
     /// </summary>
     public bool FriendlyFire = false;
+    /// <summary>
+    /// A knight who falls into a cave or ravine he can't climb out of (no pickaxe for the rock, no blocks to pillar
+    /// with) is brought back to the surface by home after this many seconds of every route failing. A player would dig
+    /// or pillar out; the knights can't yet. 0 leaves them down there.
+    /// </summary>
+    public float RescueTrappedAfterSeconds = 0;
 
     // ---------------- body (player-equivalent, never higher)
     /// <summary>Vanilla player max health is 15. Knights get exactly the same.</summary>
@@ -219,24 +225,24 @@ public class HolyOrderConfig
         new() { Gun = "forgottenfirearms:gearlock-doublebarrel*", Ammo = "forgottenfirearms:paper-cartridge-medium", Hitscan = true, ShotsPerLoad = 2, ReloadSeconds = 9, EffectiveRange = 25 },
         new() { Gun = "forgottenfirearms:gearlock-repeater*", Ammo = "forgottenfirearms:paper-cartridge-*", Hitscan = true, ShotsPerLoad = 4, ReloadSeconds = 12, EffectiveRange = 30 },
         new() { Gun = "forgottenfirearms:gearlock-pistol*", Ammo = "forgottenfirearms:paper-cartridge-small", Hitscan = true, ShotsPerLoad = 1, ReloadSeconds = 6, EffectiveRange = 20 },
-        // Smoke and Powder (riflemod), from the 1.20.4 fork's assets: damage = 1 + gun + ammo, with a lead ball. Load times are
+        // Smoke and Powder (riflemod122, our 1.22 port), from the 1.20.4 fork's assets: damage = 1 + gun + ammo, with a lead ball. Load times are
         // the mod's own. Fired as hitscan with ball cartridges only (buckshot is 6 pellets, not modelled). Ranges are GUESSES.
-        new() { Gun = "riflemod:rifle-*", Ammo = "riflemod:cartridge-ball-*", Hitscan = true, Wadding = null, ShotsPerLoad = 1, ReloadSeconds = 0.85f, Damage = 10f, EffectiveRange = 45 },
-        new() { Gun = "riflemod:musket-*", Ammo = "riflemod:cartridge-ball-*", Hitscan = true, Wadding = null, ShotsPerLoad = 1, ReloadSeconds = 2.25f, Damage = 8.5f, EffectiveRange = 35 },
-        new() { Gun = "riflemod:pistol-*", Ammo = "riflemod:cartridge-ball-*", Hitscan = true, Wadding = null, ShotsPerLoad = 1, ReloadSeconds = 1.5f, Damage = 5.5f, EffectiveRange = 15 },
+        new() { Gun = "riflemod122:rifle-*", Ammo = "riflemod122:cartridge-ball-*", Hitscan = true, Wadding = null, ShotsPerLoad = 1, ReloadSeconds = 0.85f, Damage = 10f, EffectiveRange = 45 },
+        new() { Gun = "riflemod122:musket-*", Ammo = "riflemod122:cartridge-ball-*", Hitscan = true, Wadding = null, ShotsPerLoad = 1, ReloadSeconds = 2.25f, Damage = 8.5f, EffectiveRange = 35 },
+        new() { Gun = "riflemod122:pistol-*", Ammo = "riflemod122:cartridge-ball-*", Hitscan = true, Wadding = null, ShotsPerLoad = 1, ReloadSeconds = 1.5f, Damage = 5.5f, EffectiveRange = 15 },
     };
     /// <summary>
     /// Items that are guns even when not configured above (some gun mods mark guns as pickaxes). These are never used as
     /// tools or clubs. Gearlock Firearms 2.0.0 guns are listed by default.
     /// </summary>
-    public List<string> FirearmPatterns = new() { "riflemod:rifle-*", "riflemod:musket-*", "riflemod:pistol-*", "forgottenfirearms:gearlock-rifle*", "forgottenfirearms:gearlock-doublebarrel*", "forgottenfirearms:gearlock-pistol*", "forgottenfirearms:gearlock-repeater*" };
+    public List<string> FirearmPatterns = new() { "riflemod122:rifle-*", "riflemod122:musket-*", "riflemod122:pistol-*", "forgottenfirearms:gearlock-rifle*", "forgottenfirearms:gearlock-doublebarrel*", "forgottenfirearms:gearlock-pistol*", "forgottenfirearms:gearlock-repeater*" };
 
     // ---------------- world mapping
     /// <summary>Block code pattern -> resource kind the planner understands.</summary>
     public Dictionary<string, List<string>> ResourceBlocks = new()
     {
         ["wood"] = new() { "game:log-grown-*", "game:log-resin-*", "game:log-resinharvested-*" },
-        ["sticks"] = new() { "game:loosestick*" },
+        ["sticks"] = new() { "game:loosestick*", "game:leavesbranchy-grown*" }, // branchy leaves always drop a stick; some places have no loose sticks at all
         ["stones"] = new() { "game:loosestones-*" },
         ["flint"] = new() { "game:looseflints-*" },
         ["clay"] = new() { "game:rawclay-*" },

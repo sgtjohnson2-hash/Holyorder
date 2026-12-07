@@ -34,6 +34,7 @@ public class HolyOrderSystem : ModSystem
     public VsMaterialCatalog Materials { get; private set; }
     public GrandMaster Master { get; private set; }
     public BlockPos HomeChest { get; private set; }
+    public Vec3d HomeCenter => state.Home is BlockPos3 h ? new Vec3d(h.X + 0.5, Sense.GroundY(h.X, h.Z), h.Z + 0.5) : null;
     private Tithe tithe;
 
     private ICoreServerAPI sapi;
@@ -953,6 +954,49 @@ public class HolyOrderSystem : ModSystem
                     api.World.SpawnEntity(e);
                     api.Logger.Notification("[HolyOrder] TEST: spawned {0} id {1} {2} blocks from knight {3}", type.Code, e.EntityId, d, k.EntityId);
                     return TextCommandResult.Success($"Spawned {type.Code} ({e.EntityId}) {d} blocks east of knight {k.EntityId}");
+                })
+            .EndSubCommand()
+            .BeginSubCommand("testmurmur")
+                .WithDescription("TEST ONLY: /murmur needs a player. Console stand-ins: testmurmur seed <dx> <dz> (a heart that far from home), testmurmur stats")
+                .WithArgs(p.Word("what"), p.OptionalInt("dx", 20), p.OptionalInt("dz", 0))
+                .HandleWith(args =>
+                {
+                    var ms = api.ModLoader.Mods.Select(m => m.Systems).SelectMany(x => x).FirstOrDefault(x => x.GetType().FullName == "Murmur.MurmurSystem");
+                    if (ms == null) return TextCommandResult.Error("Murmur is not installed.");
+                    var t = ms.GetType();
+                    if ((string)args[0] == "seed")
+                    {
+                        if (state.Home is not BlockPos3 h) return TextCommandResult.Error("No home.");
+                        var g = new BlockPos(h.X + (int)args[1], 0, h.Z + (int)args[2]);
+                        g.Y = api.World.BlockAccessor.GetTerrainMapheightAt(g);
+                        var a = new object[] { g, true, null };
+                        bool ok = (bool)t.GetMethod("TryCreateHeart").Invoke(ms, a);
+                        return ok ? TextCommandResult.Success($"Heart planted at {g}") : TextCommandResult.Error("Could not plant: " + a[2]);
+                    }
+                    var hearts = (System.Collections.ICollection)t.GetProperty("Hearts").GetValue(ms);
+                    var knights = LoadedKnights().Select(k => $"{k.EntityId}:{(float?)t.GetMethod("InfectionOf").Invoke(null, new object[] { k }):0.00}");
+                    return TextCommandResult.Success($"Hearts {hearts.Count}, infected tracked {t.GetProperty("InfectedCount").GetValue(ms)}, burn queue {t.GetProperty("BurnQueueSize").GetValue(ms)}; knight infection {string.Join(" ", knights)}");
+                })
+            .EndSubCommand()
+            .BeginSubCommand("testscan")
+                .WithDescription("TEST ONLY: count blocks matching a code pattern within a radius of home (or the first knight). /holyorder testscan <pattern> [radius]")
+                .WithArgs(p.Word("pattern"), p.OptionalInt("radius", 48))
+                .HandleWith(args =>
+                {
+                    string pat = (string)args[0]; int r = (int)args[1];
+                    var at = state.Home is BlockPos3 h ? new Vec3d(h.X, h.Y, h.Z) : LoadedKnights().FirstOrDefault()?.Pos.XYZ;
+                    if (at == null) return TextCommandResult.Error("No home and no knight.");
+                    var ba = api.World.BlockAccessor; var counts = new Dictionary<string, int>(); var pos = new BlockPos(0);
+                    for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++)
+                    {
+                        int top = ba.GetTerrainMapheightAt(pos.Set((int)at.X + dx, 0, (int)at.Z + dz));
+                        for (int y = top - 8; y <= top + 12; y++)
+                        {
+                            var b = ba.GetBlock(pos.Set((int)at.X + dx, y, (int)at.Z + dz));
+                            if (b.Id != 0 && Vintagestory.API.Util.WildcardUtil.Match(new AssetLocation(pat), b.Code)) { var k = b.Code.ToShortString(); counts[k] = counts.GetValueOrDefault(k) + 1; }
+                        }
+                    }
+                    return TextCommandResult.Success($"{pat} within {r}: " + (counts.Count == 0 ? "none" : string.Join(", ", counts.OrderByDescending(c => c.Value).Take(12).Select(c => $"{c.Key} x{c.Value}"))));
                 })
             .EndSubCommand()
             .BeginSubCommand("testwatch")
