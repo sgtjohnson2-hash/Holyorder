@@ -209,7 +209,7 @@ public class HolyOrderSystem : ModSystem
         }
 
         // Knights whose chunk is unloaded keep their profile; we only command loaded ones.
-        foreach (var k in knights) if (!state.Knights.ContainsKey(k.EntityId)) Master.RegisterKnight(k.EntityId, sapi.World.Calendar.TotalDays, IsFemale(k));
+        foreach (var k in knights) if (!state.Knights.ContainsKey(k.EntityId) && !state.Outlaws.ContainsKey(k.EntityId)) Master.RegisterKnight(k.EntityId, sapi.World.Calendar.TotalDays, IsFemale(k));
 
         var stock = CountStock(knights);
         lastStock = stock;
@@ -366,6 +366,15 @@ public class HolyOrderSystem : ModSystem
             var bp = new BlockPos(c.Pos.X, c.Pos.Y, c.Pos.Z, 0);
             if (Items.ContainerAt(sapi.World, bp) != null) return bp;
         }
+        if (state != null && state.Outlaws.ContainsKey(k.EntityId))
+        {
+            // A rebel lives off his own castle's stores; a brigand has no chest at all.
+            var hold = state.Bands.FirstOrDefault(b => b.Members.Contains(k.EntityId))?.Hold;
+            var hc = hold?.Layout.FirstOrDefault()?.Placements.FirstOrDefault(x => x.Material == Material.Chest);
+            if (hc == null) return null;
+            var hp = new BlockPos(hc.Pos.X, hc.Pos.Y, hc.Pos.Z, 0);
+            return Items.ContainerAt(sapi.World, hp) != null ? hp : null;
+        }
         return HomeChest;
     }
 
@@ -423,8 +432,18 @@ public class HolyOrderSystem : ModSystem
         HomeChest = pos.Copy();
     }
 
+    /// <summary>Both in the Order, or both in the same outlaw band.</summary>
+    public bool SameSide(long a, long b)
+    {
+        if (state == null) return true;
+        if (state.Knights.ContainsKey(a) && state.Knights.ContainsKey(b)) return true;
+        return state.Bands.Any(x => x.Members.Contains(a) && x.Members.Contains(b));
+    }
+
     public bool WantsArcher(EntityKnight k)
     {
+        if (state != null && state.Knights.TryGetValue(k.EntityId, out var rp) && rp.Ranger) return true; // a Ranger always carries his bow
+        if (state != null && state.Outlaws.ContainsKey(k.EntityId)) return false;
         // Roughly a third of the Order carries a bow as a second weapon; the more disciplined ones.
         if (state == null || !state.Knights.TryGetValue(k.EntityId, out var p)) return false;
         var ranked = state.Knights.Values.OrderByDescending(x => x.Traits.Discipline).Select(x => x.EntityId).ToList();
@@ -473,11 +492,11 @@ public class HolyOrderSystem : ModSystem
 
     private void UpdateNameTag(EntityKnight k)
     {
-        if (!state.Knights.TryGetValue(k.EntityId, out var p)) return;
+        if (!state.Knights.TryGetValue(k.EntityId, out var p) && !state.Outlaws.TryGetValue(k.EntityId, out p)) return;
         var tag = k.GetBehavior<EntityBehaviorNameTag>();
         string styled = p.Styled + (p.Office != Office.None ? $" ({p.Office})" : "");
         if (tag != null && tag.DisplayName != styled) tag.SetName(styled);
-        string look = $"{p.Estate}/{p.Office}/{p.Clergy}/{state.GrandMasterId == k.EntityId}";
+        string look = $"{p.Estate}/{p.Office}/{p.Clergy}/{state.GrandMasterId == k.EntityId}/{p.Ranger}/{p.OutlawTitle != null}";
         if (k.WatchedAttributes.GetString("holyorder-look") != look)
         {
             bool smith = p.Practice.TryGetValue("craft:smith", out var sp) && sp >= 3;
@@ -518,6 +537,17 @@ public class HolyOrderSystem : ModSystem
         m.NewsSettings.MessengerBirds = Config.MessengerBirds;
         m.NewsSettings.GarbleChance = Config.RumourGarbleChance;
         m.NewsSettings.BirdLoss = Config.BirdLossChance;
+        m.StrifeSettings.Enabled = Config.Strife;
+        m.StrifeSettings.MinFiefsForRebellion = Config.MinFiefsForRebellion;
+        m.StrifeSettings.RebellionChancePerDay = Config.RebellionChancePerDay;
+        m.StrifeSettings.DesertionChancePerDay = Config.DesertionChancePerDay;
+        m.StrifeSettings.StrikeAfterHungryDays = Config.StrikeAfterHungryDays;
+        m.StrifeSettings.FleeChancePerDay = Config.SerfsFleeChancePerDay;
+        m.StrifeSettings.RiseAfterHungryDays = Config.SerfsRiseAfterHungryDays;
+        m.StrifeSettings.MaxBands = Config.MaxOutlawBands;
+        m.StrifeSettings.RuinsDeterrence = Config.RuinsDeterrence;
+        m.StrifeSettings.RuinsMemoryDays = Config.RuinsMemoryDays;
+        m.StrifeSettings.RangerShare = Config.RangerShare;
         m.TradeSettings.Enabled = Config.TradeWithTraders;
         m.TradeSettings.KeepAtLeast = Config.TradeKeepAtLeast;
         var rd = m.RoadSettings;
@@ -740,6 +770,21 @@ public class HolyOrderSystem : ModSystem
                     foreach (var f in state.Flights) lines.Add($"A bird is flying to {f.To}, due in {(f.ArriveDays - now) * 24 * 60:0} game minutes.");
                     foreach (var lo in state.Lofts) lines.Add($"Dovecote at {lo.Seat}: {(lo.Done ? $"{lo.Birds} of its own birds home, holding {string.Join(", ", lo.Holding.Select(kv => kv.Value + " of " + kv.Key))}" : "being built")}");
                     lines.Add($"{state.Carrying.Count(c => c.Value.Count > 0)} members carry news in their heads.");
+                    return TextCommandResult.Success(string.Join("\n", lines));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("strife")
+                .WithDescription("Rebels, brigands, risings, slightings, ruins, Rangers and the serfs' hunger.")
+                .HandleWith(_ =>
+                {
+                    var lines = new List<string>();
+                    double now = sapi.World.Calendar.TotalDays;
+                    foreach (var b in state.Bands)
+                        lines.Add($"{b.GroupKey} ({b.Kind}): {b.Members.Count} of {b.StartCount} left, camp {b.Camp.X:0},{b.Camp.Z:0}{(b.LeaderId is long l && state.Outlaws.TryGetValue(l, out var lp) ? ", led by " + lp.Styled : "")}{(b.WarDeclared ? ", at war with the Order" : "")}{(b.Robberies > 0 ? $", {b.Robberies} killed on the roads" : "")}");
+                    foreach (var sl in state.Slightings) lines.Add($"Slighting {sl.Name}: {sl.Breaches.Count(x => state.Placed.Contains(FactionState.Key(x)))}/{sl.Breaches.Count} breached, hall {(sl.HallBurned ? "burned" : "standing")}");
+                    foreach (var r in state.Ruins) lines.Add($"Ruins of {r.Name} ({r.Traitor}), razed {now - r.RazedDays:0} days ago");
+                    lines.Add("Rangers: " + string.Join(", ", state.Knights.Values.Where(p => p.Ranger).Select(p => p.Styled).DefaultIfEmpty("none yet")));
+                    lines.Add($"Hunger: {state.HungryDays:0.0} days{(state.StrikeUntilDays > now ? ", the serfs are on strike" : "")}");
                     return TextCommandResult.Success(string.Join("\n", lines));
                 })
             .EndSubCommand()

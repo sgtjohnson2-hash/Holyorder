@@ -116,6 +116,15 @@ public static class Outfits
             ["head"] = new[] { "" }, ["neck"] = new[] { "neck-ebony-amulet" }
         },
         // Offices override some parts of the estate's clothing.
+        // Rangers: the hunter's leathers and hood, no tabard. Light, for the woods.
+        ["Ranger"] = new()
+        {
+            ["head"] = new[] { "head-hunter" }, ["shoulder"] = new[] { "shoulder-{sex}-longsleeve-hunter" },
+            ["upperbody"] = new[] { "upperbody-{sex}-shortsleeve-hunter" }, ["lowerbody"] = new[] { "lowerbody-pants-hunter" },
+            ["waist"] = new[] { "waist-hunter" }, ["foot"] = new[] { "foot-hunter" }, ["upperbodyover"] = new[] { "" }
+        },
+        // Outlaws: the Order's tabard torn off; whatever they had underneath.
+        ["Outlaw"] = new() { ["upperbodyover"] = new[] { "" }, ["neck"] = new[] { "" }, ["head"] = new[] { "head-peasant2", "" } },
         ["GrandMaster"] = new() { ["upperbodyover"] = new[] { "upperbodyover-{sex}-longsleeve-extended-coat-verylong" } },
         ["Chaplain"] = new()
         {
@@ -151,6 +160,8 @@ public static class Outfits
         if (p.Office != Office.None) Layer(p.Office.ToString());
         if (p.Clergy != ClergyRank.None) Layer(p.Clergy.ToString());
         if (isGrandMaster) Layer("GrandMaster");
+        if (p.Ranger) Layer("Ranger");
+        if (p.OutlawTitle != null) Layer("Outlaw");
 
         foreach (var kv in chosen)
         {

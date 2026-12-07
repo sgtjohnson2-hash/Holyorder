@@ -63,7 +63,7 @@ public sealed class Sighting
     public float WeaponDamage { get; init; } = 2;
     public Stance Stance { get; set; }
     /// <summary>Faction key used for remembering grudges: "player:Name" or the entity code family ("orc", "drifter").</summary>
-    public string GroupKey { get; init; } = "";
+    public string GroupKey { get; set; } = "";
     public long? TargetingEntityId { get; init; }
     public bool IsMounted { get; init; }
 }

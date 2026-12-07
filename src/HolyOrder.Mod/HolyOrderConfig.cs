@@ -101,6 +101,22 @@ public class HolyOrderConfig
     public double RumourGarbleChance = 0.2;
     public double BirdLossChance = 0.1;
 
+    // ---------------- strife: rebels, brigands, risings, Rangers
+    public bool Strife = true;
+    /// <summary>No baron rebels until the Order holds at least this many fiefs.</summary>
+    public int MinFiefsForRebellion = 2;
+    /// <summary>Daily chance for a wholly discontented baron; a content one is near zero (it scales with discontent squared).</summary>
+    public double RebellionChancePerDay = 0.04;
+    public double DesertionChancePerDay = 0.03;
+    public double StrikeAfterHungryDays = 1.5;
+    public double SerfsFleeChancePerDay = 0.35;
+    public double SerfsRiseAfterHungryDays = 4;
+    public int MaxOutlawBands = 3;
+    /// <summary>A fresh ruin makes rebellion this much less likely, fading over RuinsMemoryDays.</summary>
+    public double RuinsDeterrence = 0.8;
+    public double RuinsMemoryDays = 60;
+    public double RangerShare = 0.15;
+
     // ---------------- load valve (no population cap, so this is what protects a slow server)
     /// <summary>When the server falls behind, members far from players and not fighting think and scan less often.</summary>
     public bool ThrottleWhenSlow = true;

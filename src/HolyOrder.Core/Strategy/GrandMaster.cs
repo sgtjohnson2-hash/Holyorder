@@ -144,6 +144,7 @@ public sealed partial class GrandMaster
         return roster;
     }
     private ITerrain? lastTerrain;
+    private readonly Dictionary<long, WeaponClass> lastWeapon = new();
 
     public ThinkResult Think(WorldSnapshot snap, ITerrain terrain)
     {
@@ -153,8 +154,10 @@ public sealed partial class GrandMaster
         currentYear = snap.Year;
         lastTerrain = terrain;
         var result = new ThinkResult();
+        foreach (var k in snap.Knights) lastWeapon[k.EntityId] = k.Weapon.Class;
         Remember(snap);
         CountTrappedDoves(snap);
+        NoteBurnedHalls(snap);
         HandleDeaths(snap);
         var alive = snap.Knights.Where(k => k.Alive && state.Knights.ContainsKey(k.EntityId)).ToList();
         if (alive.Count == 0) return result;
@@ -163,6 +166,7 @@ public sealed partial class GrandMaster
         foreach (var sub in state.Subjects.Values) if (sub.IsProtected(snap.TotalDays)) relations.Subjects.Add(sub.Name);
         foreach (var s in snap.Sightings)
             s.Stance = relations.Classify(s.Code, s.PlayerName, state.Knights.ContainsKey(s.EntityId));
+        MarkOutlaws(snap);
         ReportSightings(snap); // after the stances are known (before, the mod's sightings were never classified in time)
 
         // 0. The estates: promotions, knighthood, nobility.
@@ -172,6 +176,10 @@ public sealed partial class GrandMaster
         Society.Update(state.Knights, state.GrandMasterId, threatLevel, armoury, HoldingsWithoutLord(), snap.TotalDays, D);
         Society.AssignOffices(state.Knights, state.GrandMasterId, D);
         GrantFiefs(snap, alive);
+        Strife(snap, alive, result);
+        alive = alive.Where(k => state.Knights.ContainsKey(k.EntityId)).ToList(); // rebels and deserters have gone
+        ChooseRangers(snap.TotalDays, alive.Count);
+        OutlawOrders(snap, result);
         foreach (var k in alive)
         {
             var p = state.Knights[k.EntityId];
@@ -243,7 +251,8 @@ public sealed partial class GrandMaster
         free.RemoveAll(k => result.Orders.TryGetValue(k.EntityId, out var mo) && mo.Reason.StartsWith("answer the muster"));
         SpreadNews(snap, alive, free, result);
         // A rider with a letter keeps riding until he is there.
-        free.RemoveAll(k => current.TryGetValue(k.EntityId, out var lo) && lo.Reason.StartsWith("carry a letter") && !k.JobFinishedOrFailed);
+        free.RemoveAll(k => current.TryGetValue(k.EntityId, out var lo) && lo.Reason.StartsWith("carry a letter")
+                            && (!k.JobFinishedOrFailed || result.Orders.ContainsKey(k.EntityId)));
         // Territory before the night: subjects are defended at any hour.
         var territoryJobs = new List<Job>();
         PlanTerritory(snap, alive, free, result, territoryJobs);
@@ -338,6 +347,8 @@ public sealed partial class GrandMaster
         PlanTrade(snap, alive, jobs);
         PlanLofts(snap, jobs, result);
         PlanLetterRiders(snap.TotalDays, alive, jobs);
+        PlanStrife(snap, alive, jobs);
+        PlanRangers(snap, alive, jobs);
         PlanMilitary(snap, alive, jobs);
         PlanScouting(snap, jobs);
         // The Lord's day: no servile work. Guards still guard, the hungry still eat, the sick still get food.
@@ -606,7 +617,7 @@ public sealed partial class GrandMaster
         if (state.CompletedStage < 3 || alive.Count < 5 || snap.TotalDays - state.LastCrusadeDays < 4) return;
         var target = state.Intel.Values
             .Where(i => i.Sightings >= 3 && snap.TotalDays - i.LastSeenDays < 10)
-            .OrderByDescending(i => (D.IsHated(i.Group) ? 10 : 0) + i.RaidsOnUs * 2 + i.MaxSeenTogether)
+            .OrderByDescending(i => (D.IsHated(i.Group) ? 10 : 0) + (i.Group.StartsWith("rebels of") || i.Group == "risen serfs" ? 12 : 0) + i.RaidsOnUs * 2 + i.MaxSeenTogether)
             .FirstOrDefault();
         if (target == null) return;
         int armed = alive.Count(k => k.Weapon.Class != WeaponClass.None && k.HealthFraction > 0.8);
@@ -734,6 +745,8 @@ public sealed partial class GrandMaster
                                    || j.Label.StartsWith("Guard") || j.Label == "Castle guard" || j.Label.StartsWith("Hunt") || j.Label.StartsWith("Scout"))) continue;
                     // Each household works its own land; war and the Grand Master's summons reach everyone.
                     if (j.Fief != prof.Seat && !(j.Label.StartsWith("Crusade") || j.Label.StartsWith("Siege"))) continue;
+                    // On strike: no bread, no work (they still forage and hunt for themselves).
+                    if (prof.Estate == Estate.Serf && state.StrikeUntilDays > currentDayExact && Society.IsLabour(j.Label) && !j.Label.StartsWith("Forage") && !j.Label.Contains("food")) continue;
                     double practice = 1 + Math.Min(0.3, prof.PracticeIn(j.PracticeKey) * 0.01);
                     double dist = j.Where is V3 w ? k.Pos.HorizontalDistanceTo(w) : 0;
                     double noise = 0.9 + rng.NextDouble() * 0.2; // brothers are not identical machines
@@ -776,7 +789,8 @@ public sealed partial class GrandMaster
     }
 
     private static bool SameIntent(Order a, Order b) =>
-        a.Kind == b.Kind && a.ResourceKind == b.ResourceKind && a.RecipeId == b.RecipeId && a.TargetEntityId == b.TargetEntityId && a.Kind != OrderKind.Fight;
+        a.Kind == b.Kind && a.ResourceKind == b.ResourceKind && a.RecipeId == b.RecipeId && a.TargetEntityId == b.TargetEntityId && a.Kind != OrderKind.Fight
+        && (a.Kind != OrderKind.Patrol && a.Kind != OrderKind.MoveTo || a.Reason == b.Reason); // a patrol for a new purpose is a new order
 
     private bool IsBusyWith(KnightState k, OrderKind kind) => current.TryGetValue(k.EntityId, out var o) && o.Kind == kind && !k.JobFinishedOrFailed;
 
@@ -795,6 +809,7 @@ public sealed partial class GrandMaster
             _ => o.Kind.ToString().ToLowerInvariant()
         };
         p.AddPractice(key);
+        if (o.Kind == OrderKind.Hunt && lastWeapon.TryGetValue(knightId, out var wc) && wc == WeaponClass.Ranged) p.AddPractice("bow");
         current.Remove(knightId);
     }
 
@@ -849,7 +864,12 @@ public sealed partial class GrandMaster
             }
         }
         foreach (var k in snap.Kills)
-            if (state.Knights.TryGetValue(k.KnightId, out var p)) { p.Kills++; p.Renown++; }
+            if (state.Knights.TryGetValue(k.KnightId, out var p))
+            {
+                p.Kills++; p.Renown++;
+                var ks = snap.Knights.FirstOrDefault(x => x.EntityId == k.KnightId);
+                p.AddPractice(ks?.Weapon.Class is WeaponClass.Ranged ? "bow" : "sword");
+            }
     }
 
     private void OnBattleFinished(BattleOutcome o)

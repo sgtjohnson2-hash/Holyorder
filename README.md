@@ -228,6 +228,53 @@ Nobody knows everything at once. Each seat (the motherhouse and each fief) acts 
 - Fixed on the way: before this, the Grand Master's enemy intelligence never filled in game, because sightings were
   recorded before they were classified. Crusades and sieges could never be called. Now they can.
 
+## Strife: rebel barons, ruins, risings, brigands
+Every chance here is driven by what's already in the simulation, and every rate is in the config (`Strife`, ...).
+- **Rebel barons.** Once the Order holds 2 or more fiefs, each lord whose castle has a motte weighs rebellion once a day.
+  - Discontent comes from: his bond with the Grand Master, the standing between their houses, his renown and zeal
+    (ambition), how many men he holds, and against those, his discipline and piety.
+  - Chance per day = `RebellionChancePerDay` (0.04) × discontent². A content baron practically never rebels.
+- **A petty kingdom.** The rebel proclaims himself King (or Queen) of his fief, and his castle becomes his kingdom.
+  Each of his men chooses a side: men who love the Grand Master more than their lord, and pious men, stay true and ride for the motherhouse.
+  Rebels leave the Order's roster, tear off the tabard and are enemies. Loyal and rebel arrows hurt each other now.
+  Members of a band don't hurt each other with arrows.
+- **The response.** The Grand Master learns of it only when the news arrives (a loyal rider, or anyone who sees rebels).
+  He then declares the baron a traitor. The rebel castle becomes a siege target, ahead of everything except the hated.
+  The host invests, digs a siege camp, breaches the wall and storms it with the existing siege system, when the odds allow.
+  Rebels defend their walls and attack any loyal man who comes near.
+- **Submission.** When the King falls, or two thirds of the rebels are dead, with the host at the gates, the rest throw
+  down their arms. They are taken back as serfs, and the usurper (if alive) is "the Attainted" and a serf.
+- **Slighting.** The fallen castle is slighted. Only the blocks of the fief's own layout are touched, never anyone else's work:
+  - the wall breached in 2-block gaps every 8 blocks along its circuit,
+  - every gate and door torn out,
+  - towers thrown down above 5 blocks,
+  - the hall set alight with a torch.
+- **Ruins.** What is left stays. No fief is ever granted within 60 blocks of a ruin. A fresh ruin cuts every baron's
+  chance of rebelling by 80%, fading over 60 days. `/holyorder strife` lists bands, slightings, ruins and Rangers.
+- **Serfs.** When the stores have been nearly empty (under half a day of food) for 1.5 days, the serfs strike: no
+  castle or field work, only foraging and food. While the strike lasts, each day there is a 35% chance a few of them
+  (the ones who most hate their lords) flee to become brigands. After 4 days of hunger they rise: most of the serfs
+  gather in arms outside the walls, and the knights put the rising down. Survivors submit and are taken back.
+- **Brigands.** Deserters (men-at-arms or serfs whose bond with their lord is -40 or worse) have a 3% daily chance to
+  run, and starving serfs flee. They found or join a band (at most 3 bands), camped in the woods by a road away from any seat.
+  They lurk beside the road and fall on lone travellers (porters, riders, waystation guards with 2 or fewer people near).
+  A killed man's goods drop, and the brigand picks them up (a real robbery). They run from a fair fight.
+  They feed themselves by poaching game, since they have no chest. Rebels eat from their castle's stores.
+- **The Rangers.** These aren't knights. They are men of any birth, chosen for proven skill. Each needs all three:
+  - Bow: 3 or more. Earned by kills with a bow and hunts made with a bow.
+  - Woodcraft: 4 or more. Hunting and scouting practice.
+  - Sword: 2 or more. Melee kills plus battles survived.
+
+  They make up at most 15% of the fighting men, once the Order has 8 members. Fief lords and office holders aren't chosen.
+  Their work, by priority:
+  - bring word home to the Grand Master whenever they know something he doesn't,
+  - hunt brigand bands the Order has word of,
+  - harry the walls of rebel castles,
+  - range the marches beyond the Order's lands, a different quarter each half day.
+
+  They always carry a bow and wear the hunter's leathers instead of the tabard.
+  "Forest movement" is route choice only. There's no speed or stealth bonus, because the contest rules forbid buffs.
+
 ## New in v0.2
 - **Workshops.** Hearths, anvil, forge, barrels, quern, trough, pit kiln, charcoal pit, bloomery and a dock, laid out
   inside and outside the bailey. The planner chains backwards through the game's own clayforming, kiln, cooking,
@@ -307,6 +354,9 @@ If the Murmur mod is installed, the Order treats it as an abomination:
   Birds are kept as counts, not entities (vanilla has no pigeon). They cost a building, a trapping trip and real food,
   give no combat edge, and only carry information. Waystation guards pass news to riders who come within 6 blocks.
   The membership roster (who has died) stays exact, because the mod needs it. Only strategy waits for news.
+- Strife (GUESSES, untested in game): all the chances above are picked for play. Setting the hall alight places
+  game:fire beside its timber and calls the vanilla burning behaviour. Whether the fire spreads depends on the world's
+  fire-spread setting. Rebels don't recruit, build or farm yet; they hold what they had. Brigands' stolen goods stay in their packs.
 - Untested in game. Animation names, move speeds (0.02 walk / 0.032 run), projectile arc compensation are guesses.
 - Chest recipe may need a saw (metal) for planks. If they can't make a chest the camp stalls; fall back is pack-only work.
 - v0.2 guesses: horse steering sign (left = yaw up), gait choice by distance, boat sail settings, fishing cast strength,

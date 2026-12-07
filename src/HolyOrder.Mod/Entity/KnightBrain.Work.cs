@@ -874,6 +874,18 @@ public partial class EntityBehaviorKnightBrain
             case 3:
             {
                 if (!SwapIntoHand(s => IsLitTorch(s))) { phase = 0; return; }
+                if (Order.ResourceKind == "hall")
+                {
+                    // A slighting: put the torch to the timber of the rebel's hall.
+                    var wood = FindBlockNear(target, 4, b => b.BlockMaterial == EnumBlockMaterial.Wood || (b.CombustibleProps?.BurnTemperature ?? 0) > 0 && b.BlockMaterial != EnumBlockMaterial.Air);
+                    if (wood == null) { Done(); return; } // nothing left to burn
+                    Face(wood.ToVec3d().Add(0.5, 0.5, 0.5));
+                    K.AnimManager.StartAnimation("hit");
+                    Slight.SetAlight(entity.World, wood);
+                    timer = 2;
+                    phase = 4;
+                    return;
+                }
                 // The nearest blight block to the mark within reach is what the torch touches.
                 var touch = Blight.IsBlightBlock(entity.World.Api, target) ? target
                     : FindBlockNear(target, 3, b => b.Code.Domain == "murmur");
