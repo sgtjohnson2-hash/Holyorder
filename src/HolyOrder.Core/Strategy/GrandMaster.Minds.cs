@@ -34,6 +34,48 @@ public sealed partial class GrandMaster
         return p.Mind;
     }
 
+    /// <summary>Where everyone stood this think (for errands to a friend).</summary>
+    private readonly Dictionary<long, V3> posOf = new();
+
+    /// <summary>
+    /// Time of their own (no job wants them): each spends it as they are inclined. A man keeps company with his wife
+    /// or a friend, the pious pray alone at the altar, the would-be knight practises at arms, the restless walk out to
+    /// look at the land, the forager picks what grows. Every one of these is a real walk or a real job, nothing
+    /// is conjured; idleness looks like a life, not a machine waiting for orders.
+    /// </summary>
+    private Order OwnTime(KnightState k, KnightProfile p)
+    {
+        var m = MindOf(p);
+        var seat = SeatOf(p);
+        var options = new List<(double W, Func<Order> Make)>();
+        // Company: the spouse first, then the closest friend nearby.
+        long? dear = p.SpouseId is long sp && posOf.ContainsKey(sp) ? sp
+            : p.Bonds.Where(b => b.Value >= Social.Friend && posOf.ContainsKey(b.Key)).OrderByDescending(b => b.Value).Select(b => (long?)b.Key).FirstOrDefault();
+        if (dear is long d && posOf[d].HorizontalDistanceTo(k.Pos) < 80 && state.Knights.TryGetValue(d, out var dp))
+            options.Add((1.0 + (p.SpouseId == d ? 0.6 : 0), () =>
+            {
+                if (posOf[d].HorizontalDistanceTo(k.Pos) < 6) Social.Bond(state.Knights, p.EntityId, d, 1); // time spent together
+                return new Order { Kind = OrderKind.MoveTo, Target = posOf[d], Reason = $"keeps company with {dp.FirstName}" };
+            }));
+        if (p.Traits.Piety > 0.55 && AltarPos(p) is V3 altar)
+            options.Add((p.Traits.Piety * 1.2 + (m.Ambition == "holiness" ? 0.8 : 0), () => new Order { Kind = OrderKind.MoveTo, Target = altar, Reason = "prays alone at the altar" }));
+        if (p.IsFighter && k.Weapon.Class != Tactics.WeaponClass.None && (m.Ambition is "knighthood" or "renown" || m.Ambition?.StartsWith("vengeance:") == true || m.Like("patrol") > 0.3))
+            options.Add((1.2, () => PatrolOrder("practises at arms", center: seat)));
+        if (p.Traits.Curiosity > 0.55 || m.Ambition == "wander")
+            options.Add((p.Traits.Curiosity + (m.Ambition == "wander" ? 0.8 : 0), () =>
+            {
+                double a = mindRng.NextDouble() * Math.PI * 2;
+                var to = seat + new V3(Math.Cos(a), 0, Math.Sin(a)) * (30 + mindRng.NextDouble() * 30);
+                return new Order { Kind = OrderKind.Scout, Target = to, Reason = "walks out to look at the land" };
+            }));
+        if (m.Like("gather:food") > 0.2 && k.FreeSlots > 1 && !Society.IsSabbath(currentDay) && today == null) // no servile work on holy days
+            options.Add((0.6 + m.Like("gather:food"), () => new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 3, Target = k.Pos, Reason = "picks what grows nearby" }));
+        options.Add((0.5, () => PatrolOrder("nothing better to do", center: seat)));
+        double total = options.Sum(o => o.W), roll = mindRng.NextDouble() * total;
+        foreach (var (w, make) in options) { roll -= w; if (roll <= 0) return make(); }
+        return options[^1].Make();
+    }
+
     private double MindFactor(KnightProfile p, Job j)
     {
         if (!MindsEnabled) return 1;
@@ -117,6 +159,7 @@ public sealed partial class GrandMaster
     {
         if (!MindsEnabled) return;
         double now = snap.TotalDays;
+        WorkCamaraderie(now);
         var sat = snap.Knights.ToDictionary(k => k.EntityId, k => k.Satiety);
         int budget = Math.Max(8, state.Knights.Count / 12); // at most a twelfth of the people per think
         foreach (var p in state.Knights.Values)
@@ -150,6 +193,32 @@ public sealed partial class GrandMaster
                 m.Ambition = null;
             }
             if (m.Ambition == null && p.Adult) { m.Ambition = Minds.ChooseAmbition(p, m, mindRng, now); m.AmbitionSince = now; }
+        }
+    }
+
+    private int lastCamaraderieDay = -1;
+
+    /// <summary>
+    /// Once a day, people who work in the same gang get to know each other: like tempers become friends over weeks,
+    /// clashing ones come to dislike each other. Friendships and grudges come out of the work, not out of dice alone.
+    /// </summary>
+    private void WorkCamaraderie(double now)
+    {
+        int day = (int)Math.Floor(now);
+        if (!MindsEnabled || day == lastCamaraderieDay) return;
+        lastCamaraderieDay = day;
+        foreach (var party in Parties)
+        {
+            var ids = party.Members.Where(state.Knights.ContainsKey).ToList();
+            if (ids.Count < 2) continue;
+            for (int n = 0; n < Math.Min(6, ids.Count); n++)
+            {
+                long a = ids[mindRng.Next(ids.Count)], b = ids[mindRng.Next(ids.Count)];
+                if (a == b) continue;
+                int meet = Social.Meeting(state.Knights[a], state.Knights[b], mindRng);
+                // Shared toil softens a little: most come to rub along.
+                Social.Bond(state.Knights, a, b, Math.Clamp(meet / 2 + 1, -4, 5));
+            }
         }
     }
 

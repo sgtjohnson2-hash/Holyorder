@@ -1293,6 +1293,101 @@ public class HolyOrderSystem : ModSystem
 
     // ------------------------------------------------------------------ commands
 
+    /// <summary>Founds the Order at a loaded spot (the founders, their households and provisions). Returns the report.</summary>
+    private string FoundAt(ICoreServerAPI api, Vec3d at)
+    {
+        foundLoadTries = 0;
+        at = new Vec3d(at.X, Sense.GroundY((int)at.X, (int)at.Z), at.Z);
+        if (state.FoundedDays >= 0)
+        {
+            // The old Order died out. A new one is founded by knights, not by the serfs a living Order
+            // recruits; it keeps the chronicle and the lessons of the old one, nothing else.
+            var lessons = state.Doctrine;
+            state = new FactionState { Doctrine = lessons };
+            Master = NewMaster();
+            HomeChest = null;
+            lessons.Note("The Order had died out. It is founded anew.");
+        }
+        // The men first (the first of them is Grand Master), then the serfs, spread over a few blocks.
+        int men = Math.Max(1, Config.FoundingKnights), lords = Math.Clamp(Config.FoundingLords, 1, men), serfs = Math.Max(0, Config.FoundingSerfs);
+        double now = api.World.Calendar.TotalDays;
+        Vec3d Near(Vec3d c, double spread) => c.AddCopy(rng.NextDouble() * 2 * spread - spread, 0, rng.NextDouble() * 2 * spread - spread);
+        for (int i = 0; i < men + serfs; i++)
+        {
+            // The fighting men are men (Bill: "20 men"); the serfs are men and women.
+            var k = Spawn(Near(at, i < men ? 1.5 : 4), i < men ? false : null);
+            var estate = i < lords ? Estate.Noble : i < men ? Estate.ManAtArms : Estate.Serf;
+            if (k != null) Master.RegisterKnight(k.EntityId, now, IsFemale(k), estate);
+        }
+        // The Rangers: men-at-arms of proven woodcraft, sworn into the lances, sent out at once.
+        for (int i = 0; i < Math.Max(0, Config.FoundingRangers); i++)
+        {
+            var r = Spawn(Near(at, 1.5), false);
+            if (r == null) continue;
+            Master.RegisterKnight(r.EntityId, now, false, Estate.ManAtArms);
+            var rp = state.Knights[r.EntityId];
+            rp.Ranger = true; rp.RangerSinceDays = now;
+        }
+        // Their households: every lord brings a wife, most bring children; some men-at-arms and serfs too.
+        int wives = 0, children = 0;
+        if (Config.FoundingFamilies)
+        {
+            var ff = Master.FoundingFamilies;
+            ff.MenAtArmsMarried = Config.FoundingMenAtArmsMarried; ff.SerfsMarried = Config.FoundingSerfsMarried;
+            ff.MaxChildrenLord = Config.FoundingMaxChildrenLord; ff.MaxChildrenCommon = Config.FoundingMaxChildrenCommon;
+            var byId = new Dictionary<long, EntityKnight>();
+            foreach (var id in state.Knights.Keys) if (api.World.GetEntityById(id) is EntityKnight ek) byId[id] = ek;
+            foreach (var h in Master.PlanFoundingHouseholds())
+            {
+                var where = byId.TryGetValue(h.HusbandId, out var hb) ? hb.Pos.XYZ : at;
+                long? wifeId = h.WifeId;
+                if (wifeId == null)
+                {
+                    var w = Spawn(Near(where, 1), true);
+                    if (w == null) continue;
+                    Master.RegisterKnight(w.EntityId, now, true, h.WifeEstate);
+                    wifeId = w.EntityId; wives++;
+                }
+                Master.MarryFounders(h.HusbandId, wifeId.Value);
+                foreach (var (female, age) in h.Children)
+                {
+                    var c = Spawn(Near(where, 1.5), female);
+                    if (c == null) continue;
+                    Master.RegisterFoundingChild(c.EntityId, h.HusbandId, wifeId, female, age, now);
+                    children++;
+                }
+            }
+        }
+        var (rations, beasts) = FoundingProvisions(at);
+        state.Recruited = state.Knights.Count;
+        state.Doctrine.Note($"They bring {rations} rations in their packs and {beasts} beasts. After this, nothing comes that they do not make.");
+        state.Doctrine.Note($"The {state.Name} is founded: {lords} lords, {men - lords} men-at-arms, {Config.FoundingRangers} Rangers and {serfs} serfs, with {wives} wives who came with their husbands and {children} children, and nothing else.");
+        return ($"Founded with {men} men ({lords} lords), {Config.FoundingRangers} Rangers, {serfs} serfs, {wives} more wives and {children} children: {state.Knights.Count} souls.");
+    }
+
+    /// <summary>
+    /// The spot isn't loaded: load it and found there as soon as it is (players and the PC tester ran /holyorder found,
+    /// got "loading, try again" and never did). Checks once a second for half a minute.
+    /// </summary>
+    private void FoundWhenLoaded(ICoreServerAPI api, Vec3d at, IServerPlayer caller, int tries = 0)
+    {
+        void Tell(string msg)
+        {
+            api.Logger.Notification("[HolyOrder] " + msg);
+            caller?.SendMessage(GlobalConstants.GeneralChatGroup, msg, EnumChatType.CommandSuccess);
+        }
+        if (state.Knights.Count > 0) return;
+        if (api.World.BlockAccessor.GetChunkAtBlockPos(at.AsBlockPos) != null)
+        {
+            try { Tell(FoundAt(api, at)); }
+            catch (Exception e) { Tell("Founding failed: " + e.Message); api.Logger.Error(e); }
+            return;
+        }
+        if (tries >= 30) { Tell("The area still hasn't loaded after 30 seconds. Stand there and run /holyorder found without coordinates, or pick another place."); return; }
+        if (tries % 5 == 0) api.WorldManager.LoadChunkColumnPriority((int)at.X / GlobalConstants.ChunkSize, (int)at.Z / GlobalConstants.ChunkSize);
+        api.Event.RegisterCallback(_ => FoundWhenLoaded(api, at, caller, tries + 1), 1000);
+    }
+
     private void RegisterCommands(ICoreServerAPI api)
     {
         var p = api.ChatCommands.Parsers;
@@ -1334,81 +1429,10 @@ public class HolyOrderSystem : ModSystem
                     KeepLoaded(at);
                     if (api.World.BlockAccessor.GetChunkAtBlockPos(at.AsBlockPos) == null)
                     {
-                        string col = $"{(int)at.X / GlobalConstants.ChunkSize},{(int)at.Z / GlobalConstants.ChunkSize}";
-                        foundLoadTries = foundLoadColumn == col ? foundLoadTries + 1 : 1;
-                        foundLoadColumn = col;
-                        if (foundLoadTries > 3)
-                            return TextCommandResult.Error($"The area at {at.X - spawn.X:0} {at.Z - spawn.Z:0} (map coordinates) still won't load after {foundLoadTries - 1} tries. Stand there and run /holyorder found without coordinates, or pick another place.");
-                        api.WorldManager.LoadChunkColumnPriority((int)at.X / GlobalConstants.ChunkSize, (int)at.Z / GlobalConstants.ChunkSize);
-                        return TextCommandResult.Error($"That area isn't loaded yet; loading it now (try {foundLoadTries} of 3). Run the command again in a few seconds.");
+                        FoundWhenLoaded(api, at, args.Caller.Player as IServerPlayer);
+                        return TextCommandResult.Success("That area isn't loaded yet. Loading it now; the Order will be founded there as soon as it is ready (up to 30 seconds).");
                     }
-                    foundLoadTries = 0;
-                    at = new Vec3d(at.X, Sense.GroundY((int)at.X, (int)at.Z), at.Z);
-                    if (state.FoundedDays >= 0)
-                    {
-                        // The old Order died out. A new one is founded by knights, not by the serfs a living Order
-                        // recruits; it keeps the chronicle and the lessons of the old one, nothing else.
-                        var lessons = state.Doctrine;
-                        state = new FactionState { Doctrine = lessons };
-                        Master = NewMaster();
-                        HomeChest = null;
-                        lessons.Note("The Order had died out. It is founded anew.");
-                    }
-                    // The men first (the first of them is Grand Master), then the serfs, spread over a few blocks.
-                    int men = Math.Max(1, Config.FoundingKnights), lords = Math.Clamp(Config.FoundingLords, 1, men), serfs = Math.Max(0, Config.FoundingSerfs);
-                    double now = api.World.Calendar.TotalDays;
-                    Vec3d Near(Vec3d c, double spread) => c.AddCopy(rng.NextDouble() * 2 * spread - spread, 0, rng.NextDouble() * 2 * spread - spread);
-                    for (int i = 0; i < men + serfs; i++)
-                    {
-                        // The fighting men are men (Bill: "20 men"); the serfs are men and women.
-                        var k = Spawn(Near(at, i < men ? 1.5 : 4), i < men ? false : null);
-                        var estate = i < lords ? Estate.Noble : i < men ? Estate.ManAtArms : Estate.Serf;
-                        if (k != null) Master.RegisterKnight(k.EntityId, now, IsFemale(k), estate);
-                    }
-                    // The Rangers: men-at-arms of proven woodcraft, sworn into the lances, sent out at once.
-                    for (int i = 0; i < Math.Max(0, Config.FoundingRangers); i++)
-                    {
-                        var r = Spawn(Near(at, 1.5), false);
-                        if (r == null) continue;
-                        Master.RegisterKnight(r.EntityId, now, false, Estate.ManAtArms);
-                        var rp = state.Knights[r.EntityId];
-                        rp.Ranger = true; rp.RangerSinceDays = now;
-                    }
-                    // Their households: every lord brings a wife, most bring children; some men-at-arms and serfs too.
-                    int wives = 0, children = 0;
-                    if (Config.FoundingFamilies)
-                    {
-                        var ff = Master.FoundingFamilies;
-                        ff.MenAtArmsMarried = Config.FoundingMenAtArmsMarried; ff.SerfsMarried = Config.FoundingSerfsMarried;
-                        ff.MaxChildrenLord = Config.FoundingMaxChildrenLord; ff.MaxChildrenCommon = Config.FoundingMaxChildrenCommon;
-                        var byId = new Dictionary<long, EntityKnight>();
-                        foreach (var id in state.Knights.Keys) if (api.World.GetEntityById(id) is EntityKnight ek) byId[id] = ek;
-                        foreach (var h in Master.PlanFoundingHouseholds())
-                        {
-                            var where = byId.TryGetValue(h.HusbandId, out var hb) ? hb.Pos.XYZ : at;
-                            long? wifeId = h.WifeId;
-                            if (wifeId == null)
-                            {
-                                var w = Spawn(Near(where, 1), true);
-                                if (w == null) continue;
-                                Master.RegisterKnight(w.EntityId, now, true, h.WifeEstate);
-                                wifeId = w.EntityId; wives++;
-                            }
-                            Master.MarryFounders(h.HusbandId, wifeId.Value);
-                            foreach (var (female, age) in h.Children)
-                            {
-                                var c = Spawn(Near(where, 1.5), female);
-                                if (c == null) continue;
-                                Master.RegisterFoundingChild(c.EntityId, h.HusbandId, wifeId, female, age, now);
-                                children++;
-                            }
-                        }
-                    }
-                    var (rations, beasts) = FoundingProvisions(at);
-                    state.Recruited = state.Knights.Count;
-                    state.Doctrine.Note($"They bring {rations} rations in their packs and {beasts} beasts. After this, nothing comes that they do not make.");
-                    state.Doctrine.Note($"The {state.Name} is founded: {lords} lords, {men - lords} men-at-arms, {Config.FoundingRangers} Rangers and {serfs} serfs, with {wives} wives who came with their husbands and {children} children, and nothing else.");
-                    return TextCommandResult.Success($"Founded with {men} men ({lords} lords), {Config.FoundingRangers} Rangers, {serfs} serfs, {wives} more wives and {children} children: {state.Knights.Count} souls.");
+                    return TextCommandResult.Success(FoundAt(api, at));
                 })
             .EndSubCommand()
             .BeginSubCommand("mind")

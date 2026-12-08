@@ -62,7 +62,7 @@ public class KingdomTests
         Assert.True(band.Independent);
         Assert.Equal(s.Name, ks.ParentFaction);
         Assert.Equal(3, ks.GrandMasterId);
-        Assert.StartsWith("King of", ks.Knights[3].Title);
+        Assert.EndsWith("of " + band.Name, ks.Knights[3].Title); // king, lord (a tyrant), doge... by the form of rule chosen
         Assert.Equal(band.Members.OrderBy(x => x), ks.Knights.Keys.OrderBy(x => x));
         Assert.Equal(new BlockPos3(300, 100, 0), ks.Home);
         Assert.Equal(2, ks.CompletedStage);

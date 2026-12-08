@@ -207,6 +207,7 @@ public sealed partial class GrandMaster
         using (Phase("HandleDeaths")) HandleDeaths(snap);
         using (Phase("ReflectMinds")) ReflectMinds(snap);
         var alive = snap.Knights.Where(k => k.Alive && state.Knights.ContainsKey(k.EntityId)).ToList();
+        posOf.Clear(); foreach (var k in alive) posOf[k.EntityId] = k.Pos;
         if (alive.Count == 0) return result;
         alive = HoldCaptives(snap, alive, result); // men in an ork pen take no work and do not fight
         snap.Knights.RemoveAll(k => k.Captive); // nor does the marshal count them in a battle
@@ -951,7 +952,7 @@ public sealed partial class GrandMaster
                 if (state.Home != null && (!p.Adult || Knights.Family.Confined(p, currentDayExact, Families)))
                     Assign(result, k.EntityId, new Order { Kind = OrderKind.Rest, Target = SeatOf(p), Reason = p.Adult ? "near her time" : "a child at home" });
                 else
-                    Assign(result, k.EntityId, state.Home != null ? PatrolOrder("nothing better to do", center: SeatOf(p)) : new Order { Kind = OrderKind.Idle, Reason = "awaiting orders" });
+                    Assign(result, k.EntityId, state.Home != null ? (MindsEnabled ? OwnTime(k, p) : PatrolOrder("nothing better to do", center: SeatOf(p))) : new Order { Kind = OrderKind.Idle, Reason = "awaiting orders" });
             }
     }
 
