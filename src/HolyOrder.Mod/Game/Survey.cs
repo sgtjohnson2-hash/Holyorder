@@ -87,8 +87,10 @@ public class Survey
             var sells = new Dictionary<string, (int, int)>();
             // 1.22 traders that have not been opened yet have no trade lists (null slots): nothing to read until they do.
             if (inv.BuyingSlots == null || inv.SellingSlots == null) continue;
-            foreach (var s in inv.BuyingSlots) if (s?.TradeItem?.Stack != null) buys[s.TradeItem.Stack.Collectible.Code.ToString()] = (s.TradeItem.Price, s.TradeItem.Stock);
-            foreach (var s in inv.SellingSlots) if (s?.TradeItem?.Stack != null) sells[s.TradeItem.Stack.Collectible.Code.ToString()] = (s.TradeItem.Price, s.TradeItem.Stock);
+            // A trade item whose block or item isn't resolved (a removed mod, a trader mid-refresh) has no Collectible
+            // (bench0881: "survey traders failed: NullReferenceException"). Skip that line, not the trader.
+            foreach (var s in inv.BuyingSlots) if (s?.TradeItem?.Stack?.Collectible?.Code != null) buys[s.TradeItem.Stack.Collectible.Code.ToString()] = (s.TradeItem.Price, s.TradeItem.Stock);
+            foreach (var s in inv.SellingSlots) if (s?.TradeItem?.Stack?.Collectible?.Code != null) sells[s.TradeItem.Stack.Collectible.Code.ToString()] = (s.TradeItem.Price, s.TradeItem.Stock);
             int assets = 0;
             try { assets = inv.GetTraderAssets(); } catch (Exception) { }
             list.Add(new TraderSighting { EntityId = e.EntityId, Pos = WorldSense.V(e.Pos), Assets = assets, Buys = buys, Sells = sells });

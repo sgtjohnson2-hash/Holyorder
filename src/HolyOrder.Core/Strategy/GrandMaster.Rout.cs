@@ -184,7 +184,12 @@ public sealed partial class GrandMaster
             if (g.Camp == null)
             {
                 V3 to = rout.OldHome + g.Dir * RoutFleeDistance;
-                if (leader.Pos.HorizontalDistanceTo(to) < 10 || snap.TotalDays - rout.StartDays > 0.25)
+                // The way on is blocked (water, a cliff): bench0881 had companies walk at it 829 times in half an hour.
+                if (leader.JobFinishedOrFailed && leader.LastJobFailure != null && current.TryGetValue(leader.EntityId, out var lo) && lo.Reason == "flee with the company")
+                    g.FleeFails++;
+                bool blocked = g.FleeFails >= 3 && leader.Pos.HorizontalDistanceTo(rout.OldHome) > 40;
+                if (g.FleeFails >= 3 && !blocked) { g.Dir = new V3(-g.Dir.Z, 0, g.Dir.X); g.FleeFails = 0; } // still at the old camp: turn and run another way
+                if (leader.Pos.HorizontalDistanceTo(to) < 10 || blocked || snap.TotalDays - rout.StartDays > 0.25)
                 {
                     g.Camp = leader.Pos; g.CampDays = snap.TotalDays;
                     D.Note($"{state.Knights.GetValueOrDefault(leader.EntityId)?.Name ?? "A company"} halts the company at {leader.Pos.X:0},{leader.Pos.Z:0} and makes a rough camp.");

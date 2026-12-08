@@ -421,6 +421,13 @@ public class HolyOrderSystem : ModSystem
         lines.Add("Deaths: " + (deaths == 0 ? "none" : string.Join(", ", state.DeathCauses.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}"))));
         lines.Add($"Hunger: {hungry} hungry; food in packs {packFood:0} carried by {carrying}, {farFood:0} of it more than 96 from home");
         lines.Add("Stuck on: " + string.Join("; ", Master.StuckByOrder.Take(6).Select(kv => $"{kv.Key} x{kv.Value}")));
+        {
+            var rd = state.Knights.Values.Where(p => p.Ranger).Select(p => sapi.World.GetEntityById(p.EntityId)).OfType<EntityKnight>()
+                .Select(e => homeC == null ? 0 : Math.Sqrt(e.Pos.XYZ.HorizontalSquareDistanceTo(homeC))).OrderBy(d => d).ToList();
+            var (untold, carriers) = Master.FindsUntold;
+            lines.Add($"Rangers: {rd.Count} loaded, from home median {(rd.Count > 0 ? rd[rd.Count / 2] : 0):0} max {(rd.Count > 0 ? rd[^1] : 0):0}; finds carried {untold} by {carriers}, reported {Master.FindsReported}; known: "
+                      + string.Join(", ", state.Resources.GroupBy(r => r.Kind).Where(g => g.Key is "flint" or "knapstone" or "clay" or "reeds" or "peat" or "copper" or "tin" or "ore" or "game" or "ruin" or "cave").Select(g => $"{g.Key} {g.Count()}")));
+        }
         lines.Add("Doing: " + string.Join("; ", reasons.OrderByDescending(kv => kv.Value).Take(8).Select(kv => $"{kv.Key} x{kv.Value}")));
         return string.Join("\n", lines);
     }
@@ -561,7 +568,16 @@ public class HolyOrderSystem : ModSystem
         if (knights.Count == 0 && state.Knights.Count == 0) return;
         if (Config.KeepLoadedRadius > 0)
         {
-            foreach (var k in knights) { KeepLoadedAround(k.Pos.XYZ); lastSeenAt[k.EntityId] = k.Pos.XYZ; }
+            foreach (var k in knights)
+            {
+                // A man on the move gets a wider ring: a column asked for is loaded a moment later, not at once, and a
+                // man running from a fight crossed into one still loading (bench0881: three unloaded on the flight path
+                // with their column already asked for).
+                var ok = k.GetBehavior<EntityBehaviorKnightBrain>()?.Order?.Kind;
+                bool moving = ok is OrderKind.MoveTo or OrderKind.Fight or OrderKind.Patrol or OrderKind.Scout or OrderKind.Explore or OrderKind.Hunt;
+                KeepLoadedAround(k.Pos.XYZ, moving ? 2 : 1);
+                lastSeenAt[k.EntityId] = k.Pos.XYZ;
+            }
             // A member on the roll whose body is not in the world: load the ground where he was last seen, so that if
             // the game saved him there he comes back (bench0878). Once a minute; dead men are off the roll already.
             if (sapi.World.ElapsedMilliseconds - lastRecall > 60_000)
@@ -919,15 +935,15 @@ public class HolyOrderSystem : ModSystem
     /// A member away from the seats: his own column, plus the next one only when he is within 8 blocks of its edge, so
     /// he never walks into unloaded ground (local 0.8.24: 3x3 around everyone held 262 columns at minute 20).
     /// </summary>
-    private void KeepLoadedAround(Vec3d at)
+    private void KeepLoadedAround(Vec3d at, int ring = 1)
     {
         if (Config.KeepLoadedRadius <= 0 || at == null) return;
         int cs = GlobalConstants.ChunkSize, cx = (int)at.X / cs, cz = (int)at.Z / cs;
         // The whole 3x3 around him (bench0878: with only the edge neighbour held, 37 men running from bears outpaced the
         // think and the asynchronous load, walked into unloaded ground and were gone). Men stand together, so most of
         // these columns are shared.
-        for (int dx = -1; dx <= 1; dx++)
-            for (int dz = -1; dz <= 1; dz++)
+        for (int dx = -ring; dx <= ring; dx++)
+            for (int dz = -ring; dz <= ring; dz++)
                 Hold(cx + dx, cz + dz);
     }
 

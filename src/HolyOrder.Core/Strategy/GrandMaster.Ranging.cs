@@ -18,6 +18,11 @@ public sealed partial class GrandMaster
     /// Reeds (the first chest, roots), surface copper and tin (the first metal) are what a new player hunts for too.
     public static readonly string[] ProspectKinds = { "flint", "knapstone", "reeds", "clay", "copper", "tin", "ore", "peat", "ruin", "cave" };
 
+    /// <summary>Kinds of find brought home and told, since the start (for /holyorder score).</summary>
+    public int FindsReported { get; private set; }
+    /// <summary>Finds carried by Rangers not yet home, and by how many men.</summary>
+    public (int Finds, int Men) FindsUntold => (state.UntoldFinds.Values.Sum(l => l.Count), state.UntoldFinds.Count(kv => kv.Value.Count > 0));
+
     private void TellFinds(WorldSnapshot snap, Dictionary<long, V3> where)
     {
         if (Hearth is not V3 home) return;
@@ -35,6 +40,7 @@ public sealed partial class GrandMaster
             }
             var told = finds.GroupBy(f => f.Kind).Where(g => ProspectKinds.Contains(g.Key) || g.Key is "wood" or "game" or "fish").ToList();
             if (told.Count == 0) continue;
+            FindsReported += told.Count;
             // Reeds or clay found: a chest given up for want of them is worth trying again at once.
             if (told.Any(g => g.Key is "reeds" or "clay") && staleUntil.Count > 0) { staleUntil.Clear(); pursuedSince.Clear(); itemFor.Clear(); planEpoch++; }
             string Where(ResourceMemory m) => $"{m.Pos.X - home.X:+0;-0} {m.Pos.Z - home.Z:+0;-0}";
@@ -68,7 +74,9 @@ public sealed partial class GrandMaster
         foreach (var k in rangers.Where(k => state.UntoldFinds.TryGetValue(k.EntityId, out var f) && (f.Count >= 6 || f.Count > 0 && k.JobFinishedOrFailed)))
         {
             long id = k.EntityId;
-            jobs.Add(new Job { Label = $"Ranger's finds ({state.Knights[id].FirstName})", Priority = 5.8, Slots = 1, CanDo = kk => kk.EntityId == id,
+            // News outranks more ranging (bench0881: finds carried about for an hour, never told, while the same men
+            // went on looking for reeds at the same water).
+            jobs.Add(new Job { Label = $"Ranger's finds ({state.Knights[id].FirstName})", Priority = 7, Slots = 1, CanDo = kk => kk.EntityId == id,
                 Make = _ => new Order { Kind = OrderKind.MoveTo, Target = home, Reason = "bring word of what the land holds" } });
         }
         // No chest yet, and the makings of the early ones (reeds for a basket, clay for a fired vessel) not known: a

@@ -332,6 +332,8 @@ public sealed class RoutGroup
     public int MergedInto { get; set; } = -1;
     /// <summary>Moved their camp to the rally point once.</summary>
     public bool WentToRally { get; set; }
+    /// <summary>Times the leader's way on failed (no path): at three the company halts where it is.</summary>
+    public int FleeFails { get; set; }
 }
 
 /// <summary>What the Order remembers of one ork clan: what it said to them, what they brought, what it cost.</summary>
