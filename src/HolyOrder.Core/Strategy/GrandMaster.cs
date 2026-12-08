@@ -75,6 +75,16 @@ public sealed partial class GrandMaster
     /// <summary>Family tunables (the mod copies them from its config).</summary>
     public FamilyRules Families { get; } = new();
     public IReadOnlyDictionary<long, Order> CurrentOrders => current;
+    /// <summary>Short "Rank - doing what" for an overlay (Spectator Orb); null if not a member.</summary>
+    public string? DoingLabel(long id)
+    {
+        if (!state.Knights.TryGetValue(id, out var p)) return null;
+        string rank = p.Ranger ? "Ranger" : !p.Adult ? "Child" : p.Clergy != ClergyRank.None ? p.Clergy.ToString() : p.Estate switch
+        { Estate.ManAtArms => "Man-at-arms", var e => e.ToString() };
+        string doing = current.TryGetValue(id, out var o) ? (string.IsNullOrEmpty(o.Reason) ? o.Kind.ToString() : o.Reason) : "idle";
+        if (jobOf.TryGetValue(id, out var label) && label.Length < 48) doing = label;
+        return $"{rank} - {doing}";
+    }
 
     public GrandMaster(FactionState state, Relations relations, EquipmentPolicy equipment, IRecipeBook recipes,
         IEnumerable<string> supportedCraftMethods, IMaterialCatalog materials, Rng rng)
@@ -188,6 +198,8 @@ public sealed partial class GrandMaster
 
     public ThinkResult Think(WorldSnapshot snap, ITerrain terrain)
     {
+        if (!chestExists && snap.HomeChestExists && stickyChoice.FirstOrDefault(kv => kv.Key.Item1 == Material.Chest).Value is var made && made.MatchKey != null)
+            LessonsFromChest(made.MatchKey, made: true);
         chestExists = snap.HomeChestExists;
         itemFor.Clear();
         thinkSnap = snap;
@@ -338,6 +350,7 @@ public sealed partial class GrandMaster
         using (Phase("WarnOutsiders")) WarnOutsiders(snap, alive, result);
         using (Phase("AskPassersBy")) AskPassersBy(snap, alive, result);
         using (Phase("Chatter")) Chatter(snap, alive, result);
+        using (Phase("FireTalk")) FireTalk(snap, alive, result);
 
         var free = alive.Where(k => !inCombat.Contains(k.EntityId)).ToList();
         using (Phase("AnswerMuster")) AnswerMuster(free, result);
@@ -527,6 +540,7 @@ public sealed partial class GrandMaster
         using (Phase("PlanStrife")) PlanStrife(snap, alive, jobs);
         using (Phase("PlanRangers")) PlanRangers(snap, alive, jobs);
         using (Phase("PlanRangerPlaces")) PlanRangerPlaces(snap, alive, jobs);
+        using (Phase("PlanRoutine")) PlanRoutine(snap, jobs);
         using (Phase("PlanMarchWatch")) PlanMarchWatch(snap.TotalDays, alive, jobs);
         using (Phase("PlanMusters")) PlanMusters(snap.TotalDays, jobs);
         using (Phase("PlanLivery")) PlanLivery(snap, alive, jobs);
@@ -644,8 +658,9 @@ public sealed partial class GrandMaster
         double threat = Math.Min(3, state.Intel.Values.Sum(i => i.MaxSeenTogether * 0.2 + i.RaidsOnUs * 0.5));
         // Before the camp stands (a chest to keep things in, a fire), spears wait unless the enemy is actually at hand:
         // in the 0.5.0 live test the founders knapped weapons for ten minutes against thralls seen far off.
-        if (state.CompletedStage < 0 && HomeV is V3 hv && !snap.Sightings.Any(s => s.Stance == Stance.Unclean && s.Pos.HorizontalDistanceTo(hv) < 40))
+        if (state.CompletedStage < 0 && !ArmsFirst && HomeV is V3 hv && !snap.Sightings.Any(s => s.Stance == Stance.Unclean && s.Pos.HorizontalDistanceTo(hv) < 40))
             threat = Math.Min(threat, 0.5);
+        if (ArmsFirst && state.CompletedStage < 1) threat = Math.Max(threat, 1); // a lesson from before: spears before bears
 
         void Want(GearSlot slot, int missing, double basePriority)
         {
@@ -1169,6 +1184,7 @@ public sealed partial class GrandMaster
                         {
                             staleUntil[held.MatchKey] = currentDayExact + 1;
                             pursuedSince.Remove(held.MatchKey);
+                            LessonsFromChest(held.MatchKey, made: false);
                             D.Note($"We have waited too long for {Short(held.MatchKey)}. We make do with something else.");
                         }
                     }
@@ -1179,8 +1195,12 @@ public sealed partial class GrandMaster
                     // The catalog's first choice may be out of reach (a wooden chest needs metal nails, which a new
                     // Order cannot make). Take the first that can be had: in stock, or with a way to make it whose
                     // gathering isn't hopeless; failing that, anything with a plan that hasn't been given up.
-                    (string MatchKey, int Quantity) pick = Obtainable(k0, q0) ? (k0, q0) : default;
-                    if (pick.MatchKey == null) pick = opts.FirstOrDefault(o => o.MatchKey != k0 && Obtainable(o.MatchKey, o.Quantity));
+                    // What earlier Orders learned comes first: a chest they made before, never one they only gave up on.
+                    var ranked = opts.OrderBy(o => Lessons.ChestRank(o.MatchKey)).ThenBy(o => o.MatchKey == k0 ? 0 : 1).ToList();
+                    (string MatchKey, int Quantity) pick = ranked.FirstOrDefault(o => Lessons.ChestRank(o.MatchKey) == 0 && Obtainable(o.MatchKey, o.Quantity));
+                    if (pick.MatchKey == null && Lessons.ChestRank(k0) < 2 && Obtainable(k0, q0)) pick = (k0, q0);
+                    if (pick.MatchKey == null) pick = ranked.FirstOrDefault(o => o.MatchKey != k0 && Obtainable(o.MatchKey, o.Quantity));
+                    if (pick.MatchKey == null && Obtainable(k0, q0)) pick = (k0, q0);
                     if (pick.MatchKey == null)
                         pick = opts.FirstOrDefault(o => !IsStale(o.MatchKey) && CachedPlan(thinkSnap, o.MatchKey, o.Quantity) != null);
                     if (pick.MatchKey != null) { v = pick; stickyChoice[key] = pick; pursuedSince.TryAdd(pick.MatchKey, currentDayExact); }
@@ -1261,6 +1281,7 @@ public sealed partial class GrandMaster
             if (!state.Knights.TryGetValue(d.KnightId, out var p)) continue;
             state.TotalFallen++;
             D.LearnFromDeath(d.Pos, d.Cause, snap.TotalDays);
+            LessonsFromDeath(d, snap.TotalDays);
             D.Note($"{p.Name} has fallen ({d.Cause}{(d.KillerGroup != null ? ", by the " + d.KillerGroup : "")}). Requiescat.");
             // Falls at the camp: the ground itself is the danger (a shaft under the camp).
             if (d.Cause == "fall" && state.Home is BlockPos3 fh && d.Pos.HorizontalDistanceTo(fh.Center) < 40) campFalls++;

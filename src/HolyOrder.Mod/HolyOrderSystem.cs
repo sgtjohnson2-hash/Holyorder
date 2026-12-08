@@ -187,6 +187,8 @@ public class HolyOrderSystem : ModSystem
             api.Event.RegisterGameTickListener(MeasureLoad, 1000, 1000);
             Gov.BudgetMsPerSecond = Config.GovernorBudgetMsPerSecond; Gov.LagLowMs = Config.GovernorLagLowMs; Gov.LagHighMs = Config.GovernorLagHighMs;
             Gov.Install(api);
+            // Spectator Orb overlay: what a member is doing now ("Serf - gather reeds"), null for non-members.
+            api.ObjectCache["holyorder.job"] = (System.Func<long, string>)(id => { try { return FactionOf(id)?.Master?.DoingLabel(id); } catch { return null; } });
             if (Config.WakeCreaturesNearKnights > 0)
             {
                 CreatureWaker.Install(api);
@@ -449,8 +451,24 @@ public class HolyOrderSystem : ModSystem
 
     private static readonly JsonSerializerSettings JsonSettings = new() { TypeNameHandling = TypeNameHandling.None, ObjectCreationHandling = ObjectCreationHandling.Replace };
 
+    private Lessons lessonsBook;
+    /// <summary>The lessons file, shared by every Order and kingdom on the server (holyorder-lessons.json in ModConfig).</summary>
+    private Lessons LessonsBook()
+    {
+        if (lessonsBook != null) return lessonsBook;
+        try { lessonsBook = sapi.LoadModConfig<Lessons>("holyorder-lessons.json"); } catch (Exception e) { sapi.Logger.Warning("[HolyOrder] lessons file unreadable, starting afresh: {0}", e.Message); }
+        return lessonsBook ??= new Lessons();
+    }
+    private void SaveLessons(bool carryThreats)
+    {
+        if (lessonsBook == null) return;
+        if (carryThreats) try { Master?.CarryThreats(); } catch { }
+        if (lessonsBook.TakeDirty()) try { sapi.StoreModConfig(lessonsBook, "holyorder-lessons.json"); } catch (Exception e) { sapi.Logger.Warning("[HolyOrder] lessons not saved: {0}", e.Message); }
+    }
+
     private void Save()
     {
+        SaveLessons(carryThreats: true);
         if (state == null) return;
         sapi.WorldManager.SaveGame.StoreData(SaveKey, System.Text.Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(state, JsonSettings)));
         sapi.WorldManager.SaveGame.StoreData(KingdomsKey, System.Text.Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(kingdoms.Select(k => k.State).ToList(), JsonSettings)));
@@ -466,6 +484,7 @@ public class HolyOrderSystem : ModSystem
     private long nameTagTurn;
     private void Think(float dt)
     {
+        if (thinkCount % 50 == 0) SaveLessons(carryThreats: false);
         // With no headroom, the brains think every other second unless a battle is on.
         if (Gov.Factor < 0.3 && ++thinkCount % 2 == 1 && AllFactions().All(f => f.Master?.Marshal.Current == null)) return;
         Watchdog.Enter("Think (snapshot)");
@@ -620,7 +639,7 @@ public class HolyOrderSystem : ModSystem
 
         if (result.RequestSiteSurveyAround is V3 around)
             siteCandidates = Sense.SurveySites(around, state.Doctrine, snap.TotalDays)
-                .Where(c => !Sense.HoleNear(new BlockPos(c.Center.X, c.Center.Y, c.Center.Z, 0), 10)).ToList(); // no camp over a shaft
+                .Where(c => !Sense.HoleNear(new BlockPos(c.Center.X, c.Center.Y, c.Center.Z, 0), Master?.ShaftKeepAway ?? 10)).ToList(); // no camp over a shaft (further once learned)
         if (state.Home != null) siteCandidates = new();
 
         foreach (var (id, order) in result.Orders)
@@ -1131,6 +1150,9 @@ public class HolyOrderSystem : ModSystem
         m.LiverySettings.ItemsByRank = Config.Livery ? Config.LiveryByRank.ToDictionary(kv => kv.Key, kv => kv.Value.Select(pc => pc.Item).Distinct().ToList()) : new();
         m.LiverySettings.HouseItemPrefix = Config.Livery && sapi.ModLoader.IsModEnabled("ashenregalia") ? HolyOrderConfig.HouseTabardPrefix : null;
         m.ShelterSearchDays = Config.ShelterSearchDays;
+        // Lessons from earlier Orders on this server (Bill's plan, item 4).
+        m.Lessons = LessonsBook();
+        m.ApplyLessons(announce: false);
         m.MindsEnabled = Config.Minds;
         m.TalkSettings.Enabled = Config.Conversations;
         m.TalkSettings.Range = Config.TalkRange;
@@ -1745,6 +1767,7 @@ public class HolyOrderSystem : ModSystem
         state.Doctrine.Note(Config.FoundingWeapons
             ? $"They come armed and tooled ({arms} weapons, arrows and tools among them: FoundingWeapons is on)."
             : "They come with no weapons or tools but their hands (FoundingWeapons is off): they must knap and craft their own.");
+        try { Master?.ApplyLessons(announce: true); } catch (Exception e) { sapi.Logger.Warning("[HolyOrder] lessons: {0}", e.Message); }
         state.Doctrine.Note($"The {state.Name} is founded: {lords} lords, {men - lords} men-at-arms, {Config.FoundingRangers} Rangers and {serfs} serfs, with {wives} wives who came with their husbands and {children} children, and nothing else.");
         return ($"Founded with {men} men ({lords} lords), {Config.FoundingRangers} Rangers, {serfs} serfs, {wives} more wives and {children} children: {state.Knights.Count} souls.");
     }

@@ -343,3 +343,32 @@ public class StuckTests
         Assert.True(gm.StuckDropped >= 1);
     }
 }
+
+public class LessonTests
+{
+    [Fact]
+    public void BearsKillingTheUnarmedTeachTheNextOrderSpearsFirst()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 8; i++) gm.RegisterKnight(i, 0, estate: Estate.Serf);
+        WorldSnapshot Snap(double t, List<DeathReport> deaths) => new()
+        {
+            TotalDays = 1 + t, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100 + t * 1000, Deaths = deaths,
+            Knights = s.Knights.Keys.Where(id => deaths.All(d => d.KnightId != id) && id > 3 || t == 0).Select(id => new KnightState { EntityId = id, Pos = new V3(id, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8, Weapon = WeaponProfile.Unarmed }).ToList(),
+            Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }
+        };
+        gm.Think(Snap(0, new()), new FlatTerrain());
+        gm.Think(Snap(0.01, Enumerable.Range(1, 3).Select(i => new DeathReport(i, new V3(i, 100, 0), "game:bear-male-brown", "bear", "battle", 77)).ToList()), new FlatTerrain());
+        Assert.True(gm.Lessons.Knows("beast-unarmed"));
+        Assert.True(gm.Lessons.TakeDirty());
+        // The next Order, given the same book.
+        var s2 = new FactionState();
+        var gm2 = new GrandMaster(s2, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5)) { Lessons = gm.Lessons };
+        Assert.False(gm2.ArmsFirst);
+        gm2.ApplyLessons(announce: true);
+        Assert.True(gm2.ArmsFirst);
+        Assert.Contains(s2.Doctrine.Chronicle, l => l.Contains("pears before bears"));
+        Assert.Equal(1, gm.Lessons.Foundings);
+    }
+}

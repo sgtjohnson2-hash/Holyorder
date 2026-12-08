@@ -33,6 +33,34 @@ public class MindTests
     }, new FlatTerrain());
 
     [Fact]
+    public void AtDuskTheyGoToTheFireAndTalkAndAStoryPassesFearOn()
+    {
+        var (gm, s) = Order(8);
+        var teller = s.Knights[3]; var listener = s.Knights[4];
+        var mt = gm.MindOf(teller); mt.Feelings["bear"] = -0.9;
+        mt.Remember(new Memory { Day = 0.9, Kind = "loss", Group = "bear", Feeling = -0.9, Weight = 2, Text = "The bear took Hugh." });
+        teller.Bonds[4] = 60; listener.Bonds[3] = 60;
+        // Evening: everyone is sent to the fire.
+        var r = gm.Think(new WorldSnapshot
+        {
+            TotalDays = 1.82, HourOfDay = 19.5, RealSeconds = 5000, HomeChestExists = true,
+            Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = new V3(30 + id, 100, 0), Health = 15, MaxHealth = 15, FreeSlots = 8, Satiety = 1, JobFinishedOrFailed = true, Weapon = WeaponProfile.Unarmed }).ToList(),
+            Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }
+        }, new FlatTerrain());
+        Assert.True(gm.CurrentOrders.Values.Count(o => o.Reason == "evening by the fire") >= 4);
+        // Sitting at the fire, they talk; over an evening the teller's fear reaches his friend.
+        for (int i = 0; i < 30 && !gm.MindOf(listener).Feelings.ContainsKey("bear"); i++)
+            gm.Think(new WorldSnapshot
+            {
+                TotalDays = 1.83 + i * 0.021, HourOfDay = 19.6, RealSeconds = 5100 + i * 20, HomeChestExists = true,
+                Knights = new[] { 3L, 4L }.Select(id => new KnightState { EntityId = id, Pos = new V3(id, 100, 1), Health = 15, MaxHealth = 15, FreeSlots = 8, Satiety = 1, Weapon = WeaponProfile.Unarmed }).ToList(),
+                Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }
+            }, new FlatTerrain());
+        Assert.True(gm.FireTalks > 0);
+        Assert.True(gm.MindOf(listener).Feelings.GetValueOrDefault("bear") < -0.1);
+    }
+
+    [Fact]
     public void EveryoneHasTheirOwnLeaningsAndAHope()
     {
         var (gm, s) = Order(30);
