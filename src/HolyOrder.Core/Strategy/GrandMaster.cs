@@ -738,13 +738,22 @@ public sealed partial class GrandMaster
         int seeds = Have(snap.Stockpile, new List<string> { EquipmentPolicy.SeedPattern });
         bool canTill = alive.Any(k => k.HasHoe) && snap.FieldsUntilled > 0;
         bool canSow = seeds > 0 && snap.FieldsEmpty > 0;
+        bool canFeed = snap.FieldsHungry > 0 && Have(snap.Stockpile, equipment.FertilizerPatterns) > 0;
         bool canReap = snap.FieldsRipe > 0;
-        if (!canTill && !canSow && !canReap) return;
+        // Fields wear out: every crop eats one nutrient (N, P or K) and fallow only slowly gives it back. Keep a little
+        // fertiliser in store (bone meal from the butchering's bones, compost from rotten food); the farmer spreads it
+        // where a cell runs low, and sows each cell with the crop whose nutrient is richest there (crop rotation).
+        if (snap.FieldsHungry > 0 && Have(snap.Stockpile, equipment.FertilizerPatterns) < equipment.FertilizerStock)
+        {
+            var fert = equipment.FertilizerPatterns.Select(f => CachedPlan(snap, f, 8)).FirstOrDefault(pl => pl != null);
+            if (fert != null) AddPlanJobs(fert, 1.8, "Fertiliser for the fields", jobs);
+        }
+        if (!canTill && !canSow && !canReap && !canFeed) return;
         double days = food / Math.Max(1, equipment.SatietyPerKnightPerDay * alive.Count);
         foreach (var plot in state.Fields)
         {
             bool fallow = plot.IsFallow(currentYear);
-            if (fallow && !canReap) continue;
+            if (fallow && !canReap && !canFeed) continue;
             string label = canReap && snap.FieldsRipe >= 8 && plot.Demesne ? "Farm: boon harvest of the demesne"
                          : plot.Demesne ? "Farm: demesne" : "Farm: own strips";
             double pri = label.Contains("boon") ? 7 : canReap ? 5.5 : days < 4 ? 4.5 : 3;
@@ -752,7 +761,7 @@ public sealed partial class GrandMaster
             var center = plot.Cells[plot.Cells.Count / 2].Center;
             jobs.Add(new Job { Label = label, Priority = pri, Slots = label.Contains("boon") ? 4 : 1, PracticeKey = "farm", Where = center,
                 Affinity = t => 0.6 + t.Diligence * 0.6,
-                CanDo = k => k.FreeSlots > 1 && (canReap || canSow || k.HasHoe),
+                CanDo = k => k.FreeSlots > 1 && (canReap || canSow || canFeed || k.HasHoe),
                 Make = _ => new Order { Kind = OrderKind.Farm, Placements = placements, Target = center,
                     ResourceKind = fallow ? "fallow" : "sow", Reason = fallow ? $"reap the {plot.Name}, then let it lie fallow" : $"work the {plot.Name}" } });
         }

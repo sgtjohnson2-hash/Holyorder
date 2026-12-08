@@ -62,7 +62,7 @@ public class HolyOrderSystem : ModSystem
         public List<V3> WaterSeen = new();
         public BlockPos3? Shore;
         public List<BlightSighting> Blight = new();
-        public (int untilled, int empty, int ripe) FieldStatus;
+        public (int untilled, int empty, int ripe, int hungry) FieldStatus;
         public double BirdFeedOwed;
     }
 
@@ -112,7 +112,7 @@ public class HolyOrderSystem : ModSystem
     private List<V3> waterSeen { get => cur.WaterSeen; set => cur.WaterSeen = value; }
     private BlockPos3? shore { get => cur.Shore; set => cur.Shore = value; }
     private List<BlightSighting> blight { get => cur.Blight; set => cur.Blight = value; }
-    private (int untilled, int empty, int ripe) fieldStatus { get => cur.FieldStatus; set => cur.FieldStatus = value; }
+    private (int untilled, int empty, int ripe, int hungry) fieldStatus { get => cur.FieldStatus; set => cur.FieldStatus = value; }
     private double birdFeedOwed { get => cur.BirdFeedOwed; set => cur.BirdFeedOwed = value; }
 
     private Dictionary<string, int> ChestStock()
@@ -123,10 +123,10 @@ public class HolyOrderSystem : ModSystem
         return d;
     }
 
-    private (int, int, int) SurveyFields()
+    private (int, int, int, int) SurveyFields()
     {
-        int untilled = 0, empty = 0, ripe = 0;
-        if (state?.Fields == null) return (0, 0, 0);
+        int untilled = 0, empty = 0, ripe = 0, hungry = 0;
+        if (state?.Fields == null) return (0, 0, 0, 0);
         var ba = sapi.World.BlockAccessor;
         foreach (var plot in state.Fields)
             foreach (var c in plot.Cells)
@@ -134,11 +134,12 @@ public class HolyOrderSystem : ModSystem
                 var pos = WorldSense.B(c);
                 var g = ba.GetBlock(pos);
                 var up = ba.GetBlock(pos.UpCopy());
+                if (ba.GetBlockEntity(pos) is BlockEntityFarmland fl && fl.Nutrients.Min() < EntityBehaviorKnightBrain.HungrySoil) hungry++;
                 if (up is BlockCrop crop) { if (crop.CurrentCropStage >= crop.CropProps.GrowthStages) ripe++; }
                 else if (g.Code?.Path.StartsWith("soil") == true) untilled++;
                 else if (g.Code?.Path.StartsWith("farmland") == true && !plot.IsFallow(sapi.World.Calendar.Year)) empty++;
             }
-        return (untilled, empty, ripe);
+        return (untilled, empty, ripe, hungry);
     }
 
     public override bool ShouldLoad(EnumAppSide forSide) => true;
@@ -538,6 +539,7 @@ public class HolyOrderSystem : ModSystem
             FieldsUntilled = fieldStatus.untilled,
             FieldsEmpty = fieldStatus.empty,
             FieldsRipe = fieldStatus.ripe,
+            FieldsHungry = fieldStatus.hungry,
             Deaths = deaths.ToList(),
             Kills = kills.ToList(),
             DamageDealt = damageDealt,

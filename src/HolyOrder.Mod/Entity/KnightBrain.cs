@@ -1519,11 +1519,17 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             bool needSeed = Order.ResourceKind != "fallow" && Items.Find(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry), "game:seeds-*") == null
                             && ChestInv != null && Items.Find(Items.Slots(ChestInv), "game:seeds-*") != null;
             bool needHoe = !HasTool(EnumTool.Hoe) && ChestInv != null && Items.Find(Items.Slots(ChestInv), "game:hoe-*") != null;
-            if (needSeed || needHoe)
+            var ferts = Cfg.Equipment.FertilizerPatterns;
+            bool needFert = ChestInv != null && !ferts.Any(f => Items.Find(Pack, f) != null) && ferts.Any(f => Items.Find(Items.Slots(ChestInv), f) != null);
+            if (needSeed || needHoe || needFert)
             {
                 AtChest(() =>
                 {
-                    foreach (var st in Items.Take(Items.Slots(ChestInv), "game:seeds-*", 24)) GiveOrDrop(st);
+                    // A few of each kind of seed, so each cell can get the crop its soil suits.
+                    if (Order.ResourceKind != "fallow")
+                        foreach (var kind in Items.Slots(ChestInv).Where(s => !s.Empty && Items.Matches(s.Itemstack, "game:seeds-*")).Select(s => Items.Key(s.Itemstack)).Distinct().ToList())
+                            foreach (var st in Items.Take(Items.Slots(ChestInv), kind, 8)) GiveOrDrop(st);
+                    foreach (var f in ferts) foreach (var st in Items.Take(Items.Slots(ChestInv), f, 8)) GiveOrDrop(st);
                     if (!HasTool(EnumTool.Hoe)) foreach (var st in Items.Take(Items.Slots(ChestInv), "game:hoe-*", 1)) GiveOrDrop(st);
                     phase = 1;
                 });
@@ -1541,6 +1547,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         string action = null;
         if (above is BlockCrop crop && crop.CurrentCropStage >= crop.CropProps.GrowthStages) action = "reap";
         else if (ground.Code.Path.StartsWith("soil") && (above.Id == 0 || above.Replaceable >= 5000) && HasTool(EnumTool.Hoe)) action = "till";
+        else if (ground.Code.Path.StartsWith("farmland") && ba.GetBlockEntity(pos) is BlockEntityFarmland hungry && FertilizerFor(hungry) != null) action = "feed";
         else if (ground.Code.Path.StartsWith("farmland") && above.Id == 0 && Order.ResourceKind != "fallow" && SeedSlot() != null) action = "sow";
         if (action == null) { placementIndex++; return; }
 
@@ -1575,9 +1582,14 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 hand.MarkDirty();
                 return; // sow on the next pass
             }
+            case "feed":
+            {
+                if (ba.GetBlockEntity(pos) is BlockEntityFarmland fl0 && FertilizerFor(fl0) is ItemSlot fs) Fertilise(fl0, fs);
+                return; // sow on the next pass
+            }
             case "sow":
             {
-                var seed = SeedSlot();
+                var seed = ba.GetBlockEntity(pos) is BlockEntityFarmland flr ? SeedFor(flr) ?? SeedSlot() : SeedSlot();
                 string type = seed.Itemstack.Collectible.Variant["type"];
                 var cropBlock = entity.World.GetBlock(seed.Itemstack.Collectible.CodeWithPath("crop-" + type + "-1"));
                 if (cropBlock != null && ba.GetBlockEntity(pos) is BlockEntityFarmland fl && fl.TryPlant(cropBlock, seed, K, new BlockSelection { Position = pos.Copy(), Face = BlockFacing.UP }))

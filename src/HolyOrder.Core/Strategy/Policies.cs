@@ -106,6 +106,14 @@ public sealed class EquipmentPolicy
     public int FemalesPerMale { get; set; } = 5;
     /// <summary>A flock or herd below this many of a kind is left to breed (hens keep their eggs to hatch).</summary>
     public int BreedTo { get; set; } = 8;
+    /// <summary>
+    /// Fertilisers (1.22.7 fertilizerProps, N/P/K): compost 40/8/8 (64 L of rot sealed in a barrel 20 days gives 16),
+    /// bone meal 3/30/0 (a bone in the quern), saltpeter 13/0/44, potash (K plus a lasting boost). A field holds at
+    /// most 150 of each waiting to be released.
+    /// </summary>
+    public List<string> FertilizerPatterns { get; set; } = new() { "game:compost", "game:bonemeal", "game:saltpeter", "game:potash" };
+    /// <summary>Fertiliser kept in store once there are fields.</summary>
+    public int FertilizerStock { get; set; } = 16;
     public List<string> FishingRodPatterns { get; set; } = new() { "game:fishingpole*", "game:fishingrod*" };
     public List<string> BaitPatterns { get; set; } = new() { "game:*bait*", "game:worm*", "game:insect-*", "game:redmeat-raw", "game:fish-raw*" };
     /// <summary>What the brewhouse makes when there is surplus. First reachable wins.</summary>

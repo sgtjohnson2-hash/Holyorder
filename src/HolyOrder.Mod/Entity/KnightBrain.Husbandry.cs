@@ -445,4 +445,68 @@ public partial class EntityBehaviorKnightBrain
         gathered += got;
         return false;
     }
+
+    // ------------------------------------------------------------------ soil
+
+    /// <summary>Below this (of 100) a nutrient is low enough to spread fertiliser for it.</summary>
+    public const float HungrySoil = 40;
+    private static readonly FieldInfo SlowRelease = typeof(BlockEntitySoilNutrition).GetField("slowReleaseNutrients", BindingFlags.Instance | BindingFlags.NonPublic);
+    private static readonly FieldInfo PermaBoostsField = typeof(BlockEntitySoilNutrition).GetField("PermaBoosts", BindingFlags.Instance | BindingFlags.NonPublic);
+
+    /// <summary>The fertiliser in his pack that best feeds this cell's lowest nutrient, if it is low and not already waiting there.</summary>
+    private ItemSlot FertilizerFor(BlockEntityFarmland fl)
+    {
+        var n = fl.Nutrients;
+        int low = n[0] <= n[1] && n[0] <= n[2] ? 0 : n[1] <= n[2] ? 1 : 2;
+        if (n[low] >= HungrySoil) return null;
+        if (SlowRelease?.GetValue(fl) is float[] slow && slow[low] >= 100) return null; // already fed, still releasing
+        ItemSlot best = null;
+        float bestAmt = 0;
+        foreach (var s in Pack)
+        {
+            if (s.Empty) continue;
+            var fp = s.Itemstack.Collectible.Attributes?["fertilizerProps"]?.AsObject<FertilizerProps>(null);
+            if (fp == null) continue;
+            float amt = low == 0 ? fp.N : low == 1 ? fp.P : fp.K;
+            if (amt > bestAmt) { bestAmt = amt; best = s; }
+        }
+        return bestAmt >= 5 ? best : null;
+    }
+
+    /// <summary>Spread one fertiliser on the cell: the same arithmetic as BlockEntitySoilNutrition.OnBlockInteract (cap 150 waiting per nutrient).</summary>
+    private void Fertilise(BlockEntityFarmland fl, ItemSlot slot)
+    {
+        var fp = slot.Itemstack.Collectible.Attributes?["fertilizerProps"]?.AsObject<FertilizerProps>(null);
+        if (fp == null || SlowRelease?.GetValue(fl) is not float[] slow) return;
+        slow[0] += Math.Min(Math.Max(0, 150 - slow[0]), fp.N);
+        slow[1] += Math.Min(Math.Max(0, 150 - slow[1]), fp.P);
+        slow[2] += Math.Min(Math.Max(0, 150 - slow[2]), fp.K);
+        if (fp.PermaBoost != null && PermaBoostsField?.GetValue(fl) is HashSet<string> boosts && !boosts.Contains(fp.PermaBoost.Code))
+        {
+            fl.OriginalFertility[0] += fp.PermaBoost.N;
+            fl.OriginalFertility[1] += fp.PermaBoost.P;
+            fl.OriginalFertility[2] += fp.PermaBoost.K;
+            boosts.Add(fp.PermaBoost.Code);
+        }
+        slot.TakeOut(1);
+        slot.MarkDirty();
+        fl.MarkDirty(true);
+        entity.World.PlaySoundAt(new AssetLocation("sounds/block/dirt"), fl.Pos, 0.25);
+    }
+
+    /// <summary>Crop rotation as the soil asks for it: of the seeds he carries, the crop that feeds on the nutrient richest in this cell.</summary>
+    private ItemSlot SeedFor(BlockEntityFarmland fl)
+    {
+        ItemSlot best = null;
+        float bestN = -1;
+        foreach (var s in Pack)
+        {
+            if (s.Empty || !Items.Matches(s.Itemstack, "game:seeds-*")) continue;
+            var crop = entity.World.GetBlock(s.Itemstack.Collectible.CodeWithPath("crop-" + s.Itemstack.Collectible.Variant["type"] + "-1")) as BlockCrop;
+            if (crop?.CropProps == null) continue;
+            float have = fl.Nutrients[(int)crop.CropProps.RequiredNutrient];
+            if (have > bestN) { bestN = have; best = s; }
+        }
+        return best;
+    }
 }

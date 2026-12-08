@@ -201,6 +201,8 @@ public sealed class WorldSnapshot
     public int FieldsUntilled { get; init; }
     public int FieldsEmpty { get; init; }
     public int FieldsRipe { get; init; }
+    /// <summary>Field cells where a nutrient (N, P or K) has run low.</summary>
+    public int FieldsHungry { get; init; }
     /// <summary>Knights that died since last tick, with where and what killed them.</summary>
     public List<DeathReport> Deaths { get; init; } = new();
     /// <summary>Kills our knights made since last tick.</summary>

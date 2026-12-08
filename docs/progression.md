@@ -69,11 +69,43 @@ day-one weapon (thrown or thrust). Nobody walks far without one.
   fire clay bricks from the pit kiln.
 - Iron ore + charcoal -> `ironbloom`, hammered on the anvil into `ingot-iron`. Iron tools and steel follow.
 
-## Farming and husbandry
+## Farming (1.22.7)
 
 - Seeds come from wild crops (`crop-*`), flax gives `flaxfibers` -> `flaxtwine` (bows, buckets). A hoe turns soil
   to farmland. Grain -> quern (`quern-{granite|andesite|basalt|peridotite}`) -> flour -> dough -> bread.
-- Animals need troughs (planks: after the saw) and feed (`grain-*`, `drygrass`, hay). Hens want a `henbox`.
+- Each crop eats one nutrient (`requiredNutrient` in `blocktypes/plant/crop/*.json`: cabbage N, carrot K, cassava K...).
+  Farmland holds N, P, K (0-100) and slowly recovers toward the soil's own fertility. Rotation = sow the crop whose
+  nutrient is richest in that cell. 0.8.45 does exactly that per cell from the seeds the farmer carries.
+- Fertiliser (`fertilizerProps`): compost N40 P8 K8 (64 L of rot sealed in a barrel for 480 h gives 16), bone meal
+  N3 P30 (a bone in the quern), saltpeter N13 K44, potash (K plus a permanent boost). Up to 150 of each waits in the
+  cell and is released 0.25 at a time. 0.8.45 spreads one on any cell whose lowest nutrient is under 40 and plans bone
+  meal or compost when the store has fewer than 16.
+- Water: farmland dries out unless it rains or water is within a few blocks. Not handled yet (no irrigation ditches).
+
+## Husbandry (1.22.7)
+
+- Rope: `EntityBehaviorRopeTieable` refuses animals below `minGeneration` 2, so a wild beast can't be led home.
+  Wild stock is caught in a baited trap: reed `baskettrap` (small game, fowl) or `trapcrate` (young beasts); the
+  entity's `trappable.small/large.trapChance` says which. Taking a sprung trap gives a container with the live animal
+  in it; it is let out in the pen (`ReleaseCreature`) and dies in the box if left too long.
+- Breeding: animals breed after eating portions from a trough (grain, vegetables, legumes, pressed mash, raw cassava;
+  NOT hay or dry grass). Offspring are one generation tamer; generation 2+ takes a rope.
+- Eggs: hens lay into a `henbox`; with a rooster near, eggs carry a chick and hatch after sitting. Collect only
+  infertile eggs until the flock is big enough.
+- Milk: goats and sheep (female) give milk for 21 days after giving birth, once a day, only when calm (stress <= 0.1),
+  into a liquid container (wooden bucket), then a barrel.
+- Meat and hide: a carcass is butchered with a knife (drops scaled by the animal's weight and how it died).
+- There is no shearing or wool in vanilla 1.22.7 (sheep drop meat and hide only).
+
+## Herdsmen in holyorder (0.8.45)
+
+- A standing group of serfs (one per 6 beasts, at least 2 once there is a paddock), chosen by liking for herd work.
+  Herd jobs go to them first; anyone does them if none are alive.
+- They: set baited traps near wild trappable animals and check them twice a day, carry the catch into the paddock,
+  feed the trough with grain/vegetables, collect eggs, milk mothers into a bucket and pour it into an open barrel,
+  keep one male per five females and slaughter the surplus (and more when food is short, never the last pair),
+  butcher every kill with a knife, open and shut the paddock gate on the way through, and watch the herd when idle.
+- The paddock now gets a fence (wattle, rough-hewn or wooden) with a gate turned into the fence line, and a hen box.
 
 ## Dependency order
 
