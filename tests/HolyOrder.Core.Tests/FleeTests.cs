@@ -186,3 +186,24 @@ public class StaleMaterialTests
         Assert.Equal("game:storagevessel-*", gm.ItemForTest(chest, snap)?.MatchKey);
     }
 }
+
+public class SiteWithWorkTests
+{
+    [Fact]
+    public void ACampWithBlocksStandingIsNotGivenUpOverFailedRoutes()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        s.Layout = Building.CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
+        foreach (var pl in s.Layout.SelectMany(st => st.Placements).Take(10)) s.Placed.Add(FactionState.Key(pl.Pos));
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 6; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        gm.Think(new WorldSnapshot
+        {
+            TotalDays = 1, DayOfYear = 20, HourOfDay = 10, RealSeconds = 900, HomeNoPathRecent = 80,
+            Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = new V3(id, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8 }).ToList(),
+            Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }
+        }, new FlatTerrain());
+        Assert.Equal(new BlockPos3(0, 100, 0), s.Home);
+        Assert.Empty(s.AbandonedSites);
+    }
+}
