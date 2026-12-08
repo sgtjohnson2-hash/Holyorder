@@ -50,7 +50,7 @@ public sealed partial class GrandMaster
                     Make = _ => new Order { Kind = OrderKind.Equip, Target = HomeV, ResourceKind = "livery:" + code, Reason = $"put on the {Short(code)}" } });
                 continue;
             }
-            var plan = planner.Plan(item, Math.Min(who.Count, 2), snap.Stockpile);
+            var plan = CachedPlan(snap, item, Math.Min(who.Count, 2));
             if (plan != null) AddPlanJobs(plan, 1.1, $"Make livery ({Short(item)})", jobs);
         }
     }

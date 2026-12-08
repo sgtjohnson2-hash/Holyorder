@@ -214,7 +214,7 @@ public sealed partial class GrandMaster
         double bill = state.Knights.Values.Sum(WageOf);
         double target = bill * m.ReserveWeeks + m.ReserveFloor + Owed;
         if (Vault(snap.ChestStock) >= target) return;
-        var plan = planner.Plan(m.SilverCoin, (int)Math.Min(40, Math.Ceiling(target - Vault(snap.ChestStock))), snap.Stockpile);
+        var plan = CachedPlan(snap, m.SilverCoin, (int)Math.Min(40, Math.Ceiling(target - Vault(snap.ChestStock))));
         if (plan != null) AddPlanJobs(plan, state.MoneyStartedDays < 0 ? 2.2 : 2.8, "Strike coin", jobs);
     }
 

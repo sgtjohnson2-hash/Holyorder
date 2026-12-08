@@ -67,7 +67,7 @@ public sealed partial class GrandMaster
         int torches = CountMatching(snap.Stockpile, TorchPattern);
         if (torches < 2)
         {
-            var plan = planner.Plan(TorchPattern, 4, snap.Stockpile);
+            var plan = CachedPlan(snap, TorchPattern, 4);
             if (plan != null) AddPlanJobs(plan, 4.5, "Torches for the burning", jobs);
         }
         if (torches == 0) return;

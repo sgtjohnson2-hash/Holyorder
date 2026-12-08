@@ -1100,13 +1100,20 @@ public class HolyOrderSystem : ModSystem
         foreach (var a in Config.FoundingAnimals)
         {
             EntityProperties type = null;
+            // Every grown type that matches the first pattern that matches anything, so a herd gets both sexes and
+            // the breeds the mod has (Feverstone: horse-tamed-{male|female}-{shire|quarter|donkey}), not four of one.
+            var types = new List<EntityProperties>();
             foreach (var pat in a.Patterns)
             {
-                type = sapi.World.EntityTypes.FirstOrDefault(t => Glob.Match(pat, t.Code.ToString()) && !t.Code.Path.Split('-').Any(seg => BabyWords.Contains(seg)));
-                if (type != null) break;
+                types = sapi.World.EntityTypes.Where(t => Glob.Match(pat, t.Code.ToString()) && !t.Code.Path.Split('-').Any(seg => BabyWords.Contains(seg))).ToList();
+                if (types.Count > 0) break;
+                if (pat != a.Patterns[^1])
+                    sapi.Logger.Notification("[HolyOrder] Founding animals: nothing matches {0} here{1}", pat,
+                        pat.Contains(':') && !sapi.ModLoader.IsModEnabled(pat[..pat.IndexOf(':')]) ? $" (mod '{pat[..pat.IndexOf(':')]}' is not loaded)" : "");
             }
-            type ??= LooseAnimalMatch(a.Patterns);
-            if (type != null) sapi.Logger.Notification("[HolyOrder] Founding animals ({0}x): {1}", a.Count, type.Code);
+            type = types.FirstOrDefault() ?? LooseAnimalMatch(a.Patterns);
+            if (types.Count == 0 && type != null) types.Add(type);
+            if (type != null) sapi.Logger.Notification("[HolyOrder] Founding animals ({0}x) from: {1}", a.Count, string.Join(", ", types.Select(t => t.Code.ToString())));
             if (type == null)
             {
                 var species = a.Patterns.Select(SpeciesOf).Where(s => s != null).Distinct().ToList();
@@ -1115,8 +1122,12 @@ public class HolyOrderSystem : ModSystem
                     string.Join(", ", a.Patterns), near.Count > 0 ? string.Join(", ", near) : "none");
                 continue;
             }
+            // Alternate the sexes first, then the breeds.
+            var ordered = types.GroupBy(t => FemaleWords.Any(w => t.Code.Path.Split('-').Contains(w)))
+                .SelectMany(g => g.Select((t, i) => (t, i))).OrderBy(x => x.i).Select(x => x.t).ToList();
             for (int i = 0; i < a.Count; i++)
             {
+                type = ordered[i % ordered.Count];
                 var e = sapi.World.ClassRegistry.CreateEntity(type);
                 e.Pos.SetPos(at.AddCopy(rng.NextDouble() * 8 - 4, 0, rng.NextDouble() * 8 - 4));
                 e.Pos.SetFrom(e.Pos);

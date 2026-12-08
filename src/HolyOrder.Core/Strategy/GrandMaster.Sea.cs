@@ -34,7 +34,7 @@ public sealed partial class GrandMaster
             bool rod = Have(snap.Stockpile, equipment.FishingRodPatterns) > 0;
             if (!rod)
             {
-                var plan = equipment.FishingRodPatterns.Select(p => planner.Plan(p, 1, snap.Stockpile)).FirstOrDefault(p => p != null);
+                var plan = equipment.FishingRodPatterns.Select(p => CachedPlan(snap, p, 1)).FirstOrDefault(p => p != null);
                 if (plan != null) AddPlanJobs(plan, foodDays < 3 ? 3.5 : 2, "Fishing rod", jobs);
             }
             else if (Have(snap.Stockpile, equipment.BaitPatterns) > 0)
@@ -51,7 +51,7 @@ public sealed partial class GrandMaster
         bool wantShip = state.Dock != null && state.CompletedStage >= 3 && alive.Count >= 5 && fleet.Count < 1 + alive.Count / 10;
         if (wantShip)
         {
-            var plan = planner.Plan(ShipKey, 1, snap.Stockpile);
+            var plan = CachedPlan(snap, ShipKey, 1);
             if (plan != null) AddPlanJobs(plan, 2.2 + (unreachable.Count > 0 ? 1.5 : 0), "Shipwright", jobs);
         }
 

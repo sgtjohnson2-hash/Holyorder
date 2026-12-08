@@ -44,7 +44,7 @@ public sealed partial class GrandMaster
                                 Make = _ => new Order { Kind = OrderKind.Tend, Animal = AnimalTask.Saddle, TargetEntityId = animal.EntityId, Target = animal.Pos, Reason = "saddle and bridle" } });
                         else
                         {
-                            var plan = need.Select(p => planner.Plan(p, 1, snap.Stockpile)).FirstOrDefault(p => p != null);
+                            var plan = need.Select(p => CachedPlan(snap, p, 1)).FirstOrDefault(p => p != null);
                             if (plan != null) AddPlanJobs(plan, 2.4, "Tack", jobs);
                         }
                         continue;
@@ -96,7 +96,7 @@ public sealed partial class GrandMaster
         {
             if (CountMatching(snap.Stockpile, equipment.RopeItem) == 0)
             {
-                var plan = planner.Plan(equipment.RopeItem, 2, snap.Stockpile);
+                var plan = CachedPlan(snap, equipment.RopeItem, 2);
                 if (plan != null) AddPlanJobs(plan, 2.3, "Rope for the herd", jobs);
             }
             else
@@ -128,7 +128,7 @@ public sealed partial class GrandMaster
                     Make = _ => new Order { Kind = OrderKind.Tend, Animal = AnimalTask.Feed, Target = penCentre, Reason = "fill the trough" } });
             else
             {
-                var plan = planner.Plan(equipment.FeedPatterns[0], 8, snap.Stockpile) ?? planner.Plan("game:drygrass", 8, snap.Stockpile);
+                var plan = CachedPlan(snap, equipment.FeedPatterns[0], 8) ?? CachedPlan(snap, "game:drygrass", 8);
                 if (plan != null) AddPlanJobs(plan, 2.2, "Fodder", jobs);
             }
         }

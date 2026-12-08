@@ -24,6 +24,7 @@ public sealed partial class GrandMaster
         notedSearch[k.EntityId] = o.Id;
         int n = fruitless.TryGetValue(kind, out var f) && now - f.Day < 2 ? f.Count + 1 : 1;
         fruitless[kind] = (now, n);
+        planEpoch++;
         // The place he was sent to has none: forget it.
         if (o.Target is V3 t) foreach (var r in state.Resources.Where(r => r.Kind == kind && r.Pos.Center.HorizontalDistanceTo(t) < 8)) r.Failures = Math.Max(r.Failures, 3);
         if (n == 1) D.Note($"No {kind} to be found near {(o.Target is V3 tt ? $"{tt.X:0},{tt.Z:0}" : "home")}. We must look further afield.");

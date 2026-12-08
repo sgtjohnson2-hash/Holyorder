@@ -538,7 +538,7 @@ public sealed partial class GrandMaster
                     Make = _ => new Order { Kind = OrderKind.Equip, Target = HomeV, Reason = $"take {slot} from the armoury" } });
                 return;
             }
-            var plan = planner.Plan(target, Math.Min(missing, 3), snap.Stockpile);
+            var plan = CachedPlan(snap, target, Math.Min(missing, 3));
             if (plan == null) return; // no known way with our current crafts; the Order will not cheat
             AddPlanJobs(plan, basePriority, $"Make {slot}", jobs);
         }
@@ -638,7 +638,7 @@ public sealed partial class GrandMaster
         {
             int missing = qty - CountMatching(have, key);
             if (missing <= 0) continue;
-            var plan = planner.Plan(key, Math.Min(missing, 32), have);
+            var plan = CachedPlan(snap, key, Math.Min(missing, 32), have);
             if (plan != null) AddPlanJobs(plan, pri - 0.3, $"Materials for {name}", jobs);
         }
         return true;
@@ -647,7 +647,7 @@ public sealed partial class GrandMaster
     private void Wanted(GearSlot slot, double pri, WorldSnapshot snap, List<Job> jobs)
     {
         if (!equipment.BootstrapTargets.TryGetValue(slot, out var target)) return;
-        var plan = planner.Plan(target, 1, snap.Stockpile);
+        var plan = CachedPlan(snap, target, 1);
         if (plan != null) AddPlanJobs(plan, pri, $"Make {slot}", jobs);
     }
 
