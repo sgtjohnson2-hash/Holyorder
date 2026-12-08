@@ -419,7 +419,7 @@ public sealed partial class GrandMaster
         if (night && marshal.Current == null && state.Home != null)
         {
             var watchers = free.Where(k => guardRoster.Contains(k.EntityId)).ToList();
-            if (watchers.Count == 0) watchers = free.OrderByDescending(k => Traits(k).Discipline + Traits(k).Piety).Take(1).ToList();
+            if (watchers.Count == 0) watchers = NightWatch(free, snap);
             // The vigil of arms: a squire to be dubbed in the morning spends the night before the altar.
             foreach (var c in state.Ceremonies.Where(c => c.Kind == "Dubbing" && c.DueDays - snap.TotalDays < 0.6))
                 foreach (var k in free.Where(k => c.Principals.Contains(k.EntityId)).ToList())
@@ -1267,6 +1267,29 @@ public sealed partial class GrandMaster
             D.Note($"The enemy is at the walls and outnumbers the garrison. The levy is raised: {raised.Count} serfs take up arms.");
         }
         return raised;
+    }
+
+    /// <summary>
+    /// The camp's night watch before there are walls to garrison (Bill: night watch). One armed man for every eight
+    /// sleepers (at least one, more under threat), in two shifts (dusk to 1, 1 to dawn), taken in turn so the same men
+    /// don't stand every night. Men with a weapon first; with none armed, the most dutiful stand it bare-handed.
+    /// </summary>
+    internal List<KnightState> NightWatch(List<KnightState> free, WorldSnapshot snap)
+    {
+        if (free.Count == 0) return new();
+        var armed = free.Where(k => state.Knights.TryGetValue(k.EntityId, out var p) && p.IsFighter && !p.Ranger && k.Weapon.Class != WeaponClass.None)
+            .OrderBy(k => k.EntityId).ToList();
+        var pool = armed.Count > 0 ? armed
+                 : free.Where(k => state.Knights.TryGetValue(k.EntityId, out var p) && p.IsFighter).OrderBy(k => k.EntityId).ToList();
+        if (pool.Count == 0) return free.OrderByDescending(k => Traits(k).Discipline + Traits(k).Piety).Take(1).ToList();
+        bool threat = HomeV is V3 hv && snap.Sightings.Any(x => x.Stance == Stance.Unclean && x.Pos.HorizontalDistanceTo(hv) < 80);
+        int n = Math.Clamp((int)Math.Ceiling(free.Count / (threat ? 5.0 : 8.0)), 1, pool.Count);
+        // Which watch of which night: the evening of day d is shift 2d, the small hours after it 2d+1.
+        int night = snap.HourOfDay > 12 ? currentDay : currentDay - 1;
+        int shift = night * 2 + (snap.HourOfDay > 12 ? 0 : 1);
+        var watch = new List<KnightState>();
+        for (int i = 0; i < n; i++) watch.Add(pool[(int)(((long)shift * n + i) % pool.Count)]);
+        return watch.Distinct().ToList();
     }
 
     private Order PatrolOrder(string why, bool mounted = false, V3? center = null)

@@ -69,8 +69,14 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         set => entity.WatchedAttributes.SetFloat("holyorder:satiety", Math.Clamp(value, 0, Cfg.MaxSatiety));
     }
 
+    /// <summary>Lying down asleep (a night rest at his place). Animation "sleep" from the humanoid shape: a GUESS that the
+    /// villager shape has it; if not, he just stands still as before.</summary>
+    private bool asleep;
+    private void Wake() { if (!asleep) return; asleep = false; K.AnimManager.StopAnimation("sleep"); }
+
     public void SetOrder(Order o)
     {
+        if (!(o.Kind == OrderKind.Rest && Order?.Kind == OrderKind.Rest)) Wake();
         // Combat orders are refreshed every second; keep footwork and timers flowing instead of restarting.
         if (Order?.Kind == OrderKind.Fight && o.Kind == OrderKind.Fight && !Finished) { Order = o; return; }
         bool sameRest = Order?.Kind == OrderKind.Rest && o.Kind == OrderKind.Rest && Equals(Order.Target, o.Target);
@@ -193,7 +199,14 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 else Done();
                 break;
             case OrderKind.Rest:
-                if (Order.Target is V3 h && !Reached(h, 5) && !travelBlocked) MoveTo(h, Cfg.WalkSpeed, 3); else StopMoving();
+                if (Order.Target is V3 h && !Reached(h, 5) && !travelBlocked) { MoveTo(h, Cfg.WalkSpeed, 3); Wake(); }
+                else
+                {
+                    StopMoving();
+                    // At night, at his place (or where he had to stop): he lies down and sleeps. Anyone hurt or
+                    // given another order gets up (SetOrder, OnHurt).
+                    if (Order.Reason?.StartsWith("night") == true && !asleep) { asleep = true; K.AnimManager.StartAnimation("sleep"); }
+                }
                 break;
             case OrderKind.Patrol: Patrol(); break;
             case OrderKind.Gather: Gather(dt); break;
@@ -229,6 +242,9 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private bool travelBlocked;
     private int searchRing, directTries;
 
+    /// <summary>Blocks per leg of a long trip.</summary>
+    private const double LegLength = 40;
+
     private void MoveTo(V3 t, float speed, float targetDist)
     {
         var target = WorldSense.Vd(t);
@@ -239,6 +255,19 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             target = new Vec3d(target.X, Sys.Sense.GroundY((int)Math.Floor(target.X), (int)Math.Floor(target.Z)), target.Z);
         if (Riding) { RideTo(target, Math.Max(1.5f, targetDist)); return; }
         if (InBoat) return;
+        // Long trips go in legs: the game's route search looks at a limited number of steps, so a route of 100+
+        // blocks over rough ground often came back "no path" though a man could walk it. He heads for a spot on the
+        // ground about LegLength along the way, and from there searches the next leg (as a player picks a landmark).
+        double far = target.HorizontalSquareDistanceTo(K.Pos.X, K.Pos.Z);
+        if (far > LegLength * LegLength * 1.5 && entity.World.BlockAccessor.GetChunkAtBlockPos(target.AsBlockPos) != null)
+        {
+            double d = Math.Sqrt(far), f = LegLength / d;
+            double lx = K.Pos.X + (target.X - K.Pos.X) * f, lz = K.Pos.Z + (target.Z - K.Pos.Z) * f;
+            var legAt = new BlockPos((int)Math.Floor(lx), 0, (int)Math.Floor(lz), 0);
+            if (entity.World.BlockAccessor.GetChunkAtBlockPos(legAt.X, 1, legAt.Z) != null)
+                target = new Vec3d(lx, Sys.Sense.GroundY(legAt.X, legAt.Z), lz);
+            targetDist = Math.Max(targetDist, 3);
+        }
         if (moving && moveTarget != null && moveTarget.SquareDistanceTo(target) < 1 && path.Active) return;
         // A moving target (a hunted deer, a man to follow): keep the route while it is still close to the mark, and
         // re-plan at most once a second (local 0.8.21: "bodies" 760-960 ms/s with 122 people; hunters re-pathed every tick).
@@ -1553,6 +1582,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (entity.World.Side != EnumAppSide.Server || Sys == null) return;
         // Armour and shield were already taken off in EntityKnight.ReceiveDamage, before the health behaviour runs.
         var attacker = src.GetCauseEntity();
+        Wake(); // nobody sleeps through being hit
         Sys.OnKnightDamaged(K, attacker, damage);
     }
 

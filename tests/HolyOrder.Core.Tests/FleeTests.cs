@@ -83,3 +83,41 @@ public class BareHandsTests
         Assert.True(standing <= 1, string.Join(",", gm.CurrentOrders.Values.Select(o => o.Kind + ":" + o.Combat?.Stance + ":" + o.Reason)));
     }
 }
+
+public class NightWatchTests
+{
+    private static (GrandMaster gm, FactionState s) Camp(int men, int serfs)
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= men; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        for (int i = men + 1; i <= men + serfs; i++) gm.RegisterKnight(i, 0, estate: Estate.Serf);
+        s.GrandMasterId = 1;
+        return (gm, s);
+    }
+
+    private static WorldSnapshot Night(FactionState s, double days, double hour) => new()
+    {
+        TotalDays = days, DayOfYear = 20, HourOfDay = hour, RealSeconds = 100 + days * 1000,
+        Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = new V3(id % 5, 100, id / 5), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8,
+            Weapon = id <= 6 ? new WeaponProfile(WeaponClass.Melee, "game:spear-generic-flint", 4, 2.5f, 0, 1, false, 0) : WeaponProfile.Unarmed }).ToList(),
+        Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }
+    };
+
+    [Fact]
+    public void ACampKeepsAWatchOfArmedMenThatChangesEachShift()
+    {
+        var (gm, s) = Camp(10, 30);
+        HashSet<long> Watch(double days, double hour)
+        {
+            gm.Think(Night(s, days, hour), new FlatTerrain());
+            return gm.CurrentOrders.Where(kv => kv.Value.Reason == "night watch").Select(kv => kv.Key).ToHashSet();
+        }
+        var first = Watch(1.95, 22.8);
+        Assert.InRange(first.Count, 2, 6);               // about one man for eight sleepers, not one man for forty
+        Assert.All(first, id => Assert.True(id <= 6));    // the armed stand it
+        var second = Watch(2.05, 1.2);
+        Assert.NotEqual(first, second);                   // the small-hours shift is other men
+        Assert.Contains(gm.CurrentOrders, kv => kv.Value.Kind == OrderKind.Rest && kv.Value.Reason!.StartsWith("night"));
+    }
+}

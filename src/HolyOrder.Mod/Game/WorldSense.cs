@@ -295,6 +295,9 @@ public class WorldSense : ITerrain
                 {
                     var n = c.AddCopy(f).Add(0, dy, 0);
                     if (seen.Contains((n.X, n.Y, n.Z))) continue;
+                    // Stay near the level he came in at: a cave that winds down into the deep is not a shelter, and
+                    // its "back" was picked 100 blocks under the surface (live 0.8.29: men slept there and never got out).
+                    if (Math.Abs(n.Y - start.Y) > 4) continue;
                     if (!Open(ba, n) || !Open(ba, n.UpCopy()) || !Solid(ba, n.DownCopy())) continue;
                     seen.Add((n.X, n.Y, n.Z));
                     q.Enqueue(n);
