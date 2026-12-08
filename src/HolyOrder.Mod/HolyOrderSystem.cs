@@ -252,6 +252,12 @@ public class HolyOrderSystem : ModSystem
             horses.Patterns.RemoveAll(p => p == "feverstonehorses:*");
             horses.Patterns.Insert(0, "feverstonehorses:horse-tamed-*");
         }
+        // 0.8.17: the world lives with nobody online. Old configs said 0 (knights freeze when no player is near).
+        if (cfg.KeepLoadedSince < 1)
+        {
+            if (cfg.KeepLoadedRadius <= 0) cfg.KeepLoadedRadius = 1;
+            cfg.KeepLoadedSince = 1;
+        }
         if (!cfg.CapsLifted)
         {
             if (cfg.MaxFiefs > 0) cfg.MaxFiefs = -1;
@@ -336,7 +342,7 @@ public class HolyOrderSystem : ModSystem
         var forced = sapi.WorldManager.SaveGame.GetData(SaveKey + "-forced");
         if (forced != null && Config.KeepLoadedRadius > 0)
             foreach (var key in JsonConvert.DeserializeObject<long[]>(System.Text.Encoding.UTF8.GetString(forced)) ?? Array.Empty<long>())
-                if (forcedColumns.Add(key))
+                if (forcedColumns.TryAdd(key, sapi.World.ElapsedMilliseconds / 1000.0))
                     sapi.WorldManager.LoadChunkColumnPriority((int)(key >> 32), (int)(uint)key, new ChunkLoadOptions { KeepLoaded = true });
     }
 
@@ -347,7 +353,7 @@ public class HolyOrderSystem : ModSystem
         if (state == null) return;
         sapi.WorldManager.SaveGame.StoreData(SaveKey, System.Text.Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(state, JsonSettings)));
         sapi.WorldManager.SaveGame.StoreData(KingdomsKey, System.Text.Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(kingdoms.Select(k => k.State).ToList(), JsonSettings)));
-        sapi.WorldManager.SaveGame.StoreData(SaveKey + "-forced", System.Text.Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(forcedColumns.ToArray())));
+        sapi.WorldManager.SaveGame.StoreData(SaveKey + "-forced", System.Text.Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(forcedColumns.Keys.ToArray())));
     }
 
     // ------------------------------------------------------------------ the think loop
@@ -387,6 +393,7 @@ public class HolyOrderSystem : ModSystem
         }
         SyncKingdoms();
         PublishTerritories();
+        ReleaseColumns();
     }
 
     /// <summary>
@@ -409,6 +416,7 @@ public class HolyOrderSystem : ModSystem
         {
             foreach (var k in knights) KeepLoaded(k.Pos.XYZ);
             if (state.Home is BlockPos3 hk) KeepLoaded(new Vec3d(hk.X, hk.Y, hk.Z));
+            foreach (var fief in state.Fiefs) KeepLoaded(new Vec3d(fief.Center.X, fief.Center.Y, fief.Center.Z));
         }
 
         // Knights whose chunk is unloaded keep their profile; we only command loaded ones.
@@ -687,7 +695,30 @@ public class HolyOrderSystem : ModSystem
         return all;
     }
 
-    private readonly HashSet<long> forcedColumns = new();
+    /// <summary>Chunk columns we hold loaded, with the real second someone last needed each.</summary>
+    private readonly Dictionary<long, double> forcedColumns = new();
+    private double lastRelease;
+
+    /// <summary>
+    /// Let go of columns nobody of ours has stood in for 5 real minutes (a column a man only walked through), unless a
+    /// player is close: otherwise every column a man ever crossed would stay loaded for good and the server would fill up.
+    /// </summary>
+    private void ReleaseColumns()
+    {
+        double now = sapi.World.ElapsedMilliseconds / 1000.0;
+        if (now - lastRelease < 30) return;
+        lastRelease = now;
+        int cs = GlobalConstants.ChunkSize;
+        var players = sapi.World.AllOnlinePlayers.Where(p => p.Entity != null).Select(p => ((int)p.Entity.Pos.X / cs, (int)p.Entity.Pos.Z / cs)).ToList();
+        foreach (var (key, t) in forcedColumns.ToList())
+        {
+            if (now - t < 300) continue;
+            int cx = (int)(key >> 32), cz = (int)(uint)key;
+            if (players.Any(p => Math.Abs(p.Item1 - cx) <= 12 && Math.Abs(p.Item2 - cz) <= 12)) continue;
+            forcedColumns.Remove(key);
+            sapi.WorldManager.UnloadChunkColumn(cx, cz);
+        }
+    }
 
     /// <summary>Config KeepLoadedRadius: force-load the chunk columns around a point so the Order lives with nobody around.</summary>
     private void KeepLoaded(Vec3d at)
@@ -699,7 +730,9 @@ public class HolyOrderSystem : ModSystem
             for (int dz = -r; dz <= r; dz++)
             {
                 long key = ((long)(cx + dx) << 32) | (uint)(cz + dz);
-                if (!forcedColumns.Add(key)) continue;
+                bool had = forcedColumns.ContainsKey(key);
+                forcedColumns[key] = sapi.World.ElapsedMilliseconds / 1000.0;
+                if (had) continue;
                 sapi.WorldManager.LoadChunkColumnPriority(cx + dx, cz + dz, new ChunkLoadOptions { KeepLoaded = true });
             }
     }
@@ -1544,7 +1577,8 @@ public class HolyOrderSystem : ModSystem
                         "Ms per second: " + string.Join(", ", Gov.Rates.Select(kv => $"{kv.Key} {kv.Value:0.0}")) + "\n" +
                         "Slowest parts of the think (ms): " + string.Join(", ", Master.PhaseMs.OrderByDescending(kv => kv.Value).Take(6).Select(kv => $"{kv.Key} {kv.Value:0.0}")) + "\n" +
                         "Whole second (ms): " + string.Join(", ", OuterMs.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value:0.0}")) + "\n" +
-                        $"Members loaded: {ks.Count}; thinking {string.Join(", ", tiers)}; rangers' places {state.RangerPlaces.Count(p => p.Done)}/{state.RangerPlaces.Count}");
+                        $"Members loaded: {ks.Count}; thinking {string.Join(", ", tiers)}; rangers' places {state.RangerPlaces.Count(p => p.Done)}/{state.RangerPlaces.Count}\n" +
+                        $"Members on record: {state.Knights.Count}; chunk columns held loaded: {forcedColumns.Count} (radius {Config.KeepLoadedRadius}); players online: {sapi.World.AllOnlinePlayers.Length}");
                 })
             .EndSubCommand()
             .BeginSubCommand("calls")

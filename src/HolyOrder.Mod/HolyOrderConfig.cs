@@ -262,9 +262,12 @@ public class HolyOrderConfig
     public CallRules Calls = new();
     /// <summary>
     /// Chunk columns (radius, in chunks) kept loaded around every knight, so the Order keeps living with no player
-    /// nearby. 0 = off (vanilla behaviour: knights freeze when nobody is around). Costs server memory/CPU.
+    /// nearby, plus the home and every fief seat. 0 = off (vanilla behaviour: knights and their chunks unload when no
+    /// player is near, and the Order stops). Columns nobody has needed for 5 real minutes are let go again.
     /// </summary>
-    public int KeepLoadedRadius = 0;
+    public int KeepLoadedRadius = 1;
+    /// <summary>One-time migration marker: 1 = KeepLoadedRadius was switched on for old configs (0.8.17).</summary>
+    public int KeepLoadedSince;
     /// <summary>Knights keep moving and working when no player is within simulation range (vanilla freezes them).</summary>
     public bool KnightsAlwaysActive = true;
     /// <summary>
