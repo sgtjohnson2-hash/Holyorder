@@ -255,6 +255,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             target = new Vec3d(target.X, Sys.Sense.GroundY((int)Math.Floor(target.X), (int)Math.Floor(target.Z)), target.Z);
         if (Riding) { RideTo(target, Math.Max(1.5f, targetDist)); return; }
         if (InBoat) return;
+        if (PenDetour(target) is Vec3d gate) { target = gate; targetDist = 1.5f; }
         // Long trips go in legs: the game's route search looks at a limited number of steps, so a route of 100+
         // blocks over rough ground often came back "no path" though a man could walk it. He heads for a spot on the
         // ground about LegLength along the way, and from there searches the next leg (as a player picks a landmark).
@@ -808,12 +809,16 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         var target = Order.TargetEntityId is long id ? entity.World.GetEntityById(id) : null;
         if (target == null || !target.Alive)
         {
-            if (phase < 5) { phase = 5; timer = 6; }
+            if (phase < 5) { phase = 5; timer = 6; butcherLeft = -1; }
+            // Butcher the carcass with a knife (that is where meat and hide come from; a kill drops nothing).
+            if (target != null && Butcher(target, dt)) return;
             timer -= dt;
             PickUpNearby(8);
             if (timer <= 0) Done();
             return;
         }
+        // A beast in a paddock: through the gate, not into the fence.
+        if (PenOf(target.Pos.X, target.Pos.Z) != PenOf(K.Pos.X, K.Pos.Z)) { MoveTo(WorldSense.V(target.Pos), Cfg.RunSpeed, 1.5f); return; }
         Attack(target, dt, chase: true);
     }
 
@@ -1289,8 +1294,19 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         }
         slot.TakeOut(qty);
         slot.MarkDirty();
-        ba.SetBlock(stack.Block.Id, pos, stack);
+        var setBlock = stack.Block;
+        if (setBlock is BlockBaseDoor && setBlock.Variant["type"] != null && setBlock.Variant["state"] != null)
+        {
+            // A gate turned to sit in the fence line (the player's facing decides this in the game).
+            bool lineEW = Master.State.Paddocks.Any(pd => pd.Placements.Any(q => q.Material is Material.Fence or Material.FenceGate
+                && q.Pos.Z == pl.Pos.Z && Math.Abs(q.Pos.X - pl.Pos.X) == 1));
+            var turned = entity.World.GetBlock(setBlock.CodeWithVariants(new[] { "type", "state" }, new[] { lineEW ? "n" : "w", "closed" }));
+            if (turned != null) setBlock = turned;
+        }
+        if (setBlock == stack.Block) ba.SetBlock(setBlock.Id, pos, stack); else ba.SetBlock(setBlock.Id, pos);
         ba.TriggerNeighbourBlockUpdate(pos);
+        // A fence picks its connections when placed (TryPlaceBlock); set down directly, it asks its neighbours itself.
+        if (ba.GetBlock(pos) is BlockFence fence) fence.OnNeighbourBlockChange(entity.World, pos, pos.UpCopy());
         if (stack.Block.Sounds != null) entity.World.PlaySoundAt(stack.Block.Sounds.Place, pos, 0);
         Face(c);
         K.AnimManager.StartAnimation("hit");

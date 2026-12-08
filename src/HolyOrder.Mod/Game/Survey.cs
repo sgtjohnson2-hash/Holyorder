@@ -105,9 +105,13 @@ public class Survey
             foreach (var e in api.World.GetEntitiesAround(at, r, 12, e => e is EntityAgent && e.Alive && e is not EntityPlayer && e is not EntityKnight))
             {
                 if (seen.ContainsKey(e.EntityId)) continue;
-                bool lead = e.HasBehavior<EntityBehaviorRopeTieable>();
+                var rope = e.GetBehavior<EntityBehaviorRopeTieable>();
+                // Wild stock (generation 0-1) can't take a rope in 1.22 (minGeneration 2): it has to be trapped first.
+                bool lead = rope != null && rope.CanAttach();
                 var rb = e.GetBehavior<EntityBehaviorRideable>();
-                if (!lead && rb == null) continue;
+                var trap = e.Properties?.Attributes?["trappable"];
+                bool trapSmall = trap?["small"]?["trapChance"]?.AsFloat(0) > 0, trapLarge = trap?["large"]?["trapChance"]?.AsFloat(0) > 0;
+                if (rope == null && rb == null && !trapSmall && !trapLarge) continue;
                 if (e.WatchedAttributes.GetTreeAttribute("ownedby") != null) continue; // someone's beast: not ours to take
                 bool saddle = false, bridle = false;
                 var att = e.GetBehavior<EntityBehaviorAttachable>();
@@ -138,10 +142,27 @@ public class Survey
                     LastSaddleBreakDays = rb?.LastSaddleBreakTotalDays ?? 0,
                     RiderId = seats?.FirstOrDefault(s => s.Passenger != null)?.Passenger.EntityId,
                     Milkable = e.HasBehavior("milkable"),
+                    CanMilkNow = CanMilkNow(e),
+                    Male = path.Split('-').Any(seg => seg == "male" || seg == "rooster"),
+                    Female = path.Split('-').Any(seg => seg == "female" || seg == "hen"),
+                    TrapSmall = trapSmall,
+                    TrapLarge = trapLarge,
                     Health = e.GetBehavior<EntityBehaviorHealth>()?.Health ?? 0
                 };
             }
         return seen.Values.ToList();
+    }
+
+    /// <summary>Same test as EntityBehaviorMilkable.CanMilk (1.22.7): calm, gave birth within the lactation window, not milked today.</summary>
+    bool CanMilkNow(Entity e)
+    {
+        if (!e.HasBehavior("milkable")) return false;
+        var mul = e.GetBehavior<EntityBehaviorMultiply>();
+        if (mul == null) return false;
+        if (e.WatchedAttributes.GetFloat("stressLevel") > 0.1f) return false;
+        var cal = e.World.Calendar;
+        if (Math.Max(0, cal.TotalDays - mul.TotalDaysLastBirth) >= 21) return false; // lactatingDaysAfterBirth default; vanilla goats/sheep keep it
+        return cal.TotalHours - e.WatchedAttributes.GetFloat("lastMilkedTotalHours") >= cal.HoursPerDay;
     }
 
     public List<BoatSighting> Boats(IEnumerable<EntityKnight> knights, BlockPos3? home)

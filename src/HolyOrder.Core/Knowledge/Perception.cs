@@ -108,6 +108,14 @@ public sealed class AnimalSighting
     public long? LeadBy { get; init; }
     public bool Milkable { get; init; }
     public bool Hungry { get; init; }
+    /// <summary>Sex from the entity code (-male/-female, rooster/hen). Both false = unknown.</summary>
+    public bool Male { get; init; }
+    public bool Female { get; init; }
+    /// <summary>Gave birth in the last 21 days, not milked today, calm: a bucket of milk now (EntityBehaviorMilkable).</summary>
+    public bool CanMilkNow { get; init; }
+    /// <summary>A baited trap can catch it: "small" = reed basket trap, "large" = trap crate (entity attribute trappable).</summary>
+    public bool TrapSmall { get; init; }
+    public bool TrapLarge { get; init; }
     public float Health { get; init; }
 }
 

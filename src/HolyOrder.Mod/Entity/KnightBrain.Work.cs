@@ -605,6 +605,7 @@ public partial class EntityBehaviorKnightBrain
 
     private void Tend(float dt)
     {
+        CloseGateBehind();
         var animal = Order.TargetEntityId is long id ? entity.World.GetEntityById(id) as EntityAgent : null;
         var eq = Cfg.Equipment;
         switch (Order.Animal)
@@ -621,7 +622,12 @@ public partial class EntityBehaviorKnightBrain
                 return;
             case AnimalTask.Dismount:
                 RideStop(); K.TryUnmount(); Done(); return;
-            default: Done(); return; // milking: not yet
+            case AnimalTask.Milk: Milk(animal, dt); return;
+            case AnimalTask.CollectEggs: CollectEggs(dt); return;
+            case AnimalTask.SetTrap: SetTrap(dt); return;
+            case AnimalTask.CheckTrap: CheckTrap(dt); return;
+            case AnimalTask.Watch: Watch(dt); return;
+            default: Done(); return;
         }
     }
 

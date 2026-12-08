@@ -32,7 +32,15 @@ public enum OrderKind
 
 public enum CombatStance { HoldSlot, Engage, Shoot, FallBack, Pursue, Charge, Rally, Reload }
 
-public enum AnimalTask { Lead, Release, Feed, SaddleBreak, Saddle, Mount, Dismount, Milk, Slaughter }
+public enum AnimalTask { Lead, Release, Feed, SaddleBreak, Saddle, Mount, Dismount, Milk, Slaughter,
+    /// <summary>Take eggs from the hen boxes (Target = paddock).</summary>
+    CollectEggs,
+    /// <summary>Place a baited animal trap at Target (wild animals below generation 2 won't take a rope).</summary>
+    SetTrap,
+    /// <summary>Go to the trap at Target: a caught animal is carried to the paddock (Waypoints[0]) and let out.</summary>
+    CheckTrap,
+    /// <summary>Stand by the herd: bring strays back, keep watch.</summary>
+    Watch }
 
 public sealed class CombatOrder
 {

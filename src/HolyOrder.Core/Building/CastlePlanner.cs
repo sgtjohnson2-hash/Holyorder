@@ -318,6 +318,8 @@ public static class CastlePlanner
             list.Add(new(new BlockPos3(x, groundY(x, z), z), gate ? Material.FenceGate : Material.Fence, 20 + index));
         }
         list.Add(new(new BlockPos3(cx, groundY(cx, cz), cz), Material.Station, 20 + index) { StationKind = Strategy.StationKind.Trough });
+        // Hens lay in a hen box when there is one (else on the bare ground, where the eggs are hard to find).
+        if (index == 0) list.Add(new(new BlockPos3(cx - rx * 3 - fx * 3, groundY(cx - rx * 3 - fx * 3, cz - rz * 3 - fz * 3), cz - rz * 3 - fz * 3), Material.Station, 20) { StationKind = Strategy.StationKind.Henbox });
         return new CastleStage(20 + index, index == 0 ? "Paddock" : $"Paddock {index + 1}", list);
     }
 

@@ -284,6 +284,18 @@ public class HolyOrderSystem : ModSystem
             if (cfg.Stations != null && cfg.Stations.TryGetValue("bloomery", out var bl) && bl.Item == "game:bloomery-*")
             { bl.Item = "game:bloomerybase-*"; bl.Block = "game:bloomerybase-*"; }
         }
+        // 0.8.45 (and 0.8.40's policy changes, which an existing config file kept the old values of): the Equipment
+        // policy is saved in the file, so its old lists won. Stone axes are axe-{rock}, roasted reed roots are food,
+        // troughs take grain/vegetables (not hay or dry grass).
+        if (cfg.PolicyMigrated < 1 && cfg.Equipment != null)
+        {
+            var defEq = new EquipmentPolicy();
+            var eq = cfg.Equipment;
+            if (eq.BootstrapTargets.TryGetValue(GearSlot.Axe, out var axe) && axe == "game:axe-felling-*") eq.BootstrapTargets[GearSlot.Axe] = defEq.BootstrapTargets[GearSlot.Axe];
+            if (eq.Preferences.TryGetValue(GearSlot.Axe, out var axes) && !axes.Contains("game:axe-*")) eq.Preferences[GearSlot.Axe] = defEq.Preferences[GearSlot.Axe];
+            foreach (var r in defEq.RawFoodPatterns) if (!eq.RawFoodPatterns.Contains(r)) eq.RawFoodPatterns.Insert(Math.Max(0, eq.RawFoodPatterns.Count - 1), r);
+            if (eq.FeedPatterns.Any(f => f.Contains("hay") || f.Contains("drygrass"))) eq.FeedPatterns = defEq.FeedPatterns;
+        }
         // 0.8.26: plain leaves give sticks too (sites with no loose sticks starved the camp).
         if (cfg.ResourceBlocks != null && cfg.ResourceBlocks.TryGetValue("sticks", out var sticks) && !sticks.Contains("game:leaves-grown-*") && cfg.KeepLoadedSince < 2)
             sticks.Add("game:leaves-grown-*");
@@ -294,6 +306,7 @@ public class HolyOrderSystem : ModSystem
             cfg.KeepLoadedSince = 1;
         }
         if (cfg.KeepLoadedSince < 5) cfg.KeepLoadedSince = 5; // also marks the 0.8.26 sticks, 0.8.33 reeds, 0.8.34 chest and 0.8.40 kinds migrations done
+        if (cfg.PolicyMigrated < 1) cfg.PolicyMigrated = 1; // 0.8.45 equipment lists (own counter, so it can't clash with KeepLoadedSince numbers in other branches)
         if (!cfg.CapsLifted)
         {
             if (cfg.MaxFiefs > 0) cfg.MaxFiefs = -1;

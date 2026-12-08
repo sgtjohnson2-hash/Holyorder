@@ -270,6 +270,8 @@ public class HolyOrderConfig
     public bool AsyncPathfinding = true;
     /// <summary>One-time migration marker: 1 = KeepLoadedRadius was switched on for old configs (0.8.17).</summary>
     public int KeepLoadedSince;
+    /// <summary>Policy-list migrations done (1 = 0.8.45 equipment/feed lists).</summary>
+    public int PolicyMigrated;
     /// <summary>Knights keep moving and working when no player is within simulation range (vanilla freezes them).</summary>
     public bool KnightsAlwaysActive = true;
     /// <summary>
@@ -444,7 +446,12 @@ public class HolyOrderConfig
         ["Road"] = new() { new("game:gravel-*", 1), new("game:cobblestone-*", 1) },
         // Beds (barracks): a crafted bed, laid foot and head along the planned direction. Hay beds are the cheapest.
         ["Bed"] = new() { new("game:bed-hay-head-*", 1), new("game:bed-woodaged-head-*", 1), new("game:bed-wood-head-*", 1) },
-        // Doors and gates are multi-block or orientation-sensitive: an opening is left instead.
+        // Pens (1.22.7 recipes): wattle = knife + 5 sticks -> 5 (stone age), rough-hewn fence = axe + log + 2 sticks
+        // -> 8, plank fence after the saw. Before 0.8.45 there was no Fence entry at all, so paddock fences were
+        // skipped as "nothing to place" and the pen was only a trough in the open.
+        ["Fence"] = new() { new("game:wattle-sticks-*", 1), new("game:roughhewnfence-*", 1), new("game:woodenfence-*", 1) },
+        ["FenceGate"] = new() { new("game:wattlegate-*", 1), new("game:roughhewnfencegate-*", 1), new("game:woodenfencegate-*", 1) },
+        // Doors are multi-block or orientation-sensitive: an opening is left instead.
     };
 
     public EquipmentPolicy Equipment = new();
@@ -471,6 +478,8 @@ public class HolyOrderConfig
         // bloomerychimney (4 fire bricks) on top. "game:bloomery-*" matched nothing, so no bloomery was ever set up.
         ["bloomery"] = new() { Item = "game:bloomerybase-*", Quantity = 1, Block = "game:bloomerybase-*" },
         ["trough"] = new() { Item = "game:trough-*-small*", Quantity = 1, Block = "game:trough-*" },
+        // Hen box (planks + dry grass): where hens lay (1.22.7 BlockEntityHenBox).
+        ["henbox"] = new() { Item = "game:henbox", Quantity = 1, Block = "game:henbox" },
         ["kiln"] = new() { Item = null, Block = null },
         ["charcoal"] = new() { Item = null, Block = null },
         ["dock"] = new() { Item = null, Block = null },

@@ -139,6 +139,10 @@ public sealed class FactionState
     public List<CastleStage> Paddocks { get; set; } = new();
     /// <summary>Animals the Order keeps: entity id -> what we know (assigned rider, saddle-breaking progress).</summary>
     public Dictionary<long, KeptAnimal> Herd { get; set; } = new();
+    /// <summary>The serfs whose work is the herd (feeding, eggs, milking, traps, slaughter, watching).</summary>
+    public HashSet<long> Herdsmen { get; set; } = new();
+    /// <summary>Baited animal traps set out by the herdsmen.</summary>
+    public List<TrapRecord> Traps { get; set; } = new();
     /// <summary>Shore spot where boats are built and moored, once water has been found near home.</summary>
     public BlockPos3? Dock { get; set; }
     public List<long> Fleet { get; set; } = new();
@@ -249,6 +253,15 @@ public sealed class BlightSite
     public int Size { get; set; }
     public double LastSeenDays { get; set; }
     public int BurnAttempts { get; set; }
+}
+
+public sealed class TrapRecord
+{
+    public BlockPos3 Pos { get; set; }
+    public double SetDays { get; set; }
+    public double CheckedDays { get; set; }
+    /// <summary>What it was set for (the animal family).</summary>
+    public string For { get; set; } = "";
 }
 
 public sealed class KeptAnimal

@@ -69,8 +69,11 @@ public sealed partial class GrandMaster
                         Make = _ => new Order { Kind = OrderKind.Tend, Animal = AnimalTask.Lead, TargetEntityId = animal.EntityId, Target = hv, Reason = $"lead the {Family(animal.Code)} back to the camp" } });
                 }
         }
-        if (state.CompletedStage < 1) return;
-        bool interesting = snap.Animals.Any(a => a.CanLead || a.Rideable);
+        // Pens are stone-age work (wattle from sticks and a knife, rough-hewn fence from logs and an axe): the paddock
+        // is marked once the camp stands, not after the ringwork.
+        if (state.CompletedStage < 0) return;
+        ChooseHerdsmen(snap, alive);
+        bool interesting = snap.Animals.Any(a => a.CanLead || a.Rideable || a.TrapSmall || a.TrapLarge) || state.Herd.Count > 0;
         if (state.Paddocks.Count == 0 && interesting)
         {
             state.Paddocks.Add(CastlePlanner.Paddock(0, home, lastTerrain.GroundY, state.GateDirection, Math.Max(state.Knights.Count, 6)));
@@ -87,8 +90,11 @@ public sealed partial class GrandMaster
         V3 penCentre = pen.Placements.First(p => p.Material == Material.Station).Pos.Center;
         if (!paddockOpen) return;
 
-        // Capture: lead wild animals in on a rope. Riding animals first, then milk and wool beasts, then the rest.
+        // Capture. The game's rope only holds animals of generation 2 and up (ropetieable minGeneration 2): a wild
+        // beast can't be led. Strays of our own blood are led back on a rope; wild fowl and young are taken in baited
+        // traps, as a player does (reed basket trap: hens 50%, lambs/kids/piglets 30%; trap crate: young beasts 70%).
         int room = state.Paddocks.Count * HerdPerPaddock - state.Herd.Count;
+        PlanTraps(snap, home, penCentre, room, jobs);
         var wild = snap.Animals.Where(a => a.CanLead && !state.Herd.ContainsKey(a.EntityId) && a.LeadBy == null
                                            && a.Pos.HorizontalDistanceTo(home.Center) < 80)
             .OrderByDescending(a => (a.Rideable ? 3 : 0) + (a.Milkable ? 1 : 0) - a.Pos.HorizontalDistanceTo(home.Center) / 40).ToList();
@@ -105,7 +111,7 @@ public sealed partial class GrandMaster
                 {
                     var animal = a;
                     jobs.Add(new Job { Label = $"Bring in a {Family(a.Code)}", Priority = a.Rideable ? 3.2 : 2.4, PracticeKey = "herd", Where = a.Pos,
-                        Affinity = t => 0.5 + t.Diligence * 0.3 + t.Courage * 0.3,
+                        Affinity = t => 0.5 + t.Diligence * 0.3 + t.Courage * 0.3, CanDo = HerdHand,
                         Make = _ => new Order { Kind = OrderKind.Tend, Animal = AnimalTask.Lead, TargetEntityId = animal.EntityId, Target = penCentre,
                             Reason = $"lead the {Family(animal.Code)} to the paddock" } });
                 }
@@ -124,25 +130,18 @@ public sealed partial class GrandMaster
         if (troughBuilt && herdNow.Any(a => a.Hungry))
         {
             if (Have(snap.Stockpile, equipment.FeedPatterns) > 0)
-                jobs.Add(new Job { Label = "Feed the herd", Priority = 2.8, PracticeKey = "herd", Where = penCentre,
+                jobs.Add(new Job { Label = "Feed the herd", Priority = 2.8, PracticeKey = "herd", Where = penCentre, CanDo = HerdHand,
                     Make = _ => new Order { Kind = OrderKind.Tend, Animal = AnimalTask.Feed, Target = penCentre, Reason = "fill the trough" } });
             else
             {
-                var plan = CachedPlan(snap, equipment.FeedPatterns[0], 8) ?? CachedPlan(snap, "game:drygrass", 8);
+                // Fodder is a crop: grain or roots from the fields (or wild crops) - never dry grass.
+                var plan = equipment.FeedPatterns.Select(f => CachedPlan(snap, f, 8)).FirstOrDefault(pl => pl != null);
                 if (plan != null) AddPlanJobs(plan, 2.2, "Fodder", jobs);
             }
         }
 
 
-        // Slaughter surplus when the larder is empty: the herd is a food reserve too (never the mounts).
-        if (foodDays < 1.5 && herdNow.Count > 4)
-        {
-            var spare = herdNow.Where(a => !a.Rideable && !a.IsBaby).OrderByDescending(a => a.Health).FirstOrDefault();
-            if (spare != null)
-                jobs.Add(new Job { Label = "Slaughter", Priority = 5, PracticeKey = "hunt", Where = spare.Pos,
-                    CanDo = k => k.Weapon.Class != Tactics.WeaponClass.None || k.HasKnife,
-                    Make = _ => new Order { Kind = OrderKind.Hunt, TargetEntityId = spare.EntityId, Target = spare.Pos, Reason = "the larder is empty" } });
-        }
+        PlanHusbandry(snap, herdNow, penCentre, foodDays, jobs);
     }
 
     /// <summary>Broken, tacked mounts go to the knights by estate (nobles, then knights, then squires), then by seniority.</summary>

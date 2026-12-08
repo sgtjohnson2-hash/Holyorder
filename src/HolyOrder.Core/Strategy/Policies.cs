@@ -87,7 +87,25 @@ public sealed class EquipmentPolicy
     public List<string> BridlePatterns { get; set; } = new() { "game:*bridle*", "game:*reins*", "feverstonehorses:bridle-*", "*:*bridle*" };
     public string RopeItem { get; set; } = "game:rope";
     /// <summary>What goes into troughs (the trough itself decides which animals eat it).</summary>
-    public List<string> FeedPatterns { get; set; } = new() { "game:grain-*", "game:hay*", "game:drygrass", "game:vegetable-*" };
+    /// <summary>
+    /// What troughs take (1.22.7 blocktypes/wood/trough-small.json contentConfig): grain, vegetables, legumes, pressed
+    /// mash, raw cassava. Not hay or dry grass: an animal fed those never counts a portion toward breeding.
+    /// </summary>
+    public List<string> FeedPatterns { get; set; } = new() { "game:grain-*", "game:vegetable-*", "game:legume-*", "game:pressedmash-*", "game:rawcassava-raw" };
+    /// <summary>Bait for animal traps: anything a wild animal's diet takes (grain for fowl, vegetables and fruit for beasts).</summary>
+    public List<string> TrapBaitPatterns { get; set; } = new() { "game:grain-*", "game:vegetable-*", "game:fruit-*", "game:legume-*" };
+    /// <summary>Reed basket trap (stationarybasket + stick: stone age) for fowl and young; the trap crate (planks + nails) for young beasts.</summary>
+    public string SmallTrap { get; set; } = "game:baskettrap-*";
+    public string LargeTrap { get; set; } = "game:trapcrate-*";
+    public string EggPattern { get; set; } = "game:egg-chicken-raw";
+    /// <summary>Milk goes into a liquid container: the wooden bucket (planks + rope), then into a barrel.</summary>
+    public string MilkPail { get; set; } = "game:woodbucket";
+    /// <summary>One herdsman per this many animals (at least two once there is a herd).</summary>
+    public int AnimalsPerHerdsman { get; set; } = 6;
+    /// <summary>Breeding stock: one male kept for this many females of his kind; the rest of the males go to the table.</summary>
+    public int FemalesPerMale { get; set; } = 5;
+    /// <summary>A flock or herd below this many of a kind is left to breed (hens keep their eggs to hatch).</summary>
+    public int BreedTo { get; set; } = 8;
     public List<string> FishingRodPatterns { get; set; } = new() { "game:fishingpole*", "game:fishingrod*" };
     public List<string> BaitPatterns { get; set; } = new() { "game:*bait*", "game:worm*", "game:insect-*", "game:redmeat-raw", "game:fish-raw*" };
     /// <summary>What the brewhouse makes when there is surplus. First reachable wins.</summary>
