@@ -23,6 +23,10 @@ namespace HolyOrder.Mod;
 /// </summary>
 public partial class EntityBehaviorKnightBrain
 {
+    /// <summary>What the herd and field work has actually done since the server started (for /holyorder herd).</summary>
+    public static readonly Dictionary<string, int> HusbandryTally = new();
+    private static void Tally(string what, int n = 1) { lock (HusbandryTally) HusbandryTally[what] = HusbandryTally.GetValueOrDefault(what) + n; }
+
     // ------------------------------------------------------------------ paddock gates
 
     private BlockPos openGate;
@@ -82,6 +86,7 @@ public partial class EntityBehaviorKnightBrain
         Face(at3.AddCopy(0, 0.5, 0));
         SetGate(gate, true);
         openGate = gate.Copy();
+        Tally("gate openings");
         return null;
     }
 
@@ -150,6 +155,7 @@ public partial class EntityBehaviorKnightBrain
                 if (hand?.Itemstack?.Collectible is not BlockLiquidContainerBase) { Fail("dropped the bucket"); return; }
                 milk.MilkingComplete(hand, K);
                 hand.MarkDirty();
+                Tally("milkings");
                 phase = 3;
                 return;
             default:
@@ -228,6 +234,7 @@ public partial class EntityBehaviorKnightBrain
             {
                 if (slot.Empty) continue;
                 if (!takeFertile && slot.Itemstack.Attributes["chick"] is ITreeAttribute) continue;
+                Tally("eggs", slot.StackSize);
                 GiveOrDrop(slot.TakeOutWhole());
                 any = true;
             }
@@ -293,6 +300,7 @@ public partial class EntityBehaviorKnightBrain
         bait.MarkDirty();
         be.TrapState = EnumTrapState.Ready;
         be.MarkDirty(true);
+        Tally("traps set");
         // Where the Order thinks the trap is: the cell actually used.
         var rec = Master.State.Traps.OrderBy(t => Math.Abs(t.Pos.X - trapPos.X) + Math.Abs(t.Pos.Z - trapPos.Z)).FirstOrDefault();
         if (rec != null && Math.Abs(rec.Pos.X - trapPos.X) + Math.Abs(rec.Pos.Z - trapPos.Z) <= 8) rec.Pos = WorldSense.B3(trapPos);
@@ -334,6 +342,7 @@ public partial class EntityBehaviorKnightBrain
                     ba.SetBlock(0, p);
                     GiveOrDrop(caught);
                     ForgetTrap(pos);
+                    Tally("trap catches");
                     phase = 1;
                     return;
                 }
@@ -365,6 +374,7 @@ public partial class EntityBehaviorKnightBrain
         catch (Exception e) { entity.World.Logger.Debug("[HolyOrder] release: {0}", e.Message); ok = false; }
         cage.MarkDirty();
         if (!ok) { Fail("no room to let it out"); return; }
+        Tally("beasts let into the paddock");
         K.AnimManager.StartAnimation("hit");
         Done();
     }
@@ -402,7 +412,11 @@ public partial class EntityBehaviorKnightBrain
     {
         var h = carcass.GetBehavior<EntityBehaviorHarvestable>();
         if (h == null || h.IsHarvested || h.DropsGenerated || HarvestDrops == null) return false;
-        if (!Pack.Concat(new[] { K.RightHandItemSlot }).Any(s => s?.Itemstack != null && Weapons.ToolOf(s.Itemstack) == EnumTool.Knife)) return false;
+        if (!Pack.Concat(new[] { K.RightHandItemSlot }).Any(s => s?.Itemstack != null && Weapons.ToolOf(s.Itemstack) == EnumTool.Knife))
+        {
+            if (butcherLeft > -2) { Tally("carcasses left (no knife)"); butcherLeft = -2; }
+            return false;
+        }
         if (K.Pos.XYZ.DistanceTo(carcass.Pos.XYZ) > 1.8)
         {
             if (K.Pos.XYZ.DistanceTo(carcass.Pos.XYZ) > 24) return false;
@@ -412,6 +426,7 @@ public partial class EntityBehaviorKnightBrain
         StopMoving();
         if (butcherLeft < 0)
         {
+            butcherLeft = -1;
             if (!SwapIntoHand(s => Weapons.ToolOf(s) == EnumTool.Knife)) return false;
             butcherLeft = Math.Max(2f, h.GetHarvestDuration(K.RightHandItemSlot, K));
         }
@@ -443,6 +458,8 @@ public partial class EntityBehaviorKnightBrain
         carcass.WatchedAttributes.SetBool("harvested", true);
         carcass.WatchedAttributes.MarkPathDirty("harvested");
         gathered += got;
+        Tally("carcasses butchered");
+        Tally("items from butchering", got);
         return false;
     }
 
@@ -491,6 +508,7 @@ public partial class EntityBehaviorKnightBrain
         slot.TakeOut(1);
         slot.MarkDirty();
         fl.MarkDirty(true);
+        Tally("field cells fertilised");
         entity.World.PlaySoundAt(new AssetLocation("sounds/block/dirt"), fl.Pos, 0.25);
     }
 

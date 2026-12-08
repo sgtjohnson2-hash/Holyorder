@@ -71,7 +71,7 @@ public sealed partial class GrandMaster
         }
         // Pens are stone-age work (wattle from sticks and a knife, rough-hewn fence from logs and an axe): the paddock
         // is marked once the camp stands, not after the ringwork.
-        if (state.CompletedStage < 0) return;
+        if (state.CompletedStage < 0) { HerdStatus = $"waiting for the camp to be finished (stage {state.CompletedStage}); beasts in sight: {snap.Animals.Count}"; return; }
         ChooseHerdsmen(snap, alive);
         bool interesting = snap.Animals.Any(a => a.CanLead || a.Rideable || a.TrapSmall || a.TrapLarge) || state.Herd.Count > 0;
         if (state.Paddocks.Count == 0 && interesting)
@@ -79,7 +79,7 @@ public sealed partial class GrandMaster
             state.Paddocks.Add(CastlePlanner.Paddock(0, home, lastTerrain.GroundY, state.GateDirection, Math.Max(state.Knights.Count, 6)));
             D.Note("The reeve marks out a paddock. Beasts are wealth.");
         }
-        if (state.Paddocks.Count == 0) return;
+        if (state.Paddocks.Count == 0) { HerdStatus = $"no paddock: no beast seen that can be led, ridden or trapped (beasts in sight: {snap.Animals.Count})"; return; }
         if (state.Herd.Count >= state.Paddocks.Count * HerdPerPaddock && state.Paddocks.Count < 3)
             state.Paddocks.Add(CastlePlanner.Paddock(state.Paddocks.Count, home, lastTerrain.GroundY, state.GateDirection, Math.Max(state.Knights.Count, 6)));
 
@@ -88,7 +88,8 @@ public sealed partial class GrandMaster
             if (PlanPlacements(pd.Placements, pd.Name, 2.4, snap, jobs, $"Build {pd.Name}")) paddockOpen = false;
         var pen = state.Paddocks[0];
         V3 penCentre = pen.Placements.First(p => p.Material == Material.Station).Pos.Center;
-        if (!paddockOpen) return;
+        if (!paddockOpen) { HerdStatus = $"building {pen.Name} ({pen.Placements.Count(p => state.Placed.Contains(FactionState.Key(p.Pos)))}/{pen.Placements.Count} placed)"; return; }
+        HerdStatus = $"paddock ready; {state.Herd.Count} kept beasts, {snap.Animals.Count} in sight, {state.Traps.Count} traps set";
 
         // Capture. The game's rope only holds animals of generation 2 and up (ropetieable minGeneration 2): a wild
         // beast can't be led. Strays of our own blood are led back on a rope; wild fowl and young are taken in baited
