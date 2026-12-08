@@ -28,7 +28,10 @@ public sealed partial class GrandMaster
         }
 
         // Fishing: a quiet job that feeds the Order without risk. Needs a rod and bait.
-        V3? fishingSpot = state.Dock?.Center ?? (snap.WaterSeen.Count > 0 ? snap.WaterSeen.OrderBy(w => w.HorizontalDistanceTo(home.Center)).First() : null);
+        // Where a shoal was seen lately, else the dock, else the nearest water.
+        V3? shoal = state.Resources.Where(r => r.Kind == "fish" && snap.TotalDays - r.SeenDays < 1 && r.Failures < 3 && r.Pos.Center.HorizontalDistanceTo(home.Center) < 120)
+            .OrderBy(r => r.Pos.Center.HorizontalDistanceTo(home.Center)).Select(r => (V3?)r.Pos.Center).FirstOrDefault();
+        V3? fishingSpot = shoal ?? state.Dock?.Center ?? (snap.WaterSeen.Count > 0 ? snap.WaterSeen.OrderBy(w => w.HorizontalDistanceTo(home.Center)).First() : null);
         if (fishingSpot is V3 spot && spot.HorizontalDistanceTo(home.Center) < 120 && foodDays < 8)
         {
             bool rod = Have(snap.Stockpile, equipment.FishingRodPatterns) > 0;

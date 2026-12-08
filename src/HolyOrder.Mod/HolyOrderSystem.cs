@@ -1283,6 +1283,12 @@ public class HolyOrderSystem : ModSystem
                     int x = (int)Convert.ToDouble(a[1]), y = (int)Convert.ToDouble(a[2]), z = (int)Convert.ToDouble(a[3]);
                     list.Add(new ResourceSighting("game", new BlockPos3(x, y, z), days, k.EntityId));
                 }
+            // Living Wild 0.2: shoals in the water near him (seen from the bank, within 24 blocks).
+            if (sapi.ObjectCache.TryGetValue("livingwild.fish", out var fo) && fo is Delegate fish
+                && fish.DynamicInvoke(k.Pos.X, k.Pos.Z, 24.0) is System.Collections.IEnumerable shoals)
+                foreach (var f in shoals)
+                    if (f is object[] a && a.Length >= 4)
+                        list.Add(new ResourceSighting("fish", new BlockPos3((int)Convert.ToDouble(a[1]), (int)Convert.ToDouble(a[2]), (int)Convert.ToDouble(a[3])), days, k.EntityId));
             return list;
         }
         catch (Exception e)
