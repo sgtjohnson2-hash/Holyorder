@@ -203,3 +203,21 @@ public class StandByOurOwnTests
         Assert.True(to.HorizontalDistanceTo(bear.Pos) > 25);
     }
 }
+
+public class GrudgeTests
+{
+    [Fact]
+    public void NobodyWantsToWorkBesideAManHeHates()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = 1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid" }, new FakeMaterials(), new Rng(3));
+        for (int i = 1; i <= 2; i++) gm.RegisterKnight(i, 0, estate: Estate.Serf);
+        double before = gm.MindFactorFor(s.Knights[1], "gather:wood", "Gather wood", new V3(50, 100, 0));
+        s.Knights[1].Bonds[2] = -60;
+        gm.NoteWorkFor(2, "gather:wood", new V3(55, 100, 0));
+        double after = gm.MindFactorFor(s.Knights[1], "gather:wood", "Gather wood", new V3(50, 100, 0));
+        Assert.True(after < before * 0.8, $"{before:0.00} -> {after:0.00}");
+        // The same work far from him is no matter.
+        Assert.Equal(before, gm.MindFactorFor(s.Knights[1], "gather:wood", "Gather wood", new V3(200, 100, 0)), 3);
+    }
+}

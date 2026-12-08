@@ -76,11 +76,23 @@ public sealed partial class GrandMaster
         return options[^1].Make();
     }
 
+    /// <summary>Test hook: as if this person had last been set to this work, standing here.</summary>
+    internal void NoteWorkFor(long id, string practiceKey, V3 pos) { lastWorkKey[id] = Minds.Key(practiceKey); posOf[id] = pos; }
+
+    internal double MindFactorFor(KnightProfile p, string practiceKey, string label, V3 where) =>
+        MindFactor(p, new Job { Label = label, PracticeKey = practiceKey, Where = where });
+
     private double MindFactor(KnightProfile p, Job j)
     {
         if (!MindsEnabled) return 1;
         var m = MindOf(p);
         double f = Minds.WorkFactor(m, j.PracticeKey, j.Label);
+        // Nobody wants to work beside a man he can't stand: a job where one he hates is already at it, close by, is
+        // the less welcome (the lords notice who quarrels and keep them apart the same way).
+        if (j.Where is V3 jw && j.PracticeKey is string pk)
+            foreach (var (other, bond) in p.Bonds)
+                if (bond <= Social.Grudge && lastWorkKey.TryGetValue(other, out var ok) && ok == Minds.Key(pk)
+                    && posOf.TryGetValue(other, out var op) && op.HorizontalDistanceTo(jw) < 20) { f *= 0.7; break; }
         // Places that frightened them: the timid shy away from where they were hurt or saw a friend fall.
         if (j.Where is V3 w && p.Traits.Courage < 0.5)
             foreach (var mem in m.Memories)
@@ -235,6 +247,8 @@ public sealed partial class GrandMaster
         }
         if (vivid?.Kind == "aid" && vivid.Who is long helper && state.Knights.TryGetValue(helper, out var hp))
             lines.Add(p.Traits.Piety > 0.6 ? $"The Sun sent {hp.FirstName} to me that day." : $"{hp.FirstName} stood by me. I won't forget it.");
+        if (vivid?.Kind == "quarrel" && vivid.Who is long foe && state.Knights.TryGetValue(foe, out var fp))
+            lines.Add(p.Traits.Discipline > 0.6 ? $"I'll hold my tongue about {fp.FirstName}. For now." : $"If {fp.FirstName} says one more word to me...");
         if (vivid?.Kind == "victory") lines.Add($"Did you see them run? The {vivid.Group} won't forget us.");
         if (vivid?.Kind is "wedding") lines.Add("Wed, at my age. Who'd have thought it.");
         if (vivid?.Kind is "child") lines.Add("The little one kept us up all night.");
@@ -325,6 +339,19 @@ public sealed partial class GrandMaster
                 long a = ids[mindRng.Next(ids.Count)], b = ids[mindRng.Next(ids.Count)];
                 if (a == b) continue;
                 int meet = Social.Meeting(state.Knights[a], state.Knights[b], mindRng);
+                var pa = state.Knights[a]; var pbb = state.Knights[b];
+                // Two who already hate each other, set to the same work: a quarrel, not camaraderie.
+                if (pa.BondWith(b) <= Social.Grudge && pbb.BondWith(a) <= Social.Grudge)
+                {
+                    Social.Bond(state.Knights, a, b, -3);
+                    foreach (var (x, y) in new[] { (pa, pbb), (pbb, pa) })
+                    {
+                        var mx = MindOf(x);
+                        mx.Mood = Math.Clamp(mx.Mood - 0.05, -1, 1);
+                        mx.Remember(new Memory { Day = now, Kind = "quarrel", Who = y.EntityId, Feeling = -0.4, Weight = 0.5, Text = $"Words with {y.FirstName} again." });
+                    }
+                    continue;
+                }
                 // Shared toil softens a little: most come to rub along.
                 Social.Bond(state.Knights, a, b, Math.Clamp(meet / 2 + 1, -4, 5));
                 // Gossip between friends: whom one hates, the other comes to dislike a little; whom one admires, the other warms to.
