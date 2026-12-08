@@ -64,7 +64,7 @@ public sealed partial class GrandMaster
     private void NoteCall(string seat, NewsItem n)
     {
         if (!CallSettings.Enabled) return;
-        if (n.Kind is "enemy" or "captive" || n.Kind == "summons" && n.Place == seat) pendingCalls.Add((seat, n.Id));
+        if (n.Kind is "enemy" or "captive" or "killing" || n.Kind == "summons" && n.Place == seat) pendingCalls.Add((seat, n.Id));
     }
 
     /// <summary>What a group is, for the purpose of answering it.</summary>
@@ -208,6 +208,7 @@ public sealed partial class GrandMaster
         double S(IEnumerable<KnightState> ks) => ks.Sum(BattleCommander.KnightStrength);
         double spare = S(garrison) + S(levies) + S(knights);
         double w = Willingness(holder, asker, seat, group, at, strength, spare);
+        if (n.Kind == "killing") w += 0.35; // they have killed our people: few lords sit on that
         string who = asker != null && asker.EntityId != holder.EntityId ? asker.Name : "his own men";
         double roll = rng.NextDouble();
         if (roll > w + 0.15)

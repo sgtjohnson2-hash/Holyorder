@@ -1055,10 +1055,25 @@ public sealed partial class GrandMaster
             state.TotalFallen++;
             D.LearnFromDeath(d.Pos, d.Cause, snap.TotalDays);
             D.Note($"{p.Name} has fallen ({d.Cause}{(d.KillerGroup != null ? ", by the " + d.KillerGroup : "")}). Requiescat.");
-            if (d.KillerGroup != null && state.Intel.TryGetValue(d.KillerGroup, out var intel) && HomeV is V3 h && h.HorizontalDistanceTo(d.Pos) < 30)
+            if (d.KillerGroup != null && !d.KillerGroup.StartsWith("player:") && d.KillerGroup != "the Murmur")
             {
-                intel.RaidsOnUs++;
-                D.LearnFromRaidOnHome(d.KillerGroup, 1);
+                // Our people killed on our own lands is a raid on us, not only at the gate (local 0.8.25: orks killed 7
+                // brothers within 100 blocks of home and no call to arms was ever made).
+                bool onOurLands = Seats().Any(st => st.Center.HorizontalDistanceTo(d.Pos) < (st.Seat == Motherhouse ? CallSettings.MotherhouseMarch : CallSettings.FiefMarch));
+                if (onOurLands)
+                {
+                    if (!state.Intel.TryGetValue(d.KillerGroup, out var intel)) state.Intel[d.KillerGroup] = intel = new EnemyIntel { Group = d.KillerGroup, LastSeen = d.Pos, LastSeenDays = snap.TotalDays };
+                    intel.RaidsOnUs++;
+                    D.LearnFromRaidOnHome(d.KillerGroup, 1);
+                    // Whoever saw it carries the word: blood calls for an answer, so it is news of its own.
+                    var seers = snap.Knights.Where(k => k.Alive && k.EntityId != d.KnightId && state.Knights.ContainsKey(k.EntityId) && k.Pos.HorizontalDistanceTo(d.Pos) < 40).ToList();
+                    if (seers.Count > 0)
+                    {
+                        int seen = snap.Sightings.Count(x => x.GroupKey == d.KillerGroup && x.Pos.HorizontalDistanceTo(d.Pos) < 40);
+                        var n = new NewsItem { Id = ++state.LastNewsId, Kind = "killing", Group = d.KillerGroup, Pos = d.Pos, Count = Math.Max(1, seen), SeenDays = snap.TotalDays, SeenBy = seers[0].EntityId };
+                        Witness(n, seers, snap.TotalDays);
+                    }
+                }
             }
             if (state.People.TryGetValue(d.KnightId, out var rec)) { rec.DiedDays = snap.TotalDays; rec.HighestStyle ??= p.Styled; }
             if (p.SpouseId is long sp && state.Knights.TryGetValue(sp, out var widow)) widow.SpouseId = null;

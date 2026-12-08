@@ -126,4 +126,31 @@ public class CallTests
             Assert.Empty(s.Musters);
         }
     }
+
+    [Fact]
+    public void AKillingOnOurLandsRaisesMen()
+    {
+        // One ork seen going off is a small matter; one that has just killed a brother is not. Several seeds: a lord may still refuse.
+        int answered = 0, raided = 0;
+        for (int seed = 1; seed <= 8; seed++)
+        {
+            var (gm, s) = Realm(seed);
+            var at = new V3(360, 100, 40);
+            gm.Think(new WorldSnapshot
+            {
+                TotalDays = 1.0, DayOfYear = 20, HourOfDay = 10, HomeChestExists = true, RealSeconds = 1000,
+                Knights = s.Knights.Keys.Where(id => id != 12).Select(id => new KnightState { EntityId = id, Pos = id == 11 ? at + new V3(-10, 0, 0) : Home(s, id), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8, JobFinishedOrFailed = true,
+                    Weapon = new WeaponProfile(WeaponClass.Melee, "game:blade-falx-iron", 6, 2.5f, 0, 1, false, 0) }).ToList(),
+                Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }, Sightings = new() { Make.Orc(900, at.X + 30, at.Z + 30) },
+                Deaths = new() { new DeathReport(12, at, "orcwarband:orc-grunt", "orc", "killed") }
+            }, new FlatTerrain());
+            raided += s.Intel.TryGetValue("orc", out var oi) && oi.RaidsOnUs >= 1 ? 1 : 0;
+            // The witness walks home to Greyfen.
+            Tick(gm, s, 1.05, id => id == 11 ? new V3(305, 100, 5) : Home(s, id));
+            Tick(gm, s, 1.10, id => Home(s, id));
+            if (s.Musters.Any(m => m.Group == "orc")) answered++;
+        }
+        Assert.Equal(8, raided);
+        Assert.True(answered >= 6, $"answered {answered} of 8");
+    }
 }
