@@ -433,6 +433,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     /// </summary>
     private void OnNoPath()
     {
+        if (moveTarget != null) Sys?.NoteNoPathTo(K, moveTarget);
         // No way home to rest: rest where he is (local 0.8.24: "Rest (a child at home): no path" x1264 in 5 min).
         if (Order?.Kind == OrderKind.Rest) { travelBlocked = true; StopMoving(); Sys?.NoteFail("Rest: no path home, resting here"); return; }
         if (Order?.Kind == OrderKind.Eat && !travelBlocked) { travelBlocked = true; Sys?.NoteFail("Eat: no path to the camp"); return; }

@@ -53,6 +53,8 @@ public sealed class FactionState
     public double LastTavernNightDays { get; set; } = -1;
     /// <summary>The opening: the cave or ruin the founders took shelter in ("open" if none was found), where the band is, when they arrived.</summary>
     public BlockPos3? Shelter { get; set; }
+    /// <summary>Camp sites given up because nobody could reach them on foot. Never chosen again.</summary>
+    public List<BlockPos3> AbandonedSites { get; set; } = new();
     public string ShelterKind { get; set; } = "";
     public V3? BandAt { get; set; }
     public double ArrivedDays { get; set; } = -1;

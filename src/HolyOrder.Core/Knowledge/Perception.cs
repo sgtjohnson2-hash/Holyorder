@@ -178,6 +178,8 @@ public sealed class WorldSnapshot
     public int DaysPerMonth { get; init; } = 9;
     /// <summary>Server uptime in real seconds, for short timeouts.</summary>
     public double RealSeconds { get; init; }
+    /// <summary>Times in the last 3 real minutes that someone found no route to a spot within 10 blocks of home.</summary>
+    public int HomeNoPathRecent { get; init; }
     public List<KnightState> Knights { get; init; } = new();
     public List<Sighting> Sightings { get; init; } = new();
     public List<ResourceSighting> NewResources { get; init; } = new();

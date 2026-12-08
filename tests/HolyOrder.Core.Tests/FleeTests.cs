@@ -35,3 +35,29 @@ public class FleeTests
         }
     }
 }
+
+public class UnreachableCampTests
+{
+    [Fact]
+    public void ACampNobodyCanWalkToIsGivenUpAndNotChosenAgain()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1, Shelter = new BlockPos3(-30, 100, 0) };
+        s.Layout = Building.CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 6; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        WorldSnapshot Snap(int noPath, List<SiteSurvey>? sites = null) => new()
+        {
+            TotalDays = 1, DayOfYear = 20, HourOfDay = 10, RealSeconds = 500, HomeNoPathRecent = noPath,
+            Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = new V3(-25 + id, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8 }).ToList(),
+            Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }, SiteCandidates = sites ?? new()
+        };
+        gm.Think(Snap(5), new FlatTerrain());
+        Assert.NotNull(s.Home); // a few failed routes are nothing
+        var sites = new List<SiteSurvey> { new() { Center = new BlockPos3(2, 100, 2), Flatness = 1 }, new() { Center = new BlockPos3(-40, 100, 10), Flatness = 0.5 } };
+        gm.Think(Snap(40, sites), new FlatTerrain());
+        Assert.Contains(new BlockPos3(0, 100, 0), s.AbandonedSites);
+        for (int t = 0; t < 3 && s.Home == null; t++) gm.Think(Snap(0, sites), new FlatTerrain());
+        Assert.NotNull(s.Home);
+        Assert.True(s.Home!.Value.Center.HorizontalDistanceTo(new V3(0, 100, 0)) >= 16, $"chose {s.Home} again");
+    }
+}

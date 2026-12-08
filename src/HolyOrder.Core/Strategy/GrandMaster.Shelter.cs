@@ -72,8 +72,14 @@ public sealed partial class GrandMaster
             }
             if (snap.SiteCandidates.Count == 0)
             {
-                // The survey found no good ground near the shelter: build beside it on what there is.
-                Found(new SiteSurvey { Center = new BlockPos3(sh.X + 6, lastTerrain!.GroundY(sh.X + 6, sh.Z), sh.Z), Flatness = 0 }, lastTerrain,
+                // The survey found no good ground near the shelter: build beside it on what there is, on a side not
+                // already given up as unreachable; if every side is, the shelter itself is cut off: find another.
+                var spot = new[] { (6, 0), (-6, 0), (0, 6), (0, -6), (14, 0), (-14, 0), (0, 14), (0, -14) }
+                    .Select(o => new BlockPos3(sh.X + o.Item1, lastTerrain!.GroundY(sh.X + o.Item1, sh.Z + o.Item2), sh.Z + o.Item2))
+                    .Where(p => !state.AbandonedSites.Any(a => a.Center.HorizontalDistanceTo(p.Center) < 5))
+                    .Select(p => (BlockPos3?)p).FirstOrDefault();
+                if (spot is not BlockPos3 sp) { state.Shelter = null; emptySurveys = 0; D.Note("Every side of the shelter is cut off. We look for another."); return true; }
+                Found(new SiteSurvey { Center = sp, Flatness = 0 }, lastTerrain!,
                     Math.Max(1, alive.Count(k => state.Knights[k.EntityId].Estate != Estate.Serf)), snap.TotalDays);
                 return false;
             }

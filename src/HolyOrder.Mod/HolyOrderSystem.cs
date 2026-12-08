@@ -475,6 +475,7 @@ public class HolyOrderSystem : ModSystem
             DayOfYear = sapi.World.Calendar.DayOfYear,
             DaysPerMonth = sapi.World.Calendar.DaysPerMonth,
             RealSeconds = sapi.World.ElapsedMilliseconds / 1000.0,
+            HomeNoPathRecent = HomeNoPathRecent(),
             Knights = knights.Select(KnightStateOf).ToList(),
             Sightings = seenNow,
             NewResources = newResources.ToList(),
@@ -1158,6 +1159,26 @@ public class HolyOrderSystem : ModSystem
         string key = System.Text.RegularExpressions.Regex.Replace(what, @"-?\d+", "#");
         failTally[key] = failTally.GetValueOrDefault(key) + 1;
     }
+    /// <summary>Failed routes to spots near home, by real second, per faction state (for giving up an unreachable camp).</summary>
+    private readonly Dictionary<FactionState, Queue<double>> homeNoPath = new();
+    public void NoteNoPathTo(EntityKnight k, Vec3d target)
+    {
+        var f = AllFactions().FirstOrDefault(x => x.State != null && x.State.Knights.ContainsKey(k.EntityId));
+        if (f?.State?.Home is not BlockPos3 h) return;
+        if (Math.Abs(target.X - h.X) > 10 || Math.Abs(target.Z - h.Z) > 10) return;
+        if (!homeNoPath.TryGetValue(f.State, out var q)) homeNoPath[f.State] = q = new Queue<double>();
+        q.Enqueue(sapi.World.ElapsedMilliseconds / 1000.0);
+    }
+    private int HomeNoPathRecent()
+    {
+        if (!homeNoPath.TryGetValue(state, out var q)) return 0;
+        double now = sapi.World.ElapsedMilliseconds / 1000.0;
+        while (q.Count > 0 && now - q.Peek() > 180) q.Dequeue();
+        if (homeNoPathFor.TryGetValue(state, out var was) && !Equals(was, state.Home)) q.Clear(); // a new site: start counting afresh
+        homeNoPathFor[state] = state.Home;
+        return q.Count;
+    }
+    private readonly Dictionary<FactionState, BlockPos3?> homeNoPathFor = new();
     public void AddBodyPart(string part, double ms) => bodyPartsNow[part] = bodyPartsNow.GetValueOrDefault(part) + ms;
     /// <summary>Smoothed ms of the parts of a second's work outside the brain (perceive, surveys, bodies...), for /holyorder load.</summary>
     public readonly Dictionary<string, double> OuterMs = new();

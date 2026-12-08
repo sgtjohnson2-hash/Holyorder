@@ -375,6 +375,21 @@ public sealed partial class GrandMaster
             }
         }
 
+        // 2b. A camp nobody can walk to: give it up before it starves them (local 0.8.28: the site sat in ground with no
+        // route in; 15 of 310 blocks placed in an hour, the hungry could not reach the food, 26 dead).
+        if (state.Home is BlockPos3 oldHome && state.CompletedStage < 0 && !snap.HomeChestExists && snap.HomeNoPathRecent >= SiteUnreachableReports)
+        {
+            state.AbandonedSites.Add(oldHome);
+            state.Home = null;
+            state.Layout = new();
+            state.Fields = new();
+            finishedLists.Clear();
+            emptySurveys = 0;
+            D.Note($"No road leads into the camp at {oldHome}: {snap.HomeNoPathRecent} times men could not find their way in. We give the site up and choose another.");
+        }
+        if (state.AbandonedSites.Count > 0)
+            snap.SiteCandidates.RemoveAll(c => state.AbandonedSites.Any(a => a.Center.HorizontalDistanceTo(c.Center.Center) < 16));
+
         // 3. Founding: no home yet -> survey and pick a site.
         if (state.Home == null)
         {
@@ -1185,6 +1200,9 @@ public sealed partial class GrandMaster
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /// <summary>How many failed routes to the camp (in 3 real minutes, before the first chest) make the Order give the site up.</summary>
+    public int SiteUnreachableReports { get; set; } = 30;
 
     private void Found(SiteSurvey site, ITerrain terrain, int population, double nowDays)
     {
