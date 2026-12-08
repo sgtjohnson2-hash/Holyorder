@@ -1146,9 +1146,25 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             ItemStack output = null;
             if (Sys.Recipes.KnapById.TryGetValue(Order.RecipeId ?? "", out var knap))
             {
-                // Knapping is done on the ground: bring two stones of the kind into the pack first.
-                if (chest != null && Items.Count(own, knap.Ingredient.Code.ToString()) < 2)
-                    foreach (var st in Items.Take(Items.Slots(chest), knap.Ingredient.Code.ToString(), 2 - Items.Count(own, knap.Ingredient.Code.ToString()))) Items.Give(own, st, entity.World);
+                // Knapping is done on the ground: bring the stones into his own pack first (two of rock, one of flint),
+                // from the chest or, before there is one, from the men standing by (fresh-world 0.8.48: the stones were
+                // in other packs and "needs two stones to knap" failed x68 in five minutes).
+                int want = knap.Ingredient.Code.Path.StartsWith("stone") ? 2 : 1;
+                int have = own.Where(s2 => !s2.Empty && knap.Ingredient.SatisfiesAsIngredient(s2.Itemstack, false)).Sum(s2 => s2.StackSize);
+                if (have < want)
+                    foreach (var src in sources.Except(own).Where(s2 => !s2.Empty && knap.Ingredient.SatisfiesAsIngredient(s2.Itemstack, false)).ToList())
+                    {
+                        if (have >= want) break;
+                        var st = src.TakeOut(Math.Min(want - have, src.StackSize)); src.MarkDirty();
+                        have += st.StackSize;
+                        var left = Items.Give(own, st, entity.World);
+                        if (left != null) entity.World.SpawnItemEntity(left, K.Pos.XYZ);
+                    }
+                if (have < want)
+                {
+                    if (chest == null && goodsWaited < 60) { goodsWaited += 3; goodsCheck = 3; return; }
+                    Fail(want == 2 ? "needs two stones to knap" : "no stone to knap"); return;
+                }
                 phase = 5;
                 return;
             }

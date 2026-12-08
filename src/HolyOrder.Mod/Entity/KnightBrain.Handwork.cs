@@ -44,7 +44,9 @@ public partial class EntityBehaviorKnightBrain
         {
             // Two stones of the kind: one laid down and knapped away, one in the hand to strike with.
             var stones = Pack.Where(s => !s.Empty && r.Ingredient.SatisfiesAsIngredient(s.Itemstack, false)).ToList();
-            if (stones.Sum(s => s.StackSize) < 2) { Fail("needs two stones to knap"); return false; }
+            // Flint goes down on any ground (ItemFlint); rock needs a second stone of the kind to knap on (ItemStone).
+            bool flint = stones.Count > 0 && stones[0].Itemstack.Collectible is ItemFlint;
+            if (stones.Sum(s => s.StackSize) < (flint ? 1 : 2)) { Fail(flint || stones.Count == 0 ? "no stone to knap" : "needs two stones to knap"); return false; }
             var spot = WorkSpotBeside();
             if (spot == null) { Fail("no room to knap"); return false; }
             var stone = stones[0].Itemstack.Collectible;

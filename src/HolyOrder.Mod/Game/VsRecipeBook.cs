@@ -66,7 +66,10 @@ public class VsRecipeBook : IRecipeBook
             string id = "knap:" + outStack.Collectible.Code + "#" + k++;
             KnapById[id] = r;
             options.Add(new RecipeOption(id, outStack.Collectible.Code.ToString(), outStack.StackSize, "knap",
-                new List<Ingredient> { new(r.Ingredient.Code.ToString(), Math.Max(1, r.Ingredient.Quantity)) }));
+                // Rock is knapped on a second stone of the kind (ItemStone: a stone in hand onto loose stones), so the
+                // knapper needs two; flint is knapped on any ground (ItemFlint), one is enough. With one stone planned,
+                // the knapper failed "needs two stones to knap" x68 in five minutes (fresh-world 0.8.48).
+                new List<Ingredient> { new(r.Ingredient.Code.ToString(), Math.Max(r.Ingredient.Code.Path.StartsWith("stone") ? 2 : 1, r.Ingredient.Quantity)) }));
         }
         api.Logger.Notification("[HolyOrder] Tool tags read as: {0}. Skipped {1} class-locked and {2} unreadable grid recipes.",
             string.Join(", ", tagPatterns.Select(kv => $"{kv.Key} -> {kv.Value ?? "none"}")), traitSkipped, tagSkipped);
