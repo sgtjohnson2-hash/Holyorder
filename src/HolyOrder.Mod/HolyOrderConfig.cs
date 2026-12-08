@@ -366,7 +366,11 @@ public class HolyOrderConfig
         ["flint"] = new() { "game:looseflints-*" },
         ["clay"] = new() { "game:rawclay-*" },
         ["rock"] = new() { "game:rock-*" },
-        ["fiber"] = new() { "game:tallplant-*", "game:tallgrass-*" },
+        // Cattails and papyrus: picked by hand (no knife needed), 24 tops make a reed chest, the one chest a new Order
+        // can make (the wooden one needs metal nails). Block codes are a GUESS ("coopersreed" = cattail).
+        ["reeds"] = new() { "game:tallplant-coopersreed-*", "game:tallplant-papyrus-*" },
+        // Tall grass gives dry grass only to a knife.
+        ["fiber"] = new() { "game:tallgrass-*" },
         ["food"] = new() { "game:smallberrybush-*-ripe", "game:bigberrybush-*-ripe", "game:mushroom-fieldmushroom-normal*", "game:mushroom-bolete-normal*" },
         ["sand"] = new() { "game:sand-*" },
         ["gravel"] = new() { "game:gravel-*" },
@@ -395,7 +399,8 @@ public class HolyOrderConfig
         ["game:clay-*"] = "clay",
         ["game:rock-*"] = "rock",
         ["game:drygrass"] = "fiber",
-        ["game:cattailtops"] = "fiber",
+        ["game:cattailtops"] = "reeds",
+        ["game:papyrustops"] = "reeds",
         ["game:fruit-*"] = "food",
         ["game:mushroom-*"] = "food",
         ["game:sand-*"] = "sand",

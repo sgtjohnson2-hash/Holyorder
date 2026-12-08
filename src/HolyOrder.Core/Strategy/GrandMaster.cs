@@ -190,6 +190,7 @@ public sealed partial class GrandMaster
     {
         chestExists = snap.HomeChestExists;
         itemFor.Clear();
+        thinkSnap = snap;
         lastAlive = snap.Knights;
         campPool = new();
         if (!chestExists && HomeV is V3 campAt)
@@ -1026,9 +1027,20 @@ public sealed partial class GrandMaster
     private (string MatchKey, int Quantity)? ItemFor(Placement p)
     {
         var key = (p.Material, p.StationKind ?? p.Tag);
-        if (!itemFor.TryGetValue(key, out var v)) itemFor[key] = v = materials.ItemForPlacement(p);
+        if (!itemFor.TryGetValue(key, out var v))
+        {
+            v = materials.ItemForPlacement(p);
+            // The catalog's first choice may be out of reach (a wooden chest needs metal nails, which a new Order cannot
+            // make: in every live run so far the camp never got its chest). Take the first that can be had: in stock,
+            // or with a known way to make it, so a reed chest of cattails stands in for the wooden one.
+            if (v is (string k0, int q0) && thinkSnap != null && Have(thinkSnap.Stockpile, new List<string> { k0 }) < q0 && CachedPlan(thinkSnap, k0, q0) == null)
+                foreach (var (k, q) in materials.OptionsFor(p.Material))
+                    if (k != k0 && (Have(thinkSnap.Stockpile, new List<string> { k }) >= q || CachedPlan(thinkSnap, k, q) != null)) { v = (k, q); break; }
+            itemFor[key] = v;
+        }
         return v;
     }
+    private WorldSnapshot? thinkSnap;
     public void ReportDestroyed(BlockPos3 pos)
     {
         finishedLists.Clear();

@@ -252,6 +252,17 @@ public class HolyOrderSystem : ModSystem
             horses.Patterns.RemoveAll(p => p == "feverstonehorses:*");
             horses.Patterns.Insert(0, "feverstonehorses:horse-tamed-*");
         }
+        // 0.8.33: reeds are their own kind (the reed chest), and tall grass is fibre only with a knife. Old configs had
+        // cattails under "fiber", so the chest's plan sent men to tall grass that gives nothing by hand.
+        if (cfg.KeepLoadedSince < 3 && cfg.ResourceBlocks != null)
+        {
+            if (cfg.ResourceBlocks.TryGetValue("fiber", out var fib)) fib.Remove("game:tallplant-*");
+            var defs = new HolyOrderConfig();
+            var rebuilt = new Dictionary<string, List<string>> { ["reeds"] = defs.ResourceBlocks["reeds"] };
+            foreach (var kv in cfg.ResourceBlocks) if (kv.Key != "reeds") rebuilt[kv.Key] = kv.Value; // reeds first: KindOf takes the first match
+            cfg.ResourceBlocks = rebuilt;
+            if (cfg.GatherableItems != null) { cfg.GatherableItems["game:cattailtops"] = "reeds"; cfg.GatherableItems["game:papyrustops"] = "reeds"; }
+        }
         // 0.8.26: plain leaves give sticks too (sites with no loose sticks starved the camp).
         if (cfg.ResourceBlocks != null && cfg.ResourceBlocks.TryGetValue("sticks", out var sticks) && !sticks.Contains("game:leaves-grown-*") && cfg.KeepLoadedSince < 2)
             sticks.Add("game:leaves-grown-*");
@@ -261,7 +272,7 @@ public class HolyOrderSystem : ModSystem
             if (cfg.KeepLoadedRadius <= 0) cfg.KeepLoadedRadius = 1;
             cfg.KeepLoadedSince = 1;
         }
-        if (cfg.KeepLoadedSince < 2) cfg.KeepLoadedSince = 2; // also marks the 0.8.26 sticks migration done
+        if (cfg.KeepLoadedSince < 3) cfg.KeepLoadedSince = 3; // also marks the 0.8.26 sticks and 0.8.33 reeds migrations done
         if (!cfg.CapsLifted)
         {
             if (cfg.MaxFiefs > 0) cfg.MaxFiefs = -1;

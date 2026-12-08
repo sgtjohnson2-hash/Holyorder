@@ -18,6 +18,8 @@ public interface IMaterialCatalog
     (string MatchKey, int Quantity)? ItemForPlacement(Placement p) => ItemFor(p.Material);
     /// <summary>Anything else the placement consumes (a firepit is lit on dry grass under its firewood).</summary>
     IReadOnlyList<(string MatchKey, int Quantity)> ExtrasForPlacement(Placement p) => System.Array.Empty<(string, int)>();
+    /// <summary>Every item that would do for this material, in the catalog's order (a wooden chest, a trunk, a reed chest...).</summary>
+    IReadOnlyList<(string MatchKey, int Quantity)> OptionsFor(Material m) => System.Array.Empty<(string, int)>();
 }
 
 public enum GearSlot { Weapon, Sidearm, Axe, Pickaxe, Shovel, Knife, Hoe, Shield, Head, Body, Legs, Bow, Ammo }

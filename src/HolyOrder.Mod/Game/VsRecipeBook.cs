@@ -384,6 +384,9 @@ public class VsMaterialCatalog : IMaterialCatalog
             : p.Material == Material.Station && StationKind.Family(p.StationKind ?? "") == StationKind.Bloomery
             ? new[] { ("game:bloomerychimney", 1) } : Array.Empty<(string, int)>();
 
+    public IReadOnlyList<(string MatchKey, int Quantity)> OptionsFor(Material m) =>
+        cfg.Materials.TryGetValue(m.ToString(), out var opts) ? opts.Select(o => (o.Item, o.Quantity)).ToList() : new List<(string, int)>();
+
     public (string MatchKey, int Quantity)? ItemFor(Material m)
     {
         if (!cfg.Materials.TryGetValue(m.ToString(), out var opts) || opts.Count == 0) return null;
