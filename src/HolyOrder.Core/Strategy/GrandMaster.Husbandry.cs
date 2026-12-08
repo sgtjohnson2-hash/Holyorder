@@ -19,6 +19,9 @@ public sealed partial class GrandMaster
 {
     private int herdsmenAlive;
 
+    /// <summary>Where the herd planning stopped on the last think, for /holyorder herd.</summary>
+    public string HerdStatus { get; private set; } = "not thought yet";
+
     /// <summary>Any herd job: a herdsman, or anyone while the Order has none.</summary>
     private bool HerdHand(KnightState k) => herdsmenAlive == 0 || state.Herdsmen.Contains(k.EntityId);
 

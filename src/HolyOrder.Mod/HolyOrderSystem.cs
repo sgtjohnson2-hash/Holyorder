@@ -1770,6 +1770,25 @@ public class HolyOrderSystem : ModSystem
                         .OrderByDescending(x => x.Item2).Select(x => $"{x.Item2:0.0}  {x.Key}" + (x.Item3 > 1 ? $" (x{x.Item3})" : ""))) +
                     (failTally.Count == 0 ? "" : "\nFailures, last 5 min: " + string.Join("; ", failTally.OrderByDescending(kv => kv.Value).Take(6).Select(kv => $"{kv.Key} x{kv.Value}")))))
             .EndSubCommand()
+            .BeginSubCommand("herd")
+                .WithDescription("Herd and herdsmen: why the herd planning stopped, paddocks, kept beasts, herdsmen, traps and what was done.")
+                .HandleWith(_ =>
+                {
+                    if (Master == null) return TextCommandResult.Success("No Grand Master.");
+                    var lines = new List<string> { "Herd planning: " + Master.HerdStatus };
+                    foreach (var pd in state.Paddocks)
+                        lines.Add($"{pd.Name}: {pd.Placements.Count(p => state.Placed.Contains(FactionState.Key(p.Pos)))}/{pd.Placements.Count} placed");
+                    lines.Add("Kept: " + (state.Herd.Count == 0 ? "none" : string.Join(", ", state.Herd.Values.GroupBy(a => a.Code.Split(':').Last().Split('-')[0]).Select(g => $"{g.Count()} {g.Key}"))));
+                    lines.Add("Herdsmen: " + (state.Herdsmen.Count == 0 ? "none" : string.Join(", ", state.Herdsmen.Select(id => state.Knights.TryGetValue(id, out var p) ? p.Name : "#" + id))));
+                    lines.Add("Traps: " + (state.Traps.Count == 0 ? "none" : string.Join("; ", state.Traps.Select(t => $"{t.For} at {t.Pos.X},{t.Pos.Z}"))));
+                    var herdJobs = Master.LastJobs.Where(j => j.Label.Contains("herd") || j.Label.Contains("trap") || j.Label.Contains("Milk") || j.Label.Contains("eggs") || j.Label.Contains("Slaughter")
+                        || j.Label.Contains("addock") || j.Label.Contains("Feed") || j.Label.Contains("Bring in") || j.Label.Contains("Fertiliser") || j.Label.Contains("milk pail")).Select(j => $"{j.Priority:0.0} {j.Label}").Distinct().ToList();
+                    lines.Add("Jobs now: " + (herdJobs.Count == 0 ? "none" : string.Join("; ", herdJobs)));
+                    lock (EntityBehaviorKnightBrain.HusbandryTally)
+                        lines.Add("Done since start: " + (EntityBehaviorKnightBrain.HusbandryTally.Count == 0 ? "nothing" : string.Join(", ", EntityBehaviorKnightBrain.HusbandryTally.Select(kv => $"{kv.Key} {kv.Value}"))));
+                    return TextCommandResult.Success(string.Join("\n", lines));
+                })
+            .EndSubCommand()
             .BeginSubCommand("houses")
                 .WithDescription("The noble houses: heads, heirs, prestige, alliances and rivalries, betrothals.")
                 .HandleWith(_ =>

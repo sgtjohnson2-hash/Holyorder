@@ -535,11 +535,13 @@ public sealed partial class GrandMaster
         if (days > 6) return;
         double pri = days < 1 ? 9 : days < 3 ? 6 : 3;
 
+        bool alivePeopleHaveKnives = snap.Knights.Any(k => k.HasKnife && k.Weapon.Class != WeaponClass.None);
         var prey = snap.Sightings.Where(s => s.Stance == Stance.Prey).OrderBy(s => HomeV is V3 h ? s.Pos.HorizontalDistanceTo(h) : 0).FirstOrDefault();
         if (prey != null)
             jobs.Add(new Job { Label = "Hunt", Priority = pri, Slots = 2, Where = prey.Pos, PracticeKey = "hunt",
                 Affinity = t => 0.6 + t.Courage * 0.6,
-                CanDo = k => k.Weapon.Class != WeaponClass.None,
+                // A kill is only meat if someone can butcher it: a knife is needed (the carcass gives nothing to bare hands).
+                CanDo = k => k.Weapon.Class != WeaponClass.None && (k.HasKnife || !alivePeopleHaveKnives),
                 Make = _ => new Order { Kind = OrderKind.Hunt, TargetEntityId = prey.EntityId, Target = prey.Pos, Reason = "we need meat" } });
 
         jobs.Add(new Job { Label = "Forage", Priority = pri - 0.5, Slots = Math.Max(1, n / 3), PracticeKey = "gather:food",
