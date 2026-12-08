@@ -536,6 +536,7 @@ public class HolyOrderSystem : ModSystem
             RealSeconds = sapi.World.ElapsedMilliseconds / 1000.0,
             HomeNoPathRecent = HomeNoPathRecent(),
             Vendettas = Vendettas(),
+            LairsSeen = LairsSeen(knights),
             Knights = knights.Select(KnightStateOf).ToList(),
             Sightings = seenNow,
             NewResources = newResources.ToList(),
@@ -1245,6 +1246,23 @@ public class HolyOrderSystem : ModSystem
                         list.Add(new DragonVendetta(new V3(v[0], 0, v[1]), (long)v[2], (int)v[3]));
         }
         catch (Exception e) { if (surveyErrorsLogged.Add("vendettas")) sapi.Logger.Warning("[HolyOrder] reading wyrmbond.vendettas failed: {0}", e.Message); }
+        return list;
+    }
+    /// <summary>
+    /// wyrmbond 0.5.17: ObjectCache "wyrmbond.lairs" = List&lt;double[]&gt; {x, y, z, dragonId}. The Order only learns a lair
+    /// when one of its people comes within 48 blocks of it (knowledge, not a map handed down).
+    /// </summary>
+    private List<V3> LairsSeen(List<EntityKnight> knights)
+    {
+        var list = new List<V3>();
+        try
+        {
+            if (!sapi.ObjectCache.TryGetValue("wyrmbond.lairs", out var o) || o is not IEnumerable<double[]> all) return list;
+            foreach (var l in all.ToList())
+                if (l != null && l.Length >= 3 && knights.Any(k => Math.Abs(k.Pos.X - l[0]) < 48 && Math.Abs(k.Pos.Z - l[2]) < 48))
+                    list.Add(new V3(l[0], l[1], l[2]));
+        }
+        catch (Exception e) { if (surveyErrorsLogged.Add("lairs")) sapi.Logger.Warning("[HolyOrder] reading wyrmbond.lairs failed: {0}", e.Message); }
         return list;
     }
     private readonly HashSet<string> surveyErrorsLogged = new();

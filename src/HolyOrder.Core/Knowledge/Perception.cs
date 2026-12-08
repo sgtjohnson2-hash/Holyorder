@@ -192,6 +192,8 @@ public sealed class WorldSnapshot
     public List<Sighting> Sightings { get; init; } = new();
     /// <summary>Wyrmbond dragons coming for the Order (phase 1 following, 2 flying to our land, 3 burning it).</summary>
     public List<DragonVendetta> Vendettas { get; init; } = new();
+    /// <summary>Lairs one of ours has laid eyes on this tick (within sight of the lair itself, the beast need not be there).</summary>
+    public List<V3> LairsSeen { get; init; } = new();
     public List<ResourceSighting> NewResources { get; init; } = new();
     public List<SiteSurvey> SiteCandidates { get; init; } = new();
     /// <summary>Item key -> count, summed over the Order's chests and knights' packs.</summary>

@@ -193,6 +193,13 @@ public sealed partial class GrandMaster
             D.Danger.Add(lair, 1.5, snap.TotalDays);
             D.Note($"A {BeastWord(s.Code).ToLowerInvariant()} has its lair at {lair.X:0},{lair.Z:0}. Keep clear of it unless we go in strength.");
         }
+        foreach (var lair in snap.LairsSeen)
+        {
+            if (state.Lairs.Any(l => l.HorizontalDistanceTo(lair) < 16)) continue;
+            state.Lairs.Add(lair);
+            D.Danger.Add(lair, 1.5, snap.TotalDays);
+            D.Note($"A beast's lair at {lair.X:0},{lair.Z:0}: bones, scorched stone. Keep clear of it unless we go in strength.");
+        }
     }
 
     private static string BeastWord(string code)
