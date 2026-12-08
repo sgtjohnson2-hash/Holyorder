@@ -1056,8 +1056,13 @@ public class HolyOrderSystem : ModSystem
             if (!keepLoadedMember.TryGetValue(t, out var m))
             {
                 const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
-                m = (System.Reflection.MemberInfo)t.GetFields(all).FirstOrDefault(f => f.FieldType == typeof(bool) && f.Name.IndexOf("keeploaded", StringComparison.OrdinalIgnoreCase) >= 0)
-                    ?? t.GetProperties(all).FirstOrDefault(p => p.PropertyType == typeof(bool) && p.CanWrite && p.Name.IndexOf("keeploaded", StringComparison.OrdinalIgnoreCase) >= 0);
+                // bench0887: no "KeepLoaded" member on ServerChunk. Wider net (guesses): any writable bool named for keeping,
+                // persisting or force-loading.
+                bool Fits(string n) => new[] { "keeploaded", "keepload", "persist", "forceload", "forced", "noUnload", "dontunload", "pinned" }
+                    .Any(w => n.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0);
+                m = (System.Reflection.MemberInfo)t.GetFields(all).FirstOrDefault(f => f.FieldType == typeof(bool) && Fits(f.Name))
+                    ?? t.GetProperties(all).FirstOrDefault(p => p.PropertyType == typeof(bool) && p.CanWrite && Fits(p.Name));
+                if (m == null) DumpChunkMembers(t, sapi.WorldManager.GetMapChunk(cx, cz)?.GetType());
                 keepLoadedMember[t] = m;
                 if (!keepLoadedReported)
                 {
@@ -1071,6 +1076,22 @@ public class HolyOrderSystem : ModSystem
                 else if (m is System.Reflection.PropertyInfo pi) { pi.SetValue(c, keep); marked++; }
             }
             catch { }
+        }
+    }
+
+    private bool chunkMembersDumped;
+
+    /// <summary>Once: every bool and number member of the server chunk and map chunk types, so the real keep/unload mechanism can be found from the log.</summary>
+    private void DumpChunkMembers(Type chunk, Type mapChunk)
+    {
+        if (chunkMembersDumped) return;
+        chunkMembersDumped = true;
+        const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        foreach (var t in new[] { chunk, mapChunk }.Where(x => x != null))
+        {
+            var names = t.GetFields(all).Where(f => f.FieldType.IsPrimitive || f.FieldType.IsEnum).Select(f => f.FieldType.Name + " " + f.Name)
+                .Concat(t.GetProperties(all).Where(p => p.PropertyType.IsPrimitive || p.PropertyType.IsEnum).Select(p => p.PropertyType.Name + " " + p.Name + (p.CanWrite ? " {set}" : "")));
+            sapi.Logger.Notification("[HolyOrder] chunk members of {0}: {1}", t.FullName, string.Join(", ", names));
         }
     }
 

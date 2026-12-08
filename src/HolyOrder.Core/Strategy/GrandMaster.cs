@@ -425,7 +425,9 @@ public sealed partial class GrandMaster
             }
         }
         using (Phase("DragonComing")) DragonComing(snap, alive, result);
+        using (Phase("RangerTeams")) FormRangerTeams(snap);
         using (Phase("StandByOurOwn")) StandByOurOwn(snap, alive, result);
+        using (Phase("GuardTheTeam")) GuardTheTeam(snap, alive, result);
         using (Phase("NoteAttacks")) NoteAttacks(snap);
         var inCombat = new HashSet<long>(result.Orders.Where(o => o.Value.Kind == OrderKind.Fight).Select(o => o.Key));
 
@@ -650,6 +652,7 @@ public sealed partial class GrandMaster
         needOrders.RemoveAll(k => fleeing.Contains(k.EntityId));
         using (Phase("AssignJobs")) AssignJobs(result, needOrders, jobs);
         using (Phase("KeepTheSickOffTheRot")) KeepTheSickOffTheRot(alive, result);
+        using (Phase("KeepRangerTeams")) KeepRangerTeams(snap, alive, result);
         result.Focus = jobs.Count > 0 ? jobs.OrderByDescending(j => j.Priority).First().Label : "Idle";
 
         // 6. Growth.
@@ -1421,6 +1424,7 @@ public sealed partial class GrandMaster
             state.TotalFallen++;
             D.LearnFromDeath(d.Pos, d.Cause, snap.TotalDays);
             LessonsFromDeath(d, snap.TotalDays);
+            if (p.Ranger && d.Cause == "battle") rangerLostDays = snap.TotalDays; // Rangers are being picked off: they go in fives
             D.Note($"{p.Name} has fallen ({d.Cause}{(d.KillerGroup != null ? ", by the " + d.KillerGroup : "")}). Requiescat.");
             // Falls at the camp: the ground itself is the danger (a shaft under the camp).
             if (d.Cause == "fall" && state.Home is BlockPos3 fh && d.Pos.HorizontalDistanceTo(fh.Center) < 40) campFalls++;

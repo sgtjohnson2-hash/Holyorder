@@ -488,7 +488,7 @@ public sealed partial class GrandMaster
         var sr = StrifeSettings;
         if (members < sr.RangersFromMembers) return;
         var fighters = state.Knights.Values.Where(p => p.IsFighter).ToList();
-        int cap = Math.Max(1, (int)(fighters.Count * sr.RangerShare));
+        int cap = Math.Max(2, (int)(fighters.Count * sr.RangerShare)); // at least two: a Ranger never ranges alone (Bill)
         int have = fighters.Count(p => p.Ranger);
         var lords = state.Fiefs.Select(f => f.LordId).ToHashSet();
         foreach (var p in fighters.Where(p => !p.Ranger && p.Office == Office.None && !lords.Contains(p.EntityId) && p.EntityId != state.GrandMasterId)

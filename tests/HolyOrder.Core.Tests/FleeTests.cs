@@ -500,17 +500,18 @@ public class RangersRangeTests
             var o = gm.CurrentOrders[id];
             Assert.False(o.Kind is OrderKind.Gather or OrderKind.Build or OrderKind.Craft, $"Ranger {id} was put to {o.Kind}: {o.Reason}");
         }
-        Assert.Contains(gm.CurrentOrders, kv => kv.Key >= 11 && kv.Value.Reason.StartsWith("prospect"));
-        // With no chest and no reeds or clay known, two of them go looking for the chest's makings.
-        Assert.Contains(gm.CurrentOrders, kv => kv.Key >= 11 && kv.Value.Reason == "find reeds for the chest");
-        Assert.Contains(gm.CurrentOrders, kv => kv.Key >= 11 && kv.Value.Reason == "find clay for the chest");
+        // Three Rangers are one team (Bill: teams of two or three, never alone): they all go on their leader's errand.
+        var team = Assert.Single(gm.RangerTeams);
+        Assert.Equal(3, team.Count);
+        var errand = gm.CurrentOrders[team[0]].Reason;
+        Assert.All(team.Skip(1), id => Assert.Equal(errand + " (with his team)", gm.CurrentOrders[id].Reason));
     }
 }
 
 public class RangerFightTests
 {
     [Fact]
-    public void ARangerAtCampFightsOnlyWhatIsOnHimAndNeverJoinsTheLine()
+    public void ARangerAtCampFightsOnlyWhatIsOnHisTeamAndNeverJoinsTheLine()
     {
         var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
         var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
@@ -529,8 +530,9 @@ public class RangerFightTests
                     Weapon = id >= 20 ? bow : new WeaponProfile(WeaponClass.Polearm, "game:spear-generic-flint", 4, 3f, 0, 1, false, 0) }).ToList(),
                 Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }, Sightings = wolves
             }, new FlatTerrain());
-        // 20 is 11 from the nearest wolf and nothing is going for him: he is left to his work.
-        Assert.False(gm.CurrentOrders.TryGetValue(20, out var o20) && o20.Kind == OrderKind.Fight, $"Ranger 20 was pulled in: {o20?.Reason}");
+        // 20 is 21's teammate, 10 away: he fights the wolf on 21 with him, and nothing else (not the line).
+        Assert.Equal(900, gm.CurrentOrders[20].Combat!.TargetId);
+        Assert.EndsWith("his team fights it", gm.CurrentOrders[20].Reason);
         // 21 has a wolf on him: he fights that wolf, not the battle.
         Assert.Equal(OrderKind.Fight, gm.CurrentOrders[21].Kind);
         Assert.Equal(900, gm.CurrentOrders[21].Combat!.TargetId);
@@ -714,5 +716,44 @@ public class StoreKeeperTests
             }, new FlatTerrain());
         Assert.Equal(new long[] { 7, 9 }, gm.StoreKeepers.OrderBy(x => x).ToArray());
         Assert.Equal("keep the camp's stores", gm.CurrentOrders[7].Reason);
+    }
+}
+
+public class RangerTeamTests
+{
+    [Theory]
+    [InlineData(15, false, "3,3,3,3,3")]
+    [InlineData(7, false, "3,2,2")]
+    [InlineData(4, false, "2,2")]
+    [InlineData(1, false, "1")]
+    [InlineData(15, true, "5,5,5")]
+    [InlineData(11, true, "5,3,3")]
+    [InlineData(8, true, "5,3")]
+    [InlineData(7, true, "5,2")]
+    public void TeamsAreTwosAndThreesOrFivesWhenRangersAreBeingLost(int n, bool wary, string expected) =>
+        Assert.Equal(expected, string.Join(",", GrandMaster.RangerTeamSizes(n, wary)));
+
+    [Fact]
+    public void FifteenRangersGoOutInFiveTeamsOfThreeAndKeepTogether()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        s.Layout = Building.CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5)) { ShelterFirst = false };
+        for (int i = 1; i <= 10; i++) gm.RegisterKnight(i, 0, estate: i <= 3 ? Estate.ManAtArms : Estate.Serf);
+        for (int i = 11; i <= 25; i++) { gm.RegisterKnight(i, 0, estate: Estate.ManAtArms); s.Knights[i].Ranger = true; }
+        for (int t = 0; t < 3; t++)
+            gm.Think(new WorldSnapshot
+            {
+                TotalDays = 1 + t * 0.01, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100 + t * 10,
+                Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = new V3(id * 2, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8, JobFinishedOrFailed = t == 0 }).ToList(),
+                Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }
+            }, new FlatTerrain());
+        Assert.Equal(5, gm.RangerTeams.Count);
+        Assert.All(gm.RangerTeams, t => Assert.Equal(3, t.Count));
+        foreach (var team in gm.RangerTeams)
+        {
+            var lead = gm.CurrentOrders[team[0]];
+            Assert.All(team.Skip(1), id => Assert.Equal(lead.Reason + " (with his team)", gm.CurrentOrders[id].Reason));
+        }
     }
 }
