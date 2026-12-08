@@ -451,3 +451,29 @@ public class WolfTests
         foreach (var (_, o) in closing) Assert.True(o.Combat!.FallBackTo!.Value.HorizontalDistanceTo(new V3(3, 100, 0)) < 15, "stays near the armed men");
     }
 }
+
+public class RangersRangeTests
+{
+    [Fact]
+    public void RangersDoNotTakeCampLabourTheyGoProspecting()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        s.Layout = Building.CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5)) { ShelterFirst = false };
+        for (int i = 1; i <= 10; i++) gm.RegisterKnight(i, 0, estate: i <= 3 ? Estate.ManAtArms : Estate.Serf);
+        for (int i = 11; i <= 13; i++) { gm.RegisterKnight(i, 0, estate: Estate.ManAtArms); s.Knights[i].Ranger = true; }
+        for (int t = 0; t < 3; t++)
+            gm.Think(new WorldSnapshot
+            {
+                TotalDays = 1 + t * 0.01, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100 + t * 10,
+                Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = new V3(id, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8, JobFinishedOrFailed = true }).ToList(),
+                Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }
+            }, new FlatTerrain());
+        foreach (var id in new long[] { 11, 12, 13 })
+        {
+            var o = gm.CurrentOrders[id];
+            Assert.False(o.Kind is OrderKind.Gather or OrderKind.Build or OrderKind.Craft, $"Ranger {id} was put to {o.Kind}: {o.Reason}");
+        }
+        Assert.Contains(gm.CurrentOrders, kv => kv.Key >= 11 && kv.Value.Reason.StartsWith("prospect"));
+    }
+}

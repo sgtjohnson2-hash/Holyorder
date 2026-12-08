@@ -102,6 +102,7 @@ public class RangerPlaceTests
     public void WordOfACaptiveBroughtHomeRaisesMenForThePen()
     {
         var (gm, s) = Realm();
+        var gmP = s.Knights[s.GrandMasterId!.Value]; gmP.Traits.Zeal = 0.9; gmP.Traits.Courage = 0.9; gmP.Bonds[13] = 80; // a willing Grand Master (the roll is seeded)
         var pen = new V3(150, 100, 60);
         KnightState Held(long id, KnightState k) => id == 9 ? new KnightState { EntityId = 9, Pos = pen, Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8, JobFinishedOrFailed = true, Captive = true, Pen = pen } : k;
         var orcs = Enumerable.Range(0, 3).Select(i => Make.Orc(900 + i, pen.X + 4 + i, pen.Z)).ToList();

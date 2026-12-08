@@ -345,7 +345,11 @@ public sealed partial class GrandMaster
             bool beasts = !D.IsHated(battle.EnemyGroup) && !snap.Sightings.Any(x => x.GroupKey == battle.EnemyGroup && (x.IsPlayer || x.WeaponClass is WeaponClass.Ranged or WeaponClass.Firearm));
             var armedHere = alive.Where(k => fighterIds.Contains(k.EntityId) && k.Weapon.Class != WeaponClass.None && k.Pos.HorizontalDistanceTo(battle.Anchor) < 40).ToList();
             V3? behindLine = beasts && armedHere.Count > 0 ? BattleCommander.Centroid(armedHere.Select(k => k.Pos)) - battle.Facing * 4 : null;
-            foreach (var serf in alive.Where(k => !fighterIds.Contains(k.EntityId) && !levied.Contains(k.EntityId) && k.Pos.HorizontalDistanceTo(battle.Anchor) < 60))
+            // Against beasts only those near them need to move; the rest of the camp works on (bench0868: 87 of 91 in
+            // Fight for twenty minutes over four wolves).
+            var beastPos = beasts ? snap.Sightings.Where(x => x.GroupKey == battle.EnemyGroup).Select(x => x.Pos).ToList() : null;
+            foreach (var serf in alive.Where(k => !fighterIds.Contains(k.EntityId) && !levied.Contains(k.EntityId) && k.Pos.HorizontalDistanceTo(battle.Anchor) < 60
+                                                  && (beastPos == null || beastPos.Any(b => b.HorizontalDistanceTo(k.Pos) < 25))))
             {
                 if (beasts && snap.Sightings.FirstOrDefault(x => x.TargetingEntityId == serf.EntityId && x.Pos.HorizontalDistanceTo(serf.Pos) < 6) is Sighting onHim)
                 {
@@ -1062,6 +1066,10 @@ public sealed partial class GrandMaster
                 // On strike: no bread, no work (they still forage and hunt for themselves).
                 if (TownExempt(prof, j)) continue;
                 if (prof.Estate == Estate.Serf && state.StrikeUntilDays > currentDayExact && Society.IsLabour(j.Label) && !j.Label.StartsWith("Forage") && !j.Label.Contains("food")) continue;
+                // Rangers range (Bill): the camp's labour is not theirs (bench0868: all five Rangers sat within 80 of home on
+                // "gather fiber", because camp jobs outrank prospecting). They take Ranger work, hunting, scouting,
+                // meals, the fire, the tavern and their own errands; nothing else.
+                if (prof.Ranger && !RangerWork(j.Label)) continue;
                 // He failed at this a moment ago: he leaves it a while.
                 if (BackingOff(k.EntityId, j.Label)) continue;
                 // What his cult forbids him, he will not do (a worshipper of the Murmur does not burn it).
@@ -1146,6 +1154,11 @@ public sealed partial class GrandMaster
     }
 
     private readonly HashSet<long> failedNow = new();
+
+    private static bool RangerWork(string label) =>
+        label.StartsWith("Ranger") || label.StartsWith("Hunt") || label.StartsWith("Scout") || label.StartsWith("Seek") || label.StartsWith("Look")
+        || label.StartsWith("An evening") || label == "The midday meal" || label == "Evening by the fire" || label.StartsWith("Bring what you carry")
+        || label.StartsWith("Answer the call") || label.StartsWith("Crusade") || label.Contains("Ranger") || label.StartsWith("Explore");
 
     private static bool SameIntent(Order a, Order b) =>
         a.Kind == b.Kind && a.ResourceKind == b.ResourceKind && a.RecipeId == b.RecipeId && a.TargetEntityId == b.TargetEntityId && a.Kind != OrderKind.Fight

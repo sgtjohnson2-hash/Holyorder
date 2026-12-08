@@ -609,15 +609,21 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         int x0 = (int)Math.Floor(K.Pos.X), z0 = (int)Math.Floor(K.Pos.Z);
         int prev = Sys.Sense.GroundY(x0, z0);
         if (K.Pos.Y < prev - 2) return target;
-        int steps = (int)Math.Min(len, 48);
+        // Half-block steps, and the width of his body either side of the line (bench0868: Rangers still fell into a
+        // one-block shaft the whole-block samples stepped over). He stops a block and a half short of the lip.
+        int steps = (int)Math.Min(len * 2, 96);
+        double ux = dx / len, uz = dz / len;
         for (int i = 1; i <= steps; i++)
         {
-            double px = K.Pos.X + dx / len * i, pz = K.Pos.Z + dz / len * i;
-            int h = Sys.Sense.GroundY((int)Math.Floor(px), (int)Math.Floor(pz));
+            double d = i * 0.5, px = K.Pos.X + ux * d, pz = K.Pos.Z + uz * d;
+            int h = int.MaxValue;
+            foreach (var (ox, oz) in new[] { (0.0, 0.0), (-uz * 0.4, ux * 0.4), (uz * 0.4, -ux * 0.4) })
+                h = Math.Min(h, Sys.Sense.GroundY((int)Math.Floor(px + ox), (int)Math.Floor(pz + oz)));
             if (prev - h > 3)
             {
-                if (i == 1) return K.Pos.XYZ.Clone(); // he stands at the lip: don't step off
-                return new Vec3d(K.Pos.X + dx / len * (i - 1), prev, K.Pos.Z + dz / len * (i - 1));
+                double back = Math.Max(0, d - 1.5);
+                if (back < 0.5) return K.Pos.XYZ.Clone(); // he stands at the lip: don't step off
+                return new Vec3d(K.Pos.X + ux * back, prev, K.Pos.Z + uz * back);
             }
             prev = h;
         }
