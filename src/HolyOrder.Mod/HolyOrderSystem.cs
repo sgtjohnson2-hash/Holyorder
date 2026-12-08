@@ -374,6 +374,11 @@ public class HolyOrderSystem : ModSystem
         {
             Watchdog.Exit();
             OuterMs["bodies (per s)"] = OuterMs.TryGetValue("bodies (per s)", out var ob) ? ob * 0.8 + BodyMs * 0.2 : BodyMs;
+            OuterMs["of which path searches"] = OuterMs.GetValueOrDefault("of which path searches") * 0.8 + PathMs * 0.2;
+            PathsPerSecond = PathsPerSecond * 0.8 + PathCount * 0.2; PathMs = 0; PathCount = 0;
+            foreach (var key in BodyParts.Keys.Union(bodyPartsNow.Keys).ToList())
+                BodyParts[key] = BodyParts.GetValueOrDefault(key) * 0.8 + bodyPartsNow.GetValueOrDefault(key) * 0.2;
+            bodyPartsNow.Clear();
             Gov.Report("holyorder", System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds + BodyMs); BodyMs = 0;
         }
     }
@@ -1109,6 +1114,23 @@ public class HolyOrderSystem : ModSystem
     public readonly Governor Gov = new();
     /// <summary>Ms the members' own ticks spent since the last think (summed here, reported once a second).</summary>
     public double BodyMs;
+    public double PathMs;
+    public int PathCount;
+    public double PathsPerSecond;
+    /// <summary>Body time by part (scan, each order kind), ms per second, smoothed. For /holyorder load.</summary>
+    public readonly Dictionary<string, double> BodyParts = new();
+    private readonly Dictionary<string, double> bodyPartsNow = new();
+    /// <summary>Why work failed, counts over the last 5 real minutes (reset then). For /holyorder jobs.</summary>
+    private readonly Dictionary<string, int> failTally = new();
+    private double failTallySince;
+    public void NoteFail(string what)
+    {
+        double now = sapi.World.ElapsedMilliseconds / 1000.0;
+        if (now - failTallySince > 300) { failTally.Clear(); failTallySince = now; }
+        string key = System.Text.RegularExpressions.Regex.Replace(what, @"-?\d+", "#");
+        failTally[key] = failTally.GetValueOrDefault(key) + 1;
+    }
+    public void AddBodyPart(string part, double ms) => bodyPartsNow[part] = bodyPartsNow.GetValueOrDefault(part) + ms;
     /// <summary>Smoothed ms of the parts of a second's work outside the brain (perceive, surveys, bodies...), for /holyorder load.</summary>
     public readonly Dictionary<string, double> OuterMs = new();
     private void Outer(string part, ref long since)
@@ -1174,7 +1196,8 @@ public class HolyOrderSystem : ModSystem
     /// </summary>
     public bool TryPathSearch(EntityKnight k, Order? o)
     {
-        if (PlayerDistance(k) < Config.LodNear || o?.Kind is OrderKind.Fight or OrderKind.Hunt) return true;
+        // Fights skip the queue; hunting no longer does (it re-pathed after running game every tick).
+        if (PlayerDistance(k) < Config.LodNear || o?.Kind is OrderKind.Fight) return true;
         long now = System.Diagnostics.Stopwatch.GetTimestamp();
         double secs = (now - pathTokenTicks) / (double)System.Diagnostics.Stopwatch.Frequency;
         pathTokenTicks = now;
@@ -1621,7 +1644,8 @@ public class HolyOrderSystem : ModSystem
                 .HandleWith(_ => TextCommandResult.Success(Master == null ? "No Grand Master." :
                     $"Home {(state.Home is BlockPos3 jh ? jh.ToString() : "none")}, shelter {(state.Shelter is BlockPos3 js ? $"{state.ShelterKind} {js}" : "none")}, stage done {state.CompletedStage}{StageProgress()}, chest {(HomeChest != null ? "yes" : "no")}\n" +
                     string.Join("\n", Master.LastJobs.GroupBy(j => j.Label).Select(g => (g.Key, g.Max(j => j.Priority), g.Count()))
-                        .OrderByDescending(x => x.Item2).Select(x => $"{x.Item2:0.0}  {x.Key}" + (x.Item3 > 1 ? $" (x{x.Item3})" : "")))))
+                        .OrderByDescending(x => x.Item2).Select(x => $"{x.Item2:0.0}  {x.Key}" + (x.Item3 > 1 ? $" (x{x.Item3})" : ""))) +
+                    (failTally.Count == 0 ? "" : "\nFailures, last 5 min: " + string.Join("; ", failTally.OrderByDescending(kv => kv.Value).Take(6).Select(kv => $"{kv.Key} x{kv.Value}")))))
             .EndSubCommand()
             .BeginSubCommand("houses")
                 .WithDescription("The noble houses: heads, heirs, prestige, alliances and rivalries, betrothals.")
@@ -1660,6 +1684,7 @@ public class HolyOrderSystem : ModSystem
                         "Slowest parts of the think (ms): " + string.Join(", ", Master.PhaseMs.OrderByDescending(kv => kv.Value).Take(6).Select(kv => $"{kv.Key} {kv.Value:0.0}")) + "\n" +
                         "Whole second (ms): " + string.Join(", ", OuterMs.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value:0.0}")) + "\n" +
                         $"Members loaded: {ks.Count}; thinking {string.Join(", ", tiers)}; rangers' places {state.RangerPlaces.Count(p => p.Done)}/{state.RangerPlaces.Count}\n" +
+                        $"Bodies by part (ms/s): {string.Join(", ", BodyParts.Where(kv => kv.Value >= 0.5).OrderByDescending(kv => kv.Value).Take(8).Select(kv => $"{kv.Key} {kv.Value:0}"))}; path searches {PathsPerSecond:0.0}/s\n" +
                         "Slowest single plans, last 5 min (ms): " + (Master.SlowPlans.Count == 0 ? "none over 20" : string.Join(", ", Master.SlowPlans.OrderByDescending(kv => kv.Value.Ms).Take(5).Select(kv => $"{kv.Key} {kv.Value.Ms:0}"))) + "\n" +
                         $"Members on record: {state.Knights.Count}; chunk columns held loaded: {forcedColumns.Count} (radius {Config.KeepLoadedRadius}); players online: {sapi.World.AllOnlinePlayers.Length}");
                 })

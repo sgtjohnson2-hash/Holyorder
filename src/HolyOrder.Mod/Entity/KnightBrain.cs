@@ -92,7 +92,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     }
 
     private void Done() { Finished = true; StopMoving(); Sys?.OnJobDone(K, Order); }
-    private void Fail(string why) { Finished = true; Failure = why; StopMoving(); Sys?.Debug(K, $"[{Order?.Kind}] failed: {why}"); }
+    private void Fail(string why) { Sys?.NoteFail($"{Order?.Kind} ({Order?.Reason}): {why}"); Finished = true; Failure = why; StopMoving(); Sys?.Debug(K, $"[{Order?.Kind}] failed: {why}"); }
 
     private float throttledDt;
     private int throttleCount;
@@ -123,24 +123,29 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (scanTimer <= 0)
         {
             scanTimer = (6 + (float)entity.World.Rand.NextDouble() * 3) * Math.Max(1, every) * (Sys.ServerSlow ? Math.Max(1, Cfg.ThrottleEveryNthTick) : 1);
+            long st0 = System.Diagnostics.Stopwatch.GetTimestamp();
             Watchdog.Enter($"knight {entity.EntityId} scanning resources");
             Sys.NoteResources(Sys.Sense.ScanResources(K, entity.World.Calendar.TotalDays));
             // Before the Order has a roof, everyone keeps an eye out for one (Bill: shelter in a cave or ruin first).
             if (Sys.WantsShelter && Sys.Sense.TakeScan() && Sys.Sense.FindShelter(K) is BlockPos cave)
                 Sys.NoteResources(new List<HolyOrder.Core.Knowledge.ResourceSighting> { new("cave", WorldSense.B3(cave), entity.World.Calendar.TotalDays, entity.EntityId) });
             Watchdog.Exit();
+            Sys.AddBodyPart("scan", System.Diagnostics.Stopwatch.GetElapsedTime(st0).TotalMilliseconds);
         }
 
+        if (asyncCancelled && path.Active && !moving) { path.Stop(); asyncCancelled = false; }
         if (diggingOut && DigOut(dt)) return;
         if (Order == null || Finished) { Animate(null); return; }
-        Watchdog.Enter($"knight {entity.EntityId} executing {Order}");
+        Watchdog.Enter($"knight {entity.EntityId} executing {Order.Kind} ({Order.Reason})");
+        long et0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        var kind = Order.Kind;
         try { Execute(dt); }
         catch (Exception e)
         {
             entity.World.Logger.Warning("[HolyOrder] {0} failed executing {1}: {2}", entity.EntityId, Order, e);
             Fail("exception");
         }
-        finally { Watchdog.Exit(); }
+        finally { Watchdog.Exit(); Sys.AddBodyPart(kind.ToString(), System.Diagnostics.Stopwatch.GetElapsedTime(et0).TotalMilliseconds); }
         Animate(Riding || InBoat ? null : moving ? (Order.Kind == OrderKind.Fight || Order.Kind == OrderKind.Hunt ? "run" : "walk") : null);
     }
 
@@ -205,6 +210,9 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
 
     private bool Reached(V3 t, double within) => K.Pos.XYZ.HorizontalSquareDistanceTo(t.X, t.Z) < within * within && Math.Abs(K.Pos.Y - t.Y) < 4;
 
+    private double lastPathAt = -1e9;
+    private bool asyncPending, asyncCancelled;
+
     private void MoveTo(V3 t, float speed, float targetDist)
     {
         var target = WorldSense.Vd(t);
@@ -216,14 +224,35 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (Riding) { RideTo(target, Math.Max(1.5f, targetDist)); return; }
         if (InBoat) return;
         if (moving && moveTarget != null && moveTarget.SquareDistanceTo(target) < 1 && path.Active) return;
+        // A moving target (a hunted deer, a man to follow): keep the route while it is still close to the mark, and
+        // re-plan at most once a second (local 0.8.21: "bodies" 760-960 ms/s with 122 people; hunters re-pathed every tick).
+        double nowS = entity.World.ElapsedMilliseconds / 1000.0;
+        if (moving && path.Active && moveTarget != null && (moveTarget.SquareDistanceTo(target) < 9 || nowS - lastPathAt < 1)) return;
+        if (asyncPending && !path.Active && nowS - lastPathAt < 3 && moveTarget != null && moveTarget.SquareDistanceTo(target) < 9) return; // still being worked out off-thread
         if (!Sys.TryPathSearch(K, Order)) return; // over the path budget: ask again next tick
+        lastPathAt = nowS;
         moveTarget = target;
         moving = true;
+        long pt0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (Cfg.AsyncPathfinding)
+        {
+            // The route is searched off the game thread, as the game's own creatures do (the synchronous search was
+            // the bulk of the "bodies" time). Walking starts when it comes back.
+            asyncPending = true; asyncCancelled = false;
+            path.NavigateTo_Async(target, speed, targetDist,
+                () => { asyncPending = false; moving = false; trappedSince = -1; },
+                () => { asyncPending = false; moving = false; stuckCount++; if (stuckCount > 4) { stuckCount = 0; NoteNoPath(); if (!SkipUnreachableWork()) Fail("stuck"); } },
+                () => { asyncPending = false; moving = false; NoteNoPath(); if (!SkipUnreachableWork()) Fail("no path"); },
+                999, 0, null);
+            Sys.PathMs += System.Diagnostics.Stopwatch.GetElapsedTime(pt0).TotalMilliseconds; Sys.PathCount++;
+            return;
+        }
         bool ok = path.NavigateTo(target, speed, targetDist,
             () => { moving = false; trappedSince = -1; },
             () => { moving = false; stuckCount++; if (stuckCount > 4) { stuckCount = 0; NoteNoPath(); if (!SkipUnreachableWork()) Fail("stuck"); } },
             onNoPath: () => { moving = false; NoteNoPath(); if (!SkipUnreachableWork()) Fail("no path"); },
             giveUpWhenNoPath: true);
+        Sys.PathMs += System.Diagnostics.Stopwatch.GetElapsedTime(pt0).TotalMilliseconds; Sys.PathCount++;
         if (!ok) { moving = false; path.WalkTowards(target, speed, targetDist, () => moving = false, () => moving = false); moving = true; }        if (Cfg.DebugChat) entity.World.Logger.Notification("[HolyOrder] knight {0} ({1}) at {2} navigate to {3} speed {4} dist {5}: NavigateTo={6} active={7}",
             entity.EntityId, Order?.Kind, K.Pos.XYZ.ToString(), target, speed, targetDist, ok, path.Active);
     }
@@ -408,6 +437,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     {
         if (Riding) RideStop();
         else if (moving) path?.Stop();
+        if (asyncPending) { asyncPending = false; asyncCancelled = true; } // a route still being searched: drop it when it lands
         moving = false;
         moveTarget = null;
     }

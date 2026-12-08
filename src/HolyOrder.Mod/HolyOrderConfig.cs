@@ -266,6 +266,8 @@ public class HolyOrderConfig
     /// player is near, and the Order stops). Columns nobody has needed for 5 real minutes are let go again.
     /// </summary>
     public int KeepLoadedRadius = 1;
+    /// <summary>Search walking routes off the game thread (the game's NavigateTo_Async), as vanilla creatures do. False = the old synchronous search.</summary>
+    public bool AsyncPathfinding = true;
     /// <summary>One-time migration marker: 1 = KeepLoadedRadius was switched on for old configs (0.8.17).</summary>
     public int KeepLoadedSince;
     /// <summary>Knights keep moving and working when no player is within simulation range (vanilla freezes them).</summary>
