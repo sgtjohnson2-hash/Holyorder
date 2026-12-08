@@ -86,6 +86,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         placementIndex = 0;
         workPos = null;
         mountTries = 0;
+        goodsCheck = goodsWaited = 0;
+        travelBlocked = false;
         fetchedA = fetchedB = false;
         ropeAttached = false;
         consumed.Clear();
@@ -215,6 +217,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private bool asyncPending, asyncCancelled;
     /// <summary>In this fight, the route search failed: move in a straight line instead (reset with a new non-fight order).</summary>
     private bool fleeDirect;
+    /// <summary>This gathering trip: no route to the place he was sent; he searches where he is.</summary>
+    private bool travelBlocked;
 
     private void MoveTo(V3 t, float speed, float targetDist)
     {
@@ -245,7 +249,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             path.NavigateTo_Async(target, speed, targetDist,
                 () => { asyncPending = false; moving = false; trappedSince = -1; },
                 () => { asyncPending = false; moving = false; stuckCount++; if (stuckCount > 4) { stuckCount = 0; NoteNoPath(); if (!SkipUnreachableWork()) Fail("stuck"); } },
-                () => { asyncPending = false; moving = false; if (Order?.Kind == OrderKind.Fight) { fleeDirect = true; Sys?.NoteFail("Fight: no path, going straight"); return; } NoteNoPath(); if (!SkipUnreachableWork()) Fail("no path"); },
+                () => { asyncPending = false; moving = false; OnNoPath(); },
                 999, 0, null);
             Sys.PathMs += System.Diagnostics.Stopwatch.GetElapsedTime(pt0).TotalMilliseconds; Sys.PathCount++;
             return;
@@ -253,7 +257,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         bool ok = path.NavigateTo(target, speed, targetDist,
             () => { moving = false; trappedSince = -1; },
             () => { moving = false; stuckCount++; if (stuckCount > 4) { stuckCount = 0; NoteNoPath(); if (!SkipUnreachableWork()) Fail("stuck"); } },
-            onNoPath: () => { moving = false; NoteNoPath(); if (!SkipUnreachableWork()) Fail("no path"); },
+            onNoPath: () => { moving = false; OnNoPath(); },
             giveUpWhenNoPath: true);
         Sys.PathMs += System.Diagnostics.Stopwatch.GetElapsedTime(pt0).TotalMilliseconds; Sys.PathCount++;
         if (!ok) { moving = false; path.WalkTowards(target, speed, targetDist, () => moving = false, () => moving = false); moving = true; }        if (Cfg.DebugChat) entity.World.Logger.Notification("[HolyOrder] knight {0} ({1}) at {2} navigate to {3} speed {4} dist {5}: NavigateTo={6} active={7}",
@@ -418,6 +422,16 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     /// Walking to one block to gather it and there's no way there: try the next block of that kind instead of
     /// abandoning the job (the order failed 753 times in ten minutes over unreachable leaves before this).
     /// </summary>
+    private void OnNoPath()
+    {
+        if (Order?.Kind == OrderKind.Fight) { fleeDirect = true; Sys?.NoteFail("Fight: no path, going straight"); return; }
+        // On the way to a gathering ground he can't reach: look for the stuff where he is instead of giving up
+        // (local 0.8.22: "Gather: no path" was the top failure, 93 in 5 min).
+        if (Order?.Kind == OrderKind.Gather && phase == 0 && !travelBlocked) { travelBlocked = true; scanWait = 0; Sys?.NoteFail("Gather: no path to the ground, searching here"); return; }
+        NoteNoPath();
+        if (!SkipUnreachableWork()) Fail("no path");
+    }
+
     private bool SkipUnreachableWork()
     {
         if (Order?.Kind != OrderKind.Gather || phase != 1 || workPos == null) return false;
@@ -496,16 +510,17 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             case 0: // find
             {
                 // On the way to where he was sent, look about him only every few seconds, not every tick.
-                if (Order.Target is V3 far && !Reached(far, 6) && (scanWait -= dt) > 0) { MoveTo(far, Cfg.WalkSpeed, 3); return; }
+                var goal = travelBlocked ? null : Order.Target;
+                if (goal is V3 far && !Reached(far, 6) && (scanWait -= dt) > 0) { MoveTo(far, Cfg.WalkSpeed, 3); return; }
                 // The searches of all the men share a budget each second; if it is spent he waits a moment.
                 if (!Sys.Sense.TakeScan()) { scanWait = 0.3f + (float)entity.World.Rand.NextDouble() * 0.7f; return; }
                 scanWait = 4;
-                var near = Order.Target is V3 t ? WorldSense.Vd(t) : K.Pos.XYZ;
+                var near = goal is V3 t ? WorldSense.Vd(t) : K.Pos.XYZ;
                 workPos = Sys.Sense.FindNearest(kind, K.Pos.XYZ.SquareDistanceTo(near) < 24 * 24 ? K.Pos.XYZ : near, 20, badBlocks)
                           ?? Sys.Sense.FindNearest(kind, K.Pos.XYZ, 32, badBlocks);
                 if (workPos == null)
                 {
-                    if (Order.Target is V3 tt && !Reached(tt, 6)) { MoveTo(tt, Cfg.WalkSpeed, 3); return; }
+                    if (goal is V3 tt && !Reached(tt, 6)) { MoveTo(tt, Cfg.WalkSpeed, 3); return; }
                     Fail("none found"); return;
                 }
                 EquipToolFor(kind);
@@ -930,6 +945,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         }
         if (phase == 1)
         {
+            if (goodsCheck > 0) { goodsCheck -= dt; return; }
             var chest = ChestInv;
             var own = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry);
             var sources = (chest != null ? Items.Slots(chest).Concat(own) : own).ToList();
@@ -947,7 +963,14 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 return;
             }
             if (Sys.Recipes.GridById.TryGetValue(Order.RecipeId ?? "", out var grid)) output = CraftGrid(grid, sources);
-            if (output == null) { Fail("missing ingredients"); return; }
+            if (output == null)
+            {
+                // No chest yet: what he needs is in the packs of men still out gathering or on their way in ("Bring what
+                // you carry"). Wait at the camp for them a while, looking again every few seconds, before giving up
+                // (local 0.8.22: "Craft: missing ingredients" x54 in 5 min, each one a crafter sent off and back).
+                if (chest == null && goodsWaited < 60) { goodsWaited += 3; goodsCheck = 3; return; }
+                Fail("missing ingredients"); return;
+            }
             pendingOutput = output;
             timer = Cfg.GridCraftSeconds;
             phase = 2;
@@ -977,6 +1000,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     }
 
     private ItemStack pendingOutput;
+    private float goodsCheck, goodsWaited;
 
     /// <summary>Consumes ingredients for a grid recipe exactly as the crafting grid would (tools lose durability).</summary>
     private ItemStack CraftGrid(GridRecipe r, List<ItemSlot> sources)
