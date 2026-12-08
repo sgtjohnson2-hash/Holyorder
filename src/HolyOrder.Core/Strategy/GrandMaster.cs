@@ -1075,47 +1075,46 @@ public sealed partial class GrandMaster
         if (!itemFor.TryGetValue(key, out var v))
         {
             v = materials.ItemForPlacement(p);
-            // The catalog's first choice may be out of reach (a wooden chest needs metal nails, which a new Order cannot
-            // make: in every live run so far the camp never got its chest). Take the first that can be had: in stock,
-            // or with a known way to make it, so a reed chest of cattails stands in for the wooden one.
-            if (v is (string k0, int q0) && thinkSnap != null && !Obtainable(k0, q0))
+            var opts = materials.OptionsFor(p.Material);
+            if (v is (string k0, int q0) && thinkSnap != null && opts.Count > 1)
             {
-                var opts = materials.OptionsFor(p.Material);
-                var pick = opts.FirstOrDefault(o => o.MatchKey != k0 && Obtainable(o.MatchKey, o.Quantity));
-                // Nothing promising: still prefer something with a plan (a hard search beats a recipe nobody can make).
-                if (pick.MatchKey == null && CachedPlan(thinkSnap, k0, q0) == null)
-                    pick = opts.FirstOrDefault(o => o.MatchKey != k0 && CachedPlan(thinkSnap, o.MatchKey, o.Quantity) != null);
-                if (pick.MatchKey != null) v = (pick.MatchKey, pick.Quantity);
-            }
-            // Chosen but never had in hand for StaleDays: the plan looks fine on paper and doesn't deliver (live 0.8.45:
-            // the camp waited 30 minutes on 24 reeds that never came, with hardly a "none found" to count). Set it
-            // aside for a day and take the next option that can be had.
-            if (v is (string kv, int qv) && thinkSnap != null && materials.OptionsFor(p.Material).Count > 1)
-            {
-                if (Have(thinkSnap.Stockpile, new List<string> { kv }) >= qv) pursuedSince.Remove(kv);
+                // Once chosen, an option sticks until it is given up (live 0.8.50: the camp chest flipped between reeds
+                // and clay every two minutes as plans ran out of think time or a sighting came and went, so neither
+                // was ever gathered). Given up = never in hand for StaleDays, or every search for it fruitless.
+                if (stickyChoice.TryGetValue(key, out var held) && !IsStale(held.MatchKey))
+                {
+                    if (Have(thinkSnap.Stockpile, new List<string> { held.MatchKey }) >= held.Quantity) pursuedSince.Remove(held.MatchKey);
+                    else
+                    {
+                        if (!pursuedSince.TryGetValue(held.MatchKey, out var since)) pursuedSince[held.MatchKey] = since = currentDayExact;
+                        var plan = CachedPlan(thinkSnap, held.MatchKey, held.Quantity);
+                        bool hopeless = plan != null && plan.OfType<GatherStep>().Any(g => Hopeless(g.Kind));
+                        if (currentDayExact - since > StaleDays || hopeless)
+                        {
+                            staleUntil[held.MatchKey] = currentDayExact + 1;
+                            pursuedSince.Remove(held.MatchKey);
+                            D.Note($"We have waited too long for {Short(held.MatchKey)}. We make do with something else.");
+                        }
+                    }
+                }
+                if (stickyChoice.TryGetValue(key, out held) && !IsStale(held.MatchKey)) v = held;
                 else
                 {
-                    if (!pursuedSince.TryGetValue(kv, out var since)) pursuedSince[kv] = since = currentDayExact;
-                    if (currentDayExact - since > StaleDays)
-                    {
-                        staleUntil[kv] = currentDayExact + 1;
-                        pursuedSince.Remove(kv);
-                        D.Note($"We have waited too long for {Short(kv)}. We make do with something else.");
-                    }
-                    if (staleUntil.TryGetValue(kv, out var until) && until > currentDayExact)
-                    {
-                        var opts = materials.OptionsFor(p.Material);
-                        var pick = opts.FirstOrDefault(o => o.MatchKey != kv && Obtainable(o.MatchKey, o.Quantity));
-                        if (pick.MatchKey == null)
-                            pick = opts.FirstOrDefault(o => o.MatchKey != kv && !IsStale(o.MatchKey) && CachedPlan(thinkSnap, o.MatchKey, o.Quantity) != null);
-                        if (pick.MatchKey != null) v = (pick.MatchKey, pick.Quantity);
-                    }
+                    // The catalog's first choice may be out of reach (a wooden chest needs metal nails, which a new
+                    // Order cannot make). Take the first that can be had: in stock, or with a way to make it whose
+                    // gathering isn't hopeless; failing that, anything with a plan that hasn't been given up.
+                    (string MatchKey, int Quantity) pick = Obtainable(k0, q0) ? (k0, q0) : default;
+                    if (pick.MatchKey == null) pick = opts.FirstOrDefault(o => o.MatchKey != k0 && Obtainable(o.MatchKey, o.Quantity));
+                    if (pick.MatchKey == null)
+                        pick = opts.FirstOrDefault(o => !IsStale(o.MatchKey) && CachedPlan(thinkSnap, o.MatchKey, o.Quantity) != null);
+                    if (pick.MatchKey != null) { v = pick; stickyChoice[key] = pick; pursuedSince.TryAdd(pick.MatchKey, currentDayExact); }
                 }
             }
             itemFor[key] = v;
         }
         return v;
     }
+    private readonly Dictionary<(Material, string?), (string MatchKey, int Quantity)> stickyChoice = new();
 
     /// <summary>
     /// In store, or a plan exists whose gathering isn't hopeless. A kind searched for in vain 4+ times in two days
