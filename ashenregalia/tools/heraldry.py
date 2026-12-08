@@ -37,6 +37,9 @@ def roll(n=36, seed=1187):
 
 def draw_charge(cv, name, cx, cy, col, scale=2, outline=None):
     bmp = bitmap(name)
+    ys = [j for j, r in enumerate(bmp) if any(c in 'Xo' for c in r)]
+    xs = [i for r in bmp for i, c in enumerate(r) if c in 'Xo']
+    cx -= ((min(xs) + max(xs) + 1) / 2 - 8) * scale; cy -= ((min(ys) + max(ys) + 1) / 2 - 8) * scale
     on = {}
     for j, r in enumerate(bmp):
         for i, ch in enumerate(r):

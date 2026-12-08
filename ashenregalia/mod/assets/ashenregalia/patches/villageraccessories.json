@@ -1254,5 +1254,185 @@
         "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/sable-portcullis-bend-argent"
       }
     }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-mage-robe-council",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/mage/robe-council"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/neck-ashen-mage-cowl-council",
+    "value": {
+      "base": "entity/humanoid/seraph/clothing/shoulder/cape-hood",
+      "weight": 1,
+      "disableElements": [
+        "hair-base-Hair-Upper",
+        "hair-base-Hair-Lower",
+        "hair-base-Ponytail-Low"
+      ],
+      "overrideTextures": {
+        "neck-shouldertexture": "ashenregalia:entity/mage/cowl-council",
+        "neck-seraph": "game:block/transparent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-mage-robe-light",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/mage/robe-light"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/neck-ashen-mage-cowl-light",
+    "value": {
+      "base": "entity/humanoid/seraph/clothing/shoulder/cape-hood",
+      "weight": 1,
+      "disableElements": [
+        "hair-base-Hair-Upper",
+        "hair-base-Hair-Lower",
+        "hair-base-Ponytail-Low"
+      ],
+      "overrideTextures": {
+        "neck-shouldertexture": "ashenregalia:entity/mage/cowl-light",
+        "neck-seraph": "game:block/transparent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-mage-robe-shadow",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/mage/robe-shadow"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/neck-ashen-mage-cowl-shadow",
+    "value": {
+      "base": "entity/humanoid/seraph/clothing/shoulder/cape-hood",
+      "weight": 1,
+      "disableElements": [
+        "hair-base-Hair-Upper",
+        "hair-base-Hair-Lower",
+        "hair-base-Ponytail-Low"
+      ],
+      "overrideTextures": {
+        "neck-shouldertexture": "ashenregalia:entity/mage/cowl-shadow",
+        "neck-seraph": "game:block/transparent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-mage-robe-council",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/mage/robe-council"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/neck-ashen-mage-cowl-council",
+    "value": {
+      "base": "entity/humanoid/seraph/clothing/shoulder/cape-hood",
+      "weight": 1,
+      "disableElements": [
+        "hair-base-Hair-Upper",
+        "hair-base-Hair-Lower",
+        "hair-base-Ponytail-Low"
+      ],
+      "overrideTextures": {
+        "neck-shouldertexture": "ashenregalia:entity/mage/cowl-council",
+        "neck-seraph": "game:block/transparent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-mage-robe-light",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/mage/robe-light"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/neck-ashen-mage-cowl-light",
+    "value": {
+      "base": "entity/humanoid/seraph/clothing/shoulder/cape-hood",
+      "weight": 1,
+      "disableElements": [
+        "hair-base-Hair-Upper",
+        "hair-base-Hair-Lower",
+        "hair-base-Ponytail-Low"
+      ],
+      "overrideTextures": {
+        "neck-shouldertexture": "ashenregalia:entity/mage/cowl-light",
+        "neck-seraph": "game:block/transparent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-mage-robe-shadow",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/mage/robe-shadow"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/neck-ashen-mage-cowl-shadow",
+    "value": {
+      "base": "entity/humanoid/seraph/clothing/shoulder/cape-hood",
+      "weight": 1,
+      "disableElements": [
+        "hair-base-Hair-Upper",
+        "hair-base-Hair-Lower",
+        "hair-base-Ponytail-Low"
+      ],
+      "overrideTextures": {
+        "neck-shouldertexture": "ashenregalia:entity/mage/cowl-shadow",
+        "neck-seraph": "game:block/transparent"
+      }
+    }
   }
 ]

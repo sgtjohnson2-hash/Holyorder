@@ -65,6 +65,28 @@ Each (field, tincture, ordinary) triple appears once in the roll, and the recipe
 
 Cloth colours: Or=yellow, Argent=white, Gules=red, Azure=blue, Vert=green, Sable=black, Purpure=purple. NPC outfit code: `upperbodyover-{sex}-ashen-house-{code}`. Rebel kingdoms fly their lord's house arms.
 
+## Mages Guild (added in 0.4.0)
+
+The Guild hides in cells, so this is what its mages wear and hang inside a cell. There are three circles: `council` (a silver open eye in a seven-pointed star on indigo), `light` (a lantern on deep blue) and `shadow` (a crimson thorn ring on black).
+
+![guilds](previews/guilds.png)
+![mages](previews/mages.png)
+
+| Code | Recipe (B = circle cloth, T = trim cloth, S = stick, X = flax twine) |
+|---|---|
+| `ashenregalia:guildbanner-{council,light,shadow}-ground-north` | `BT_,BTS,B_S` |
+| `ashenregalia:guildbanner-{circle}-wall-north` | `S__,BTB` |
+| `ashenregalia:magerobe-{circle}` (upperbodyover, full length, sleeves) | `BTB,BBB,BXB` |
+| `ashenregalia:magecowl-{circle}` (shoulder, hooded) | `BBB,BTB,X__` |
+
+Cloth per circle: council = purple + white, light = blue + white, shadow = black + red. NPC outfit codes: `upperbodyover-{sex}-ashen-mage-robe-{circle}` and `neck-ashen-mage-cowl-{circle}`.
+
+## Ork clan war-hides (Wyrmbond, added in 0.4.0)
+
+There is one hide banner for each of Wyrmbond's 100 possible tribe names (`OrkNames.Tribe`: Tribe1 + Tribe2). The Tribe1 word sets the war-paint colour and the Tribe2 word sets the glyph. The code is the clan name in lower case, e.g. `ashenregalia:orkbanner-bloodfang-ground-north` or `orkbanner-ashteeth-wall-north`.
+
+Only the blank hide has a recipe: `HB,HB,_B` for the pole and `B_,H_` for the wall (H = leather-normal-plain, B = bone). Wyrmbond paints it by replacing a crafted blank with its clan's variant, so nothing is free.
+
 ## Banner blocks
 
 The output is always the `-north` variant. Placement picks the facing.
@@ -102,6 +124,7 @@ The mantle uses the `neck` slot on NPCs because the villager `shoulder` slot is 
 
 ## What was tested
 
+- 0.4.0: 128/128 patches applied, 1301 grid recipes, no errors (an invalid block material was caught by this test and fixed).
 - 0.3.0: 116/116 patches applied, 1287 grid recipes, no warnings; recipe uniqueness checked by script.
 - 0.2.0: 44/44 patches applied, 1175 grid recipes, no warnings.
 - The server loads it on a real 1.22.7 server build (Linux, fresh world). The mod loads, the JSON patch loader reports 38/38 patches applied with no errors, items, blocks and entities load, and the 1170 grid recipes load with no unresolved-ingredient warnings. The cloud box has no SkiaSharp native library, so the run stopped at the calendar texture step after content loading. It never got to world generation or a client.

@@ -1,0 +1,373 @@
+{
+  "code": "guildbanner",
+  "variantgroups": [
+    {
+      "code": "design",
+      "states": [
+        "council",
+        "light",
+        "shadow"
+      ]
+    },
+    {
+      "code": "placement",
+      "states": [
+        "ground",
+        "wall"
+      ]
+    },
+    {
+      "code": "side",
+      "loadFromProperties": "abstract/horizontalorientation"
+    }
+  ],
+  "behaviorsByType": {
+    "*-ground-*": [
+      {
+        "name": "HorizontalOrientable",
+        "properties": {
+          "dropBlockFace": "north"
+        }
+      },
+      {
+        "name": "Multiblock",
+        "properties": {
+          "sizex": 1,
+          "sizey": 3,
+          "sizez": 1,
+          "cposition": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        }
+      }
+    ],
+    "*-wall-*": [
+      {
+        "name": "HorizontalAttachable",
+        "properties": {
+          "handleDrops": true,
+          "dropBlockFace": "north"
+        }
+      }
+    ]
+  },
+  "shapeByType": {
+    "*-ground-*": {
+      "base": "game:block/wood/banner/ground",
+      "rotateYByType": {
+        "*-north": 0,
+        "*-east": 270,
+        "*-south": 180,
+        "*-west": 90
+      }
+    },
+    "*-wall-*": {
+      "base": "game:block/wood/banner/wall",
+      "rotateYByType": {
+        "*-north": 0,
+        "*-east": 270,
+        "*-south": 180,
+        "*-west": 90
+      }
+    }
+  },
+  "texturesByType": {
+    "*-council-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/guild/council-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/guild/council-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "white": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      },
+      "red": {
+        "base": "ashenregalia:block/guild/plain-council"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/guild/plain-council"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      }
+    },
+    "*-council-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/guild/council-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/guild/council-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "white": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      },
+      "red": {
+        "base": "ashenregalia:block/guild/plain-council"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/guild/plain-council"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      }
+    },
+    "*-light-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/guild/light-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/guild/light-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "white": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      },
+      "red": {
+        "base": "ashenregalia:block/guild/plain-light"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/guild/plain-light"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      }
+    },
+    "*-light-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/guild/light-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/guild/light-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "white": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      },
+      "red": {
+        "base": "ashenregalia:block/guild/plain-light"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/guild/plain-light"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      }
+    },
+    "*-shadow-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/guild/shadow-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/guild/shadow-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "white": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      },
+      "red": {
+        "base": "ashenregalia:block/guild/plain-shadow"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/guild/plain-shadow"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      }
+    },
+    "*-shadow-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/guild/shadow-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/guild/shadow-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "white": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      },
+      "red": {
+        "base": "ashenregalia:block/guild/plain-shadow"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/guild/plain-shadow"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/guild/plain-silver"
+      }
+    }
+  },
+  "drawtype": "json",
+  "blockmaterial": "Cloth",
+  "faceCullMode": "NeverCull",
+  "lightAbsorption": 0,
+  "replaceable": 90,
+  "resistance": 1,
+  "rainPermeable": true,
+  "sidesolid": {
+    "all": false
+  },
+  "sideopaque": {
+    "all": false
+  },
+  "sideao": {
+    "all": false
+  },
+  "emitsideao": {
+    "all": false
+  },
+  "creativeinventory": {
+    "general": [
+      "*-north"
+    ],
+    "decorative": [
+      "*-north"
+    ]
+  },
+  "collisionSelectionBoxByType": {
+    "*-ground-*": {
+      "x1": 0.375,
+      "y1": 0,
+      "z1": 0.375,
+      "x2": 0.625,
+      "y2": 1,
+      "z2": 0.625
+    },
+    "*-wall-*": {
+      "x1": 0,
+      "y1": 0,
+      "z1": 0,
+      "x2": 1,
+      "y2": 1,
+      "z2": 0.0625,
+      "rotateYByType": {
+        "*-north": 0,
+        "*-east": 270,
+        "*-south": 180,
+        "*-west": 90
+      }
+    }
+  },
+  "sounds": {
+    "place": "game:block/cloth",
+    "break": "game:block/cloth",
+    "hit": "game:block/cloth"
+  },
+  "guiTransformByType": {
+    "*-ground-*": {
+      "rotation": {
+        "x": -22,
+        "y": 45,
+        "z": 0
+      },
+      "origin": {
+        "x": 1,
+        "y": 1.8,
+        "z": 0.5
+      },
+      "scale": 0.5
+    },
+    "*-wall-*": {
+      "rotation": {
+        "x": -22,
+        "y": 25,
+        "z": 0
+      },
+      "origin": {
+        "x": 0.5,
+        "y": -0.3,
+        "z": 0.5
+      },
+      "scale": 0.75
+    }
+  },
+  "materialDensity": 400
+}

@@ -1,0 +1,7331 @@
+{
+  "code": "orkbanner",
+  "variantgroups": [
+    {
+      "code": "design",
+      "states": [
+        "blank",
+        "bloodfang",
+        "bloodtusk",
+        "bloodmaw",
+        "bloodhand",
+        "bloodeye",
+        "bloodaxe",
+        "bloodjaw",
+        "bloodclaw",
+        "bloodskin",
+        "bloodteeth",
+        "skullfang",
+        "skulltusk",
+        "skullmaw",
+        "skullhand",
+        "skulleye",
+        "skullaxe",
+        "skulljaw",
+        "skullclaw",
+        "skullskin",
+        "skullteeth",
+        "blackfang",
+        "blacktusk",
+        "blackmaw",
+        "blackhand",
+        "blackeye",
+        "blackaxe",
+        "blackjaw",
+        "blackclaw",
+        "blackskin",
+        "blackteeth",
+        "ironfang",
+        "irontusk",
+        "ironmaw",
+        "ironhand",
+        "ironeye",
+        "ironaxe",
+        "ironjaw",
+        "ironclaw",
+        "ironskin",
+        "ironteeth",
+        "rotfang",
+        "rottusk",
+        "rotmaw",
+        "rothand",
+        "roteye",
+        "rotaxe",
+        "rotjaw",
+        "rotclaw",
+        "rotskin",
+        "rotteeth",
+        "bonefang",
+        "bonetusk",
+        "bonemaw",
+        "bonehand",
+        "boneeye",
+        "boneaxe",
+        "bonejaw",
+        "boneclaw",
+        "boneskin",
+        "boneteeth",
+        "redfang",
+        "redtusk",
+        "redmaw",
+        "redhand",
+        "redeye",
+        "redaxe",
+        "redjaw",
+        "redclaw",
+        "redskin",
+        "redteeth",
+        "brokenfang",
+        "brokentusk",
+        "brokenmaw",
+        "brokenhand",
+        "brokeneye",
+        "brokenaxe",
+        "brokenjaw",
+        "brokenclaw",
+        "brokenskin",
+        "brokenteeth",
+        "gutfang",
+        "guttusk",
+        "gutmaw",
+        "guthand",
+        "guteye",
+        "gutaxe",
+        "gutjaw",
+        "gutclaw",
+        "gutskin",
+        "gutteeth",
+        "ashfang",
+        "ashtusk",
+        "ashmaw",
+        "ashhand",
+        "asheye",
+        "ashaxe",
+        "ashjaw",
+        "ashclaw",
+        "ashskin",
+        "ashteeth"
+      ]
+    },
+    {
+      "code": "placement",
+      "states": [
+        "ground",
+        "wall"
+      ]
+    },
+    {
+      "code": "side",
+      "loadFromProperties": "abstract/horizontalorientation"
+    }
+  ],
+  "behaviorsByType": {
+    "*-ground-*": [
+      {
+        "name": "HorizontalOrientable",
+        "properties": {
+          "dropBlockFace": "north"
+        }
+      },
+      {
+        "name": "Multiblock",
+        "properties": {
+          "sizex": 1,
+          "sizey": 3,
+          "sizez": 1,
+          "cposition": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        }
+      }
+    ],
+    "*-wall-*": [
+      {
+        "name": "HorizontalAttachable",
+        "properties": {
+          "handleDrops": true,
+          "dropBlockFace": "north"
+        }
+      }
+    ]
+  },
+  "shapeByType": {
+    "*-ground-*": {
+      "base": "game:block/wood/banner/ground",
+      "rotateYByType": {
+        "*-north": 0,
+        "*-east": 270,
+        "*-south": 180,
+        "*-west": 90
+      }
+    },
+    "*-wall-*": {
+      "base": "game:block/wood/banner/wall",
+      "rotateYByType": {
+        "*-north": 0,
+        "*-east": 270,
+        "*-south": 180,
+        "*-west": 90
+      }
+    }
+  },
+  "texturesByType": {
+    "*-blank-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blank-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blank-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blank-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blank-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blank-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodfang-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodfang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodfang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodfang-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodfang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodfang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodtusk-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodtusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodtusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodtusk-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodtusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodtusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodmaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodmaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodmaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodmaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodmaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodmaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodhand-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodhand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodhand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodhand-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodhand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodhand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodeye-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodeye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodeye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodeye-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodeye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodeye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodaxe-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodaxe-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodjaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodjaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodjaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodjaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodjaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodjaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodclaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodclaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodskin-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodskin-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodteeth-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bloodteeth-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bloodteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bloodteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-blood"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skullfang-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skullfang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skullfang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skullfang-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skullfang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skullfang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skulltusk-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skulltusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skulltusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skulltusk-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skulltusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skulltusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skullmaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skullmaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skullmaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skullmaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skullmaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skullmaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skullhand-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skullhand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skullhand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skullhand-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skullhand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skullhand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skulleye-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skulleye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skulleye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skulleye-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skulleye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skulleye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skullaxe-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skullaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skullaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skullaxe-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skullaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skullaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skulljaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skulljaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skulljaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skulljaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skulljaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skulljaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skullclaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skullclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skullclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skullclaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skullclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skullclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skullskin-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skullskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skullskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skullskin-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skullskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skullskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skullteeth-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skullteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skullteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-skullteeth-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/skullteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/skullteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-skull"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blackfang-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blackfang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blackfang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blackfang-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blackfang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blackfang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blacktusk-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blacktusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blacktusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blacktusk-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blacktusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blacktusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blackmaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blackmaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blackmaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blackmaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blackmaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blackmaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blackhand-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blackhand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blackhand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blackhand-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blackhand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blackhand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blackeye-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blackeye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blackeye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blackeye-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blackeye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blackeye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blackaxe-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blackaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blackaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blackaxe-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blackaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blackaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blackjaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blackjaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blackjaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blackjaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blackjaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blackjaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blackclaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blackclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blackclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blackclaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blackclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blackclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blackskin-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blackskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blackskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blackskin-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blackskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blackskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blackteeth-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blackteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blackteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-blackteeth-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/blackteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/blackteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-black"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ironfang-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ironfang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ironfang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ironfang-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ironfang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ironfang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-irontusk-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/irontusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/irontusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-irontusk-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/irontusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/irontusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ironmaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ironmaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ironmaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ironmaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ironmaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ironmaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ironhand-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ironhand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ironhand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ironhand-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ironhand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ironhand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ironeye-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ironeye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ironeye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ironeye-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ironeye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ironeye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ironaxe-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ironaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ironaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ironaxe-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ironaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ironaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ironjaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ironjaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ironjaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ironjaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ironjaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ironjaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ironclaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ironclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ironclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ironclaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ironclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ironclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ironskin-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ironskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ironskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ironskin-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ironskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ironskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ironteeth-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ironteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ironteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ironteeth-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ironteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ironteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-iron"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-rotfang-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/rotfang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/rotfang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-rotfang-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/rotfang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/rotfang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-rottusk-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/rottusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/rottusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-rottusk-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/rottusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/rottusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-rotmaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/rotmaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/rotmaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-rotmaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/rotmaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/rotmaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-rothand-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/rothand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/rothand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-rothand-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/rothand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/rothand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-roteye-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/roteye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/roteye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-roteye-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/roteye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/roteye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-rotaxe-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/rotaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/rotaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-rotaxe-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/rotaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/rotaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-rotjaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/rotjaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/rotjaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-rotjaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/rotjaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/rotjaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-rotclaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/rotclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/rotclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-rotclaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/rotclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/rotclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-rotskin-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/rotskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/rotskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-rotskin-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/rotskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/rotskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-rotteeth-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/rotteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/rotteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-rotteeth-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/rotteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/rotteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-rot"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bonefang-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bonefang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bonefang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bonefang-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bonefang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bonefang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bonetusk-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bonetusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bonetusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bonetusk-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bonetusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bonetusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bonemaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bonemaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bonemaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bonemaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bonemaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bonemaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bonehand-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bonehand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bonehand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bonehand-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bonehand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bonehand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-boneeye-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/boneeye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/boneeye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-boneeye-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/boneeye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/boneeye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-boneaxe-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/boneaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/boneaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-boneaxe-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/boneaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/boneaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bonejaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bonejaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bonejaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-bonejaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/bonejaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/bonejaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-boneclaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/boneclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/boneclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-boneclaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/boneclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/boneclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-boneskin-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/boneskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/boneskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-boneskin-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/boneskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/boneskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-boneteeth-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/boneteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/boneteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-boneteeth-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/boneteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/boneteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-bone"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redfang-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redfang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redfang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redfang-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redfang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redfang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redtusk-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redtusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redtusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redtusk-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redtusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redtusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redmaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redmaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redmaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redmaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redmaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redmaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redhand-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redhand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redhand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redhand-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redhand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redhand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redeye-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redeye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redeye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redeye-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redeye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redeye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redaxe-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redaxe-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redjaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redjaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redjaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redjaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redjaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redjaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redclaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redclaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redskin-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redskin-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redteeth-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-redteeth-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/redteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/redteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-red"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokenfang-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokenfang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokenfang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokenfang-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokenfang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokenfang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokentusk-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokentusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokentusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokentusk-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokentusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokentusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokenmaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokenmaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokenmaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokenmaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokenmaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokenmaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokenhand-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokenhand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokenhand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokenhand-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokenhand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokenhand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokeneye-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokeneye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokeneye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokeneye-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokeneye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokeneye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokenaxe-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokenaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokenaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokenaxe-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokenaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokenaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokenjaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokenjaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokenjaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokenjaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokenjaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokenjaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokenclaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokenclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokenclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokenclaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokenclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokenclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokenskin-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokenskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokenskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokenskin-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokenskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokenskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokenteeth-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokenteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokenteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-brokenteeth-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/brokenteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/brokenteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-broken"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-gutfang-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/gutfang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/gutfang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-gutfang-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/gutfang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/gutfang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-guttusk-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/guttusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/guttusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-guttusk-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/guttusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/guttusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-gutmaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/gutmaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/gutmaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-gutmaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/gutmaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/gutmaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-guthand-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/guthand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/guthand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-guthand-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/guthand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/guthand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-guteye-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/guteye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/guteye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-guteye-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/guteye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/guteye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-gutaxe-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/gutaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/gutaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-gutaxe-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/gutaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/gutaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-gutjaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/gutjaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/gutjaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-gutjaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/gutjaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/gutjaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-gutclaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/gutclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/gutclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-gutclaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/gutclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/gutclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-gutskin-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/gutskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/gutskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-gutskin-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/gutskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/gutskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-gutteeth-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/gutteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/gutteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-gutteeth-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/gutteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/gutteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-gut"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ashfang-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ashfang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ashfang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ashfang-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ashfang-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ashfang-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ashtusk-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ashtusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ashtusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ashtusk-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ashtusk-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ashtusk-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ashmaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ashmaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ashmaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ashmaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ashmaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ashmaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ashhand-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ashhand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ashhand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ashhand-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ashhand-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ashhand-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-asheye-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/asheye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/asheye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-asheye-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/asheye-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/asheye-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ashaxe-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ashaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ashaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ashaxe-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ashaxe-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ashaxe-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ashjaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ashjaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ashjaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ashjaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ashjaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ashjaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ashclaw-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ashclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ashclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ashclaw-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ashclaw-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ashclaw-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ashskin-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ashskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ashskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ashskin-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ashskin-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ashskin-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ashteeth-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ashteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ashteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    },
+    "*-ashteeth-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/ork/ashteeth-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/ork/ashteeth-bottom"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "white": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      },
+      "red": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/ork/paint-ash"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/ork/plain-hide"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/ork/plain-bone"
+      }
+    }
+  },
+  "drawtype": "json",
+  "blockmaterial": "Cloth",
+  "faceCullMode": "NeverCull",
+  "lightAbsorption": 0,
+  "replaceable": 90,
+  "resistance": 1,
+  "rainPermeable": true,
+  "sidesolid": {
+    "all": false
+  },
+  "sideopaque": {
+    "all": false
+  },
+  "sideao": {
+    "all": false
+  },
+  "emitsideao": {
+    "all": false
+  },
+  "creativeinventory": {
+    "general": [
+      "*-north"
+    ],
+    "decorative": [
+      "*-north"
+    ]
+  },
+  "collisionSelectionBoxByType": {
+    "*-ground-*": {
+      "x1": 0.375,
+      "y1": 0,
+      "z1": 0.375,
+      "x2": 0.625,
+      "y2": 1,
+      "z2": 0.625
+    },
+    "*-wall-*": {
+      "x1": 0,
+      "y1": 0,
+      "z1": 0,
+      "x2": 1,
+      "y2": 1,
+      "z2": 0.0625,
+      "rotateYByType": {
+        "*-north": 0,
+        "*-east": 270,
+        "*-south": 180,
+        "*-west": 90
+      }
+    }
+  },
+  "sounds": {
+    "place": "game:block/cloth",
+    "break": "game:block/cloth",
+    "hit": "game:block/cloth"
+  },
+  "guiTransformByType": {
+    "*-ground-*": {
+      "rotation": {
+        "x": -22,
+        "y": 45,
+        "z": 0
+      },
+      "origin": {
+        "x": 1,
+        "y": 1.8,
+        "z": 0.5
+      },
+      "scale": 0.5
+    },
+    "*-wall-*": {
+      "rotation": {
+        "x": -22,
+        "y": 25,
+        "z": 0
+      },
+      "origin": {
+        "x": 0.5,
+        "y": -0.3,
+        "z": 0.5
+      },
+      "scale": 0.75
+    }
+  },
+  "materialDensity": 400
+}
