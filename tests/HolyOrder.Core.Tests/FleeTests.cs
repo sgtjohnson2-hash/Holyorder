@@ -481,6 +481,37 @@ public class RangersRangeTests
     }
 }
 
+public class RangerFightTests
+{
+    [Fact]
+    public void ARangerAtCampFightsOnlyWhatIsOnHimAndNeverJoinsTheLine()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 6; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        for (int i = 20; i <= 21; i++) { gm.RegisterKnight(i, 0, estate: Estate.ManAtArms); s.Knights[i].Ranger = true; }
+        s.GrandMasterId = 1;
+        var wolves = Enumerable.Range(0, 4).Select(i => new Sighting { EntityId = 900 + i, Code = "game:wolf-male", Pos = new V3(10 + i, 100, 8), Health = 12, MaxHealth = 12,
+            WeaponClass = WeaponClass.Melee, WeaponDamage = 5, GroupKey = "wolf", Stance = Stance.Unclean, TargetingEntityId = i == 0 ? 21 : null }).ToList();
+        var bow = new WeaponProfile(WeaponClass.Ranged, "game:bow-crude", 3, 20f, 0, 1, false, 0);
+        for (int t = 0; t < 3; t++)
+            gm.Think(new WorldSnapshot
+            {
+                TotalDays = 1 + t * 0.001, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100 + t,
+                Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = id == 20 ? new V3(4, 100, 0) : id == 21 ? new V3(14, 100, 2) : new V3(id - 5, 100, 0),
+                    Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8,
+                    Weapon = id >= 20 ? bow : new WeaponProfile(WeaponClass.Polearm, "game:spear-generic-flint", 4, 3f, 0, 1, false, 0) }).ToList(),
+                Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }, Sightings = wolves
+            }, new FlatTerrain());
+        // 20 is 11 from the nearest wolf and nothing is going for him: he is left to his work.
+        Assert.False(gm.CurrentOrders.TryGetValue(20, out var o20) && o20.Kind == OrderKind.Fight, $"Ranger 20 was pulled in: {o20?.Reason}");
+        // 21 has a wolf on him: he fights that wolf, not the battle.
+        Assert.Equal(OrderKind.Fight, gm.CurrentOrders[21].Kind);
+        Assert.Equal(900, gm.CurrentOrders[21].Combat!.TargetId);
+        Assert.StartsWith("the wolf is on him", gm.CurrentOrders[21].Reason);
+    }
+}
+
 public class GroundReadTests
 {
     private sealed class HoleyTerrain : ITerrain

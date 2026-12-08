@@ -311,12 +311,14 @@ public sealed partial class GrandMaster
         bool haveKeep = state.CompletedStage >= 3;
         // Rangers are the Order's eyes, not its line: an alarm at home doesn't pull them back from the marches (live: every
         // alarm drew them home to "hold the line", so they never ranged and nothing was ever found). A Ranger fights
-        // only when the enemy is on him (within 20, or going for him).
+        // only what is on him (going for him, or within 8), and never joins the line: bench0875 showed Rangers back at camp
+        // to report or eat being counted "in contact" (an enemy within 20) and sent to hold the line with everyone else.
         var kpos = snap.Knights.ToDictionary(k => k.EntityId, k => k.Pos);
-        bool RangerInContact(long id) => kpos.TryGetValue(id, out var rp) && snap.Sightings.Any(x => x.Stance == Stance.Unclean && !x.Tamed
-            && (x.TargetingEntityId == id || x.Pos.HorizontalDistanceTo(rp) < 20));
-        var fighterIds = new HashSet<long>(state.Knights.Values.Where(p => p.IsFighter && !Knights.Family.Confined(p, snap.TotalDays, Families)
-            && (!p.Ranger || RangerInContact(p.EntityId))).Select(p => p.EntityId));
+        Sighting? OnRanger(long id) => kpos.TryGetValue(id, out var rp)
+            ? snap.Sightings.Where(x => x.Stance == Stance.Unclean && !x.Tamed && (x.TargetingEntityId == id || x.Pos.HorizontalDistanceTo(rp) < 8))
+                .OrderBy(x => x.TargetingEntityId == id ? 0 : 1).ThenBy(x => x.Pos.HorizontalDistanceTo(rp)).FirstOrDefault()
+            : null;
+        var fighterIds = new HashSet<long>(state.Knights.Values.Where(p => p.IsFighter && !p.Ranger && !Knights.Family.Confined(p, snap.TotalDays, Families)).Select(p => p.EntityId));
         bool levy = fighterIds.Count == 0; // no fighters at all: every man takes up arms
         var levied = RaiseLevy(snap, alive, fighterIds);
         var warSnap = new WorldSnapshot
@@ -329,6 +331,13 @@ public sealed partial class GrandMaster
         var combat = marshal.Tick(warSnap, state.Knights, D, HomeV, haveKeep, gate, OnBattleFinished, state.GrandMasterId);
         foreach (var shout in marshal.Shouts) result.Speech.Add(shout);
         foreach (var kv in combat) Assign(result, kv.Key, kv.Value, force: true);
+        // A Ranger fights his own fight: the one thing on him, at his own range, then back to his work.
+        foreach (var rk in alive.Where(k => !levy && state.Knights.TryGetValue(k.EntityId, out var rp) && rp.Ranger))
+        {
+            if (OnRanger(rk.EntityId) is not Sighting on) continue;
+            Assign(result, rk.EntityId, new Order { Kind = OrderKind.Fight, Reason = $"the {on.GroupKey} is on him: he fights it", TargetEntityId = on.EntityId,
+                Combat = new CombatOrder { BattleId = marshal.Current?.Id ?? "ranger", Stance = CombatStance.Engage, TargetId = on.EntityId, Anchor = rk.Pos, Facing = (on.Pos - rk.Pos).HorizontalNormalized() } }, force: true);
+        }
         if (marshal.Current is Battle battle && !levy)
         {
             // A keep to run to if there is one; else the shelter if the fight isn't at its mouth; else simply away from
@@ -348,7 +357,8 @@ public sealed partial class GrandMaster
             // Against beasts only those near them need to move; the rest of the camp works on (bench0868: 87 of 91 in
             // Fight for twenty minutes over four wolves).
             var beastPos = beasts ? snap.Sightings.Where(x => x.GroupKey == battle.EnemyGroup).Select(x => x.Pos).ToList() : null;
-            foreach (var serf in alive.Where(k => !fighterIds.Contains(k.EntityId) && !levied.Contains(k.EntityId) && k.Pos.HorizontalDistanceTo(battle.Anchor) < 60
+            foreach (var serf in alive.Where(k => !fighterIds.Contains(k.EntityId) && !levied.Contains(k.EntityId)
+                                                  && !(state.Knights.TryGetValue(k.EntityId, out var sp) && sp.Ranger) && k.Pos.HorizontalDistanceTo(battle.Anchor) < 60
                                                   && (beastPos == null || beastPos.Any(b => b.HorizontalDistanceTo(k.Pos) < 25))))
             {
                 if (beasts && snap.Sightings.FirstOrDefault(x => x.TargetingEntityId == serf.EntityId && x.Pos.HorizontalDistanceTo(serf.Pos) < 6) is Sighting onHim)
@@ -1561,7 +1571,7 @@ public sealed partial class GrandMaster
         int defenders = alive.Count(k => fighterIds.Contains(k.EntityId) && k.Pos.HorizontalDistanceTo(home) < 60);
         if (foes == 0 || foes < defenders) { levyRaised = false; return raised; }
         foreach (var k in alive.Where(k => !fighterIds.Contains(k.EntityId) && k.Weapon.Class != WeaponClass.None && k.HealthFraction > 0.5
-                                           && k.Pos.HorizontalDistanceTo(home) < 60 && state.Knights[k.EntityId].IsAdult && !Knights.Family.Confined(state.Knights[k.EntityId], snap.TotalDays, Families)))
+                                           && k.Pos.HorizontalDistanceTo(home) < 60 && state.Knights[k.EntityId].IsAdult && !state.Knights[k.EntityId].Ranger && !Knights.Family.Confined(state.Knights[k.EntityId], snap.TotalDays, Families)))
             raised.Add(k.EntityId);
         if (raised.Count > 0 && !levyRaised)
         {

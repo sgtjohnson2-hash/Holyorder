@@ -293,6 +293,7 @@ public sealed partial class GrandMaster
                 bool kin = Knights.Family.Kin(p, victim) || p.SpouseId == victimId;
                 int bond = p.BondWith(victimId);
                 if (!kin && bond < Social.Friend) continue;
+                if (p.Ranger && !kin && k.Pos.HorizontalDistanceTo(vk.Pos) > 10) continue; // a Ranger runs back only for his own blood
                 double will = p.Traits.Courage + (kin ? 0.4 : 0.2) + bond / 200.0 + MindOf(p).Mood * 0.1;
                 if (will < 0.75) continue;
                 Assign(result, k.EntityId, new Order { Kind = OrderKind.Fight, Reason = $"to {victim.FirstName}'s aid",
