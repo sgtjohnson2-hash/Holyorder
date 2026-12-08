@@ -81,6 +81,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (Order?.Kind == OrderKind.Fight && o.Kind == OrderKind.Fight && !Finished) { Order = o; return; }
         bool sameRest = Order?.Kind == OrderKind.Rest && o.Kind == OrderKind.Rest && Equals(Order.Target, o.Target);
         Order = o;
+        if (o.Kind is OrderKind.Fight or OrderKind.Patrol or OrderKind.Warn || o.Kind == OrderKind.MoveTo && o.Reason?.Contains("flee") == true) try { WieldWeapon(); } catch { }
         if (o.Kind != OrderKind.Fight) fleeDirect = false;
         Finished = false;
         Failure = null;
@@ -711,7 +712,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 // Up to 3 blocks overhead counts as in reach (low branches); walk to the ground under it, not into the air.
                 var stand = Sys.Sense.StandBelow(workPos) ?? workPos;
                 double reach = workPos.Y > stand.Y ? 3.8 : 2.8;
-                if (K.Pos.XYZ.SquareDistanceTo(c) < reach * reach) { StopMoving(); phase = 2; timer = BreakSeconds(workPos); Face(c); break; }
+                if (K.Pos.XYZ.SquareDistanceTo(c) < reach * reach) { StopMoving(); ToolUpFor(entity.World.BlockAccessor.GetBlock(workPos), workPos); phase = 2; timer = BreakSeconds(workPos); Face(c); break; }
                 MoveTo(WorldSense.V(stand.ToVec3d().Add(0.5, 0, 0.5)), Cfg.WalkSpeed, 2f);
                 if (Failure != null) { badBlocks.Add($"{workPos.X},{workPos.Y},{workPos.Z}"); Finished = false; Failure = null; phase = 0; }
                 break;
@@ -1650,6 +1651,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (workPos == null || !workPos.Equals(pos))
         {
             var want = pl.Material == Material.Breach ? ToolForBlock(existing, pos) : EnumTool.Shovel;
+            if (!Wield(want) && Borrow(want)) Wield(want);
             if (!SwapIntoHand(s => Weapons.ToolOf(s) == want)
                 && !(want != EnumTool.Shovel && SwapIntoHand(s => Weapons.ToolOf(s) is EnumTool.Pickaxe or EnumTool.Axe))
                 && want != EnumTool.Shovel) // no shovel: soil by hand, at a bare hand's speed (BreakSeconds uses what is held)
@@ -1734,13 +1736,20 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         switch (action)
         {
             case "reap":
+            {
+                // A scythe or sickle if he has one (a knife will do); worn like a player's.
+                if (!Wield(EnumTool.Scythe) && !Wield(EnumTool.Sickle)) Wield(EnumTool.Knife);
+                var rh = K.RightHandItemSlot;
+                if (Weapons.ToolOf(rh?.Itemstack) is EnumTool.Scythe or EnumTool.Sickle or EnumTool.Knife) { rh.Itemstack.Collectible.DamageItem(entity.World, K, rh, 1); rh.MarkDirty(); }
+            }
                 foreach (var d in above.GetDrops(entity.World, up, null) ?? Array.Empty<ItemStack>()) { GiveOrDrop(d); gathered += d.StackSize; }
                 ba.SetBlock(0, up);
                 ba.TriggerNeighbourBlockUpdate(up);
                 break;
             case "till":
             {
-                SwapIntoHand(s => Weapons.ToolOf(s) == EnumTool.Hoe);
+                // Tilling wants a hoe, as for a player: his own, or one lent or taken from the chest.
+                if (!Wield(EnumTool.Hoe) && !(Borrow(EnumTool.Hoe) && Wield(EnumTool.Hoe))) { Fail("no hoe"); return; }
                 string fertility = ground.LastCodePart(1);
                 var farmland = entity.World.GetBlock(new AssetLocation("farmland-dry-" + fertility));
                 if (farmland == null) { placementIndex++; return; }
