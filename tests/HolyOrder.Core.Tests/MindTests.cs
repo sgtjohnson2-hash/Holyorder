@@ -123,3 +123,41 @@ public class MindTalkTests
         Assert.Contains("Land of my own", r!.Value.Text);
     }
 }
+
+public class ChatterTests
+{
+    private static ThinkResult Tick(GrandMaster gm, FactionState s, double day, double secs, V3? player) =>
+        gm.Think(new WorldSnapshot
+        {
+            TotalDays = day, DayOfYear = 20, HourOfDay = 10, HomeChestExists = true, RealSeconds = secs,
+            Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = new V3(id, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8, JobFinishedOrFailed = true }).ToList(),
+            Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 },
+            Sightings = player is V3 p ? new() { new Sighting { EntityId = 500, Code = "player", PlayerName = "Bill", Pos = p, Health = 15, MaxHealth = 15, Stance = Stance.Tolerated } } : new()
+        }, new FlatTerrain());
+
+    private static (GrandMaster, FactionState) Band()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = 1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid" }, new FakeMaterials(), new Rng(3));
+        gm.RegisterKnight(1, 0, estate: Estate.ManAtArms);
+        gm.MindOf(s.Knights[1]).Mood = 0.9;
+        return (gm, s);
+    }
+
+    [Fact]
+    public void APasserByOverhearsWhatIsOnTheirMindButNotEveryThink()
+    {
+        var (gm, s) = Band();
+        var said = Tick(gm, s, 1.0, 100, new V3(3, 100, 0)).Speech.Where(x => x.KnightId == 1).ToList();
+        Assert.Contains(said, x => x.Text.Length > 0);
+        var again = Tick(gm, s, 1.001, 110, new V3(3, 100, 0)).Speech.Count(x => x.KnightId == 1);
+        Assert.True(again < said.Count, "chatter is rate-limited per player");
+    }
+
+    [Fact]
+    public void NobodyTalksToThemselvesWithNoOneAround()
+    {
+        var (gm, s) = Band();
+        Assert.DoesNotContain(Tick(gm, s, 1.0, 100, null).Speech, x => x.KnightId == 1);
+    }
+}

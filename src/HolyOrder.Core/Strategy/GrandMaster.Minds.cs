@@ -196,6 +196,62 @@ public sealed partial class GrandMaster
         }
     }
 
+    private readonly Dictionary<string, double> lastChatterAt = new();
+
+    /// <summary>
+    /// A passer-by now and then overhears someone say what is on their mind: grief, a grumble at hated work, pride,
+    /// hope. Only near a player (nobody else would hear it), at most once a minute and a half per player, in local chat.
+    /// </summary>
+    private void Chatter(WorldSnapshot snap, List<KnightState> alive, ThinkResult result)
+    {
+        if (!MindsEnabled || !TalkSettings.Enabled) return;
+        foreach (var pl in snap.Sightings.Where(x => x.IsPlayer && x.PlayerName != null))
+        {
+            if (snap.RealSeconds - lastChatterAt.GetValueOrDefault(pl.PlayerName!, -1e9) < 90) continue;
+            var near = alive.Where(k => k.Pos.HorizontalDistanceTo(pl.Pos) < 14 && !(current.TryGetValue(k.EntityId, out var o) && o.Kind == OrderKind.Fight)).ToList();
+            if (near.Count == 0) continue;
+            var k = near[mindRng.Next(near.Count)];
+            var p = state.Knights[k.EntityId];
+            string? line = Remark(p, MindOf(p), current.TryGetValue(k.EntityId, out var cur) ? cur : null);
+            lastChatterAt[pl.PlayerName!] = snap.RealSeconds - (line == null ? 60 : 0); // nothing to say: try someone else soon
+            if (line != null) result.Speech.Add((k.EntityId, line));
+        }
+    }
+
+    private string? Remark(KnightProfile p, Mind m, Order? doing)
+    {
+        double now = currentDayExact;
+        var vivid = m.Vivid(now, 1).FirstOrDefault(x => Mind.Faded(x, now) > 0.5);
+        string? key = doing == null ? null : doing.Kind switch
+        {
+            OrderKind.Gather => Minds.Key("gather:" + doing.ResourceKind), OrderKind.Build => "build", OrderKind.Hunt => "hunt",
+            OrderKind.Scout => "scout", OrderKind.Patrol => "patrol", OrderKind.Farm => "farm", OrderKind.Craft => "craft", _ => null
+        };
+        var lines = new List<string>();
+        if (vivid?.Kind == "loss" && vivid.Who is long w)
+        {
+            string name = state.People.TryGetValue(w, out var r) ? r.Name.Split(' ')[0] : "him";
+            lines.Add(p.Traits.Piety > 0.6 ? $"The Sun keep you, {name}." : $"{name} should be here.");
+        }
+        if (vivid?.Kind == "victory") lines.Add($"Did you see them run? The {vivid.Group} won't forget us.");
+        if (vivid?.Kind is "wedding") lines.Add("Wed, at my age. Who'd have thought it.");
+        if (vivid?.Kind is "child") lines.Add("The little one kept us up all night.");
+        if (key != null && m.Like(key) < -0.4) lines.Add(key switch
+        {
+            "dig" or "build" => "My back. Always my back.", "gather:wood" => "More wood. Always more wood.", "gather:stones" => "Stones, stones.",
+            "patrol" => "Round and round the walls.", "hunt" => "I'm no hunter.", "farm" => "Mud to the knees.", _ => "I hate this work."
+        });
+        if (key != null && m.Like(key) > 0.5) lines.Add(key switch
+        {
+            "build" => "Straight and true. That'll stand.", "scout" => "Fine country out here.", "hunt" => "Fresh tracks. Good.", "farm" => "Good soil, this.", _ => "Good work, this."
+        });
+        if (m.Mood < -0.5) lines.Add(p.Estate == Estate.Serf ? "Bread or not, we work." : "Hard days.");
+        if (m.Mood > 0.5) lines.Add("A fine day.");
+        if (m.Ambition?.StartsWith("vengeance:") == true) lines.Add($"The {m.Ambition["vengeance:".Length..]} will pay.");
+        if (m.Ambition == "knighthood" && p.Traits.Zeal > 0.5) lines.Add("One day they'll dub me. You'll see.");
+        return lines.Count == 0 ? null : lines[mindRng.Next(lines.Count)];
+    }
+
     private int lastCamaraderieDay = -1;
 
     /// <summary>
@@ -218,6 +274,10 @@ public sealed partial class GrandMaster
                 int meet = Social.Meeting(state.Knights[a], state.Knights[b], mindRng);
                 // Shared toil softens a little: most come to rub along.
                 Social.Bond(state.Knights, a, b, Math.Clamp(meet / 2 + 1, -4, 5));
+                // Gossip between friends: whom one hates, the other comes to dislike a little; whom one admires, the other warms to.
+                if (state.Knights[a].BondWith(b) >= Social.Friend)
+                    foreach (var (c, v) in state.Knights[a].Bonds.Where(x => x.Key != b && Math.Abs(x.Value) >= 50).Take(2).ToList())
+                        if (state.Knights.ContainsKey(c)) { var pb = state.Knights[b]; pb.Bonds[c] = Math.Clamp(pb.BondWith(c) + Math.Sign(v) * 2, -100, 100); }
             }
         }
     }

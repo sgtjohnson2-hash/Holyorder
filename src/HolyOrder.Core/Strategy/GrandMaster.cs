@@ -315,6 +315,7 @@ public sealed partial class GrandMaster
 
         using (Phase("WarnOutsiders")) WarnOutsiders(snap, alive, result);
         using (Phase("AskPassersBy")) AskPassersBy(snap, alive, result);
+        using (Phase("Chatter")) Chatter(snap, alive, result);
 
         var free = alive.Where(k => !inCombat.Contains(k.EntityId)).ToList();
         using (Phase("AnswerMuster")) AnswerMuster(free, result);
