@@ -44,6 +44,46 @@ public sealed partial class GrandMaster
         labelFailures.Remove(label);
     }
 
+    // ------------------------------------------------------------------ stuck detection (Bill's plan, item 2)
+    // Orders that don't come from the job board (eating, resting, fleeing, answering a muster, rout orders) had no
+    // backoff: a man could fail the same one every few seconds for twenty minutes (stall0865: "Eat [failed: no path]"
+    // at the same spot). Any order he fails StuckFailures times in StuckWindowSeconds of real time is barred to him
+    // for StuckBarSeconds; he takes whatever comes next.
+    public const int StuckFailures = 3;
+    public const double StuckWindowSeconds = 60, StuckBarSeconds = 120;
+    private readonly Dictionary<(long, string), List<double>> failTimes = new();
+    private readonly Dictionary<(long, string), double> stuckUntil = new();
+    private readonly Dictionary<long, Order> lastCountedFailure = new();
+    private double realNow;
+    public int StuckCount => stuckUntil.Count(kv => kv.Value > realNow);
+
+    private static string StuckKey(Order o) => o.Kind + ":" + o.Reason;
+
+    private void NoteStuck(KnightState k)
+    {
+        if (!current.TryGetValue(k.EntityId, out var o) || o.Kind == OrderKind.Fight) return; // fights end on their own
+        if (lastCountedFailure.TryGetValue(k.EntityId, out var seen) && ReferenceEquals(seen, o)) return; // the same failure, seen again
+        lastCountedFailure[k.EntityId] = o;
+        var key = (k.EntityId, StuckKey(o));
+        if (!failTimes.TryGetValue(key, out var list)) failTimes[key] = list = new();
+        list.Add(realNow);
+        list.RemoveAll(t => realNow - t > StuckWindowSeconds);
+        if (list.Count >= StuckFailures)
+        {
+            stuckUntil[key] = realNow + StuckBarSeconds;
+            list.Clear();
+            stuckNotes++;
+        }
+        if (failTimes.Count > 5000) failTimes.Clear();
+        if (stuckUntil.Count > 5000) foreach (var old in stuckUntil.Where(kv => kv.Value < realNow).Select(kv => kv.Key).ToList()) stuckUntil.Remove(old);
+    }
+    private int stuckNotes;
+    /// <summary>Men who got stuck on an order and dropped it, since the start.</summary>
+    public int StuckDropped => stuckNotes;
+
+    /// <summary>Is this man barred from this order for now, having failed it over and over?</summary>
+    private bool Stuck(long id, Order o) => stuckUntil.TryGetValue((id, StuckKey(o)), out var u) && u > realNow;
+
     /// <summary>Is this man leaving this task alone for now, after failing at it?</summary>
     private bool BackingOff(long id, string label) => knightBackoff.TryGetValue((id, label), out var b) && b.Until > currentDayExact;
 

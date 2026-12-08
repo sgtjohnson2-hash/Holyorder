@@ -317,3 +317,29 @@ public class BearInCampTests
         Assert.True(fighting.Count != 1, $"{men} men: only {string.Join(",", fighting)} stands against the bear");
     }
 }
+
+public class StuckTests
+{
+    [Fact]
+    public void AManWhoFailsToEatOverAndOverGoesToFindHisOwnFood()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = 1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 4; i++) gm.RegisterKnight(i, 0, estate: Estate.Serf);
+        string? fail = null; bool done = false;
+        WorldSnapshot Snap(double t) => new()
+        {
+            TotalDays = 1 + t / 1000, DayOfYear = 20, HourOfDay = 10, RealSeconds = t, HomeChestExists = true,
+            Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = new V3(id * 3, 100, 0), Health = 15, MaxHealth = 15, Satiety = id == 1 ? 0.1 : 1, FreeSlots = 8,
+                JobFinishedOrFailed = id == 1 && done, LastJobFailure = id == 1 ? fail : null }).ToList(),
+            Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }
+        };
+        gm.Think(Snap(0), new FlatTerrain());
+        Assert.Equal(OrderKind.Eat, gm.CurrentOrders[1].Kind);
+        // Each try fails: no path to the larder.
+        done = true; fail = "no path";
+        for (double t = 10; t <= 40; t += 10) gm.Think(Snap(t), new FlatTerrain());
+        Assert.Equal(OrderKind.Gather, gm.CurrentOrders[1].Kind);
+        Assert.True(gm.StuckDropped >= 1);
+    }
+}

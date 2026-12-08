@@ -242,6 +242,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private bool fleeDirect;
     /// <summary>This gathering trip: no route to the place he was sent; he searches where he is.</summary>
     private bool travelBlocked;
+    private long eatCarrier;
+    private readonly Dictionary<long, long> noWayTo = new();
     private int searchRing, directTries;
 
     /// <summary>Blocks per leg of a long trip.</summary>
@@ -560,6 +562,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (Order?.Kind != OrderKind.Fight) NoteNoPath();
         // No way home to rest: rest where he is (local 0.8.24: "Rest (a child at home): no path" x1264 in 5 min).
         if (Order?.Kind == OrderKind.Rest) { travelBlocked = true; StopMoving(); Sys?.NoteFail("Rest: no path home, resting here"); return; }
+        // No way to the brother with the food: try another (each one he can't reach is skipped for two minutes).
+        if (Order?.Kind == OrderKind.Eat && eatCarrier != 0) { noWayTo[eatCarrier] = entity.World.ElapsedMilliseconds + 120_000; eatCarrier = 0; StopMoving(); Sys?.NoteFail("Eat: no path to a brother with food, trying another"); return; }
         if (Order?.Kind == OrderKind.Eat && !travelBlocked) { travelBlocked = true; Sys?.NoteFail("Eat: no path to the camp"); return; }
         if (Order?.Kind is OrderKind.Scout or OrderKind.MoveTo && !fleeDirect) { fleeDirect = true; directTries = 0; Sys?.NoteFail($"{Order.Kind}: no path, walking straight"); return; }
         // A watch or patrol point he can't get to (a tree, the water): skip it and walk the next one.
@@ -1146,9 +1150,14 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 if (TryEat(Items.Slots(other.KnightInv.Inventory, KnightSlots.FirstCarry))) { if (Satiety > Cfg.MaxSatiety * 0.8f) Done(); return; }
             // The nearest brother who carries food, wherever he is working (0.8.40 run: "no food at hand" x949 in five
             // minutes while 8,400 satiety sat in packs out of reach of the camp).
-            var carrier = Sys.MembersNear(K, 96).Where(o => o != K && Items.Slots(o.KnightInv.Inventory, KnightSlots.FirstCarry).Any(s => !s.Empty && Items.Satiety(s.Itemstack, entity.World, entity) > 0))
+            // Not one he has just failed to reach, nor one down a pit (stall0865: thirty hungry men walked again and again at
+            // the men in a shaft, "Eat: no path" at the same spots, while the larder held 6,150 satiety).
+            long nowMs = entity.World.ElapsedMilliseconds;
+            var carrier = Sys.MembersNear(K, 96).Where(o => o != K && !(noWayTo.TryGetValue(o.EntityId, out var until) && until > nowMs)
+                    && !Sys.Sense.InPit(o.Pos.AsBlockPos) && Items.Slots(o.KnightInv.Inventory, KnightSlots.FirstCarry).Any(s => !s.Empty && Items.Satiety(s.Itemstack, entity.World, entity) > 0))
                 .OrderBy(o => o.Pos.SquareDistanceTo(K.Pos.XYZ)).FirstOrDefault();
-            if (carrier != null) { MoveTo(WorldSense.V(carrier.Pos), Cfg.WalkSpeed, 2.5f); return; }
+            if (carrier != null) { eatCarrier = carrier.EntityId; MoveTo(WorldSense.V(carrier.Pos), Cfg.WalkSpeed, 2.5f); return; }
+            eatCarrier = 0;
             if (Order.Target is V3 camp && !Reached(camp, 4) && !travelBlocked) { MoveTo(camp, Cfg.WalkSpeed, 3); return; }
             Fail("no food at hand"); return;
         }

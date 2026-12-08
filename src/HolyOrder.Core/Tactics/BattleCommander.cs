@@ -54,6 +54,10 @@ public sealed partial class BattleCommander
 {
     public const double DetectRadius = 40;
     public const double BattleEndQuietSeconds = 12;
+    /// <summary>Real seconds a wild (not hated) beast may stand in view doing nothing before the men stand down.</summary>
+    public double StandDownSeconds { get; set; } = 60;
+    private readonly Dictionary<long, double> firstSeen = new(), lastThreat = new();
+    private readonly HashSet<long> watched = new();
 
     private readonly Rng rng;
     public Battle? Current { get; private set; }
@@ -125,6 +129,35 @@ public sealed partial class BattleCommander
         // Only threats near us or near home matter for a battle.
         hostiles = hostiles.Where(s => aliveKnights.Any(k => k.Pos.HorizontalDistanceTo(s.Pos) < DetectRadius)
                                        || (home is V3 h && h.HorizontalDistanceTo(s.Pos) < DetectRadius)).ToList();
+
+        // A wild beast that only stands about is watched, not fought for ever (stall0865: three bear alarms, "seen"
+        // 2552 times, held 25 men in line or rallying at a shaft for twenty minutes while the camp stood still). Once
+        // one has been in view StandDownSeconds without going for anyone, coming within 6 of a man or 12 of home, the
+        // men stand down; the moment it does any of that it is a fight again. The hated (orcs, thralls) are never let be.
+        {
+            double nowS = snap.RealSeconds;
+            foreach (var s in hostiles)
+            {
+                firstSeen.TryAdd(s.EntityId, nowS);
+                bool threat = s.TargetingEntityId is long tt && aliveKnights.Any(k => k.EntityId == tt)
+                              || aliveKnights.Any(k => k.Pos.DistanceTo(s.Pos) < 6)
+                              || home is V3 hm && hm.HorizontalDistanceTo(s.Pos) < 12
+                              || snap.DamageTaken > 0 && aliveKnights.Any(k => k.Pos.DistanceTo(s.Pos) < 10);
+                if (threat) { lastThreat[s.EntityId] = nowS; watched.Remove(s.EntityId); }
+            }
+            bool Idle(Sighting s) => !doctrine.IsHated(s.GroupKey) && s.Stance != Stance.Suspect
+                && nowS - firstSeen[s.EntityId] > StandDownSeconds
+                && nowS - (lastThreat.TryGetValue(s.EntityId, out var lt) ? lt : firstSeen[s.EntityId]) > StandDownSeconds;
+            int before = hostiles.Count;
+            var idle = hostiles.Where(Idle).ToList();
+            if (idle.Count > 0)
+            {
+                hostiles = hostiles.Except(idle).ToList();
+                foreach (var s in idle)
+                    if (watched.Add(s.EntityId)) doctrine.Note($"The {s.GroupKey} keeps its distance; the men stand down and keep an eye on it.");
+            }
+            if (firstSeen.Count > 500) { firstSeen.Clear(); lastThreat.Clear(); watched.Clear(); }
+        }
 
         if (Current != null)
         {

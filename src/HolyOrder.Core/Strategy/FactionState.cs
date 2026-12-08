@@ -57,6 +57,8 @@ public sealed class FactionState
     public List<BlockPos3> AbandonedSites { get; set; } = new();
     /// <summary>The Order fled its camp and is scattered in groups looking for each other (null when together).</summary>
     public RoutState? Rout { get; set; }
+    /// <summary>Deaths since the founding by cause (battle, fall, starvation, drown, fire, the Murmur, unknown): /holyorder score.</summary>
+    public Dictionary<string, int> DeathCauses { get; set; } = new();
     public string ShelterKind { get; set; } = "";
     public V3? BandAt { get; set; }
     public double ArrivedDays { get; set; } = -1;

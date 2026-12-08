@@ -80,6 +80,33 @@ public class CommandTests
     }
 
     [Fact]
+    public void ABearThatOnlyStandsAboutIsWatchedNotFoughtForEverButAnOrcIs()
+    {
+        var bc = new BattleCommander(new Rng(4));
+        var profiles = Enumerable.Range(1, 5).ToDictionary(i => (long)i, i => P(i, Estate.Squire));
+        var knights = Enumerable.Range(1, 5).Select(i => Armed(i, i, 0)).ToList();
+        Sighting Bear(long? t = null) => new() { EntityId = 77, Code = "game:bear-male-brown", Pos = new V3(30, 100, 0), Health = 40, MaxHealth = 40,
+            WeaponClass = WeaponClass.Melee, WeaponDamage = 6, GroupKey = "bear", TargetingEntityId = t, Stance = Stance.Unclean };
+        var d = new Doctrine();
+        bc.Tick(new WorldSnapshot { RealSeconds = 0, Knights = knights, Sightings = new() { Bear() } }, profiles, d, null, false, null, _ => { });
+        Assert.NotNull(bc.Current);
+        // A minute and more of it standing there, going for nobody: the men stand down.
+        for (double t = 10; t <= 70; t += 10) bc.Tick(new WorldSnapshot { RealSeconds = t, Knights = knights, Sightings = new() { Bear() } }, profiles, d, null, false, null, _ => { });
+        Assert.Empty(bc.Tick(new WorldSnapshot { RealSeconds = 90, Knights = knights, Sightings = new() { Bear() } }, profiles, d, null, false, null, _ => { }));
+        Assert.Null(bc.Current);
+        // It turns on one of them: a fight again.
+        bc.Tick(new WorldSnapshot { RealSeconds = 95, Knights = knights, Sightings = new() { Bear(t: 2) } }, profiles, d, null, false, null, _ => { });
+        Assert.NotNull(bc.Current);
+        // Orcs are never let be.
+        var bc2 = new BattleCommander(new Rng(4));
+        for (double t = 0; t <= 90; t += 10)
+        {
+            bc2.Tick(new WorldSnapshot { RealSeconds = t, Knights = knights, Sightings = Orcs(1, 30) }, profiles, d, null, false, null, _ => { });
+            Assert.NotNull(bc2.Current);
+        }
+    }
+
+    [Fact]
     public void OrdersTravelByVoiceAndRelay()
     {
         var bc = new BattleCommander(new Rng(4)) { ResponseOvermatch = double.PositiveInfinity };

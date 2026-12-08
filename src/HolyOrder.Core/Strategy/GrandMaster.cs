@@ -213,7 +213,9 @@ public sealed partial class GrandMaster
         alive = HoldCaptives(snap, alive, result); // men in an ork pen take no work and do not fight
         snap.Knights.RemoveAll(k => k.Captive); // nor does the marshal count them in a battle
         // Fruitless searches are noted whatever else this hour brings (prayer, night), or they'd be missed.
-        foreach (var k in alive.Where(k => k.JobFinishedOrFailed && k.LastJobFailure != null)) { NoteFruitlessSearch(k, snap.TotalDays); NoteJobFailure(k, snap.TotalDays); }
+        realNow = snap.RealSeconds;
+        failedNow.Clear();
+        foreach (var k in alive.Where(k => k.JobFinishedOrFailed && k.LastJobFailure != null)) { failedNow.Add(k.EntityId); NoteStuck(k); NoteFruitlessSearch(k, snap.TotalDays); NoteJobFailure(k, snap.TotalDays); }
         foreach (var k in alive.Where(k => k.JobFinishedOrFailed && k.LastJobFailure == null)) NoteJobSucceeded(k.EntityId);
 
         relations.Subjects.Clear();
@@ -370,6 +372,12 @@ public sealed partial class GrandMaster
                 && k.JobFinishedOrFailed && k.LastJobFailure != null)
             {
                 // Nothing in his pack and no stores yet: he finds his own food, then eats it.
+                Assign(result, k.EntityId, new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 4, Target = GatherTarget("food") ?? k.Pos, Reason = "hungry: find food" });
+                free.Remove(k);
+            }
+            else if (k.Satiety < hungry && Stuck(k.EntityId, new Order { Kind = OrderKind.Eat, Reason = "hungry" }))
+            {
+                // He can't get to the food (stall0865): he finds his own for now.
                 Assign(result, k.EntityId, new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 4, Target = GatherTarget("food") ?? k.Pos, Reason = "hungry: find food" });
                 free.Remove(k);
             }
@@ -946,8 +954,16 @@ public sealed partial class GrandMaster
                         // Without a chest the crafter must carry the ingredients himself.
                         // Or, before the first chest, the men gathered at the camp hand him what he lacks (the 0.6.1 live
                         // test: no one man ever carried a whole recipe, so the camp was never begun).
-                        CanDo = k => chestExists || recipe.Inputs.All(i => k.Carried.Where(kv => recipes.Matches(i.MatchKey, kv.Key)).Sum(kv => kv.Value) >= (i.IsTool ? 1 : i.Quantity))
-                                     || recipe.Inputs.All(i => i.IsTool ? k.Carried.Any(kv => recipes.Matches(i.MatchKey, kv.Key)) : campPool.Where(kv => recipes.Matches(i.MatchKey, kv.Key)).Sum(kv => kv.Value) >= i.Quantity),
+                        // What he carries and what the men at the camp hold count together (stall0865: the top job on the
+                        // board, "Materials for Camp: craft", went to nobody for 20 minutes: the tool was in one man's pack
+                        // and the stuff at the camp, and neither half alone passed).
+                        CanDo = k => chestExists || recipe.Inputs.All(i =>
+                        {
+                            int own = k.Carried.Where(kv => recipes.Matches(i.MatchKey, kv.Key)).Sum(kv => kv.Value);
+                            int pool = campPool.Where(kv => recipes.Matches(i.MatchKey, kv.Key)).Sum(kv => kv.Value);
+                            bool atCamp = HomeV is V3 hv0 && k.Pos.HorizontalDistanceTo(hv0) < CampPoolRange;
+                            return (atCamp ? pool : own + pool) >= (i.IsTool ? 1 : i.Quantity);
+                        }),
                         Make = _ => new Order { Kind = OrderKind.Craft, RecipeId = c.Recipe.Id, ResourceKind = c.Recipe.Method, Quantity = Math.Min(c.Times, c.Recipe.MaxBatch),
                         Target = c.Recipe.Station != null && state.StationSpots.TryGetValue(c.Recipe.Station, out var sp) ? sp.Center : HomeV, Reason = label } });
                     if (!chestExists && HomeV is V3 camp) BringToCamp(camp, jobs);
@@ -1077,10 +1093,20 @@ public sealed partial class GrandMaster
     private void Assign(ThinkResult r, long id, Order o, bool force = false)
     {
         if (fleeingDragon.Contains(id) && o.Reason != "flee the dragon") return; // nothing else matters until he is clear
-        if (!force && current.TryGetValue(id, out var cur) && SameIntent(cur, o)) return;
+        // He has failed this over and over: he does something useful where he stands instead of standing about.
+        if (!force && Stuck(id, o))
+        {
+            var instead = new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 4, Target = posOf.TryGetValue(id, out var at) ? at : null, Reason = "stuck: forage here instead" };
+            if (Stuck(id, instead) || current.TryGetValue(id, out var c0) && SameIntent(c0, instead)) return;
+            o = instead;
+        }
+        // The same order again is no new order, unless the last one failed: then it is a fresh try (and counts toward stuck).
+        if (!force && current.TryGetValue(id, out var cur) && SameIntent(cur, o) && !failedNow.Contains(id)) return;
         current[id] = o;
         r.Orders[id] = o;
     }
+
+    private readonly HashSet<long> failedNow = new();
 
     private static bool SameIntent(Order a, Order b) =>
         a.Kind == b.Kind && a.ResourceKind == b.ResourceKind && a.RecipeId == b.RecipeId && a.TargetEntityId == b.TargetEntityId && a.Kind != OrderKind.Fight

@@ -361,6 +361,46 @@ public class HolyOrderSystem : ModSystem
     }
 
     /// <summary>", next Camp 12/80 placed (dig 3/20)": how far the stage being built has come.</summary>
+    /// <summary>
+    /// The benchmark line (Bill's plan, item 1): everything a fixed-seed run needs to say whether a build is better.
+    /// The first line is key=value pairs for a script to read; the rest is for people.
+    /// </summary>
+    private string Score()
+    {
+        if (Master == null) return "No Grand Master.";
+        double now = sapi.World.Calendar.TotalDays;
+        double age = state.FoundedDays >= 0 ? now - state.FoundedDays : 0;
+        int alive = 0, idle = 0, fighting = 0, resting = 0;
+        var reasons = new Dictionary<string, int>();
+        foreach (var id in state.Knights.Keys)
+        {
+            if (sapi.World.GetEntityById(id) is not EntityKnight { Alive: true } ek) continue;
+            alive++;
+            var br = ek.GetBehavior<EntityBehaviorKnightBrain>();
+            var o = br?.Order;
+            if (o == null || br.Finished || br.Failure != null) idle++;
+            else if (o.Kind == OrderKind.Fight) fighting++;
+            else if (o.Kind == OrderKind.Rest) resting++;
+            string r = o == null ? "(none)" : $"{o.Kind}: {o.Reason}" + (br.Failure != null ? " [failed]" : "");
+            reasons[r] = reasons.GetValueOrDefault(r) + 1;
+        }
+        int deaths = state.DeathCauses.Values.Sum();
+        int stage = state.CompletedStage, placed = 0, total = 0;
+        if (state.Layout != null && stage + 1 >= 0 && stage + 1 < state.Layout.Count)
+        {
+            var pl = state.Layout[stage + 1].Placements;
+            total = pl.Count; placed = pl.Count(p => state.Placed.Contains(FactionState.Key(p.Pos)));
+        }
+        int food = lastStock != null && lastStock.TryGetValue(EquipmentPolicy.FoodKey, out var fv) ? fv : 0;
+        double idleShare = alive > 0 ? idle / (double)alive : 0;
+        var head = $"score age={age:0.00} alive={alive} dead={deaths} home={(state.Home != null ? 1 : 0)} stage={stage} placed={placed}/{total} chest={(HomeChest != null ? 1 : 0)} " +
+                   $"idle={idleShare:0.00} fighting={fighting} resting={resting} food={food} stuck={Master.StuckCount} stuckdropped={Master.StuckDropped}";
+        var lines = new List<string> { head };
+        lines.Add("Deaths: " + (deaths == 0 ? "none" : string.Join(", ", state.DeathCauses.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}"))));
+        lines.Add("Doing: " + string.Join("; ", reasons.OrderByDescending(kv => kv.Value).Take(8).Select(kv => $"{kv.Key} x{kv.Value}")));
+        return string.Join("\n", lines);
+    }
+
     private string StageProgress()
     {
         int next = state.CompletedStage + 1;
@@ -950,6 +990,7 @@ public class HolyOrderSystem : ModSystem
         string group = killer is EntityKnight kk && FactionOf(kk.EntityId) is var kf && kf != f ? kf.State.Name
             : killer != null ? Relations.GroupKeyFor(killer.Code.ToString(), playerName) : null;
         f.Deaths.Add(new DeathReport(k.EntityId, WorldSense.V(k.Pos), killer?.Code.ToString(), group, cause, killer?.EntityId));
+        if (f.State != null) { string key = cause == "battle" && group != null ? "battle: " + group : cause; f.State.DeathCauses[key] = f.State.DeathCauses.GetValueOrDefault(key) + 1; }
         sapi.Logger.Notification("[HolyOrder] death: {0} ({1}) at {2}: {3}, killer {4} ({5})", k.GetName(), k.EntityId, k.Pos.XYZ, cause,
             killer?.Code.ToString() ?? "none", src?.Type.ToString() ?? "?");
     }
@@ -1914,6 +1955,10 @@ public class HolyOrderSystem : ModSystem
                     string.Join("\n", Master.LastJobs.GroupBy(j => j.Label).Select(g => (g.Key, g.Max(j => j.Priority), g.Count()))
                         .OrderByDescending(x => x.Item2).Select(x => $"{x.Item2:0.0}  {x.Key}" + (x.Item3 > 1 ? $" (x{x.Item3})" : ""))) +
                     (failTally.Count == 0 ? "" : "\nFailures, last 5 min: " + string.Join("; ", failTally.OrderByDescending(kv => kv.Value).Take(6).Select(kv => $"{kv.Key} x{kv.Value}")))))
+            .EndSubCommand()
+            .BeginSubCommand("score")
+                .WithDescription("One-screen benchmark score: camp, chest, souls, deaths by cause, idle share, food, stuck orders.")
+                .HandleWith(_ => TextCommandResult.Success(Score()))
             .EndSubCommand()
             .BeginSubCommand("herd")
                 .WithDescription("Herd and herdsmen: why the herd planning stopped, paddocks, kept beasts, herdsmen, traps and what was done.")
