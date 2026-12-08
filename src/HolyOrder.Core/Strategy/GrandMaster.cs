@@ -339,8 +339,27 @@ public sealed partial class GrandMaster
                 haveKeep && HomeV is V3 hv ? hv
                 : shelter is V3 sv && sv.HorizontalDistanceTo(battle.Anchor) > 30 ? sv
                 : k.Pos - battle.Facing * 30;
+            // Against beasts (wolves, bears), running is what gets a man pulled down: bench0868, four wolves killed 26 as
+            // 44 serfs "fled the fight" one by one across open ground. The unarmed close up behind the armed men
+            // instead, and one a beast is on fights back with whatever he has, beside the others.
+            bool beasts = !D.IsHated(battle.EnemyGroup) && !snap.Sightings.Any(x => x.GroupKey == battle.EnemyGroup && (x.IsPlayer || x.WeaponClass is WeaponClass.Ranged or WeaponClass.Firearm));
+            var armedHere = alive.Where(k => fighterIds.Contains(k.EntityId) && k.Weapon.Class != WeaponClass.None && k.Pos.HorizontalDistanceTo(battle.Anchor) < 40).ToList();
+            V3? behindLine = beasts && armedHere.Count > 0 ? BattleCommander.Centroid(armedHere.Select(k => k.Pos)) - battle.Facing * 4 : null;
             foreach (var serf in alive.Where(k => !fighterIds.Contains(k.EntityId) && !levied.Contains(k.EntityId) && k.Pos.HorizontalDistanceTo(battle.Anchor) < 60))
             {
+                if (beasts && snap.Sightings.FirstOrDefault(x => x.TargetingEntityId == serf.EntityId && x.Pos.HorizontalDistanceTo(serf.Pos) < 6) is Sighting onHim)
+                {
+                    Assign(result, serf.EntityId, new Order { Kind = OrderKind.Fight, Reason = "a beast is on him: he fights back", TargetEntityId = onHim.EntityId,
+                        Combat = new CombatOrder { BattleId = battle.Id, Stance = CombatStance.Engage, TargetId = onHim.EntityId, Anchor = serf.Pos, Facing = battle.Facing } }, force: true);
+                    continue;
+                }
+                if (behindLine is V3 bl)
+                {
+                    var spot = bl + new V3(rng.NextDouble() * 4 - 2, 0, rng.NextDouble() * 4 - 2);
+                    Assign(result, serf.EntityId, new Order { Kind = OrderKind.Fight, Reason = "serfs close up behind the line",
+                        Combat = new CombatOrder { BattleId = battle.Id, Stance = CombatStance.FallBack, FallBackTo = spot, Anchor = spot, Facing = battle.Facing } }, force: true);
+                    continue;
+                }
                 V3 refuge = RefugeFor(serf);
                 Assign(result, serf.EntityId, new Order { Kind = OrderKind.Fight, Reason = haveKeep ? "serfs to the keep" : "serfs flee the fight",
                     Combat = new CombatOrder { BattleId = battle.Id, Stance = CombatStance.FallBack, FallBackTo = refuge, Anchor = refuge, Facing = battle.Facing } }, force: true);

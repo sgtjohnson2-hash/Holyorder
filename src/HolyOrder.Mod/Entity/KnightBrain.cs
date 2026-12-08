@@ -961,9 +961,18 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
 
     private void Attack(Entity target, float dt, bool chase)
     {
-        // Melee needs a melee weapon in hand: put the bow away if needed.
-        if (K.RightHandItemSlot?.Itemstack?.Collectible is ItemBow || Weapons.IsFirearm(K.RightHandItemSlot?.Itemstack))
-            SwapIntoHand(s => Weapons.IsWeapon(s) && s.Collectible is not ItemBow && !Weapons.IsFirearm(s));
+        // Melee needs a melee weapon in hand: put the bow away if needed, and take up a sword or spear carried in the
+        // pack (bench0868: the founding weapons sat in packs while their owners fought wolves bare-handed or with a
+        // shovel in hand). The best melee weapon he has, by attack power.
+        var inHand = K.RightHandItemSlot?.Itemstack;
+        bool meleeInHand = inHand != null && Weapons.IsWeapon(inHand) && inHand.Collectible is not ItemBow && !Weapons.IsFirearm(inHand)
+                           && inHand.Collectible.Tool is not (EnumTool.Axe or EnumTool.Shovel or EnumTool.Pickaxe or EnumTool.Hoe);
+        if (!meleeInHand)
+        {
+            var best = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry).Where(s => !s.Empty && Weapons.IsWeapon(s.Itemstack) && s.Itemstack.Collectible is not ItemBow && !Weapons.IsFirearm(s.Itemstack))
+                .OrderByDescending(s => s.Itemstack.Collectible.Tool is EnumTool.Sword or EnumTool.Spear ? 1 : 0).ThenByDescending(s => s.Itemstack.Collectible.GetAttackPower(s.Itemstack)).FirstOrDefault();
+            if (best != null) { var code = best.Itemstack.Collectible.Code; SwapIntoHand(st => st.Collectible.Code == code); }
+        }
         PreferFireAgainst(target);
         var w = Weapons.Profile(K, K.RightHandItemSlot);
         double dist = K.Pos.XYZ.DistanceTo(target.Pos.XYZ);

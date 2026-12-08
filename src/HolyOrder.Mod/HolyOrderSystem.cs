@@ -1651,6 +1651,13 @@ public class HolyOrderSystem : ModSystem
                 var item = Resolve(it.Patterns);
                 if (item == null) continue;
                 int n = Math.Max(1, it.Count);
+                // A fighting man's weapon goes in his hand, not his pack (bench0868: kit carried, never wielded).
+                var hand = k.RightHandItemSlot;
+                if (role != "serf" && it == arms.Items[0] && hand != null && hand.Empty && n == 1)
+                {
+                    hand.Itemstack = new ItemStack(item, 1); hand.MarkDirty(); given++;
+                    continue;
+                }
                 var left = Items.Give(Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry), new ItemStack(item, n), sapi.World);
                 given += n - (left?.StackSize ?? 0);
             }
