@@ -250,6 +250,8 @@ public class HolyOrderConfig
     public double GovernorLagLowMs = 20, GovernorLagHighMs = 80;
     /// <summary>Thinking by distance: within LodNear of a player a member acts every tick; between LodNear and LodFar, every 1-4 ticks; beyond, every 2-12 (by headroom).</summary>
     public double LodNear = 48, LodFar = 128;
+    /// <summary>Game days the founders look for a cave or ruin before camping in the open (0.15 = about 7 real minutes at the default day length).</summary>
+    public double ShelterSearchDays = 0.15;
     /// <summary>New path searches per real second across all members out of players' sight (scaled down to a quarter by headroom).</summary>
     public double PathSearchesPerSecond = 20;
     /// <summary>Secret cults among the people, and the Church's inquiries (see README).</summary>

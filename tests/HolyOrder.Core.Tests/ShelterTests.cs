@@ -31,7 +31,8 @@ public class ShelterTests
         var gm = Arrived();
         var r = gm.Think(new WorldSnapshot { HourOfDay = 9, TotalDays = 0.1, Knights = Band(30), SiteCandidates = { new SiteSurvey { Center = new BlockPos3(0, 100, 0), Flatness = 1 } } }, new FlatTerrain());
         Assert.Null(gm.State.Home);
-        Assert.Equal("Looking for shelter", r.Focus);
+        Assert.StartsWith("Looking for shelter", r.Focus);
+        Assert.Contains(gm.LastJobs, j => j.Label.StartsWith("Look for shelter")); // /holyorder jobs shows the search
         Assert.Contains(gm.CurrentOrders.Values, o => o.Reason == "look for a cave or a ruin");
         Assert.Contains(gm.CurrentOrders.Values, o => o.Reason == "forage while we search");
         Assert.True(gm.WantsShelter);

@@ -872,6 +872,7 @@ public class HolyOrderSystem : ModSystem
         m.NewsSettings.BirdLoss = Config.BirdLossChance;
         m.LiverySettings.ItemsByRank = Config.Livery ? Config.LiveryByRank.ToDictionary(kv => kv.Key, kv => kv.Value.Select(pc => pc.Item).Distinct().ToList()) : new();
         m.LiverySettings.HouseItemPrefix = Config.Livery && sapi.ModLoader.IsModEnabled("ashenregalia") ? HolyOrderConfig.HouseTabardPrefix : null;
+        m.ShelterSearchDays = Config.ShelterSearchDays;
         m.TalkSettings.Enabled = Config.Conversations;
         m.TalkSettings.Range = Config.TalkRange;
         m.TalkSettings.AskEverySeconds = Config.AskPlayersEverySeconds;

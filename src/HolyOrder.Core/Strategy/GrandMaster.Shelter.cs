@@ -19,7 +19,11 @@ public sealed partial class GrandMaster
 {
     /// <summary>Off for old saves and tests that expect founding on the first survey.</summary>
     public bool ShelterFirst { get; set; } = true;
-    public double ShelterSearchDays { get; set; } = 0.5;
+    /// <summary>
+    /// Game days before the band gives up and camps in the open. 0.5 was 24 real minutes at the default day length:
+    /// the 0.8.5 local run found no cave in 10 minutes and built nothing. 0.15 is about 7 minutes.
+    /// </summary>
+    public double ShelterSearchDays { get; set; } = 0.15;
     public double ShelterSearchRadius { get; set; } = 200;
 
     /// <summary>The mod looks for caves while this is true (before the camp's beds stand).</summary>
@@ -80,11 +84,12 @@ public sealed partial class GrandMaster
                 CanDo = k => k.FreeSlots > 1, Make = k => new Order { Kind = OrderKind.Gather, ResourceKind = "stones", Quantity = 6, Target = k.Pos, Reason = "gather stones for knapping" } });
             AssignJobs(result, free.Where(k => !current.TryGetValue(k.EntityId, out var o) || k.JobFinishedOrFailed || o.Reason == "keep with the band").ToList(), jobs, fallback: false);
         }
+        LastJobs = jobs.Select(j => (j.Label, j.Priority, j.Make)).ToList(); // so /holyorder jobs shows the search
         // Stragglers come back to the band; at night all sleep together.
         foreach (var k in free.Where(k => !result.Orders.ContainsKey(k.EntityId) && (night || k.Pos.HorizontalDistanceTo(state.BandAt.Value) > 60 && !state.Knights[k.EntityId].Ranger)))
             Assign(result, k.EntityId, night ? new Order { Kind = OrderKind.Rest, Target = state.BandAt, Reason = "night in the open" }
                                              : new Order { Kind = OrderKind.MoveTo, Target = state.BandAt, Reason = "keep with the band" });
-        result.Focus = "Looking for shelter";
+        result.Focus = $"Looking for shelter ({Math.Max(0, ShelterSearchDays - (snap.TotalDays - state.ArrivedDays)) * 24:0.0} h left before we camp in the open)";
         return true;
     }
 
