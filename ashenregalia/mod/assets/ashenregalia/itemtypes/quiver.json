@@ -1,0 +1,93 @@
+{
+  "code": "quiver",
+  "variantgroups": [
+    {
+      "code": "corps",
+      "states": [
+        "ranger"
+      ]
+    }
+  ],
+  "storageFlags": 128,
+  "shape": {
+    "base": "ashenregalia:entity/quiver"
+  },
+  "textures": {
+    "seraph": {
+      "base": "game:block/transparent"
+    },
+    "quiver": {
+      "base": "ashenregalia:entity/ranger/quiver"
+    }
+  },
+  "behaviors": [
+    {
+      "name": "Wearable"
+    }
+  ],
+  "attributes": {
+    "clothescategory": "waist",
+    "wearableAttachment": true,
+    "wearableTexturePrefixCode": null,
+    "warmth": 0
+  },
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "items": [
+      "*"
+    ],
+    "clothing": [
+      "*"
+    ]
+  },
+  "renderAlphaTest": 0.25,
+  "tpHandTransform": {
+    "translation": {
+      "x": -0.3,
+      "y": -0.9,
+      "z": -0.7
+    },
+    "rotation": {
+      "x": -71,
+      "y": 180,
+      "z": 83
+    },
+    "scale": 0.55
+  },
+  "guiTransform": {
+    "rotate": false,
+    "rotation": {
+      "x": -20,
+      "y": 90,
+      "z": 0
+    },
+    "origin": {
+      "x": 0.4,
+      "y": 1.0,
+      "z": 0.4
+    },
+    "scale": 2.4
+  },
+  "groundTransform": {
+    "translation": {
+      "x": 0.05,
+      "y": 0.05,
+      "z": 0
+    },
+    "rotation": {
+      "x": 0,
+      "y": 0,
+      "z": -87
+    },
+    "origin": {
+      "x": 0.5,
+      "y": 0.5,
+      "z": 0.5299
+    },
+    "scale": 2.19
+  },
+  "materialDensity": 400,
+  "maxstacksize": 1
+}

@@ -1,0 +1,97 @@
+{
+  "code": "mantle",
+  "variantgroups": [
+    {
+      "code": "rank",
+      "states": [
+        "knight",
+        "noble",
+        "grandmaster",
+        "sergeant"
+      ]
+    }
+  ],
+  "storageFlags": 128,
+  "shape": {
+    "base": "ashenregalia:entity/mantle"
+  },
+  "textures": {
+    "seraph": {
+      "base": "game:block/transparent"
+    },
+    "mantle": {
+      "base": "ashenregalia:entity/mantle/{rank}"
+    }
+  },
+  "behaviors": [
+    {
+      "name": "Wearable"
+    }
+  ],
+  "attributes": {
+    "clothescategory": "shoulder",
+    "wearableAttachment": true,
+    "wearableTexturePrefixCode": null,
+    "warmth": 1.5,
+    "rainProtectionPerc": 0.3
+  },
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "items": [
+      "*"
+    ],
+    "clothing": [
+      "*"
+    ]
+  },
+  "renderAlphaTest": 0.25,
+  "tpHandTransform": {
+    "translation": {
+      "x": -0.3,
+      "y": -0.9,
+      "z": -0.7
+    },
+    "rotation": {
+      "x": -71,
+      "y": 180,
+      "z": 83
+    },
+    "scale": 0.55
+  },
+  "guiTransform": {
+    "rotate": false,
+    "rotation": {
+      "x": -178,
+      "y": -65,
+      "z": 10
+    },
+    "origin": {
+      "x": 0.4,
+      "y": 1.2,
+      "z": 0.5
+    },
+    "scale": 1.3
+  },
+  "groundTransform": {
+    "translation": {
+      "x": 0.05,
+      "y": 0.05,
+      "z": 0
+    },
+    "rotation": {
+      "x": 0,
+      "y": 0,
+      "z": -87
+    },
+    "origin": {
+      "x": 0.5,
+      "y": 0.5,
+      "z": 0.5299
+    },
+    "scale": 2.19
+  },
+  "materialDensity": 400,
+  "maxstacksize": 1
+}

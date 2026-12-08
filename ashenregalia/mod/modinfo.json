@@ -1,0 +1,16 @@
+{
+  "type": "content",
+  "modid": "ashenregalia",
+  "name": "Regalia of the Ashen Sun",
+  "version": "0.4.0",
+  "side": "universal",
+  "requiredOnClient": true,
+  "requiredOnServer": true,
+  "authors": [
+    "Bill"
+  ],
+  "description": "Templar-style uniforms, Ranger kit, heraldry for 36 noble houses, outlaw and rising banners, Mages Guild sigils and robes, and ork clan war-hides. Craftable from cloth, leather, bone and twine. Cosmetic only, no stats.",
+  "dependencies": {
+    "game": "1.22.0"
+  }
+}

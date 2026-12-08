@@ -1,0 +1,128 @@
+{
+  "code": "housetabard",
+  "variantgroups": [
+    {
+      "code": "arms",
+      "states": [
+        "purpure-sun-bordure-argent",
+        "vert-tower-chevron-argent",
+        "sable-bells-plain-or",
+        "gules-sword-chevron-or",
+        "or-key-chevron-azure",
+        "sable-crossmoline-chevron-argent",
+        "azure-tree-plain-argent",
+        "sable-lion-bordure-argent",
+        "or-twokeys-chevron-vert",
+        "purpure-crescent-chevron-or",
+        "argent-hart-bordure-sable",
+        "or-candles-bordure-sable",
+        "or-book-bend-gules",
+        "argent-fist-bend-sable",
+        "gules-boar-plain-or",
+        "sable-wheel-chevron-or",
+        "or-eagle-chevron-sable",
+        "vert-portcullis-plain-argent",
+        "argent-sun-chevron-vert",
+        "or-tower-bordure-gules",
+        "or-bells-bend-sable",
+        "argent-sword-bend-gules",
+        "vert-key-plain-or",
+        "purpure-crossmoline-plain-argent",
+        "azure-tree-chevron-argent",
+        "or-lion-chevron-gules",
+        "or-twokeys-plain-gules",
+        "or-crescent-plain-sable",
+        "azure-hart-chevron-or",
+        "gules-candles-bend-argent",
+        "purpure-book-bend-or",
+        "or-fist-bend-purpure",
+        "argent-boar-chevron-gules",
+        "vert-wheel-chevron-or",
+        "or-eagle-bordure-purpure",
+        "sable-portcullis-bend-argent"
+      ]
+    }
+  ],
+  "storageFlags": 128,
+  "shape": {
+    "base": "game:entity/humanoid/seraph/clothing/upperbodyover/longsleeve-extended"
+  },
+  "textures": {
+    "seraph": {
+      "base": "game:block/transparent"
+    },
+    "uover": {
+      "base": "ashenregalia:entity/tabard/{arms}"
+    }
+  },
+  "behaviors": [
+    {
+      "name": "Wearable"
+    }
+  ],
+  "attributes": {
+    "clothescategory": "upperbodyover",
+    "wearableAttachment": true,
+    "wearableTexturePrefixCode": null,
+    "warmth": 1
+  },
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "items": [
+      "*"
+    ],
+    "clothing": [
+      "*"
+    ]
+  },
+  "renderAlphaTest": 0.25,
+  "tpHandTransform": {
+    "translation": {
+      "x": -0.3,
+      "y": -0.9,
+      "z": -0.7
+    },
+    "rotation": {
+      "x": -71,
+      "y": 180,
+      "z": 83
+    },
+    "scale": 0.55
+  },
+  "guiTransform": {
+    "rotate": false,
+    "rotation": {
+      "x": -180,
+      "y": -66,
+      "z": 18
+    },
+    "origin": {
+      "x": 0.2,
+      "y": 1.26,
+      "z": 0.4
+    },
+    "scale": 1.35
+  },
+  "groundTransform": {
+    "translation": {
+      "x": 0.05,
+      "y": 0.05,
+      "z": 0
+    },
+    "rotation": {
+      "x": 0,
+      "y": 0,
+      "z": -87
+    },
+    "origin": {
+      "x": 0.5,
+      "y": 0.5,
+      "z": 0.5299
+    },
+    "scale": 2.19
+  },
+  "materialDensity": 400,
+  "maxstacksize": 1
+}

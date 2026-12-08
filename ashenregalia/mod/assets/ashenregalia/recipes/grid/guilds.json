@@ -1,0 +1,370 @@
+[
+  {
+    "ingredientPattern": "BT_,BTS,B_S",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:guildbanner-council-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "S__,BTB",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:guildbanner-council-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "BTB,BBB,BXB",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:magerobe-council",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "BBB,BTB,X__",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:magecowl-council",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "BT_,BTS,B_S",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-blue",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:guildbanner-light-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "S__,BTB",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-blue",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:guildbanner-light-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "BTB,BBB,BXB",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-blue",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:magerobe-light",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "BBB,BTB,X__",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-blue",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:magecowl-light",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "BT_,BTS,B_S",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:guildbanner-shadow-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "S__,BTB",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:guildbanner-shadow-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "BTB,BBB,BXB",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:magerobe-shadow",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "BBB,BTB,X__",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:magecowl-shadow",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "HB,HB,_B",
+    "ingredients": {
+      "H": {
+        "type": "item",
+        "code": "game:leather-normal-plain",
+        "quantity": 1
+      },
+      "B": {
+        "type": "item",
+        "code": "game:bone",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:orkbanner-blank-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "B_,H_",
+    "ingredients": {
+      "H": {
+        "type": "item",
+        "code": "game:leather-normal-plain",
+        "quantity": 1
+      },
+      "B": {
+        "type": "item",
+        "code": "game:bone",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:orkbanner-blank-wall-north",
+      "quantity": 1
+    }
+  }
+]
