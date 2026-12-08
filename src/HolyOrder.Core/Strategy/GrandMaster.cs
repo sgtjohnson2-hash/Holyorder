@@ -602,12 +602,15 @@ public sealed partial class GrandMaster
         var digs = todo.Where(p => MaterialRules.IsDig(p.Material)).OrderByDescending(p => p.Pos.Y).ToList();
         if (digs.Count > 0)
         {
+            // No shovel in the whole band yet: soil and gravel come up by hand, slowly, as a player's would
+            // (local 0.8.8: Build Camp: dig sat ten minutes behind a shovel nobody could knap for want of flint).
+            bool shovels = snap.Knights.Any(k => k.HasShovel);
             foreach (var chunk in digs.Chunk(24).Take(3))
             {
                 var list = chunk.ToList();
                 jobs.Add(new Job { Label = $"{label}: dig", Priority = pri, PracticeKey = "dig", Where = list[0].Pos.Center,
                     Affinity = t => 0.5 + t.Diligence * 0.6,
-                    CanDo = k => (list[0].Material == Material.Breach ? k.HasPickaxe || k.HasAxe : k.HasShovel) && k.FreeSlots > 2,
+                    CanDo = k => (list[0].Material == Material.Breach ? k.HasPickaxe || k.HasAxe : k.HasShovel || !shovels) && k.FreeSlots > 2,
                     Make = _ => new Order { Kind = OrderKind.Build, Placements = list, Target = list[0].Pos.Center, Reason = list[0].Material == Material.Breach ? $"breach the {name}" : $"dig the ditch of the {name}" } });
             }
             if (!snap.Knights.Any(k => k.HasShovel)) Wanted(GearSlot.Shovel, pri + 0.5, snap, jobs);

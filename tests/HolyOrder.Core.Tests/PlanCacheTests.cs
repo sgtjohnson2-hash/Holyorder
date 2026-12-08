@@ -40,7 +40,8 @@ public class PlanCacheTests
             Stockpile = { [EquipmentPolicy.FoodKey] = 1_000_000, ["game:hide-raw-small"] = 3, ["game:stick"] = sticks },
         };
         gm.Think(Snap(1, 1), new FlatTerrain());
-        gm.Think(Snap(1.5, 1), new FlatTerrain()); // the first think lays out the workshop, which changes what can be made
+        // The first think lays out the workshop, which changes what can be made; re-planning is spread a few a think.
+        for (int i = 1; i <= 10; i++) gm.Think(Snap(1 + i * 0.05, 1), new FlatTerrain());
         book.Calls = 0; book.Who.Clear();
         gm.Think(Snap(2, 1), new FlatTerrain());
         int sameStock = book.Calls;

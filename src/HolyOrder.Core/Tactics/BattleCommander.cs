@@ -153,7 +153,8 @@ public sealed partial class BattleCommander
             double need = Math.Max(1, hostiles.Sum(s => EnemyStrength(s, doctrine))) * ResponseOvermatch;
             var chosen = new List<KnightState>();
             double have = 0;
-            foreach (var k in fighters.OrderBy(k => hostiles.Min(s => s.Pos.HorizontalDistanceTo(k.Pos))))
+            // Armed men answer first; the empty-handed only make up the numbers (local 0.8.8: the lords stood in line bare-handed).
+            foreach (var k in fighters.OrderBy(k => k.Weapon.Class == WeaponClass.None ? 1 : 0).ThenBy(k => hostiles.Min(s => s.Pos.HorizontalDistanceTo(k.Pos))))
             {
                 bool inContact = hostiles.Any(s => s.Pos.HorizontalDistanceTo(k.Pos) < 5 || s.TargetingEntityId == k.EntityId);
                 if (!inContact && have >= need && chosen.Count >= MinResponders) continue;

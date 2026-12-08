@@ -1043,7 +1043,8 @@ public class HolyOrderSystem : ModSystem
     public int ThinkEvery(EntityKnight k, Order? o)
     {
         if (!Config.ThrottleWhenSlow) return 1;
-        if (o != null && o.Kind is OrderKind.Fight or OrderKind.Hunt or OrderKind.Sail or OrderKind.Burn) return 1;
+        // Fighting men act every tick while there is headroom; at none, every other (local 0.8.8: a standing line at headroom 0).
+        if (o != null && o.Kind is OrderKind.Fight or OrderKind.Hunt or OrderKind.Sail or OrderKind.Burn) return Gov.Factor >= 0.3 ? 1 : 2;
         double d = PlayerDistance(k), f = Gov.Factor;
         // Near a player too, once the server has no headroom left (the 0.8.0 run sat at 0 with everyone acting every tick).
         // 0.8.7 live: a player walked up to the band and all 96 acted every tick at headroom 0.3-0.45 (12-37 overloads a minute).

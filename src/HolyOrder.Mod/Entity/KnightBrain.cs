@@ -1257,7 +1257,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         {
             var want = pl.Material == Material.Breach ? ToolForBlock(existing, pos) : EnumTool.Shovel;
             if (!SwapIntoHand(s => Weapons.ToolOf(s) == want)
-                && !(want != EnumTool.Shovel && SwapIntoHand(s => Weapons.ToolOf(s) is EnumTool.Pickaxe or EnumTool.Axe)))
+                && !(want != EnumTool.Shovel && SwapIntoHand(s => Weapons.ToolOf(s) is EnumTool.Pickaxe or EnumTool.Axe))
+                && want != EnumTool.Shovel) // no shovel: soil by hand, at a bare hand's speed (BreakSeconds uses what is held)
             { Fail("no " + want.ToString().ToLowerInvariant()); return; }
             workPos = pos.Copy();
             timer = BreakSeconds(pos);

@@ -29,6 +29,8 @@ public sealed partial class GrandMaster
                                      + state.Resources.Count(r => r.Failures >= 3) * 15_485_863L;
     private const double FailedPlanSeconds = 20, StalePlanSeconds = 5;
     private WorldSnapshot? stampSnap;
+    private const int ReplansPerThink = 3;
+    private int replansLeft;
     private long knowStamp, knowEpoch;
     private readonly Dictionary<Dictionary<string, int>, long> stockStamps = new(ReferenceEqualityComparer.Instance);
     private static long StockStamp(IReadOnlyDictionary<string, int> stock)
@@ -43,14 +45,22 @@ public sealed partial class GrandMaster
         string key = target + "#" + quantity + (ReferenceEquals(stock, snap.Stockpile) ? "" : "#own");
         // Stamps once per think and stock (0.8.7 live: hashing the stock and counting Resources on every call grew
         // PlanConstruction, PlanVillage and PlanHerd to 40-90 ms a think as the finds piled up).
-        if (!ReferenceEquals(stampSnap, snap)) { stampSnap = snap; stockStamps.Clear(); knowStamp = KnowledgeStamp(); knowEpoch = planEpoch; }
+        if (!ReferenceEquals(stampSnap, snap)) { stampSnap = snap; stockStamps.Clear(); knowStamp = KnowledgeStamp(); knowEpoch = planEpoch; replansLeft = ReplansPerThink; }
         else if (knowEpoch != planEpoch) { knowStamp = KnowledgeStamp(); knowEpoch = planEpoch; }
         if (!stockStamps.TryGetValue(stock, out long stamp)) stockStamps[stock] = stamp = StockStamp(stock);
         long know = knowStamp;
-        if (planCache.TryGetValue(key, out var c) && c.Know == know)
+        bool had = planCache.TryGetValue(key, out var c);
+        if (had && c.Know == know)
         {
             double age = snap.RealSeconds - c.At;
             if (age >= 0 && age < FailedPlanSeconds && (c.Plan == null || c.Stamp == stamp || age < StalePlanSeconds)) return c.Plan;
+        }
+        // Spread the re-planning: a few stale plans are redone each think, the rest keep their old answer a little
+        // longer (0.8.8 live: PlanConstruction spiked to 94 ms when every camp material re-planned in the same think).
+        if (had)
+        {
+            if (replansLeft <= 0) return c.Plan;
+            replansLeft--;
         }
         var plan = planner.Plan(target, quantity, stock);
         planCache[key] = (snap.RealSeconds, stamp, know, plan);
