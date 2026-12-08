@@ -1,0 +1,3026 @@
+[
+  {
+    "ingredientPattern": "T_S,F_S,T_S",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-purpure-sun-bordure-argent-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,T_T,_F_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-purpure-sun-bordure-argent-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TFT,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-purpure-sun-bordure-argent",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TS,FS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-green",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-vert-tower-chevron-argent-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,TFF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-green",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-vert-tower-chevron-argent-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "F_F,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-green",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-vert-tower-chevron-argent",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FS,TS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-sable-bells-plain-or-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,FTF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-sable-bells-plain-or-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FTF,FFF,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-sable-bells-plain-or",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TS,FS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-gules-sword-chevron-or-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,TFF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-gules-sword-chevron-or-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "F_F,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-gules-sword-chevron-or",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TS,FS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-blue",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-key-chevron-azure-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,TFF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-blue",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-key-chevron-azure-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "F_F,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-blue",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-or-key-chevron-azure",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TS,FS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-sable-crossmoline-chevron-argent-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,TFF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-sable-crossmoline-chevron-argent-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "F_F,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-sable-crossmoline-chevron-argent",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FS,TS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-blue",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-azure-tree-plain-argent-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,FTF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-blue",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-azure-tree-plain-argent-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FTF,FFF,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-blue",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-azure-tree-plain-argent",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "T_S,F_S,T_S",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-sable-lion-bordure-argent-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,T_T,_F_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-sable-lion-bordure-argent-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TFT,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-sable-lion-bordure-argent",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TS,FS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-green",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-twokeys-chevron-vert-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,TFF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-green",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-twokeys-chevron-vert-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "F_F,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-green",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-or-twokeys-chevron-vert",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TS,FS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-purpure-crescent-chevron-or-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,TFF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-purpure-crescent-chevron-or-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "F_F,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-purpure-crescent-chevron-or",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "T_S,F_S,T_S",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-argent-hart-bordure-sable-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,T_T,_F_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-argent-hart-bordure-sable-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TFT,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-argent-hart-bordure-sable",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "T_S,F_S,T_S",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-candles-bordure-sable-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,T_T,_F_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-candles-bordure-sable-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TFT,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-or-candles-bordure-sable",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FS,FS,TS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-book-bend-gules-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,FFT",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-book-bend-gules-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FFT,FFF,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-or-book-bend-gules",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FS,FS,TS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-argent-fist-bend-sable-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,FFT",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-argent-fist-bend-sable-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FFT,FFF,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-argent-fist-bend-sable",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FS,TS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-gules-boar-plain-or-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,FTF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-gules-boar-plain-or-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FTF,FFF,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-gules-boar-plain-or",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TS,FS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-sable-wheel-chevron-or-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,TFF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-sable-wheel-chevron-or-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "F_F,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-sable-wheel-chevron-or",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TS,FS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-eagle-chevron-sable-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,TFF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-eagle-chevron-sable-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "F_F,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-or-eagle-chevron-sable",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FS,TS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-green",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-vert-portcullis-plain-argent-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,FTF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-green",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-vert-portcullis-plain-argent-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FTF,FFF,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-green",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-vert-portcullis-plain-argent",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TS,FS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-green",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-argent-sun-chevron-vert-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,TFF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-green",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-argent-sun-chevron-vert-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "F_F,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-green",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-argent-sun-chevron-vert",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "T_S,F_S,T_S",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-tower-bordure-gules-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,T_T,_F_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-tower-bordure-gules-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TFT,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-or-tower-bordure-gules",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FS,FS,TS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-bells-bend-sable-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,FFT",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-bells-bend-sable-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FFT,FFF,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-or-bells-bend-sable",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FS,FS,TS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-argent-sword-bend-gules-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,FFT",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-argent-sword-bend-gules-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FFT,FFF,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-argent-sword-bend-gules",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FS,TS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-green",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-vert-key-plain-or-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,FTF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-green",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-vert-key-plain-or-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FTF,FFF,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-green",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-vert-key-plain-or",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FS,TS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-purpure-crossmoline-plain-argent-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,FTF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-purpure-crossmoline-plain-argent-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FTF,FFF,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-purpure-crossmoline-plain-argent",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TS,FS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-blue",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-azure-tree-chevron-argent-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,TFF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-blue",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-azure-tree-chevron-argent-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "F_F,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-blue",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-azure-tree-chevron-argent",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TS,FS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-lion-chevron-gules-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,TFF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-lion-chevron-gules-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "F_F,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-or-lion-chevron-gules",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FS,TS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-twokeys-plain-gules-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,FTF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-twokeys-plain-gules-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FTF,FFF,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-or-twokeys-plain-gules",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FS,TS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-crescent-plain-sable-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,FTF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-crescent-plain-sable-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FTF,FFF,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-or-crescent-plain-sable",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TS,FS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-blue",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-azure-hart-chevron-or-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,TFF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-blue",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-azure-hart-chevron-or-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "F_F,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-blue",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-azure-hart-chevron-or",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FS,FS,TS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-gules-candles-bend-argent-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,FFT",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-gules-candles-bend-argent-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FFT,FFF,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-gules-candles-bend-argent",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FS,FS,TS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-purpure-book-bend-or-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,FFT",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-purpure-book-bend-or-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FFT,FFF,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-purpure-book-bend-or",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FS,FS,TS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-fist-bend-purpure-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,FFT",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-fist-bend-purpure-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FFT,FFF,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-or-fist-bend-purpure",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TS,FS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-argent-boar-chevron-gules-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,TFF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-argent-boar-chevron-gules-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "F_F,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-red",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-argent-boar-chevron-gules",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TS,FS,FS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-green",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-vert-wheel-chevron-or-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,TFF",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-green",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-vert-wheel-chevron-or-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "F_F,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-green",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-vert-wheel-chevron-or",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "T_S,F_S,T_S",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-eagle-bordure-purpure-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,T_T,_F_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-or-eagle-bordure-purpure-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "TFT,TFT,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-purple",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-or-eagle-bordure-purpure",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FS,FS,TS",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 2,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-sable-portcullis-bend-argent-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,FFT",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-sable-portcullis-bend-argent-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "FFT,FFF,_X_",
+    "ingredients": {
+      "F": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "T": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "X": {
+        "type": "item",
+        "code": "game:flaxtwine",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "item",
+      "code": "ashenregalia:housetabard-sable-portcullis-bend-argent",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "B_S,W_S",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "W": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-outlaws-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,B_W",
+    "ingredients": {
+      "B": {
+        "type": "item",
+        "code": "game:cloth-black",
+        "quantity": 1
+      },
+      "W": {
+        "type": "item",
+        "code": "game:cloth-white",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-outlaws-wall-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "N_S,Y_S",
+    "ingredients": {
+      "N": {
+        "type": "item",
+        "code": "game:cloth-brown",
+        "quantity": 1
+      },
+      "Y": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-rising-ground-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "_S_,N_Y",
+    "ingredients": {
+      "N": {
+        "type": "item",
+        "code": "game:cloth-brown",
+        "quantity": 1
+      },
+      "Y": {
+        "type": "item",
+        "code": "game:cloth-yellow",
+        "quantity": 1
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick",
+        "quantity": 1
+      }
+    },
+    "width": 3,
+    "height": 2,
+    "output": {
+      "type": "block",
+      "code": "ashenregalia:housebanner-rising-wall-north",
+      "quantity": 1
+    }
+  }
+]

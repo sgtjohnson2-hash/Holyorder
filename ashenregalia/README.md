@@ -39,6 +39,32 @@ The Rangers are scouts and woodsmen, so their kit is distinct from the Templar l
 
 Bows and arrows stay vanilla. A new bow would carry stats, which breaks the no-buffs rule.
 
+## Heraldry of the noble houses (added in 0.3.0)
+
+This adds a fixed roll of 36 house arms in `assets/ashenregalia/config/arms-roll.json`. Each entry has `code`, `blazon`, `field`, `tincture`, `charge` and `ordinary`. The blazons use holyorder's own format (`Heraldry.NewArms`), all 18 of its charges and its 4 ordinaries, and they follow the rule of tincture. The knight AI should draw new house arms from this roll so every house has real banners.
+
+![heraldry](previews/heraldry.png)
+![tabards](previews/tabards.png)
+
+| Code | What |
+|---|---|
+| `ashenregalia:housebanner-{code}-ground-north` | House standard, 3 tall. Recipe: field cloth, tincture cloth and 3 sticks, laid out by ordinary |
+| `ashenregalia:housebanner-{code}-wall-north` | Hanging house banner |
+| `ashenregalia:housetabard-{code}` | House-colours tabard (upperbodyover), with the charge on chest and back |
+| `ashenregalia:housebanner-outlaws-{ground,wall}-north` | Outlaws: Sable, a broken chain Argent, torn hem. `B_S,W_S` / `_S_,B_W` |
+| `ashenregalia:housebanner-rising-{ground,wall}-north` | Risen serfs: russet, crossed flails Or. `N_S,Y_S` / `_S_,N_Y` |
+
+Each (field, tincture, ordinary) triple appears once in the roll, and the recipe layout encodes the ordinary, so every house's recipes are unique. Layouts (F = field cloth, T = tincture cloth, S = stick, X = flax twine):
+
+| Ordinary | Ground standard | Wall banner | Tabard |
+|---|---|---|---|
+| plain | `FS,TS,FS` | `_S_,FTF` | `FTF,FFF,_X_` |
+| chevron | `TS,FS,FS` | `_S_,TFF` | `F_F,TFT,_X_` |
+| bend | `FS,FS,TS` | `_S_,FFT` | `FFT,FFF,_X_` |
+| bordure | `T_S,F_S,T_S` | `_S_,T_T,_F_` | `TFT,TFT,_X_` |
+
+Cloth colours: Or=yellow, Argent=white, Gules=red, Azure=blue, Vert=green, Sable=black, Purpure=purple. NPC outfit code: `upperbodyover-{sex}-ashen-house-{code}`. Rebel kingdoms fly their lord's house arms.
+
 ## Banner blocks
 
 The output is always the `-north` variant. Placement picks the facing.
@@ -76,6 +102,7 @@ The mantle uses the `neck` slot on NPCs because the villager `shoulder` slot is 
 
 ## What was tested
 
+- 0.3.0: 116/116 patches applied, 1287 grid recipes, no warnings; recipe uniqueness checked by script.
 - 0.2.0: 44/44 patches applied, 1175 grid recipes, no warnings.
 - The server loads it on a real 1.22.7 server build (Linux, fresh world). The mod loads, the JSON patch loader reports 38/38 patches applied with no errors, items, blocks and entities load, and the 1170 grid recipes load with no unresolved-ingredient warnings. The cloud box has no SkiaSharp native library, so the run stopped at the calendar texture step after content loading. It never got to world generation or a client.
 - Nothing has been looked at in the game client yet.

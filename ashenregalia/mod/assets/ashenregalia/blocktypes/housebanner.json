@@ -1,0 +1,2402 @@
+{
+  "code": "housebanner",
+  "variantgroups": [
+    {
+      "code": "arms",
+      "states": [
+        "purpure-sun-bordure-argent",
+        "vert-tower-chevron-argent",
+        "sable-bells-plain-or",
+        "gules-sword-chevron-or",
+        "or-key-chevron-azure",
+        "sable-crossmoline-chevron-argent",
+        "azure-tree-plain-argent",
+        "sable-lion-bordure-argent",
+        "or-twokeys-chevron-vert",
+        "purpure-crescent-chevron-or",
+        "argent-hart-bordure-sable",
+        "or-candles-bordure-sable",
+        "or-book-bend-gules",
+        "argent-fist-bend-sable",
+        "gules-boar-plain-or",
+        "sable-wheel-chevron-or",
+        "or-eagle-chevron-sable",
+        "vert-portcullis-plain-argent",
+        "argent-sun-chevron-vert",
+        "or-tower-bordure-gules",
+        "or-bells-bend-sable",
+        "argent-sword-bend-gules",
+        "vert-key-plain-or",
+        "purpure-crossmoline-plain-argent",
+        "azure-tree-chevron-argent",
+        "or-lion-chevron-gules",
+        "or-twokeys-plain-gules",
+        "or-crescent-plain-sable",
+        "azure-hart-chevron-or",
+        "gules-candles-bend-argent",
+        "purpure-book-bend-or",
+        "or-fist-bend-purpure",
+        "argent-boar-chevron-gules",
+        "vert-wheel-chevron-or",
+        "or-eagle-bordure-purpure",
+        "sable-portcullis-bend-argent",
+        "outlaws",
+        "rising"
+      ]
+    },
+    {
+      "code": "placement",
+      "states": [
+        "ground",
+        "wall"
+      ]
+    },
+    {
+      "code": "side",
+      "loadFromProperties": "abstract/horizontalorientation"
+    }
+  ],
+  "behaviorsByType": {
+    "*-ground-*": [
+      {
+        "name": "HorizontalOrientable",
+        "properties": {
+          "dropBlockFace": "north"
+        }
+      },
+      {
+        "name": "Multiblock",
+        "properties": {
+          "sizex": 1,
+          "sizey": 3,
+          "sizez": 1,
+          "cposition": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        }
+      }
+    ],
+    "*-wall-*": [
+      {
+        "name": "HorizontalAttachable",
+        "properties": {
+          "handleDrops": true,
+          "dropBlockFace": "north"
+        }
+      }
+    ]
+  },
+  "shapeByType": {
+    "*-ground-*": {
+      "base": "game:block/wood/banner/ground",
+      "rotateYByType": {
+        "*-north": 0,
+        "*-east": 270,
+        "*-south": 180,
+        "*-west": 90
+      }
+    },
+    "*-wall-*": {
+      "base": "game:block/wood/banner/wall",
+      "rotateYByType": {
+        "*-north": 0,
+        "*-east": 270,
+        "*-south": 180,
+        "*-west": 90
+      }
+    }
+  },
+  "texturesByType": {
+    "*-purpure-sun-bordure-argent-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/purpure-sun-bordure-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/purpure-sun-bordure-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-purpure"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-purpure-sun-bordure-argent-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/purpure-sun-bordure-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/purpure-sun-bordure-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-vert-tower-chevron-argent-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/vert-tower-chevron-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/vert-tower-chevron-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-vert"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-vert-tower-chevron-argent-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/vert-tower-chevron-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/vert-tower-chevron-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-sable-bells-plain-or-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/sable-bells-plain-or-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/sable-bells-plain-or-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      }
+    },
+    "*-sable-bells-plain-or-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/sable-bells-plain-or-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/sable-bells-plain-or-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      }
+    },
+    "*-gules-sword-chevron-or-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/gules-sword-chevron-or-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/gules-sword-chevron-or-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      }
+    },
+    "*-gules-sword-chevron-or-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/gules-sword-chevron-or-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/gules-sword-chevron-or-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      }
+    },
+    "*-or-key-chevron-azure-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-key-chevron-azure-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-key-chevron-azure-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-azure"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-azure"
+      }
+    },
+    "*-or-key-chevron-azure-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-key-chevron-azure-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-key-chevron-azure-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-azure"
+      }
+    },
+    "*-sable-crossmoline-chevron-argent-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/sable-crossmoline-chevron-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/sable-crossmoline-chevron-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-sable-crossmoline-chevron-argent-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/sable-crossmoline-chevron-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/sable-crossmoline-chevron-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-azure-tree-plain-argent-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/azure-tree-plain-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/azure-tree-plain-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-azure"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-azure-tree-plain-argent-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/azure-tree-plain-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/azure-tree-plain-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-sable-lion-bordure-argent-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/sable-lion-bordure-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/sable-lion-bordure-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-sable-lion-bordure-argent-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/sable-lion-bordure-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/sable-lion-bordure-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-or-twokeys-chevron-vert-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-twokeys-chevron-vert-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-twokeys-chevron-vert-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-vert"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-vert"
+      }
+    },
+    "*-or-twokeys-chevron-vert-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-twokeys-chevron-vert-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-twokeys-chevron-vert-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-vert"
+      }
+    },
+    "*-purpure-crescent-chevron-or-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/purpure-crescent-chevron-or-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/purpure-crescent-chevron-or-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-purpure"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      }
+    },
+    "*-purpure-crescent-chevron-or-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/purpure-crescent-chevron-or-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/purpure-crescent-chevron-or-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      }
+    },
+    "*-argent-hart-bordure-sable-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/argent-hart-bordure-sable-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/argent-hart-bordure-sable-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      }
+    },
+    "*-argent-hart-bordure-sable-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/argent-hart-bordure-sable-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/argent-hart-bordure-sable-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      }
+    },
+    "*-or-candles-bordure-sable-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-candles-bordure-sable-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-candles-bordure-sable-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      }
+    },
+    "*-or-candles-bordure-sable-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-candles-bordure-sable-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-candles-bordure-sable-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      }
+    },
+    "*-or-book-bend-gules-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-book-bend-gules-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-book-bend-gules-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      }
+    },
+    "*-or-book-bend-gules-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-book-bend-gules-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-book-bend-gules-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      }
+    },
+    "*-argent-fist-bend-sable-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/argent-fist-bend-sable-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/argent-fist-bend-sable-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      }
+    },
+    "*-argent-fist-bend-sable-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/argent-fist-bend-sable-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/argent-fist-bend-sable-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      }
+    },
+    "*-gules-boar-plain-or-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/gules-boar-plain-or-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/gules-boar-plain-or-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      }
+    },
+    "*-gules-boar-plain-or-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/gules-boar-plain-or-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/gules-boar-plain-or-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      }
+    },
+    "*-sable-wheel-chevron-or-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/sable-wheel-chevron-or-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/sable-wheel-chevron-or-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      }
+    },
+    "*-sable-wheel-chevron-or-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/sable-wheel-chevron-or-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/sable-wheel-chevron-or-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      }
+    },
+    "*-or-eagle-chevron-sable-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-eagle-chevron-sable-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-eagle-chevron-sable-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      }
+    },
+    "*-or-eagle-chevron-sable-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-eagle-chevron-sable-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-eagle-chevron-sable-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      }
+    },
+    "*-vert-portcullis-plain-argent-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/vert-portcullis-plain-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/vert-portcullis-plain-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-vert"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-vert-portcullis-plain-argent-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/vert-portcullis-plain-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/vert-portcullis-plain-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-argent-sun-chevron-vert-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/argent-sun-chevron-vert-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/argent-sun-chevron-vert-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-vert"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-vert"
+      }
+    },
+    "*-argent-sun-chevron-vert-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/argent-sun-chevron-vert-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/argent-sun-chevron-vert-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-vert"
+      }
+    },
+    "*-or-tower-bordure-gules-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-tower-bordure-gules-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-tower-bordure-gules-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      }
+    },
+    "*-or-tower-bordure-gules-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-tower-bordure-gules-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-tower-bordure-gules-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      }
+    },
+    "*-or-bells-bend-sable-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-bells-bend-sable-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-bells-bend-sable-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      }
+    },
+    "*-or-bells-bend-sable-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-bells-bend-sable-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-bells-bend-sable-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      }
+    },
+    "*-argent-sword-bend-gules-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/argent-sword-bend-gules-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/argent-sword-bend-gules-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      }
+    },
+    "*-argent-sword-bend-gules-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/argent-sword-bend-gules-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/argent-sword-bend-gules-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      }
+    },
+    "*-vert-key-plain-or-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/vert-key-plain-or-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/vert-key-plain-or-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-vert"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      }
+    },
+    "*-vert-key-plain-or-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/vert-key-plain-or-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/vert-key-plain-or-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      }
+    },
+    "*-purpure-crossmoline-plain-argent-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/purpure-crossmoline-plain-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/purpure-crossmoline-plain-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-purpure"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-purpure-crossmoline-plain-argent-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/purpure-crossmoline-plain-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/purpure-crossmoline-plain-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-azure-tree-chevron-argent-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/azure-tree-chevron-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/azure-tree-chevron-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-azure"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-azure-tree-chevron-argent-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/azure-tree-chevron-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/azure-tree-chevron-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-or-lion-chevron-gules-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-lion-chevron-gules-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-lion-chevron-gules-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      }
+    },
+    "*-or-lion-chevron-gules-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-lion-chevron-gules-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-lion-chevron-gules-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      }
+    },
+    "*-or-twokeys-plain-gules-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-twokeys-plain-gules-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-twokeys-plain-gules-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      }
+    },
+    "*-or-twokeys-plain-gules-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-twokeys-plain-gules-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-twokeys-plain-gules-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      }
+    },
+    "*-or-crescent-plain-sable-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-crescent-plain-sable-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-crescent-plain-sable-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      }
+    },
+    "*-or-crescent-plain-sable-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-crescent-plain-sable-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-crescent-plain-sable-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      }
+    },
+    "*-azure-hart-chevron-or-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/azure-hart-chevron-or-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/azure-hart-chevron-or-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-azure"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      }
+    },
+    "*-azure-hart-chevron-or-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/azure-hart-chevron-or-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/azure-hart-chevron-or-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      }
+    },
+    "*-gules-candles-bend-argent-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/gules-candles-bend-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/gules-candles-bend-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-gules-candles-bend-argent-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/gules-candles-bend-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/gules-candles-bend-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-purpure-book-bend-or-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/purpure-book-bend-or-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/purpure-book-bend-or-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-purpure"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      }
+    },
+    "*-purpure-book-bend-or-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/purpure-book-bend-or-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/purpure-book-bend-or-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      }
+    },
+    "*-or-fist-bend-purpure-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-fist-bend-purpure-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-fist-bend-purpure-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-purpure"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-purpure"
+      }
+    },
+    "*-or-fist-bend-purpure-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-fist-bend-purpure-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-fist-bend-purpure-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-purpure"
+      }
+    },
+    "*-argent-boar-chevron-gules-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/argent-boar-chevron-gules-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/argent-boar-chevron-gules-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      }
+    },
+    "*-argent-boar-chevron-gules-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/argent-boar-chevron-gules-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/argent-boar-chevron-gules-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-gules"
+      }
+    },
+    "*-vert-wheel-chevron-or-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/vert-wheel-chevron-or-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/vert-wheel-chevron-or-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-vert"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      }
+    },
+    "*-vert-wheel-chevron-or-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/vert-wheel-chevron-or-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/vert-wheel-chevron-or-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      }
+    },
+    "*-or-eagle-bordure-purpure-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-eagle-bordure-purpure-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-eagle-bordure-purpure-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-purpure"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-purpure"
+      }
+    },
+    "*-or-eagle-bordure-purpure-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/or-eagle-bordure-purpure-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/or-eagle-bordure-purpure-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-purpure"
+      }
+    },
+    "*-sable-portcullis-bend-argent-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/sable-portcullis-bend-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/sable-portcullis-bend-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-sable-portcullis-bend-argent-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/sable-portcullis-bend-argent-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/sable-portcullis-bend-argent-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      }
+    },
+    "*-outlaws-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/outlaws-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/outlaws-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-argent"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      }
+    },
+    "*-outlaws-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/outlaws-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/outlaws-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-sable"
+      }
+    },
+    "*-rising-ground-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/rising-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/rising-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "pennon1": {
+        "base": "ashenregalia:block/heraldry/plain-russet"
+      },
+      "pennon2": {
+        "base": "ashenregalia:block/heraldry/plain-or"
+      },
+      "pennon3": {
+        "base": "ashenregalia:block/heraldry/plain-russet"
+      }
+    },
+    "*-rising-wall-*": {
+      "symboltop": {
+        "base": "ashenregalia:block/heraldry/rising-top"
+      },
+      "symbolbot": {
+        "base": "ashenregalia:block/heraldry/rising-bottom"
+      },
+      "white": {
+        "base": "ashenregalia:block/banner/plain-white"
+      },
+      "red": {
+        "base": "ashenregalia:block/banner/plain-red"
+      },
+      "lead": {
+        "base": "game:block/metal/plate/lead"
+      },
+      "aged": {
+        "base": "game:block/wood/bark/aged"
+      },
+      "oak2": {
+        "base": "game:block/wood/debarked/oak"
+      },
+      "fringes": {
+        "base": "ashenregalia:block/heraldry/plain-russet"
+      }
+    }
+  },
+  "drawtype": "json",
+  "blockmaterial": "Cloth",
+  "faceCullMode": "NeverCull",
+  "lightAbsorption": 0,
+  "replaceable": 90,
+  "resistance": 1,
+  "rainPermeable": true,
+  "sidesolid": {
+    "all": false
+  },
+  "sideopaque": {
+    "all": false
+  },
+  "sideao": {
+    "all": false
+  },
+  "emitsideao": {
+    "all": false
+  },
+  "creativeinventory": {
+    "general": [
+      "*-north"
+    ],
+    "decorative": [
+      "*-north"
+    ]
+  },
+  "collisionSelectionBoxByType": {
+    "*-ground-*": {
+      "x1": 0.375,
+      "y1": 0,
+      "z1": 0.375,
+      "x2": 0.625,
+      "y2": 1,
+      "z2": 0.625
+    },
+    "*-wall-*": {
+      "x1": 0,
+      "y1": 0,
+      "z1": 0,
+      "x2": 1,
+      "y2": 1,
+      "z2": 0.0625,
+      "rotateYByType": {
+        "*-north": 0,
+        "*-east": 270,
+        "*-south": 180,
+        "*-west": 90
+      }
+    }
+  },
+  "sounds": {
+    "place": "game:block/cloth",
+    "break": "game:block/cloth",
+    "hit": "game:block/cloth"
+  },
+  "guiTransformByType": {
+    "*-ground-*": {
+      "rotation": {
+        "x": -22,
+        "y": 45,
+        "z": 0
+      },
+      "origin": {
+        "x": 1,
+        "y": 1.8,
+        "z": 0.5
+      },
+      "scale": 0.5
+    },
+    "*-wall-*": {
+      "rotation": {
+        "x": -22,
+        "y": 25,
+        "z": 0
+      },
+      "origin": {
+        "x": 0.5,
+        "y": -0.3,
+        "z": 0.5
+      },
+      "scale": 0.75
+    }
+  },
+  "materialDensity": 400
+}

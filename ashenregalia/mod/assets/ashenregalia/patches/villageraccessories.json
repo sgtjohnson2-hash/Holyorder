@@ -390,5 +390,869 @@
       }
     },
     "file": "game:config/villageraccessories-female.json"
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-purpure-sun-bordure-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/purpure-sun-bordure-argent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-vert-tower-chevron-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/vert-tower-chevron-argent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-sable-bells-plain-or",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/sable-bells-plain-or"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-gules-sword-chevron-or",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/gules-sword-chevron-or"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-or-key-chevron-azure",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-key-chevron-azure"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-sable-crossmoline-chevron-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/sable-crossmoline-chevron-argent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-azure-tree-plain-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/azure-tree-plain-argent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-sable-lion-bordure-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/sable-lion-bordure-argent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-or-twokeys-chevron-vert",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-twokeys-chevron-vert"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-purpure-crescent-chevron-or",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/purpure-crescent-chevron-or"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-argent-hart-bordure-sable",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/argent-hart-bordure-sable"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-or-candles-bordure-sable",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-candles-bordure-sable"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-or-book-bend-gules",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-book-bend-gules"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-argent-fist-bend-sable",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/argent-fist-bend-sable"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-gules-boar-plain-or",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/gules-boar-plain-or"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-sable-wheel-chevron-or",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/sable-wheel-chevron-or"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-or-eagle-chevron-sable",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-eagle-chevron-sable"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-vert-portcullis-plain-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/vert-portcullis-plain-argent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-argent-sun-chevron-vert",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/argent-sun-chevron-vert"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-or-tower-bordure-gules",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-tower-bordure-gules"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-or-bells-bend-sable",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-bells-bend-sable"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-argent-sword-bend-gules",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/argent-sword-bend-gules"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-vert-key-plain-or",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/vert-key-plain-or"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-purpure-crossmoline-plain-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/purpure-crossmoline-plain-argent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-azure-tree-chevron-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/azure-tree-chevron-argent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-or-lion-chevron-gules",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-lion-chevron-gules"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-or-twokeys-plain-gules",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-twokeys-plain-gules"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-or-crescent-plain-sable",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-crescent-plain-sable"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-azure-hart-chevron-or",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/azure-hart-chevron-or"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-gules-candles-bend-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/gules-candles-bend-argent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-purpure-book-bend-or",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/purpure-book-bend-or"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-or-fist-bend-purpure",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-fist-bend-purpure"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-argent-boar-chevron-gules",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/argent-boar-chevron-gules"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-vert-wheel-chevron-or",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/vert-wheel-chevron-or"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-or-eagle-bordure-purpure",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-eagle-bordure-purpure"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-male.json",
+    "path": "/variants/upperbodyover-male-ashen-house-sable-portcullis-bend-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/male/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/sable-portcullis-bend-argent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-purpure-sun-bordure-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/purpure-sun-bordure-argent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-vert-tower-chevron-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/vert-tower-chevron-argent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-sable-bells-plain-or",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/sable-bells-plain-or"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-gules-sword-chevron-or",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/gules-sword-chevron-or"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-or-key-chevron-azure",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-key-chevron-azure"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-sable-crossmoline-chevron-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/sable-crossmoline-chevron-argent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-azure-tree-plain-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/azure-tree-plain-argent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-sable-lion-bordure-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/sable-lion-bordure-argent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-or-twokeys-chevron-vert",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-twokeys-chevron-vert"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-purpure-crescent-chevron-or",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/purpure-crescent-chevron-or"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-argent-hart-bordure-sable",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/argent-hart-bordure-sable"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-or-candles-bordure-sable",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-candles-bordure-sable"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-or-book-bend-gules",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-book-bend-gules"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-argent-fist-bend-sable",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/argent-fist-bend-sable"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-gules-boar-plain-or",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/gules-boar-plain-or"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-sable-wheel-chevron-or",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/sable-wheel-chevron-or"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-or-eagle-chevron-sable",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-eagle-chevron-sable"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-vert-portcullis-plain-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/vert-portcullis-plain-argent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-argent-sun-chevron-vert",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/argent-sun-chevron-vert"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-or-tower-bordure-gules",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-tower-bordure-gules"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-or-bells-bend-sable",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-bells-bend-sable"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-argent-sword-bend-gules",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/argent-sword-bend-gules"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-vert-key-plain-or",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/vert-key-plain-or"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-purpure-crossmoline-plain-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/purpure-crossmoline-plain-argent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-azure-tree-chevron-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/azure-tree-chevron-argent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-or-lion-chevron-gules",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-lion-chevron-gules"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-or-twokeys-plain-gules",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-twokeys-plain-gules"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-or-crescent-plain-sable",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-crescent-plain-sable"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-azure-hart-chevron-or",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/azure-hart-chevron-or"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-gules-candles-bend-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/gules-candles-bend-argent"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-purpure-book-bend-or",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/purpure-book-bend-or"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-or-fist-bend-purpure",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-fist-bend-purpure"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-argent-boar-chevron-gules",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/argent-boar-chevron-gules"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-vert-wheel-chevron-or",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/vert-wheel-chevron-or"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-or-eagle-bordure-purpure",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/or-eagle-bordure-purpure"
+      }
+    }
+  },
+  {
+    "op": "add",
+    "file": "game:config/villageraccessories-female.json",
+    "path": "/variants/upperbodyover-female-ashen-house-sable-portcullis-bend-argent",
+    "value": {
+      "base": "entity/humanoid/villageraccessories/upperbodyover/female/longsleeve-extended",
+      "weight": 1,
+      "overrideTextures": {
+        "upperbodyover-upperbodyover": "ashenregalia:entity/tabard/sable-portcullis-bend-argent"
+      }
+    }
   }
 ]
