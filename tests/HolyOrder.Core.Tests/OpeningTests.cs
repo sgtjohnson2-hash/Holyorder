@@ -101,6 +101,7 @@ public class OpeningTests
     public void FoundersComeWithTheirFamilies()
     {
         var (gm, people) = Founded();
+        gm.FoundingFamilies.LordsWithChildren = 1; // pinned: the roll order shifts whenever planning changes
         var households = gm.PlanFoundingHouseholds();
         long next = 1000;
         foreach (var h in households)

@@ -693,3 +693,26 @@ public class BesetTests
         Assert.Contains(gm.CurrentOrders, kv => kv.Key <= 6 && kv.Value.Kind == OrderKind.Fight && kv.Value.Combat?.Stance != CombatStance.FallBack);
     }
 }
+
+public class StoreKeeperTests
+{
+    [Fact]
+    public void WithNoChestTwoSerfsKeepTheCampStores()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        s.Layout = Building.CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5)) { ShelterFirst = false };
+        for (int i = 1; i <= 3; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        for (int i = 4; i <= 12; i++) gm.RegisterKnight(i, 0, estate: Estate.Serf);
+        for (int t = 0; t < 3; t++)
+            gm.Think(new WorldSnapshot
+            {
+                TotalDays = 1 + t * 0.01, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100 + t * 10,
+                Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = new V3(id * 4, 100, 2), Health = 15, MaxHealth = 15, Satiety = 0.9,
+                    PackFood = id == 7 ? 5000 : id == 9 ? 3000 : 100, FreeSlots = 8, JobFinishedOrFailed = true }).ToList(),
+                Stockpile = new() { [EquipmentPolicy.FoodKey] = 100_000 }
+            }, new FlatTerrain());
+        Assert.Equal(new long[] { 7, 9 }, gm.StoreKeepers.OrderBy(x => x).ToArray());
+        Assert.Equal("keep the camp's stores", gm.CurrentOrders[7].Reason);
+    }
+}

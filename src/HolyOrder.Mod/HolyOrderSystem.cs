@@ -535,6 +535,39 @@ public class HolyOrderSystem : ModSystem
     }
     private readonly HashSet<long> takenSeen = new();
 
+    /// <summary>
+    /// No chest yet: a man beside a store-keeper at the camp hands him the food he carries beyond a day's eating for
+    /// himself (real items, pack to pack). The hungry then find it all in one place.
+    /// </summary>
+    private void HandOverFood(List<EntityKnight> knights)
+    {
+        if (HomeChest != null || Master.StoreKeepers.Count == 0 || HomeCenter is not Vec3d home) return;
+        foreach (var keeper in knights.Where(k => Master.StoreKeepers.Contains(k.EntityId) && k.Pos.XYZ.HorizontalSquareDistanceTo(home) < 10 * 10))
+        {
+            var keep = Items.Slots(keeper.KnightInv.Inventory, KnightSlots.FirstCarry).ToList();
+            foreach (var other in knights.Where(o => o != keeper && !Master.StoreKeepers.Contains(o.EntityId) && o.Pos.XYZ.SquareDistanceTo(keeper.Pos.XYZ) < 5 * 5))
+            {
+                double mine = 0;
+                foreach (var s in Items.Slots(other.KnightInv.Inventory, KnightSlots.FirstCarry).Where(s => !s.Empty).ToList())
+                {
+                    float sat = Items.Satiety(s.Itemstack, sapi.World, other);
+                    if (sat <= 0) continue;
+                    // He keeps about a day's food for himself, the rest goes into the stores.
+                    double stackSat = sat * s.StackSize;
+                    if (mine + stackSat <= Config.SatietyPerDay) { mine += stackSat; continue; }
+                    int keepN = (int)Math.Max(0, (Config.SatietyPerDay - mine) / sat);
+                    mine += keepN * sat;
+                    int give = s.StackSize - keepN;
+                    if (give <= 0) continue;
+                    var st = s.TakeOut(give);
+                    var left = Items.Give(keep, st, sapi.World);
+                    if (left != null) Items.Give(new[] { s }, left, sapi.World); // the keeper's pack is full: he keeps it
+                    s.MarkDirty();
+                }
+            }
+        }
+    }
+
     private int thinkCount;
     private long nameTagTurn;
     private void Think(float dt)
@@ -717,6 +750,7 @@ public class HolyOrderSystem : ModSystem
         Watchdog.Enter("GrandMaster.Think");
         Master.Headroom = Gov.Factor;
         var result = Master.Think(snap, Sense);
+        try { HandOverFood(knights); } catch (Exception e) { if (surveyErrorsLogged.Add("stores")) sapi.Logger.Warning("[HolyOrder] handing food to the stores failed: {0}", e.Message); }
         Outer("brain", ref tOuter);
         Watchdog.Enter("Think (applying orders)");
 
@@ -1138,7 +1172,7 @@ public class HolyOrderSystem : ModSystem
                     forcedColumns.Remove(((long)(cx + dx) << 32) | (uint)(cz + dz));
             reloadAt.Add((cx, cz));
         }
-        if (despawnLogged++ < 40 || despawnLogged % 50 == 0)
+        if (despawnLogged++ < 40 || despawnLogged % 10 == 0)
             sapi.Logger.Notification("[HolyOrder] despawn: {0} {1} at {2:0},{3:0},{4:0} (column held: {5}; {6} so far)", k.EntityId, d?.Reason,
                 k.Pos.X, k.Pos.Y, k.Pos.Z, forcedColumns.ContainsKey(((long)((int)k.Pos.X / GlobalConstants.ChunkSize) << 32) | (uint)((int)k.Pos.Z / GlobalConstants.ChunkSize)), despawnLogged);
     }

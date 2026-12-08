@@ -180,6 +180,28 @@ public sealed partial class GrandMaster
     /// work sites. When men at the camp are hungry, those carrying plenty (and not hungry themselves) bring it in; the
     /// hungry eat from those beside them.
     /// </summary>
+    /// <summary>
+    /// Before there is a chest, two men keep the camp's stores in their packs: they stay at the camp, everyone coming in
+    /// hands them his spare food (the mod moves the real items), and the hungry eat from them there. A band with no
+    /// chest pools its food in someone's keeping; bench0883 had 42 hungry men walking after carriers across the work
+    /// sites while the food sat in packs.
+    /// </summary>
+    public HashSet<long> StoreKeepers { get; } = new();
+
+    private void KeepTheStores(V3 camp, List<Job> jobs)
+    {
+        StoreKeepers.RemoveWhere(id => !lastAlive.Any(k => k.EntityId == id) || !state.Knights.ContainsKey(id));
+        // Keepers: serfs (never a Ranger or a fighting man), fed, with room in their packs; the ones carrying most food first.
+        if (StoreKeepers.Count < 2)
+            foreach (var k in lastAlive.Where(k => state.Knights.TryGetValue(k.EntityId, out var p) && p.Estate == Estate.Serf && p.Adult && !p.Ranger
+                                                   && k.Satiety >= 0.4 && k.FreeSlots >= 4 && !StoreKeepers.Contains(k.EntityId))
+                                       .OrderByDescending(k => k.PackFood).ThenBy(k => k.Pos.HorizontalDistanceTo(camp)).Take(2 - StoreKeepers.Count).ToList())
+                StoreKeepers.Add(k.EntityId);
+        var keepers = StoreKeepers.ToHashSet();
+        jobs.Add(new Job { Label = "Keep the camp's stores", Priority = 8.5, Slots = keepers.Count, Where = camp, CanDo = k => keepers.Contains(k.EntityId),
+            Make = k => new Order { Kind = OrderKind.MoveTo, Target = camp + new V3(k.EntityId % 2 == 0 ? 2 : -2, 0, 1), Reason = "keep the camp's stores" } });
+    }
+
     private void BringFoodToCamp(V3 camp, List<Job> jobs)
     {
         if (jobs.Any(j => j.Label == "Bring food to the camp")) return;
@@ -579,7 +601,8 @@ public sealed partial class GrandMaster
         using (Phase("PlanWorkshops")) PlanWorkshops(snap, jobs);
         using (Phase("PlanCollect")) PlanCollect(snap, jobs);
         using (Phase("PlanFood")) PlanFood(snap, alive.Count, food, jobs);
-        if (!snap.HomeChestExists && HomeV is V3 campV) BringFoodToCamp(campV, jobs);
+        if (!snap.HomeChestExists && HomeV is V3 campV) { KeepTheStores(campV, jobs); BringFoodToCamp(campV, jobs); }
+        else StoreKeepers.Clear();
         if (HomeV is V3 mineNear) using (Phase("PlanMining")) PlanMining(snap, mineNear, jobs, founding: state.CompletedStage < 1);
         using (Phase("PlanHunters")) PlanHunters(snap, alive, food, jobs);
         using (Phase("PlanTech")) PlanTech(snap, alive, jobs);
