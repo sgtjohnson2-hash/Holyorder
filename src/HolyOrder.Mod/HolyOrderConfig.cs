@@ -383,7 +383,10 @@ public class HolyOrderConfig
         // ingot. The first copper and tin of every playthrough; mined ore needs a copper pick (tin, iron: bronze).
         ["copper"] = new() { "game:looseores-nativecopper-*", "game:looseores-malachite-*" },
         ["tin"] = new() { "game:looseores-cassiterite-*" },
-        ["food"] = new() { "game:smallberrybush-*-ripe", "game:bigberrybush-*-ripe", "game:mushroom-fieldmushroom-normal*", "game:mushroom-bolete-normal*" },
+        // 1.22 berry bushes are fruitingbush-{wild|grown}-{type}-{cover}: ripeness is in the block entity (checked when
+        // searching). The smallberrybush/bigberrybush codes are legacy blocks new worlds don't generate (0.8.45 and
+        // before foraged for those, so forage found nothing). Mushrooms: wholesome kinds only (checked by nutrition).
+        ["food"] = new() { "game:fruitingbush-*", "game:mushroom-*-normal*", "game:smallberrybush-*-ripe", "game:bigberrybush-*-ripe" },
         ["sand"] = new() { "game:sand-*" },
         ["gravel"] = new() { "game:gravel-*" },
         ["soil"] = new() { "game:soil-*" },

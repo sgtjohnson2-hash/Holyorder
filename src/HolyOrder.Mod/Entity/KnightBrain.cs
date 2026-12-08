@@ -684,7 +684,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             case 2: // work the block (takes as long as it would take a player with this tool)
             {
                 var block = entity.World.BlockAccessor.GetBlock(workPos);
-                if (!WorldSense.KindFits(Sys.Sense.KindOf(block), kind)) { phase = 3; timer = 2; break; }
+                if (!WorldSense.KindFits(Sys.Sense.KindOf(block), kind) || (kind == "food" && !Sys.Sense.FoodReady(workPos, block))) { phase = 3; timer = 2; break; }
                 if (timer < 0) { badBlocks.Add($"{workPos.X},{workPos.Y},{workPos.Z}"); phase = 0; break; } // can't mine with this tool tier
                 K.AnimManager.StartAnimation("hit");
                 timer -= dt;
@@ -748,6 +748,16 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         var world = entity.World;
         var slot = K.RightHandItemSlot;
         int got = 0;
+
+        // A 1.22 berry bush: picking takes the fruit and leaves the bush (it ripens again). Same yield roll the game
+        // uses for an animal feeding on it (ConsumeOnePortion: drops at the bush, bush back to "mature").
+        var bush = world.BlockAccessor.GetBlockEntity(pos)?.GetBehavior<BEBehaviorFruitingBush>();
+        if (bush != null)
+        {
+            if (bush.BState?.Growthstate != EnumFruitingBushGrowthState.Ripe) return 0;
+            bush.ConsumeOnePortion(K);
+            return PickUpNearby(3);
+        }
 
         var harvestable = block.GetBehavior<BlockBehaviorHarvestable>();
         if (harvestable?.harvestedStacks != null)
@@ -1091,6 +1101,11 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             // 5 min while 56,000 satiety of food sat in packs, and 20 starved or fell).
             foreach (var other in Sys.MembersNear(K, 8))
                 if (TryEat(Items.Slots(other.KnightInv.Inventory, KnightSlots.FirstCarry))) { if (Satiety > Cfg.MaxSatiety * 0.8f) Done(); return; }
+            // The nearest brother who carries food, wherever he is working (0.8.40 run: "no food at hand" x949 in five
+            // minutes while 8,400 satiety sat in packs out of reach of the camp).
+            var carrier = Sys.MembersNear(K, 96).Where(o => o != K && Items.Slots(o.KnightInv.Inventory, KnightSlots.FirstCarry).Any(s => !s.Empty && Items.Satiety(s.Itemstack, entity.World, entity) > 0))
+                .OrderBy(o => o.Pos.SquareDistanceTo(K.Pos.XYZ)).FirstOrDefault();
+            if (carrier != null) { MoveTo(WorldSense.V(carrier.Pos), Cfg.WalkSpeed, 2.5f); return; }
             if (Order.Target is V3 camp && !Reached(camp, 4) && !travelBlocked) { MoveTo(camp, Cfg.WalkSpeed, 3); return; }
             Fail("no food at hand"); return;
         }
