@@ -252,12 +252,16 @@ public class HolyOrderSystem : ModSystem
             horses.Patterns.RemoveAll(p => p == "feverstonehorses:*");
             horses.Patterns.Insert(0, "feverstonehorses:horse-tamed-*");
         }
+        // 0.8.26: plain leaves give sticks too (sites with no loose sticks starved the camp).
+        if (cfg.ResourceBlocks != null && cfg.ResourceBlocks.TryGetValue("sticks", out var sticks) && !sticks.Contains("game:leaves-grown-*") && cfg.KeepLoadedSince < 2)
+            sticks.Add("game:leaves-grown-*");
         // 0.8.17: the world lives with nobody online. Old configs said 0 (knights freeze when no player is near).
         if (cfg.KeepLoadedSince < 1)
         {
             if (cfg.KeepLoadedRadius <= 0) cfg.KeepLoadedRadius = 1;
             cfg.KeepLoadedSince = 1;
         }
+        if (cfg.KeepLoadedSince < 2) cfg.KeepLoadedSince = 2; // also marks the 0.8.26 sticks migration done
         if (!cfg.CapsLifted)
         {
             if (cfg.MaxFiefs > 0) cfg.MaxFiefs = -1;

@@ -357,7 +357,8 @@ public class HolyOrderConfig
     public Dictionary<string, List<string>> ResourceBlocks = new()
     {
         ["wood"] = new() { "game:log-grown-*", "game:log-resin-*", "game:log-resinharvested-*" },
-        ["sticks"] = new() { "game:loosestick*", "game:leavesbranchy-grown*" }, // branchy leaves always drop a stick; some places have no loose sticks at all
+        // Branchy leaves always drop a stick; plain leaves sometimes do (GUESS at the odds), and low bushes are in reach.
+        ["sticks"] = new() { "game:loosestick*", "game:leavesbranchy-grown*", "game:leaves-grown-*" },
         // Loose stones of rock hard enough to knap (stone tools where there is no flint). Listed before "stones" so they
         // are known apart; a search for plain stones takes these too.
         ["knapstone"] = new() { "game:loosestones-granite-*", "game:loosestones-andesite-*", "game:loosestones-basalt-*", "game:loosestones-chert-*", "game:loosestones-peridotite-*", "game:loosestones-obsidian-*" },

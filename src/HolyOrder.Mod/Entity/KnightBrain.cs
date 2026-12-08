@@ -88,6 +88,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         workPos = null;
         mountTries = 0;
         goodsCheck = goodsWaited = 0;
+        searchRing = 0;
         if (!sameRest) travelBlocked = false; // the same rest order again: he still can't get home
         fetchedA = fetchedB = false;
         ropeAttached = false;
@@ -182,7 +183,13 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             case OrderKind.Idle: break;
             case OrderKind.MoveTo:
             case OrderKind.Scout:
-                if (Order.Target is V3 t) { if (Reached(t, 3)) Done(); else MoveTo(t, Cfg.WalkSpeed, 2); }
+                if (Order.Target is V3 t)
+                {
+                    if (Reached(t, 3)) Done();
+                    // A scout with no route walks straight out and looks at what he passes; he stops where the land stops him.
+                    else if (fleeDirect && Order.Kind == OrderKind.Scout) { if (!moving) { if (directTries++ > 0) Done(); else StepTo(WorldSense.Vd(t), Cfg.WalkSpeed, 2); } }
+                    else MoveTo(t, Cfg.WalkSpeed, 2);
+                }
                 else Done();
                 break;
             case OrderKind.Rest:
@@ -220,6 +227,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private bool fleeDirect;
     /// <summary>This gathering trip: no route to the place he was sent; he searches where he is.</summary>
     private bool travelBlocked;
+    private int searchRing, directTries;
 
     private void MoveTo(V3 t, float speed, float targetDist)
     {
@@ -427,6 +435,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     {
         // No way home to rest: rest where he is (local 0.8.24: "Rest (a child at home): no path" x1264 in 5 min).
         if (Order?.Kind == OrderKind.Rest) { travelBlocked = true; StopMoving(); Sys?.NoteFail("Rest: no path home, resting here"); return; }
+        if (Order?.Kind == OrderKind.Scout && !fleeDirect) { fleeDirect = true; directTries = 0; Sys?.NoteFail("Scout: no path, walking straight"); return; }
         if (Order?.Kind == OrderKind.Fight) { fleeDirect = true; Sys?.NoteFail("Fight: no path, going straight"); return; }
         // On the way to a gathering ground he can't reach: look for the stuff where he is instead of giving up
         // (local 0.8.22: "Gather: no path" was the top failure, 93 in 5 min).
@@ -520,10 +529,13 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 scanWait = 4;
                 var near = goal is V3 t ? WorldSense.Vd(t) : K.Pos.XYZ;
                 workPos = Sys.Sense.FindNearest(kind, K.Pos.XYZ.SquareDistanceTo(near) < 24 * 24 ? K.Pos.XYZ : near, 20, badBlocks)
-                          ?? Sys.Sense.FindNearest(kind, K.Pos.XYZ, 32, badBlocks);
+                          ?? Sys.Sense.FindNearest(kind, K.Pos.XYZ, searchRing switch { 0 => 32, 1 => 48, _ => 64 }, badBlocks);
                 if (workPos == null)
                 {
                     if (goal is V3 tt && !Reached(tt, 6)) { MoveTo(tt, Cfg.WalkSpeed, 3); return; }
+                    // Look further before giving up, as a player would (local 0.8.25: "none found" for sticks, fibre
+                    // and tool stone within 32 blocks stalled the camp for 40 minutes).
+                    if (searchRing < 2) { searchRing++; scanWait = 0; return; }
                     Fail("none found"); return;
                 }
                 EquipToolFor(kind);
