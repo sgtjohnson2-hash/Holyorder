@@ -25,6 +25,10 @@ public sealed partial class GrandMaster
     /// </summary>
     public double ShelterSearchDays { get; set; } = 0.15;
     public double ShelterSearchRadius { get; set; } = 200;
+    /// <summary>Real seconds of searching (this session) after which they camp in the open, whatever the calendar says.</summary>
+    public double ShelterSearchRealSeconds { get; set; } = 420;
+    private double searchStartReal = -1;
+    private int emptySurveys;
 
     /// <summary>The mod looks for caves while this is true (before the camp's beds stand).</summary>
     public bool WantsShelter => state.Shelter == null && state.Home == null;
@@ -38,6 +42,7 @@ public sealed partial class GrandMaster
         var centroid = BattleCommander.Centroid(alive.Select(k => k.Pos));
         if (state.ArrivedDays < 0) state.ArrivedDays = snap.TotalDays;
         state.BandAt ??= centroid;
+        if (searchStartReal < 0 || snap.RealSeconds < searchStartReal) searchStartReal = snap.RealSeconds;
         if (state.Shelter == null)
         {
             var found = state.Resources.Where(r => (r.Kind == "cave" || r.Kind == "ruin") && r.Failures < 3 && r.Pos.Center.HorizontalDistanceTo(state.BandAt.Value) < ShelterSearchRadius)
@@ -48,7 +53,8 @@ public sealed partial class GrandMaster
                 state.Shelter = found.Pos; state.ShelterKind = found.Kind;
                 D.Note(found.Kind == "cave" ? $"A cave at {found.Pos}: a roof over our heads. We take shelter there." : $"Old ruins at {found.Pos}: walls of a people before us. We take shelter there.");
             }
-            else if (snap.TotalDays - state.ArrivedDays > ShelterSearchDays)
+            else if (snap.TotalDays - state.ArrivedDays > ShelterSearchDays
+                     || (searchStartReal >= 0 ? snap.RealSeconds - searchStartReal : 0) > ShelterSearchRealSeconds)
             {
                 state.Shelter = new BlockPos3((int)centroid.X, (int)centroid.Y, (int)centroid.Z); state.ShelterKind = "open";
                 D.Note("No cave, no ruin within a day's ranging. We make our camp under the sky.");
@@ -57,7 +63,20 @@ public sealed partial class GrandMaster
         if (state.Shelter is BlockPos3 sh)
         {
             // Now choose the site close by the shelter.
-            if (snap.SiteCandidates.Count == 0) { result.RequestSiteSurveyAround = sh.Center; MoveBandTo(sh.Center, free, result, "take shelter"); return true; }
+            if (snap.SiteCandidates.Count == 0 && ++emptySurveys < 5)
+            {
+                result.RequestSiteSurveyAround = sh.Center; MoveBandTo(sh.Center, free, result, "take shelter");
+                LastJobs = Array.Empty<(string, double, Func<KnightState, Order>)>();
+                result.Focus = "Taking shelter; choosing the site";
+                return true;
+            }
+            if (snap.SiteCandidates.Count == 0)
+            {
+                // The survey found no good ground near the shelter: build beside it on what there is.
+                Found(new SiteSurvey { Center = new BlockPos3(sh.X + 6, lastTerrain!.GroundY(sh.X + 6, sh.Z), sh.Z), Flatness = 0 }, lastTerrain,
+                    Math.Max(1, alive.Count(k => state.Knights[k.EntityId].Estate != Estate.Serf)), snap.TotalDays);
+                return false;
+            }
             var near = snap.SiteCandidates.Where(c => c.Center.Center.HorizontalDistanceTo(sh.Center) < 48).ToList();
             var site = CastlePlanner.ChooseSite(near.Count > 0 ? near : snap.SiteCandidates, D)!;
             Found(site, lastTerrain!, Math.Max(1, alive.Count(k => state.Knights[k.EntityId].Estate != Estate.Serf)), snap.TotalDays);

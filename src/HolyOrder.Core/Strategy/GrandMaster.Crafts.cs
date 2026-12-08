@@ -28,6 +28,9 @@ public sealed partial class GrandMaster
     private long KnowledgeStamp() => planEpoch * 1_000_003L + state.Resources.Count * 7919L + planner.StationsAvailable.Count * 104_729L
                                      + state.Resources.Count(r => r.Failures >= 3) * 15_485_863L;
     private const double FailedPlanSeconds = 20, StalePlanSeconds = 5;
+    private WorldSnapshot? stampSnap;
+    private long knowStamp, knowEpoch;
+    private readonly Dictionary<Dictionary<string, int>, long> stockStamps = new(ReferenceEqualityComparer.Instance);
     private static long StockStamp(IReadOnlyDictionary<string, int> stock)
     {
         long h = stock.Count;
@@ -38,7 +41,12 @@ public sealed partial class GrandMaster
     {
         stock ??= snap.Stockpile;
         string key = target + "#" + quantity + (ReferenceEquals(stock, snap.Stockpile) ? "" : "#own");
-        long stamp = StockStamp(stock), know = KnowledgeStamp();
+        // Stamps once per think and stock (0.8.7 live: hashing the stock and counting Resources on every call grew
+        // PlanConstruction, PlanVillage and PlanHerd to 40-90 ms a think as the finds piled up).
+        if (!ReferenceEquals(stampSnap, snap)) { stampSnap = snap; stockStamps.Clear(); knowStamp = KnowledgeStamp(); knowEpoch = planEpoch; }
+        else if (knowEpoch != planEpoch) { knowStamp = KnowledgeStamp(); knowEpoch = planEpoch; }
+        if (!stockStamps.TryGetValue(stock, out long stamp)) stockStamps[stock] = stamp = StockStamp(stock);
+        long know = knowStamp;
         if (planCache.TryGetValue(key, out var c) && c.Know == know)
         {
             double age = snap.RealSeconds - c.At;

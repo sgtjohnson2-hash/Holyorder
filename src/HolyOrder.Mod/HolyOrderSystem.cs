@@ -1046,7 +1046,8 @@ public class HolyOrderSystem : ModSystem
         if (o != null && o.Kind is OrderKind.Fight or OrderKind.Hunt or OrderKind.Sail or OrderKind.Burn) return 1;
         double d = PlayerDistance(k), f = Gov.Factor;
         // Near a player too, once the server has no headroom left (the 0.8.0 run sat at 0 with everyone acting every tick).
-        if (d < Config.LodNear) return f < 0.25 ? 2 : 1;
+        // 0.8.7 live: a player walked up to the band and all 96 acted every tick at headroom 0.3-0.45 (12-37 overloads a minute).
+        if (d < Config.LodNear) return f >= 0.6 ? 1 : f >= 0.3 ? 2 : 3;
         bool quiet = o == null || o.Kind is OrderKind.Rest or OrderKind.Idle;
         int n = d < Config.LodFar ? 1 + (int)Math.Round((1 - f) * 3) : 2 + (int)Math.Round((1 - f) * 10);
         return quiet ? n * 2 : n;
@@ -1368,6 +1369,7 @@ public class HolyOrderSystem : ModSystem
             .BeginSubCommand("jobs")
                 .WithDescription("The work the Grand Master planned on his last think, by priority.")
                 .HandleWith(_ => TextCommandResult.Success(Master == null ? "No Grand Master." :
+                    $"Home {(state.Home is BlockPos3 jh ? jh.ToString() : "none")}, shelter {(state.Shelter is BlockPos3 js ? $"{state.ShelterKind} {js}" : "none")}, stage done {state.CompletedStage}, chest {(HomeChest != null ? "yes" : "no")}\n" +
                     string.Join("\n", Master.LastJobs.GroupBy(j => j.Label).Select(g => (g.Key, g.Max(j => j.Priority), g.Count()))
                         .OrderByDescending(x => x.Item2).Select(x => $"{x.Item2:0.0}  {x.Key}" + (x.Item3 > 1 ? $" (x{x.Item3})" : "")))))
             .EndSubCommand()
