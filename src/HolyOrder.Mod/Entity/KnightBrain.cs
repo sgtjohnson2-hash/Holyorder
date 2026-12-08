@@ -74,6 +74,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         // Combat orders are refreshed every second; keep footwork and timers flowing instead of restarting.
         if (Order?.Kind == OrderKind.Fight && o.Kind == OrderKind.Fight && !Finished) { Order = o; return; }
         Order = o;
+        if (o.Kind != OrderKind.Fight) fleeDirect = false;
         Finished = false;
         Failure = null;
         phase = 0;
@@ -212,6 +213,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
 
     private double lastPathAt = -1e9;
     private bool asyncPending, asyncCancelled;
+    /// <summary>In this fight, the route search failed: move in a straight line instead (reset with a new non-fight order).</summary>
+    private bool fleeDirect;
 
     private void MoveTo(V3 t, float speed, float targetDist)
     {
@@ -242,7 +245,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             path.NavigateTo_Async(target, speed, targetDist,
                 () => { asyncPending = false; moving = false; trappedSince = -1; },
                 () => { asyncPending = false; moving = false; stuckCount++; if (stuckCount > 4) { stuckCount = 0; NoteNoPath(); if (!SkipUnreachableWork()) Fail("stuck"); } },
-                () => { asyncPending = false; moving = false; NoteNoPath(); if (!SkipUnreachableWork()) Fail("no path"); },
+                () => { asyncPending = false; moving = false; if (Order?.Kind == OrderKind.Fight) { fleeDirect = true; Sys?.NoteFail("Fight: no path, going straight"); return; } NoteNoPath(); if (!SkipUnreachableWork()) Fail("no path"); },
                 999, 0, null);
             Sys.PathMs += System.Diagnostics.Stopwatch.GetElapsedTime(pt0).TotalMilliseconds; Sys.PathCount++;
             return;
@@ -710,7 +713,13 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 break;
             }
             case CombatStance.FallBack:
-                if (c.FallBackTo is V3 fb) { if (!Reached(fb, 2)) MoveTo(fb, Cfg.RunSpeed, 1.5f); else StopMoving(); }
+                if (c.FallBackTo is V3 fb)
+                {
+                    if (Reached(fb, 2)) StopMoving();
+                    // No route there: run straight for it rather than stand (and re-search) in the fight.
+                    else if (fleeDirect) StepTo(WorldSense.Vd(fb), Cfg.RunSpeed, 1.5f);
+                    else MoveTo(fb, Cfg.RunSpeed, 1.5f);
+                }
                 break;
         }
     }

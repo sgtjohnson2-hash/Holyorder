@@ -305,10 +305,20 @@ public sealed partial class GrandMaster
         foreach (var kv in combat) Assign(result, kv.Key, kv.Value, force: true);
         if (marshal.Current is Battle battle && !levy)
         {
-            V3 refuge = HomeV ?? battle.Anchor - battle.Facing * 30;
+            // A keep to run to if there is one; else the shelter if the fight isn't at its mouth; else simply away from
+            // the enemy (local 0.8.22: with no keep, serfs were sent "to the keep" at the fight itself, found no path
+            // thousands of times and stood there while wargs killed 18 of them).
+            V3? shelter = state.Shelter is BlockPos3 sh ? sh.Center : null;
+            V3 RefugeFor(KnightState k) =>
+                haveKeep && HomeV is V3 hv ? hv
+                : shelter is V3 sv && sv.HorizontalDistanceTo(battle.Anchor) > 30 ? sv
+                : k.Pos - battle.Facing * 30;
             foreach (var serf in alive.Where(k => !fighterIds.Contains(k.EntityId) && !levied.Contains(k.EntityId) && k.Pos.HorizontalDistanceTo(battle.Anchor) < 60))
-                Assign(result, serf.EntityId, new Order { Kind = OrderKind.Fight, Reason = "serfs to the keep",
+            {
+                V3 refuge = RefugeFor(serf);
+                Assign(result, serf.EntityId, new Order { Kind = OrderKind.Fight, Reason = haveKeep ? "serfs to the keep" : "serfs flee the fight",
                     Combat = new CombatOrder { BattleId = battle.Id, Stance = CombatStance.FallBack, FallBackTo = refuge, Anchor = refuge, Facing = battle.Facing } }, force: true);
+            }
         }
         using (Phase("NoteAttacks")) NoteAttacks(snap);
         var inCombat = new HashSet<long>(result.Orders.Where(o => o.Value.Kind == OrderKind.Fight).Select(o => o.Key));
