@@ -27,7 +27,8 @@ public enum OrderKind
     Explore,    // ride/walk/sail a list of waypoints and report what is there
     Burn,       // set Murmur blight alight with a lit torch at Target (ResourceKind: heart, pod or rot)
     Haul,       // carry goods (ResourceKind pattern, Quantity) from the chest at Waypoints[0] to the chest at Target
-    Trade       // TargetEntityId = trader; RecipeId "sell" or "buy"; ResourceKind = item code; Quantity
+    Trade,      // TargetEntityId = trader; RecipeId "sell" or "buy"; ResourceKind = item code; Quantity
+    Mine        // cut a stairway down from Target (one forward, one down a step), Quantity steps, taking ore in its walls
 }
 
 public enum CombatStance { HoldSlot, Engage, Shoot, FallBack, Pursue, Charge, Rally, Reload }

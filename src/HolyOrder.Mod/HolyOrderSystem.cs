@@ -327,6 +327,13 @@ public class HolyOrderSystem : ModSystem
         // 0.8.67: the shelter search ran most of a 30-minute test; camp in the open sooner.
         if (cfg.KeepLoadedSince < 6 && cfg.ShelterSearchDays > 0.08) cfg.ShelterSearchDays = 0.08;
         if (cfg.KeepLoadedSince < 6) cfg.KeepLoadedSince = 6;
+        // 0.8.81 (Bill 12-08): fifteen founding Rangers, and peat is a kind the Rangers look for.
+        if (cfg.KeepLoadedSince < 7)
+        {
+            if (cfg.FoundingRangers < 15) cfg.FoundingRangers = 15;
+            if (cfg.ResourceBlocks != null && !cfg.ResourceBlocks.ContainsKey("peat")) cfg.ResourceBlocks["peat"] = new() { "game:peat-*" };
+            cfg.KeepLoadedSince = 7;
+        }
         if (cfg.KeepLoadedSince < 5) cfg.KeepLoadedSince = 5; // also marks the 0.8.26 sticks, 0.8.33 reeds, 0.8.34 chest and 0.8.40 kinds migrations done
         if (cfg.PolicyMigrated < 3) cfg.PolicyMigrated = 3; // 0.8.45 equipment lists, 0.8.48 food blocks, 0.8.73 founding animal codes (own counter, so it can't clash with KeepLoadedSince numbers in other branches)
         if (!cfg.CapsLifted)
@@ -561,7 +568,7 @@ public class HolyOrderSystem : ModSystem
             {
                 lastRecall = sapi.World.ElapsedMilliseconds;
                 var here = knights.Select(k => k.EntityId).ToHashSet();
-                foreach (var id in state.Knights.Keys)
+                foreach (var id in state.Knights.Keys.Concat(state.Outlaws.Keys))
                     if (!here.Contains(id) && lastSeenAt.TryGetValue(id, out var where)) KeepLoadedAround(where);
             }
             if (state.Home is BlockPos3 hk) KeepLoaded(new Vec3d(hk.X, hk.Y, hk.Z));
@@ -1459,6 +1466,8 @@ public class HolyOrderSystem : ModSystem
     /// count, id, name}. A man reads the signs of herds within 40 blocks of him (tracks, a herd on the next slope), as
     /// a hunter would; nothing further off. Each is noted as "game" for the hunters.
     /// </summary>
+    public bool IsRanger(EntityKnight k) => FactionOf(k.EntityId).State?.Knights.TryGetValue(k.EntityId, out var p) == true && p.Ranger;
+
     public List<ResourceSighting> HerdSigns(EntityKnight k, double days)
     {
         if (!sapi.ObjectCache.TryGetValue("livingwild.near", out var o) || o is not Delegate near) return null;
@@ -1680,6 +1689,7 @@ public class HolyOrderSystem : ModSystem
                 if (!string.IsNullOrEmpty(arms.Practice))
                 {
                     p.Practice[arms.Practice] = p.PracticeIn(arms.Practice) + 10;
+                    p.Trade = arms.Practice;
                     p.Mind?.Nudge(arms.Practice, 0.4);
                 }
                 tradeCount[arms.Trade] = tradeCount.GetValueOrDefault(arms.Trade) + 1;

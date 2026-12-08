@@ -299,6 +299,8 @@ public sealed class ResourceMemory
     public BlockPos3 Pos { get; set; }
     public double SeenDays { get; set; }
     public int Failures { get; set; }
+    /// <summary>What it was, in a word (for game: the animal).</summary>
+    public string? Note { get; set; }
 }
 
 

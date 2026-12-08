@@ -577,6 +577,7 @@ public sealed partial class GrandMaster
         using (Phase("PlanCollect")) PlanCollect(snap, jobs);
         using (Phase("PlanFood")) PlanFood(snap, alive.Count, food, jobs);
         if (!snap.HomeChestExists && HomeV is V3 campV) BringFoodToCamp(campV, jobs);
+        if (HomeV is V3 mineNear) using (Phase("PlanMining")) PlanMining(snap, mineNear, jobs, founding: state.CompletedStage < 1);
         using (Phase("PlanHunters")) PlanHunters(snap, alive, food, jobs);
         using (Phase("PlanTech")) PlanTech(snap, alive, jobs);
         using (Phase("PlanEquipment")) PlanEquipment(snap, alive, jobs);
@@ -1355,11 +1356,35 @@ public sealed partial class GrandMaster
             if (existing != null) existing.SeenDays = r.SeenAtDays;
             else state.Resources.Add(new ResourceMemory { Kind = r.Kind, Pos = r.Pos, SeenDays = r.SeenAtDays });
         }
+        RangersReadGame(snap);
         TellFinds(snap, where);
         if (state.Resources.Count > 400)
             state.Resources = state.Resources.OrderByDescending(m => m.SeenDays - m.Failures * 5).Take(300).ToList();
 
         if (snap.TotalDays % 1 < 0.01) D.Danger.Prune(snap.TotalDays);
+    }
+
+    /// <summary>
+    /// A Ranger who sees game notes where it is and what (a herd keeps to its grazing; it is there again tomorrow).
+    /// Far out, he carries it home in his head like any other find; near home, the hunters know at once.
+    /// </summary>
+    private void RangersReadGame(WorldSnapshot snap)
+    {
+        var rangers = snap.Knights.Where(k => state.Knights.TryGetValue(k.EntityId, out var p) && p.Ranger).ToList();
+        if (rangers.Count == 0) return;
+        foreach (var s in snap.Sightings.Where(s => s.Stance == Stance.Prey))
+        {
+            var by = rangers.Where(r => r.Pos.HorizontalDistanceTo(s.Pos) < 48).OrderBy(r => r.Pos.HorizontalDistanceTo(s.Pos)).FirstOrDefault();
+            if (by == null) continue;
+            string what = s.Code.Contains(':') ? s.Code[(s.Code.IndexOf(':') + 1)..] : s.Code;
+            what = what.Split('-')[0];
+            var pos = new BlockPos3((int)s.Pos.X, (int)s.Pos.Y, (int)s.Pos.Z);
+            bool far = Hearth is V3 hv && by.Pos.HorizontalDistanceTo(hv) > FarFromHome;
+            var list = far ? (state.UntoldFinds.TryGetValue(by.EntityId, out var l) ? l : state.UntoldFinds[by.EntityId] = new()) : state.Resources;
+            var old = list.FirstOrDefault(m => m.Kind == "game" && m.Pos.Center.HorizontalDistanceTo(s.Pos) < 24);
+            if (old != null) { old.SeenDays = snap.TotalDays; old.Note ??= what; continue; }
+            list.Add(new ResourceMemory { Kind = "game", Pos = pos, SeenDays = snap.TotalDays, Note = what });
+        }
     }
 
     private void HandleDeaths(WorldSnapshot snap)

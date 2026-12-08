@@ -74,7 +74,11 @@ public sealed partial class GrandMaster
             if (snap.SiteCandidates.Count == 0 && ++emptySurveys < 5)
             {
                 result.RequestSiteSurveyAround = sh.Center; MoveBandTo(sh.Center, free, result, "take shelter");
-                LastJobs = Array.Empty<(string, double, Func<KnightState, Order>)>();
+                // Those already there don't stand about while the ground is surveyed: each to his trade.
+                var tj = new List<Job>();
+                TradeJobs(snap, sh.Center, tj);
+                AssignJobs(result, free.Where(k => !result.Orders.ContainsKey(k.EntityId) && (!current.ContainsKey(k.EntityId) || k.JobFinishedOrFailed)).ToList(), tj, fallback: false);
+                LastJobs = tj.Select(j => (j.Label, j.Priority, j.Make)).ToList();
                 result.Focus = "Taking shelter; choosing the site";
                 return true;
             }
@@ -110,7 +114,9 @@ public sealed partial class GrandMaster
                 double a = q * Math.PI / 3 + rng.NextDouble() * 0.4;
                 var c = state.BandAt.Value + new V3(Math.Cos(a), 0, Math.Sin(a)) * (35 + 15 * q % 3);
                 jobs.Add(new Job { Label = $"Look for shelter ({q})", Priority = 5.5, Slots = 2, PracticeKey = "scout", Affinity = t => 0.4 + t.Curiosity * 0.8,
-                    CanDo = k => state.Knights[k.EntityId].Adult, Make = _ => new Order { Kind = OrderKind.Scout, Target = c, Reason = "look for a cave or a ruin" } });
+                    // The serfs work at their trades from the first hour (Bill); the men and the Rangers look.
+                    CanDo = k => state.Knights[k.EntityId].Adult && state.Knights[k.EntityId].Trade == null,
+                    Make = _ => new Order { Kind = OrderKind.Scout, Target = c, Reason = "look for a cave or a ruin" } });
             }
             // Game in sight and a weapon in hand: meat while we search (fresh0865: 46 prey in sight, nobody hunted until
             // the camp stood).
@@ -120,6 +126,7 @@ public sealed partial class GrandMaster
                 jobs.Add(new Job { Label = "Hunt while we search", Priority = 5.2, Slots = 3, PracticeKey = "hunt", Where = prey.Pos, Affinity = t => 0.6 + t.Courage * 0.6,
                     CanDo = k => k.Weapon.Class != WeaponClass.None,
                     Make = _ => new Order { Kind = OrderKind.Hunt, TargetEntityId = prey.EntityId, Target = prey.Pos, Reason = "meat while we search" } });
+            TradeJobs(snap, state.BandAt.Value, jobs);
             jobs.Add(new Job { Label = "Forage while we search", Priority = 5, Slots = Math.Max(4, alive.Count / 2), PracticeKey = "gather:food", Affinity = t => 0.5 + t.Diligence * 0.5,
                 CanDo = k => k.FreeSlots > 0, Make = k => new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 4, Target = k.Pos, Reason = "forage while we search" } });
             jobs.Add(new Job { Label = "Gather sticks and stones while we search", Priority = 4.6, Slots = Math.Max(2, alive.Count / 6), PracticeKey = "gather:stones",

@@ -588,3 +588,59 @@ public class GroundReadTests
         Assert.All(s.Layout.SelectMany(st => st.Placements), p => Assert.True(p.Pos.Y > 1));
     }
 }
+
+public class TradeAndMiningTests
+{
+    private static WorldSnapshot Snap(FactionState s, double t, Func<long, bool>? pick = null, List<Sighting>? sightings = null, Func<long, V3>? pos = null) => new()
+    {
+        TotalDays = 1 + t * 0.001, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100 + t,
+        Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = pos?.Invoke(id) ?? new V3(id, 100, 2), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8,
+            JobFinishedOrFailed = true, HasPickaxe = pick?.Invoke(id) ?? false }).ToList(),
+        Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }, Sightings = sightings ?? new()
+    };
+
+    [Fact]
+    public void WhileTheBandSearchesEachSerfWorksAtHisTrade()
+    {
+        var s = new FactionState();
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 12; i++) gm.RegisterKnight(i, 0, estate: Estate.Serf);
+        s.Knights[5].Practice["gather:wood"] = 10; s.Knights[5].Trade = "gather:wood";
+        s.Knights[6].Practice["dig"] = 10; s.Knights[6].Trade = "dig";
+        s.Knights[7].Practice["gather:stones"] = 10; s.Knights[7].Trade = "gather:stones";
+        gm.Think(Snap(s, 0, id => id == 7), new FlatTerrain()); // the first hour: each to his trade
+        Assert.True(gm.CurrentOrders[5].Reason == "fell timber for the camp", string.Join("; ", gm.LastJobs.Select(j => j.Label)) + " | " + string.Join(",", s.Knights[5].Practice.Select(kv => kv.Key + "=" + kv.Value)) + " " + s.Knights[5].Estate + " adult=" + s.Knights[5].Adult + " fem=" + s.Knights[5].Female);
+        Assert.Equal("dig clay for pots and molds", gm.CurrentOrders[6].Reason);
+        Assert.True(gm.CurrentOrders[7].Kind == OrderKind.Mine, gm.CurrentOrders[7].Reason + " | " + string.Join("; ", gm.LastJobs.Select(j => j.Label + " " + j.Priority)));
+    }
+
+    [Fact]
+    public void LooseCopperOnTheGroundSendsAManWithAPickToCutAStairDownBesideIt()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = 1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 6; i++) gm.RegisterKnight(i, 0, estate: Estate.Serf);
+        s.Resources.Add(new ResourceMemory { Kind = "copper", Pos = new BlockPos3(60, 100, 0), SeenDays = 1 });
+        for (int t = 0; t < 3; t++) gm.Think(Snap(s, t, id => id == 4), new FlatTerrain());
+        var job = Assert.Single(gm.LastJobs, j => j.Label.StartsWith("Mine (gather ore): follow the copper"));
+        var o = job.Make(new KnightState { EntityId = 4, HasPickaxe = true });
+        Assert.Equal(OrderKind.Mine, o.Kind);
+        Assert.Equal("mine the copper under the loose ore", o.Reason);
+        Assert.True(o.Target!.Value.HorizontalDistanceTo(new V3(60, 100, 0)) < 6);
+    }
+
+    [Fact]
+    public void ARangerNotesTheGameHeSeesAndBringsWordOfItHome()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = 1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 4; i++) gm.RegisterKnight(i, 0, estate: Estate.Serf);
+        gm.RegisterKnight(9, 0, estate: Estate.ManAtArms); s.Knights[9].Ranger = true;
+        var deer = new List<Sighting> { new() { EntityId = 500, Code = "game:deer-redbrocket-adult-male", Pos = new V3(220, 100, 0), Health = 10, MaxHealth = 10, GroupKey = "deer", Stance = Stance.Prey } };
+        gm.Think(Snap(s, 0, sightings: deer, pos: id => id == 9 ? new V3(200, 100, 0) : new V3(id, 100, 2)), new FlatTerrain());
+        Assert.Contains(s.UntoldFinds[9], f => f.Kind == "game" && f.Note == "deer");
+        Assert.DoesNotContain(s.Resources, r => r.Kind == "game");
+        gm.Think(Snap(s, 1, pos: id => id == 9 ? new V3(5, 100, 0) : new V3(id, 100, 2)), new FlatTerrain());
+        Assert.Contains(s.Resources, r => r.Kind == "game" && r.Note == "deer");
+    }
+}

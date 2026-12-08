@@ -66,7 +66,7 @@ public class HolyOrderConfig
     /// </summary>
     public bool FoundingFamilies = true;
     /// <summary>Rangers who come with the founders (Bill: 5), on top of the men and serfs. From day one they range out for flint, stone, clay, ore and ruins and bring word home.</summary>
-    public int FoundingRangers = 5;
+    public int FoundingRangers = 15; // Bill 12-08: fifteen at the start
     /// <summary>
     /// Rations in each founder's pack, once, at the founding (Bill: "enough to get them started"). Roughly 4-5 days of
     /// food a head with the defaults. A code that doesn't exist on the server is skipped with a warning.
@@ -375,6 +375,8 @@ public class HolyOrderConfig
     public float SightRange = 40;
     public float HearingRange = 8;   // sees through walls only this close (footsteps, noise)
     public float ResourceScanRadius = 12;
+    /// <summary>How far a Ranger reads the surface about him (loose ore, flint, clay, reeds, peat, ruins).</summary>
+    public float RangerScanRadius = 40;
 
     // ---------------- combat timing (player-equivalent)
     /// <summary>Seconds between melee swings. A player clicking as fast as the swing animation allows is about this.</summary>
@@ -439,6 +441,8 @@ public class HolyOrderConfig
         // searching). The smallberrybush/bigberrybush codes are legacy blocks new worlds don't generate (0.8.45 and
         // before foraged for those, so forage found nothing). Mushrooms: wholesome kinds only (checked by nutrition).
         ["food"] = new() { "game:fruitingbush-*", "game:mushroom-*-normal*", "game:smallberrybush-*-ripe", "game:bigberrybush-*-ripe" },
+        // Peat by the bogs and lakes (fuel before charcoal), seen at the surface.
+        ["peat"] = new() { "game:peat-*" },
         ["sand"] = new() { "game:sand-*" },
         ["gravel"] = new() { "game:gravel-*" },
         ["soil"] = new() { "game:soil-*" },

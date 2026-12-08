@@ -78,6 +78,8 @@ public sealed class KnightProfile
     public Traits Traits { get; set; } = new();
     /// <summary>Counts of completed work by job kind (e.g. "gather:wood": 31). Used for preference only.</summary>
     public Dictionary<string, int> Practice { get; set; } = new();
+    /// <summary>The trade a serf was raised to (a practice key: gather:wood, dig, gather:stones...), from the founding kit.</summary>
+    public string? Trade { get; set; }
     public int Kills { get; set; }
     public int BattlesSurvived { get; set; }
     public double JoinedTotalDays { get; set; }

@@ -157,6 +157,48 @@ public class WorldSense : ITerrain
     }
 
     /// <summary>
+    /// A Ranger's eye over open country (Bill: "train the rangers in what they need to know to find things"). What a
+    /// player reads from the surface, out to <paramref name="radius"/>: loose stones and flint, loose ore bits
+    /// (malachite and native copper, cassiterite, quartz: the vein lies under them), clay in the banks, reed beds and
+    /// peat at the water, exposed ore, ruins. Only the top few blocks of each column (from the height map, so it is
+    /// cheap), every <paramref name="step"/> blocks. Bare-handed men (ScanResources) see only what is close about them.
+    /// </summary>
+    public List<ResourceSighting> ScanSurface(EntityKnight k, double nowDays, int radius, int step)
+    {
+        var list = new List<ResourceSighting>();
+        var ba = api.World.BlockAccessor;
+        int cx = (int)k.Pos.X, cz = (int)k.Pos.Z;
+        var found = new Dictionary<string, int>();
+        var pos = new BlockPos(0);
+        var col = new BlockPos(0);
+        for (int dx = -radius; dx <= radius; dx += step)
+            for (int dz = -radius; dz <= radius; dz += step)
+            {
+                if (dx * dx + dz * dz > radius * radius) continue;
+                col.Set(cx + dx, 0, cz + dz);
+                if (ba.GetChunkAtBlockPos(new BlockPos(col.X, (int)k.Pos.Y, col.Z)) == null) continue;
+                int top = ba.GetTerrainMapheightAt(col);
+                if (top <= 1) continue;
+                for (int dy = -3; dy <= 2; dy++)
+                {
+                    pos.Set(col.X, top + dy, col.Z);
+                    var block = ba.GetBlock(pos);
+                    if (block.Id == 0) continue;
+                    string kind = KindOf(block);
+                    if (kind == null || !RangerKinds.Contains(kind)) continue;
+                    if (found.TryGetValue(kind, out int n) && n >= 2) continue;
+                    if (kind != "clay" && kind != "peat" && !ReachableFromGround(pos)) continue;
+                    found[kind] = n + 1;
+                    list.Add(new ResourceSighting(kind, B3(pos), nowDays, k.EntityId));
+                }
+            }
+        return list;
+    }
+
+    /// <summary>What a Ranger looks for over open country.</summary>
+    public static readonly HashSet<string> RangerKinds = new() { "flint", "knapstone", "clay", "reeds", "peat", "copper", "tin", "ore", "ruin" };
+
+    /// <summary>
     /// The block a knight would stand in to work pos: the first open space above solid, non-leaf ground under (or at)
     /// pos, at most 4 below it. Null when pos is up in a canopy or over a drop, where nobody standing can reach it.
     /// </summary>

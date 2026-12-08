@@ -16,7 +16,7 @@ public sealed partial class GrandMaster
     public double FarFromHome { get; set; } = 64;
     /// <summary>Kinds the Rangers look for while the Order is young.</summary>
     /// Reeds (the first chest, roots), surface copper and tin (the first metal) are what a new player hunts for too.
-    public static readonly string[] ProspectKinds = { "flint", "knapstone", "reeds", "clay", "copper", "tin", "ore", "ruin", "cave" };
+    public static readonly string[] ProspectKinds = { "flint", "knapstone", "reeds", "clay", "copper", "tin", "ore", "peat", "ruin", "cave" };
 
     private void TellFinds(WorldSnapshot snap, Dictionary<long, V3> where)
     {
@@ -33,7 +33,7 @@ public sealed partial class GrandMaster
                 if (existing != null) existing.SeenDays = Math.Max(existing.SeenDays, f.SeenDays);
                 else state.Resources.Add(f);
             }
-            var told = finds.GroupBy(f => f.Kind).Where(g => ProspectKinds.Contains(g.Key) || g.Key is "wood").ToList();
+            var told = finds.GroupBy(f => f.Kind).Where(g => ProspectKinds.Contains(g.Key) || g.Key is "wood" or "game" or "fish").ToList();
             if (told.Count == 0) continue;
             // Reeds or clay found: a chest given up for want of them is worth trying again at once.
             if (told.Any(g => g.Key is "reeds" or "clay") && staleUntil.Count > 0) { staleUntil.Clear(); pursuedSince.Clear(); itemFor.Clear(); planEpoch++; }
@@ -47,6 +47,9 @@ public sealed partial class GrandMaster
                 "copper" => $"copper lying on the ground at {Where(g.First())}",
                 "tin" => $"tinstone (cassiterite) on the ground at {Where(g.First())}",
                 "reeds" => $"a reed bed at {Where(g.First())}",
+                "peat" => $"peat in the bog at {Where(g.First())}",
+                "game" => $"game ({string.Join(", ", g.Select(x => x.Note).Where(n => n != null).Distinct().Take(3).DefaultIfEmpty("tracks"))}) at {Where(g.First())}",
+                "fish" => $"fish in the water at {Where(g.First())}",
                 _ => $"{g.Key} at {Where(g.First())}"
             })) + ".");
         }

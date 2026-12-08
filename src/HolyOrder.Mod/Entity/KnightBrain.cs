@@ -138,6 +138,9 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             long st0 = System.Diagnostics.Stopwatch.GetTimestamp();
             Watchdog.Enter($"knight {entity.EntityId} scanning resources");
             Sys.NoteResources(Sys.Sense.ScanResources(K, entity.World.Calendar.TotalDays));
+            // A Ranger reads the country far about him (bench runs: Rangers ranged for an hour and recorded nothing,
+            // because they only ever saw the 12 blocks about their feet).
+            if (Sys.IsRanger(K)) Sys.NoteResources(Sys.Sense.ScanSurface(K, entity.World.Calendar.TotalDays, (int)Cfg.RangerScanRadius, 3));
             // Tracks, droppings, a herd on the next slope: game he can read from where he stands (Living Wild herds).
             if (Sys.HerdSigns(K, entity.World.Calendar.TotalDays) is { Count: > 0 } signs) Sys.NoteResources(signs);
             // Before the Order has a roof, everyone keeps an eye out for one (Bill: shelter in a cave or ruin first).
@@ -229,6 +232,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             case OrderKind.Burn: Burn(dt); break;
             case OrderKind.Haul: Haul(); break;
             case OrderKind.Trade: Trade(); break;
+            case OrderKind.Mine: Mine(dt); break;
             default: Done(); break;
         }
     }
