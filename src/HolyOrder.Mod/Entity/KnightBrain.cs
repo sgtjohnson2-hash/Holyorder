@@ -330,6 +330,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         // height can be a canopy or an overhang top. Then only the hollow test applies.
         bool skyOpen = !RockRoof(x, y, z, surface);
         bool deep = K.Pos.Y <= surface - 3 && !skyOpen;
+        // In the Order's own shelter cave he is home, not trapped (live 0.8.45: men sleeping there dug stairs out of it).
+        if (Sys.NearShelter(K.EntityId, K.Pos.XYZ, 16)) { trappedSince = -1; return; }
         int rim = deep ? surface : RimHeight(x, y, z);
         if (!deep && rim < 0) { trappedSince = -1; return; }
         digOutTargetY = rim;
