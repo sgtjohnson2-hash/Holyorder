@@ -194,6 +194,12 @@ public sealed class WorldSnapshot
     public List<DragonVendetta> Vendettas { get; init; } = new();
     /// <summary>Lairs one of ours has laid eyes on this tick (within sight of the lair itself, the beast need not be there).</summary>
     public List<V3> LairsSeen { get; init; } = new();
+    /// <summary>Wyrmbond ork clans the Order has met (standing as both sides know it from dealings, not their numbers).</summary>
+    public List<OrkClan> OrkClans { get; init; } = new();
+    /// <summary>Ork envoys one of ours can see (phase 2 walking up, 3 waiting at the border, 4 trading, 5 going home).</summary>
+    public List<OrkEnvoy> OrkEnvoys { get; init; } = new();
+    /// <summary>Ork war-musters one of ours can see (phase 1 gathering, 2 advancing, 3 engaged).</summary>
+    public List<OrkMuster> OrkMusters { get; init; } = new();
     public List<ResourceSighting> NewResources { get; init; } = new();
     public List<SiteSurvey> SiteCandidates { get; init; } = new();
     /// <summary>Item key -> count, summed over the Order's chests and knights' packs.</summary>
@@ -235,6 +241,10 @@ public sealed class WorldSnapshot
 
 /// <summary>A wyrmbond dragon on a vendetta against the Order (attacked by our men and not killed): where it is going.</summary>
 public sealed record DragonVendetta(V3 Target, long DragonId, int Phase);
+
+public sealed record OrkClan(int Id, string Name, V3 Center, double Radius, double Standing, bool Feud, int BloodOwed);
+public sealed record OrkEnvoy(int ClanId, long EnvoyId, V3 Pos, int Phase, string Goods, int Qty);
+public sealed record OrkMuster(int ClanId, V3 Pos, int Warriors, int Phase, V3 Target);
 
 public sealed record DeathReport(long KnightId, V3 Pos, string? KillerCode, string? KillerGroup, string Cause, long? KillerId = null);
 public sealed record KillReport(long KnightId, long VictimId, string VictimCode, string VictimGroup);

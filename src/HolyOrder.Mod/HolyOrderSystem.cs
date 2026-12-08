@@ -589,6 +589,7 @@ public class HolyOrderSystem : ModSystem
         foreach (var (liquid, n) in state.Cellar) stock[liquid] = (stock.TryGetValue(liquid, out int have) ? have : 0) + n;
         Outer("stock+surveys", ref tOuter);
         var seenNow = TagFactions(Sense.Perceive(knights, new HashSet<long>(state.Knights.Keys), attackers, sapi.World.ElapsedMilliseconds / 1000.0));
+        ParleyStances(seenNow);
         Outer("perceive", ref tOuter);
         var snap = new WorldSnapshot
         {
@@ -601,6 +602,9 @@ public class HolyOrderSystem : ModSystem
             HomeNoPathRecent = HomeNoPathRecent(),
             Vendettas = Vendettas(),
             LairsSeen = LairsSeen(knights),
+            OrkClans = OrkClans(),
+            OrkEnvoys = OrkEnvoysSeen(knights),
+            OrkMusters = OrkMustersSeen(knights),
             Knights = knights.Select(KnightStateOf).ToList(),
             Sightings = seenNow,
             NewResources = newResources.ToList(),
@@ -663,6 +667,11 @@ public class HolyOrderSystem : ModSystem
                 freed.WatchedAttributes.RemoveAttribute("wyrmbondPen");
                 freed.WatchedAttributes.MarkPathDirty("wyrmbondCaptiveOf");
             }
+        // Wyrmbond ork clans: answers to envoys and the Grand Master's word (truce or war).
+        if (result.EnvoyAnswers.Count > 0 && sapi.ObjectCache.TryGetValue("wyrmbond.answerEnvoy", out var ae) && ae is Delegate answerEnvoy)
+            foreach (var (eid, ans) in result.EnvoyAnswers) try { answerEnvoy.DynamicInvoke(eid, ans); } catch (Exception e) { sapi.Logger.Warning("[HolyOrder] answerEnvoy failed: {0}", e.InnerException?.Message ?? e.Message); }
+        if (result.ClanDeclarations.Count > 0 && sapi.ObjectCache.TryGetValue("wyrmbond.orderDeclares", out var od) && od is Delegate declare)
+            foreach (var (cid, word) in result.ClanDeclarations) try { declare.DynamicInvoke(cid, word); } catch (Exception e) { sapi.Logger.Warning("[HolyOrder] orderDeclares failed: {0}", e.InnerException?.Message ?? e.Message); }
         if (result.Feast.Count > 0) GiveFeast(knights, result.Feast);
         // Dovecotes eat real food from the stores (paid in lumps; unfed for long, the birds are lost).
         birdFeedOwed += result.BirdFeed.Sum(b => b.Satiety);
@@ -1320,6 +1329,78 @@ public class HolyOrderSystem : ModSystem
     /// wyrmbond 0.5.17: ObjectCache "wyrmbond.lairs" = List&lt;double[]&gt; {x, y, z, dragonId}. The Order only learns a lair
     /// when one of its people comes within 48 blocks of it (knowledge, not a map handed down).
     /// </summary>
+    // ------------------------------------------------------------------ wyrmbond ork clans (0.5.19 contract)
+
+    private static double D0(object o) => o switch { double d => d, float f => f, int i => i, long l => l, _ => Convert.ToDouble(o) };
+
+    /// <summary>"wyrmbond.clans": List&lt;object[]&gt; {int id, string name, x, z, radius, int pop, standing, bool feud, int bloodOwed, bool met, y}. Met clans only; their numbers are not ours to know.</summary>
+    private List<OrkClan> OrkClans()
+    {
+        var list = new List<OrkClan>();
+        try
+        {
+            if (!sapi.ObjectCache.TryGetValue("wyrmbond.clans", out var o) || o is not System.Collections.IEnumerable all) return list;
+            foreach (var x in all.Cast<object>().ToList())
+                if (x is object[] c && c.Length >= 10 && c[9] is bool met && met)
+                    list.Add(new OrkClan((int)D0(c[0]), c[1] as string ?? "a clan", new V3(D0(c[2]), c.Length > 10 ? D0(c[10]) : 0, D0(c[3])), D0(c[4]), D0(c[6]), c[7] is bool f && f, (int)D0(c[8])));
+        }
+        catch (Exception e) { if (surveyErrorsLogged.Add("clans")) sapi.Logger.Warning("[HolyOrder] reading wyrmbond.clans failed: {0}", e.Message); }
+        return list;
+    }
+
+    /// <summary>"wyrmbond.envoys": List&lt;object[]&gt; {int clanId, long envoyId, x, z, int phase, string goodsCode, int qty}; only those one of ours can see.</summary>
+    private List<OrkEnvoy> OrkEnvoysSeen(List<EntityKnight> knights)
+    {
+        var list = new List<OrkEnvoy>();
+        try
+        {
+            if (!sapi.ObjectCache.TryGetValue("wyrmbond.envoys", out var o) || o is not System.Collections.IEnumerable all) return list;
+            foreach (var x in all.Cast<object>().ToList())
+                if (x is object[] e && e.Length >= 7 && knights.Any(k => Math.Abs(k.Pos.X - D0(e[2])) < 48 && Math.Abs(k.Pos.Z - D0(e[3])) < 48))
+                    list.Add(new OrkEnvoy((int)D0(e[0]), (long)D0(e[1]), new V3(D0(e[2]), 0, D0(e[3])), (int)D0(e[4]), e[5] as string ?? "", (int)D0(e[6])));
+        }
+        catch (Exception e) { if (surveyErrorsLogged.Add("envoys")) sapi.Logger.Warning("[HolyOrder] reading wyrmbond.envoys failed: {0}", e.Message); }
+        return list;
+    }
+
+    /// <summary>"wyrmbond.musters": List&lt;double[]&gt; {x, z, clanId, warriors, phase, targetX, targetZ}; only those one of ours can see.</summary>
+    private List<OrkMuster> OrkMustersSeen(List<EntityKnight> knights)
+    {
+        var list = new List<OrkMuster>();
+        try
+        {
+            if (!sapi.ObjectCache.TryGetValue("wyrmbond.musters", out var o) || o is not IEnumerable<double[]> all) return list;
+            foreach (var m in all.ToList())
+                if (m != null && m.Length >= 7 && knights.Any(k => Math.Abs(k.Pos.X - m[0]) < 48 && Math.Abs(k.Pos.Z - m[1]) < 48))
+                    list.Add(new OrkMuster((int)m[2], new V3(m[0], 0, m[1]), (int)m[3], (int)m[4], new V3(m[5], 0, m[6])));
+        }
+        catch (Exception e) { if (surveyErrorsLogged.Add("musters")) sapi.Logger.Warning("[HolyOrder] reading wyrmbond.musters failed: {0}", e.Message); }
+        return list;
+    }
+
+    /// <summary>
+    /// Envoys under parley are not struck (unless the Grand Master said so); orks on the land of a clan at truce are
+    /// watched, not attacked on sight. Any ork going for one of ours is fair game whatever was said.
+    /// </summary>
+    private void ParleyStances(List<Sighting> seen)
+    {
+        if (Master == null || !sapi.ObjectCache.ContainsKey("wyrmbond.envoys")) return;
+        HashSet<long> envoys = null;
+        try
+        {
+            if (sapi.ObjectCache["wyrmbond.envoys"] is System.Collections.IEnumerable all)
+                envoys = all.Cast<object>().OfType<object[]>().Where(e => e.Length >= 2).Select(e => (long)D0(e[1])).ToHashSet();
+        }
+        catch { }
+        var truce = Master.TruceClans.Count == 0 ? null : OrkClans().Where(c => Master.TruceClans.Contains(c.Id)).ToList();
+        foreach (var s in seen)
+        {
+            if (s.Stance != Stance.Unclean || s.TargetingEntityId is long t && state.Knights.ContainsKey(t)) continue;
+            if (envoys?.Contains(s.EntityId) == true && !Master.StrikeEnvoys.Contains(s.EntityId)) { s.Stance = Stance.Tolerated; continue; }
+            if (truce != null && truce.Any(c => s.Pos.HorizontalDistanceTo(c.Center) < c.Radius + 8)) s.Stance = Stance.Suspect;
+        }
+    }
+
     private List<V3> LairsSeen(List<EntityKnight> knights)
     {
         var list = new List<V3>();

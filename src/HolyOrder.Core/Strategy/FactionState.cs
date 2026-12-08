@@ -59,6 +59,8 @@ public sealed class FactionState
     public RoutState? Rout { get; set; }
     /// <summary>Deaths since the founding by cause (battle, fall, starvation, drown, fire, the Murmur, unknown): /holyorder score.</summary>
     public Dictionary<string, int> DeathCauses { get; set; } = new();
+    /// <summary>Ork clans (wyrmbond) and how the Order stands with each: clan id -> dealings.</summary>
+    public Dictionary<int, ClanDealings> Clans { get; set; } = new();
     public string ShelterKind { get; set; } = "";
     public V3? BandAt { get; set; }
     public double ArrivedDays { get; set; } = -1;
@@ -328,4 +330,17 @@ public sealed class RoutGroup
     public int MergedInto { get; set; } = -1;
     /// <summary>Moved their camp to the rally point once.</summary>
     public bool WentToRally { get; set; }
+}
+
+/// <summary>What the Order remembers of one ork clan: what it said to them, what they brought, what it cost.</summary>
+public sealed class ClanDealings
+{
+    public string Name { get; set; } = "";
+    public double FirstMetDays { get; set; } = -1;
+    public double TruceDays { get; set; } = -1;
+    public double WarDays { get; set; } = -1;
+    public int Trades { get; set; }
+    public int Refusals { get; set; }
+    public int EnvoysAttacked { get; set; }
+    public double LastSaidDays { get; set; } = -1;
 }

@@ -372,3 +372,54 @@ public class LessonTests
         Assert.Equal(1, gm.Lessons.Foundings);
     }
 }
+
+public class OrkClanTests
+{
+    private static (GrandMaster gm, FactionState s) Realm()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = 1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 8; i++) gm.RegisterKnight(i, 0, estate: i <= 4 ? Estate.ManAtArms : Estate.Serf);
+        s.GrandMasterId = 1; s.Knights[1].Traits.Zeal = 0.5; s.Knights[1].Traits.Courage = 0.5;
+        return (gm, s);
+    }
+
+    private static ThinkResult Tick(GrandMaster gm, FactionState s, double day, OrkClan clan, OrkEnvoy? envoy, int food, int logs = 0) => gm.Think(new WorldSnapshot
+    {
+        TotalDays = day, DayOfYear = 20, HourOfDay = 10, RealSeconds = day * 1000, HomeChestExists = true,
+        Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = new V3(id, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8,
+            Weapon = new WeaponProfile(WeaponClass.Melee, "game:spear-generic-flint", 4, 2.5f, 0, 1, false, 0) }).ToList(),
+        Stockpile = new() { [EquipmentPolicy.FoodKey] = food, ["game:log-placed-oak-ud"] = logs },
+        OrkClans = new() { clan }, OrkEnvoys = envoy == null ? new() : new() { envoy }
+    }, new FlatTerrain());
+
+    [Fact]
+    public void AnEnvoyIsSentAwayUnlessTheOrderIsShortOfWhatItBrings()
+    {
+        var (gm, s) = Realm();
+        var clan = new OrkClan(7, "the Gutrippers", new V3(200, 100, 0), 40, -10, false, 0);
+        var r = Tick(gm, s, 1, clan, new OrkEnvoy(7, 900, new V3(40, 100, 0), 3, "game:redmeat-raw", 10), food: 1_000_000, logs: 200);
+        Assert.Contains((900L, "refuse"), r.EnvoyAnswers);
+        Assert.Contains(900L, gm.ParleyWith); // he is not cut down while he stands there
+        Assert.True(s.Clans.ContainsKey(7));
+        // Hungry, and with logs to spare: someone takes logs out to trade.
+        var (gm2, s2) = Realm();
+        Tick(gm2, s2, 1, clan, new OrkEnvoy(7, 901, new V3(40, 100, 0), 3, "game:redmeat-raw", 10), food: 100, logs: 200);
+        Assert.Contains(gm2.CurrentOrders.Values, o => o.Kind == OrderKind.Trade && o.RecipeId == "envoy" && o.TargetEntityId == 901 && o.ResourceKind == "game:log-placed-oak-ud");
+    }
+
+    [Fact]
+    public void InAFeudTheEnvoyIsCutDownAndABloodiedOrderAsksForTruce()
+    {
+        var (gm, s) = Realm();
+        var feud = new OrkClan(7, "the Gutrippers", new V3(200, 100, 0), 40, -60, true, 1);
+        s.DeathCauses["battle: orc"] = 7;
+        var r = Tick(gm, s, 1, feud, new OrkEnvoy(7, 900, new V3(40, 100, 0), 3, "game:redmeat-raw", 10), food: 1_000_000);
+        Assert.Contains((900L, "attack"), r.EnvoyAnswers);
+        Assert.Contains(900L, gm.StrikeEnvoys);
+        Assert.Contains((7, "truce"), r.ClanDeclarations);
+        // The truce holds once the feud is over: the clan's orks on their own land are watched, not attacked.
+        Tick(gm, s, 2.5, feud with { Feud = false }, null, food: 1_000_000);
+        Assert.Contains(7, gm.TruceClans);
+    }
+}

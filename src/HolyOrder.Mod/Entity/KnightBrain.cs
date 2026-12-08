@@ -1456,8 +1456,61 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     /// listed price while he still has stock or demand and money. Gears paid go into his till; gears earned come out
     /// of it. The proceeds go back to the chest.
     /// </summary>
+    /// <summary>
+    /// Trade with a wyrmbond ork envoy (0.5.19): take the payment from the chest (or his pack), walk out to the envoy,
+    /// lay it down within reach, say yes; the envoy leaves its goods and takes ours home. He picks up what it left.
+    /// </summary>
+    private void TradeWithEnvoy()
+    {
+        var pack = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry);
+        string code = Order.ResourceKind;
+        if (phase == 0)
+        {
+            if (Sys.HomeChestOf(K.EntityId) == null) { phase = 1; return; }
+            AtChest(() =>
+            {
+                if (ChestInv is { } chest)
+                    foreach (var st in Items.Take(Items.Slots(chest), code, Order.Quantity))
+                    {
+                        var left = Items.Give(pack, st, entity.World);
+                        if (left != null) { Items.Give(Items.Slots(chest), left, entity.World); break; }
+                    }
+                phase = 1;
+            });
+            return;
+        }
+        var envoy = entity.World.GetEntityById(Order.TargetEntityId ?? 0);
+        if (phase == 1)
+        {
+            if (envoy == null || !envoy.Alive) { Fail("the envoy is gone"); return; }
+            if (!Reached(WorldSense.V(envoy.Pos), 3.5)) { MoveTo(WorldSense.V(envoy.Pos), Cfg.WalkSpeed, 2.5f); return; }
+            StopMoving();
+            Face(envoy.Pos.XYZ);
+            var pay = Items.Take(pack, code, Order.Quantity);
+            if (pay.Count == 0) { Fail("nothing to pay with"); return; }
+            foreach (var st in pay) entity.World.SpawnItemEntity(st, envoy.Pos.XYZ.Add(0, 0.5, 0));
+            if (entity.Api.ObjectCache.TryGetValue("wyrmbond.answerEnvoy", out var ae) && ae is Delegate answer)
+                try { answer.DynamicInvoke(envoy.EntityId, "accept"); } catch (Exception e) { entity.Api.Logger.Warning("[HolyOrder] answerEnvoy accept failed: {0}", e.InnerException?.Message ?? e.Message); }
+            waitLeft = 4; phase = 2; return;
+        }
+        if (phase == 2)
+        {
+            if (waitLeft > 0) { waitLeft -= 0.5f; return; }
+            // Pick up what the envoy laid down (and not what we paid, if it is still lying there).
+            foreach (var ei in entity.World.GetEntitiesAround(K.Pos.XYZ, 7, 3, e => e is EntityItem).OfType<EntityItem>().ToList())
+            {
+                if (ei.Itemstack == null || HolyOrder.Core.Knowledge.Glob.Match(code, ei.Itemstack.Collectible.Code.ToString())) continue;
+                var left = Items.Give(pack, ei.Itemstack, entity.World);
+                if (left == null) ei.Die(EnumDespawnReason.PickedUp); else ei.Itemstack = left;
+            }
+            Done();
+        }
+    }
+    private float waitLeft;
+
     private void Trade()
     {
+        if (Order.RecipeId == "envoy") { TradeWithEnvoy(); return; }
         var pack = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry);
         string money = Master.TradeSettings.Money;
         bool selling = Order.RecipeId == "sell";

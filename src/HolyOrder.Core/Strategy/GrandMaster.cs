@@ -35,6 +35,10 @@ public sealed class ThinkResult
     public List<(long KnightId, string Player, string Text)> Talk { get; } = new();
     /// <summary>Members held by an ork clan (wyrmbond) whom our men have just freed: the mod removes the captive marks.</summary>
     public List<long> FreeCaptives { get; } = new();
+    /// <summary>Answers to ork envoys (wyrmbond): "refuse" or "attack" (an "accept" is given by the trader at the envoy).</summary>
+    public List<(long EnvoyId, string Answer)> EnvoyAnswers { get; } = new();
+    /// <summary>The Grand Master's word to an ork clan: "truce" or "war".</summary>
+    public List<(int ClanId, string Word)> ClanDeclarations { get; } = new();
 }
 
 /// <summary>
@@ -351,6 +355,7 @@ public sealed partial class GrandMaster
         using (Phase("AskPassersBy")) AskPassersBy(snap, alive, result);
         using (Phase("Chatter")) Chatter(snap, alive, result);
         using (Phase("FireTalk")) FireTalk(snap, alive, result);
+        using (Phase("Orks")) OrkDealings(snap, alive, result);
 
         var free = alive.Where(k => !inCombat.Contains(k.EntityId)).ToList();
         using (Phase("AnswerMuster")) AnswerMuster(free, result);
