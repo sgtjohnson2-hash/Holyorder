@@ -153,13 +153,18 @@ public sealed partial class BattleCommander
             double need = Math.Max(1, hostiles.Sum(s => EnemyStrength(s, doctrine))) * ResponseOvermatch;
             var chosen = new List<KnightState>();
             double have = 0;
+            // With no armed man among them, the bare-handed don't go looking for the beast; only those it is already on
+            // fight back (local 0.8.28: bears killed 19 founders in the first 150 s as the whole band closed on them).
+            bool anyArmed = fighters.Any(k => k.Weapon.Class != WeaponClass.None);
             // Armed men answer first; the empty-handed only make up the numbers (local 0.8.8: the lords stood in line bare-handed).
             foreach (var k in fighters.OrderBy(k => k.Weapon.Class == WeaponClass.None ? 1 : 0).ThenBy(k => hostiles.Min(s => s.Pos.HorizontalDistanceTo(k.Pos))))
             {
                 bool inContact = hostiles.Any(s => s.Pos.HorizontalDistanceTo(k.Pos) < 5 || s.TargetingEntityId == k.EntityId);
                 if (!inContact && have >= need && chosen.Count >= MinResponders) continue;
+                if (!inContact && !anyArmed) continue;
                 chosen.Add(k); have += KnightStrength(k);
             }
+            if (chosen.Count == 0) chosen.Add(fighters.OrderBy(k => hostiles.Min(s => s.Pos.HorizontalDistanceTo(k.Pos))).First()); // someone keeps an eye on it
             fighters = chosen;
         }
 
@@ -190,7 +195,8 @@ public sealed partial class BattleCommander
             double theirHp = hostiles.Sum(s => Math.Max(1, s.Health));
             Current.PredictedDamageTaken = theirDps * (theirHp / Math.Max(0.5, ourDps));
 
-            if (!beingAttacked && ratio < doctrine.EngageRatioVs(group))
+            bool bareHanded = fighters.All(k => k.Weapon.Class == WeaponClass.None);
+            if ((!beingAttacked || bareHanded && ratio < 1) && ratio < doctrine.EngageRatioVs(group))
             {
                 Current.Avoiding = true;
                 doctrine.Note($"Sighted {hostiles.Count} {group}. Odds {ratio:0.00} below our rule of {doctrine.EngageRatioVs(group):0.00}: we withdraw and watch.");

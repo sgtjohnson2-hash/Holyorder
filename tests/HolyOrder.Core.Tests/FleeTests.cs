@@ -61,3 +61,25 @@ public class UnreachableCampTests
         Assert.True(s.Home!.Value.Center.HorizontalDistanceTo(new V3(0, 100, 0)) >= 16, $"chose {s.Home} again");
     }
 }
+
+public class BareHandsTests
+{
+    [Fact]
+    public void BareHandedFoundersDoNotCloseOnBears()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 10; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        var bears = Enumerable.Range(0, 3).Select(i => new Sighting { EntityId = 900 + i, Code = "game:bear-male-brown", GroupKey = "bear", Pos = new V3(20 + i, 100, 10), Health = 40, MaxHealth = 40, WeaponDamage = 8, Stance = Stance.Unclean }).ToList();
+        for (int t = 0; t < 3; t++)
+            gm.Think(new WorldSnapshot
+            {
+                TotalDays = 1 + t * 0.001, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100 + t,
+                Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = new V3(id, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8, Weapon = WeaponProfile.Unarmed }).ToList(),
+                Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }, Sightings = bears
+            }, new FlatTerrain());
+        // One keeps watch; the rest do not form a line of bare hands against three bears.
+        int standing = gm.CurrentOrders.Values.Count(o => o.Kind == OrderKind.Fight && o.Combat?.Stance != CombatStance.FallBack);
+        Assert.True(standing <= 1, string.Join(",", gm.CurrentOrders.Values.Select(o => o.Kind + ":" + o.Combat?.Stance + ":" + o.Reason)));
+    }
+}
