@@ -71,7 +71,7 @@ public sealed partial class GrandMaster
         }
         // Pens are stone-age work (wattle from sticks and a knife, rough-hewn fence from logs and an axe): the paddock
         // is marked once the camp stands, not after the ringwork.
-        if (state.CompletedStage < 0) { HerdStatus = $"waiting for the camp to be finished (stage {state.CompletedStage}); beasts in sight: {snap.Animals.Count}"; return; }
+        if (state.CompletedStage < 0) { HerdStatus = $"paddock and herdsmen wait for the camp (stage {state.CompletedStage}); hunting and butchering go on meanwhile. Beasts in sight: {snap.Animals.Count}, prey sighted: {snap.Sightings.Count(s => s.Stance == Stance.Prey)}"; return; }
         ChooseHerdsmen(snap, alive);
         bool interesting = snap.Animals.Any(a => a.CanLead || a.Rideable || a.TrapSmall || a.TrapLarge) || state.Herd.Count > 0;
         if (state.Paddocks.Count == 0 && interesting)

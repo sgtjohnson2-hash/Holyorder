@@ -14,7 +14,7 @@ public sealed class Relations
     /// <summary>Wildcard patterns of entity codes that count as human (players are always human).</summary>
     public List<string> HumanCodes { get; set; } = new() { "*humanoid*", "*villager*", "*trader*", "*bandit*", "*human*", "*knight*" };
     /// <summary>Animals the Order hunts for food.</summary>
-    public List<string> PreyCodes { get; set; } = new() { "*chicken*", "*hare*", "*pig-*", "*sheep*", "*goat*", "*deer*", "*moose*", "*fowl*", "*rabbit*", "*bighorn*" };
+    public List<string> PreyCodes { get; set; } = new() { "*chicken*", "*hare*", "*pig-*", "*sheep*", "*goat*", "*deer*", "*moose*", "*fowl*", "*rabbit*", "*bighorn*", "*gazelle*" };
     /// <summary>Things never worth fighting (critters, items, projectiles).</summary>
     public List<string> IgnoredCodes { get; set; } = new() { "*butterfly*", "*fish*", "*salmon*", "*item*", "*arrow*", "*projectile*", "*bullet*", "*boat*", "*raft*", "*armorstand*", "*strawdummy*", "*firefly*" };
     /// <summary>

@@ -840,11 +840,16 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private void Hunt(float dt)
     {
         var target = Order.TargetEntityId is long id ? entity.World.GetEntityById(id) : null;
+        if (phase == 0) { phase = 1; huntChase = 0; Tally("hunts started"); }
         if (target == null || !target.Alive)
         {
-            if (phase < 5) { phase = 5; timer = 6; butcherLeft = -1; }
+            if (phase < 5) { phase = 5; timer = 6; butcherLeft = -1; scavenged = null; if (target != null) Tally("kills"); }
             // Butcher the carcass with a knife (that is where meat and hide come from; a kill drops nothing).
             if (target != null && Butcher(target, dt)) return;
+            // Then any other unbutchered carcass close by (wolves' kills, a beast that died of its wounds).
+            scavenged ??= entity.World.GetEntitiesAround(K.Pos.XYZ, 16, 4, e => !e.Alive && e != target
+                && e.GetBehavior<EntityBehaviorHarvestable>() is EntityBehaviorHarvestable hv && !hv.IsHarvested && !hv.DropsGenerated).FirstOrDefault() ?? target;
+            if (scavenged != null && scavenged != target && Butcher(scavenged, dt)) return;
             timer -= dt;
             PickUpNearby(8);
             if (timer <= 0) Done();
@@ -852,8 +857,15 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         }
         // A beast in a paddock: through the gate, not into the fence.
         if (PenOf(target.Pos.X, target.Pos.Z) != PenOf(K.Pos.X, K.Pos.Z)) { MoveTo(WorldSense.V(target.Pos), Cfg.RunSpeed, 1.5f); return; }
+        // A beast that outruns him is let go after a while, so he can be sent after one he can catch (a man on foot
+        // doesn't run down a deer; he waits for one that's grazing near, or a slow pig or hen).
+        huntChase += dt;
+        if (huntChase > 90 && K.Pos.XYZ.DistanceTo(target.Pos.XYZ) > 6) { Tally("prey got away"); Fail("it got away"); return; }
         Attack(target, dt, chase: true);
     }
+
+    private float huntChase;
+    private Entity scavenged;
 
     // ------------------------------------------------------------------ combat
 
