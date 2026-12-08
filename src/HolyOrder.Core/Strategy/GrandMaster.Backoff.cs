@@ -63,6 +63,15 @@ public sealed partial class GrandMaster
             .Select(r => (V3?)r.Pos.Center).FirstOrDefault();
         if (known != null) return known;
         if (gatherOrigin == null && HomeV == null) return null; // no home yet: he looks about him where he stands
+        // Reeds grow at the water's edge: with none known, go to the nearest water anyone has seen, not a random bearing.
+        if (kind == "reeds" && thinkSnap != null)
+        {
+            V3 o = from;
+            int tried = fruitless.TryGetValue(kind, out var fr) && currentDayExact - fr.Day < 3 ? fr.Count : 0;
+            var water = thinkSnap.WaterSeen.Where(w => w.HorizontalDistanceTo(o) < 250 && D.Danger.At(w, currentDayExact) <= 1.5)
+                .OrderBy(w => w.HorizontalDistanceTo(o)).Skip(tried).FirstOrDefault();
+            if (water != default) return water;
+        }
         int tries = fruitless.TryGetValue(kind, out var f) && currentDayExact - f.Day < 3 ? f.Count : 0;
         double reach = Math.Min(200, 28 + 30 * tries);
         V3 dest = from;
