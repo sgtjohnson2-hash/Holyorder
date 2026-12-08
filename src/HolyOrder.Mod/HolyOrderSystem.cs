@@ -923,13 +923,18 @@ public class HolyOrderSystem : ModSystem
     private void ReleaseColumns()
     {
         double now = sapi.World.ElapsedMilliseconds / 1000.0;
+        // Live view of our held columns, key (long)cx << 32 | (uint)cz, for wyrmbond to check before it releases one.
+        if (!sapi.ObjectCache.ContainsKey("holyorder.heldColumns")) sapi.ObjectCache["holyorder.heldColumns"] = forcedColumns.Keys;
         if (now - lastRelease < 30) return;
         lastRelease = now;
         int cs = GlobalConstants.ChunkSize;
         var players = sapi.World.AllOnlinePlayers.Where(p => p.Entity != null).Select(p => ((int)p.Entity.Pos.X / cs, (int)p.Entity.Pos.Z / cs)).ToList();
+        // Other mods' held columns (wyrmbond's orks): ours to let go of only when nobody else holds them.
+        var others = sapi.ObjectCache.TryGetValue("wyrmbond.heldColumns", out var wo) ? wo as ICollection<long> : null;
         foreach (var (key, t) in forcedColumns.ToList())
         {
             if (now - t < 120) continue;
+            if (others != null) { try { if (others.Contains(key)) { forcedColumns.Remove(key); continue; } } catch { } }
             int cx = (int)(key >> 32), cz = (int)(uint)key;
             if (players.Any(p => Math.Abs(p.Item1 - cx) <= 12 && Math.Abs(p.Item2 - cz) <= 12)) continue;
             forcedColumns.Remove(key);
