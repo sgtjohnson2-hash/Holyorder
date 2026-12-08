@@ -71,7 +71,7 @@ public sealed partial class GrandMaster
     private static string ThreatKind(string group)
     {
         string g = group.ToLowerInvariant();
-        if (g.Contains("orc") || g.Contains("ork") || g.Contains("goblin")) return "orcs";
+        if (g.Contains("orc") || g.Contains("ork") || g.Contains("goblin") || g.Contains("warg") || g.Contains("warboar")) return "orcs"; // warbeasts: the orks' mounts
         if (g.Contains("dragon") || g.Contains("wyvern") || g.Contains("drake") || g.Contains("wyrm") || g.Contains("troll") || g.Contains("giant")) return "beast";
         if (g.Contains("mage") || g.Contains("wizard") || g.Contains("sorcer") || g.Contains("necro") || g.Contains("warlock") || g.Contains("witch") || g.Contains("cultist")) return "mages";
         if (g.Contains("brigand") || g.Contains("outlaw") || g.Contains("bandit") || g.Contains("highwaymen") || g.Contains("wolfshead") || g.Contains("exile") || g.Contains("follower")) return "outlaws";

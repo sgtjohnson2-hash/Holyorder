@@ -56,6 +56,9 @@ public sealed class FactionState
     public string ShelterKind { get; set; } = "";
     public V3? BandAt { get; set; }
     public double ArrivedDays { get; set; } = -1;
+    /// <summary>Murmur 0.3.1's buried heart: the trench being dug to find it, and the spots already dug.</summary>
+    public CastleStage? HeartDig { get; set; }
+    public List<BlockPos3> HeartDigsDone { get; set; } = new();
     public Dictionary<long, KnightProfile> Knights { get; set; } = new();
     public long? GrandMasterId { get; set; }
 

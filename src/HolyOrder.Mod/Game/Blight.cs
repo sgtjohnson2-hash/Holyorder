@@ -19,7 +19,7 @@ public static class Blight
 {
     public const string InfectionAttr = "murmur:infection";
     private static object system;
-    private static MethodInfo isBlock, ignite, isSporeCloud;
+    private static MethodInfo isBlock, ignite, isSporeCloud, isHidden;
     private static PropertyInfo hearts;
     private static bool looked;
 
@@ -34,6 +34,7 @@ public static class Blight
         isBlock = t.GetMethod("IsMurmurBlock", new[] { typeof(BlockPos) });
         ignite = t.GetMethod("Ignite", new[] { typeof(BlockPos), typeof(string) });
         hearts = t.GetProperty("Hearts");
+        isHidden = t.GetMethods().FirstOrDefault(m => m.Name == "IsHeartHidden" && m.GetParameters().Length == 1); // Murmur 0.3.1
         isSporeCloud = t.GetMethod("IsSporeCloud", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Entity) }, null); // Murmur 0.2+
         if (system != null) api.Logger.Notification("[HolyOrder] Murmur found: the Order will burn the blight.");
         else looked = false; // the mod is there but not started yet; try again later
@@ -73,7 +74,7 @@ public static class Blight
         return true;
     }
 
-    private static IEnumerable<(BlockPos3 pos, List<BlockPos3> pods)> Hearts(ICoreAPI api)
+    private static IEnumerable<(BlockPos3 pos, List<BlockPos3> pods, bool hidden)> Hearts(ICoreAPI api)
     {
         var s = Sys(api);
         if (s == null || hearts?.GetValue(s) is not IEnumerable list) yield break;
@@ -82,7 +83,9 @@ public static class Blight
             var ht = h.GetType();
             int x = (int)ht.GetField("X").GetValue(h), y = (int)ht.GetField("Y").GetValue(h), z = (int)ht.GetField("Z").GetValue(h);
             var pods = (ht.GetField("Pods")?.GetValue(h) as IEnumerable)?.OfType<int[]>().Where(p => p.Length >= 3).Select(p => new BlockPos3(p[0], p[1], p[2])).ToList() ?? new();
-            yield return (new BlockPos3(x, y, z), pods);
+            bool hidden = false;
+            if (isHidden != null) { try { hidden = isHidden.IsStatic ? (bool)isHidden.Invoke(null, new[] { h }) : (bool)isHidden.Invoke(s, new[] { h }); } catch (Exception) { } }
+            yield return (new BlockPos3(x, y, z), pods, hidden);
         }
     }
 
@@ -96,9 +99,11 @@ public static class Blight
         if (!Present(api)) return result;
         var ks = knights.ToList();
         bool Seen(BlockPos3 p) => ks.Any(k => k.Pos.XYZ.SquareDistanceTo(p.X + 0.5, p.Y, p.Z + 0.5) < 40 * 40);
-        foreach (var (heart, pods) in Hearts(api))
+        // A buried heart (Murmur 0.3.1) is seen only by a man who has dug down to it: within 4 blocks across and 3 up or down.
+        bool Uncovered(BlockPos3 p) => ks.Any(k => Math.Abs(k.Pos.X - p.X - 0.5) < 4 && Math.Abs(k.Pos.Z - p.Z - 0.5) < 4 && Math.Abs(k.Pos.Y - p.Y) <= 3);
+        foreach (var (heart, pods, hidden) in Hearts(api))
         {
-            if (Seen(heart)) result.Add(new BlightSighting { Pos = heart, Heart = true, Size = 1 });
+            if (hidden ? Uncovered(heart) : Seen(heart)) result.Add(new BlightSighting { Pos = heart, Heart = true, Size = 1 });
             foreach (var p in pods.Where(Seen)) result.Add(new BlightSighting { Pos = p, Pod = true, Size = 1 });
         }
         var ba = api.World.BlockAccessor;

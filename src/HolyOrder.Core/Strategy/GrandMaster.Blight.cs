@@ -1,3 +1,4 @@
+using HolyOrder.Core.Building;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -62,6 +63,7 @@ public sealed partial class GrandMaster
         if (state.Blight.Count == 0) return;
 
         V3 centre = HomeV ?? (alive.Count > 0 ? Tactics.BattleCommander.Centroid(alive.Select(k => k.Pos)) : V3.Zero);
+        DigForTheHeart(snap, centre, jobs);
         int torches = CountMatching(snap.Stockpile, TorchPattern);
         if (torches < 2)
         {
@@ -182,5 +184,44 @@ public sealed partial class GrandMaster
             if (!hearth && (j.Label.StartsWith("Hearth") || j.Label == $"Set up the {StationKind.Firepit}")) j.Priority = Math.Max(j.Priority, 7.5);
             if (j.Label.StartsWith("Torches for the burning")) j.Priority = Math.Max(j.Priority, 7);
         }
+    }
+
+    /// <summary>
+    /// Murmur 0.3.1 buries its prime heart up to 4 blocks under the soil, out of sight. The Order finds it as a player
+    /// would: where the rot lies thickest and no heart has been seen, men dig a stepped trench down five blocks (a
+    /// shovel's work) and look. Nothing tells them where it is; each fruitless trench is remembered and the next is
+    /// dug a little further round the middle of the rot.
+    /// </summary>
+    private void DigForTheHeart(WorldSnapshot snap, V3 centre, List<Job> jobs)
+    {
+        var rot = state.Blight.Values.Where(b => !b.Heart && !b.Pod && b.Pos.Center.HorizontalDistanceTo(centre) < 200).ToList();
+        if (rot.Count < 4 || state.Blight.Values.Any(b => b.Heart)) return;
+        // The middle of the rot, weighted by how thick each patch is.
+        double w = rot.Sum(b => Math.Max(1, b.Size));
+        var mid = new V3(rot.Sum(b => b.Pos.X * Math.Max(1, b.Size)) / w, rot.Average(b => b.Pos.Y), rot.Sum(b => b.Pos.Z * Math.Max(1, b.Size)) / w);
+        // A trench in hand: keep at it until it is dug.
+        if (state.HeartDig is CastleStage dig)
+        {
+            if (PlanPlacements(dig.Placements, "trench into the rot", 5.5, snap, jobs, "Dig for the Murmur's heart")) return;
+            state.HeartDigsDone.Add(dig.Placements[0].Pos);
+            state.HeartDig = null;
+            D.Note("The trench is dug into the rot. No heart there.");
+            return; // a heart there would have been seen from the bottom and is now known
+        }
+        int n = state.HeartDigsDone.Count;
+        if (n >= 12) return; // a dozen trenches: it is not here, or not this deep
+        double ang = n * 2.4, r = n == 0 ? 0 : 3 + 2.5 * Math.Sqrt(n);
+        int x = (int)Math.Round(mid.X + Math.Cos(ang) * r), z = (int)Math.Round(mid.Z + Math.Sin(ang) * r);
+        if (lastTerrain == null) return;
+        var cells = new List<Placement>();
+        // Five cells in a line, each a block deeper: a stair a man can walk down, and the head of the trench he can see from.
+        for (int i = 0; i < 5; i++)
+        {
+            int cx = x + i, g = lastTerrain.GroundY(cx, z);
+            for (int y = g - 1; y >= g - 1 - i - 1 && y >= g - 6; y--) cells.Add(new Placement(new BlockPos3(cx, y, z), Material.Ditch, 70));
+        }
+        state.HeartDig = new CastleStage(70, "Heart trench", cells);
+        D.Note(n == 0 ? "No heart shows in the rot. It must lie underground: we dig where the rot is thickest." : "We dig again, further round the rot.");
+        PlanPlacements(cells, "trench into the rot", 5.5, snap, jobs, "Dig for the Murmur's heart");
     }
 }

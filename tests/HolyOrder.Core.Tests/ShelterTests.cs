@@ -124,3 +124,35 @@ public class FoundingHorseTests
         Assert.True(gm.State.Knights[gm.State.Herd[500].RiderId!.Value].Estate == Estate.Noble);
     }
 }
+
+public class MountStanceTests
+{
+    [Fact]
+    public void HorsesAreLeftAloneButOrkWarMountsAreEnemies()
+    {
+        var r = new Relations();
+        Assert.Equal(Stance.Tolerated, r.Classify("feverstonehorses:horse-wild-male-shire", null, false));
+        Assert.Equal(Stance.Tolerated, r.Classify("feverstonehorses:foal-wild-quarter", null, false));
+        Assert.Equal(Stance.Unclean, r.Classify("warbeasts:warg-tamed-male", null, false));
+        Assert.Equal(Stance.Unclean, r.Classify("warbeasts:warboar-wild-female", null, false));
+    }
+}
+
+public class BuriedHeartTests
+{
+    [Fact]
+    public void WithRotEverywhereAndNoHeartInSightTheyDigWhereTheRotIsThickest()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), CompletedStage = 2 };
+        s.Layout = CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(3)) { ShelterFirst = false };
+        for (int i = 1; i <= 6; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        var knights = Enumerable.Range(1, 6).Select(i => new KnightState { EntityId = i, Pos = new V3(60 + i, 100, 60), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8, JobFinishedOrFailed = true, HasShovel = true, Weapon = WeaponProfile.Unarmed }).ToList();
+        var rot = Enumerable.Range(0, 6).Select(i => new BlightSighting { Pos = new BlockPos3(80 + (i % 3) * 8, 100, 80 + (i / 3) * 8), Size = 6 }).ToList();
+        gm.Think(new WorldSnapshot { HourOfDay = 10, TotalDays = 2, Knights = knights, Blight = rot, HomeChestExists = true, Stockpile = { [EquipmentPolicy.FoodKey] = 100000 } }, new FlatTerrain());
+        Assert.NotNull(s.HeartDig);
+        Assert.Contains(gm.LastJobs, j => j.Label.StartsWith("Dig for the Murmur's heart"));
+        var bottom = s.HeartDig!.Placements.Min(p => p.Pos.Y);
+        Assert.True(bottom <= 95, "the trench goes five deep");
+    }
+}

@@ -654,6 +654,17 @@ is set by reflection. All of this compiles but is UNTESTED in a live game.
 - Still not physical: grid crafting takes 3 s with the ingredients taken from the chest he is standing at (a player does
   the same in the crafting grid).
 
+## 0.8.4: buried hearts, horses and war mounts
+
+**Buried Murmur hearts (Murmur 0.3.1).** The Murmur can now bury its prime heart up to 4 blocks under the soil.
+- A buried heart (`IsHeartHidden`) is seen only by a man who has dug down to it: within 4 blocks across and 3 blocks up or down.
+- When the rot is known but no heart shows, men dig a stepped trench five deep where the rot is thickest and look from the bottom. If they find nothing, they dig again further round, up to 12 trenches.
+- Once the heart is found, it is burned like any other.
+
+**Horses and war mounts.**
+- Horses, foals, donkeys and mules are left alone, never struck down as unclean. That includes Feverstone's wild herds.
+- Warbeasts' wargs and war boars stay enemies. They count as orc forces for calls to arms and are a hated group.
+
 ## 0.8.3: horses from day one
 
 The founders' beasts belong to the Order from the moment they arrive. Their horses are tacked, broken and ridden without waiting for a ringwork and a paddock. Before this, horses stood by untouched until both were built.
