@@ -35,6 +35,8 @@ public sealed partial class GrandMaster
             }
             var told = finds.GroupBy(f => f.Kind).Where(g => ProspectKinds.Contains(g.Key) || g.Key is "wood").ToList();
             if (told.Count == 0) continue;
+            // Reeds or clay found: a chest given up for want of them is worth trying again at once.
+            if (told.Any(g => g.Key is "reeds" or "clay") && staleUntil.Count > 0) { staleUntil.Clear(); pursuedSince.Clear(); itemFor.Clear(); planEpoch++; }
             string Where(ResourceMemory m) => $"{m.Pos.X - home.X:+0;-0} {m.Pos.Z - home.Z:+0;-0}";
             D.Note($"{state.Knights[id].Styled} comes home and reports " + string.Join(", ", told.Select(g => g.Key switch
             {
@@ -65,6 +67,28 @@ public sealed partial class GrandMaster
             long id = k.EntityId;
             jobs.Add(new Job { Label = $"Ranger's finds ({state.Knights[id].FirstName})", Priority = 5.8, Slots = 1, CanDo = kk => kk.EntityId == id,
                 Make = _ => new Order { Kind = OrderKind.MoveTo, Target = home, Reason = "bring word of what the land holds" } });
+        }
+        // No chest yet, and the makings of the early ones (reeds for a basket, clay for a fired vessel) not known: a
+        // Ranger goes looking for each, toward the nearest water anyone has seen (reeds grow at the water's edge; clay
+        // lies in the banks), else out along a quarter, far beyond the camp gatherers' rings (bench0868: both chest
+        // options given up in 30 minutes while all five Rangers worked in camp).
+        if (!snap.HomeChestExists && state.CompletedStage < 1)
+        {
+            int n = 0;
+            foreach (var kind in new[] { "reeds", "clay" })
+            {
+                if (Known(kind)) continue;
+                double tries = fruitless.TryGetValue(kind, out var fr) ? fr.Count : 0;
+                double far = Math.Min(320, 120 + 40 * tries);
+                var water = snap.WaterSeen.Where(w => w.HorizontalDistanceTo(home) > 20 && w.HorizontalDistanceTo(home) < far + 100 && D.Danger.At(w, snap.TotalDays) <= 1.5)
+                    .OrderBy(w => w.HorizontalDistanceTo(home)).Cast<V3?>().FirstOrDefault();
+                double ang = (n++ * 2.4 + snap.TotalDays * 3.1) % (Math.PI * 2);
+                V3 to = water ?? home + new V3(Math.Cos(ang), 0, Math.Sin(ang)) * far;
+                string k2 = kind;
+                jobs.Add(new Job { Label = $"Rangers: find {kind} for the chest", Priority = 6.5, Slots = 1,
+                    CanDo = k => state.Knights[k.EntityId].Ranger, PracticeKey = "scout", Affinity = t => 0.5 + t.Curiosity * 0.5,
+                    Make = _ => new Order { Kind = OrderKind.Patrol, Waypoints = Ring(to, 30, 6), Target = to, Reason = $"find {k2} for the chest" } });
+            }
         }
         double age = state.FoundedDays >= 0 ? snap.TotalDays - state.FoundedDays : 0;
         // Out to a few hundred blocks (Bill): 150 at first, further each day, rounds alternating near and far.

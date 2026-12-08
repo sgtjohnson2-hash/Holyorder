@@ -1217,7 +1217,10 @@ public sealed partial class GrandMaster
                         if (!pursuedSince.TryGetValue(held.MatchKey, out var since)) pursuedSince[held.MatchKey] = since = currentDayExact;
                         var plan = CachedPlan(thinkSnap, held.MatchKey, held.Quantity);
                         bool hopeless = plan != null && plan.OfType<GatherStep>().Any(g => Hopeless(g.Kind));
-                        if (currentDayExact - since > StaleDays || hopeless)
+                        // Its makings are known (a Ranger found a reed bed far off): the gatherers have a long walk;
+                        // give them three times as long before giving it up.
+                        bool allKnown = plan != null && plan.OfType<GatherStep>().Any() && plan.OfType<GatherStep>().All(g => Known(g.Kind));
+                        if (currentDayExact - since > StaleDays * (allKnown ? 3 : 1) || hopeless)
                         {
                             staleUntil[held.MatchKey] = currentDayExact + 1;
                             pursuedSince.Remove(held.MatchKey);

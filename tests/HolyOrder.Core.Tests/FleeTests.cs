@@ -475,5 +475,8 @@ public class RangersRangeTests
             Assert.False(o.Kind is OrderKind.Gather or OrderKind.Build or OrderKind.Craft, $"Ranger {id} was put to {o.Kind}: {o.Reason}");
         }
         Assert.Contains(gm.CurrentOrders, kv => kv.Key >= 11 && kv.Value.Reason.StartsWith("prospect"));
+        // With no chest and no reeds or clay known, two of them go looking for the chest's makings.
+        Assert.Contains(gm.CurrentOrders, kv => kv.Key >= 11 && kv.Value.Reason == "find reeds for the chest");
+        Assert.Contains(gm.CurrentOrders, kv => kv.Key >= 11 && kv.Value.Reason == "find clay for the chest");
     }
 }
