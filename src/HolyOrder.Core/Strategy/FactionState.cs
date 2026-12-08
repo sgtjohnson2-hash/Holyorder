@@ -55,6 +55,8 @@ public sealed class FactionState
     public BlockPos3? Shelter { get; set; }
     /// <summary>Camp sites given up because nobody could reach them on foot. Never chosen again.</summary>
     public List<BlockPos3> AbandonedSites { get; set; } = new();
+    /// <summary>The Order fled its camp and is scattered in groups looking for each other (null when together).</summary>
+    public RoutState? Rout { get; set; }
     public string ShelterKind { get; set; } = "";
     public V3? BandAt { get; set; }
     public double ArrivedDays { get; set; } = -1;
@@ -293,4 +295,35 @@ public sealed class ResourceMemory
     public BlockPos3 Pos { get; set; }
     public double SeenDays { get; set; }
     public int Failures { get; set; }
+}
+
+
+/// <summary>A camp given up in flight: who went with whom, where each group camps, where they agreed to meet.</summary>
+public sealed class RoutState
+{
+    public double StartDays { get; set; }
+    public V3 OldHome { get; set; }
+    public string Cause { get; set; } = "";
+    public string? Threat { get; set; }
+    /// <summary>Where the lords said to meet, if scattered: away from the danger, about two hundred blocks out.</summary>
+    public V3 Rally { get; set; }
+    public List<RoutGroup> Groups { get; set; } = new();
+    /// <summary>Men cut off from every company: since when (game days), and whether they have given up searching.</summary>
+    public Dictionary<long, double> LostSince { get; set; } = new();
+}
+
+public sealed class RoutGroup
+{
+    public int Id { get; set; }
+    public long LeaderId { get; set; }
+    public List<long> Members { get; set; } = new();
+    /// <summary>The way they ran.</summary>
+    public V3 Dir { get; set; }
+    /// <summary>Where they stopped and made a rough camp (null while still on the run).</summary>
+    public V3? Camp { get; set; }
+    public double CampDays { get; set; } = -1;
+    /// <summary>Joined another group (its Id), or -1.</summary>
+    public int MergedInto { get; set; } = -1;
+    /// <summary>Moved their camp to the rally point once.</summary>
+    public bool WentToRally { get; set; }
 }

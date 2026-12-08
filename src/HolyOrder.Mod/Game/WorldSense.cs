@@ -295,6 +295,16 @@ public class WorldSense : ITerrain
     /// three sides. A man who goes down for a stone or a reed there has no way back up without a pick (live 0.8.40:
     /// six men in one shaft beside the camp, 15-29 blocks down, "no tool that can break his way out").
     /// </summary>
+    /// <summary>A hole (shaft, sinkhole, ravine) within r blocks: ground more than 6 below the ground at p.</summary>
+    public bool HoleNear(BlockPos p, int r)
+    {
+        int g = GroundY(p.X, p.Z);
+        for (int dx = -r; dx <= r; dx += 2)
+            for (int dz = -r; dz <= r; dz += 2)
+                if (g - GroundY(p.X + dx, p.Z + dz) > 6) return true;
+        return false;
+    }
+
     public bool InPit(BlockPos p)
     {
         int g = Math.Min(GroundY(p.X, p.Z), p.Y);
@@ -325,7 +335,9 @@ public class WorldSense : ITerrain
                 p.Set(x, y, z);
                 if (!Open(ba, p) || !Open(ba, p.UpCopy()) || !Solid(ba, p.DownCopy())) continue;
                 var room = CoveredRoom(ba, p, 90);
-                if (room.Cells >= MinCaveCells && room.Mouth) return room.Inner;
+                // A cave with a shaft or a drop in its floor kills people in the dark (fresh0859: the shelter under the
+                // camp had one, 29 fell). Not a shelter, and not the ground for a camp beside it.
+                if (room.Cells >= MinCaveCells && room.Mouth && !room.Drop && !HoleNear(room.Inner, 8)) return room.Inner;
                 break;
             }
         }
@@ -338,8 +350,9 @@ public class WorldSense : ITerrain
     private static bool Solid(IBlockAccessor ba, BlockPos p) { var b = ba.GetBlock(p); return b.Id != 0 && b.SideSolid[BlockFacing.UP.Index]; }
 
     /// <summary>Flood fill over two-high standing spaces that have solid rock within two blocks overhead.</summary>
-    private (int Cells, bool Mouth, BlockPos Inner) CoveredRoom(IBlockAccessor ba, BlockPos start, int limit)
+    private (int Cells, bool Mouth, BlockPos Inner, bool Drop) CoveredRoom(IBlockAccessor ba, BlockPos start, int limit)
     {
+        bool drop = false;
         var seen = new HashSet<(int, int, int)>();
         var q = new Queue<BlockPos>();
         q.Enqueue(start.Copy());
@@ -366,12 +379,19 @@ public class WorldSense : ITerrain
                     // Stay near the level he came in at: a cave that winds down into the deep is not a shelter, and
                     // its "back" was picked 100 blocks under the surface (live 0.8.29: men slept there and never got out).
                     if (Math.Abs(n.Y - start.Y) > 4) continue;
+                    if (Open(ba, n) && Open(ba, n.UpCopy()) && !Solid(ba, n.DownCopy()) && dy == 0)
+                    {
+                        // Open floor beside a cell: how far down does it go?
+                        int fall = 0; var d = n.DownCopy();
+                        while (fall < 5 && Open(ba, d)) { fall++; d.Y--; }
+                        if (fall >= 4) drop = true;
+                    }
                     if (!Open(ba, n) || !Open(ba, n.UpCopy()) || !Solid(ba, n.DownCopy())) continue;
                     seen.Add((n.X, n.Y, n.Z));
                     q.Enqueue(n);
                 }
         }
-        return (cells, mouth, inner);
+        return (cells, mouth, inner, drop);
     }
 
     public int GroundY(int x, int z)

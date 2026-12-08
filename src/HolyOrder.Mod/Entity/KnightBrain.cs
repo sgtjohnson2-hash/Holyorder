@@ -1575,6 +1575,13 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 && !(want != EnumTool.Shovel && SwapIntoHand(s => Weapons.ToolOf(s) is EnumTool.Pickaxe or EnumTool.Axe))
                 && want != EnumTool.Shovel) // no shovel: soil by hand, at a bare hand's speed (BreakSeconds uses what is held)
             { Fail("no " + want.ToString().ToLowerInvariant()); return; }
+            // Never dig through the roof of a hollow: under this block is a drop (a cave, a shaft) men would fall into
+            // (fresh0859: 29 died falling into one column under the camp).
+            {
+                int air = 0; var below = pos.DownCopy();
+                for (int i = 0; i < 6; i++, below.Y--) { var bb = entity.World.BlockAccessor.GetBlock(below); if (bb.Id == 0 || bb.Replaceable >= 5000 && !bb.IsLiquid()) air++; else break; }
+                if (air >= 3) { Sys.NoteFail("Dig: a drop under the cell, left alone"); Master.ReportPlaced(pl.Pos); placementIndex++; workPos = null; return; }
+            }
             workPos = pos.Copy();
             timer = BreakSeconds(pos);
             if (timer < 0) { Master.ReportPlaced(pl.Pos); placementIndex++; workPos = null; return; } // too hard (rock): leave it

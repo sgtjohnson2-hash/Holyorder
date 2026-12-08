@@ -383,10 +383,23 @@ public sealed partial class GrandMaster
         if (state.Home is BlockPos3 lairHome && state.CompletedStage < 1 && lairKills >= 3
             && state.Lairs.Any(l => l.HorizontalDistanceTo(lairHome.Center) < LairKeepAway))
         {
-            state.AbandonedSites.Add(lairHome);
+            var lairAt = state.Lairs.OrderBy(l => l.HorizontalDistanceTo(lairHome.Center)).First();
+            StartRout(snap, alive, "beast", "beast", lairAt);
+        }
+        // 2a''. Three fallen to their deaths at a camp not yet past its first stage: the ground is a death trap (fresh0859:
+        // a shaft under the shelter cave took 29). Give the site up and choose another, as for an unreachable one.
+        if (state.Home is BlockPos3 fallHome && state.CompletedStage < 1 && campFalls >= 3)
+        {
+            state.AbandonedSites.Add(fallHome);
             state.Home = null; state.Layout = new(); state.Fields = new(); state.Shelter = null;
-            finishedLists.Clear(); emptySurveys = 0; lairKills = 0;
-            D.Note($"The beast of the lair has killed too many of us at {lairHome}. We take up the camp and go far from it.");
+            finishedLists.Clear(); emptySurveys = 0; campFalls = 0;
+            D.Note($"Three of us have fallen to our deaths at the camp at {fallHome}. The ground there is hollow. We go elsewhere.");
+        }
+        // 2a'. The camp is lost (overrun, burning): scatter, camp rough, search for each other, regroup (Bill).
+        using (Phase("Rout"))
+        {
+            CheckRout(snap, alive);
+            if (RoutOrders(snap, alive, result)) return result;
         }
         // 2b. A camp nobody can walk to: give it up before it starves them (local 0.8.28: the site sat in ground with no
         // route in; 15 of 310 blocks placed in an hour, the hungry could not reach the food, 26 dead).
@@ -430,6 +443,8 @@ public sealed partial class GrandMaster
                 using (Phase("Found")) Found(site, terrain, Math.Max(1, alive.Count(k => state.Knights[k.EntityId].Estate != Estate.Serf)), snap.TotalDays); // the castle is sized for the fighting men; serfs get cottages
             }
         }
+
+        SettleLostCompanies(snap);
 
         // 4. Night: most rest at home, the watchful keep watch. (A human Order sleeps; so do they.)
         bool night = snap.HourOfDay < 5 || snap.HourOfDay > 21;
@@ -1205,6 +1220,8 @@ public sealed partial class GrandMaster
             state.TotalFallen++;
             D.LearnFromDeath(d.Pos, d.Cause, snap.TotalDays);
             D.Note($"{p.Name} has fallen ({d.Cause}{(d.KillerGroup != null ? ", by the " + d.KillerGroup : "")}). Requiescat.");
+            // Falls at the camp: the ground itself is the danger (a shaft under the camp).
+            if (d.Cause == "fall" && state.Home is BlockPos3 fh && d.Pos.HorizontalDistanceTo(fh.Center) < 40) campFalls++;
             // Killed by a beast that keeps a lair near our home.
             if (state.Home is BlockPos3 hh && d.Pos.HorizontalDistanceTo(hh.Center) < LairKeepAway && d.KillerId is long kid
                 && snap.Sightings.Any(x => x.EntityId == kid && x.Lair != null || x.EntityId == kid && state.Lairs.Any(l => l.HorizontalDistanceTo(x.Pos) < 60)))
@@ -1383,7 +1400,7 @@ public sealed partial class GrandMaster
 
     /// <summary>Blocks from a known lair within which the Order never settles (Bill: about 150).</summary>
     public double LairKeepAway { get; set; } = 150;
-    private int lairKills;
+    private int lairKills, campFalls;
 
     private void Found(SiteSurvey site, ITerrain terrain, int population, double nowDays)
     {

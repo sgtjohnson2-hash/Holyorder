@@ -573,7 +573,8 @@ public class HolyOrderSystem : ModSystem
         Watchdog.Enter("Think (applying orders)");
 
         if (result.RequestSiteSurveyAround is V3 around)
-            siteCandidates = Sense.SurveySites(around, state.Doctrine, snap.TotalDays);
+            siteCandidates = Sense.SurveySites(around, state.Doctrine, snap.TotalDays)
+                .Where(c => !Sense.HoleNear(new BlockPos(c.Center.X, c.Center.Y, c.Center.Z, 0), 10)).ToList(); // no camp over a shaft
         if (state.Home != null) siteCandidates = new();
 
         foreach (var (id, order) in result.Orders)
