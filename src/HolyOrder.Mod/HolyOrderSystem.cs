@@ -1402,6 +1402,46 @@ public class HolyOrderSystem : ModSystem
     /// The spot isn't loaded: load it and found there as soon as it is (players and the PC tester ran /holyorder found,
     /// got "loading, try again" and never did). Checks once a second for half a minute.
     /// </summary>
+    /// <summary>
+    /// The founding spot and its 8 neighbouring columns are loaded down to the ground, so the height map is real.
+    /// The 0.8.14 stub Order: the height map of a half-loaded column reads 0, the founders were put at the bottom of
+    /// the world, and the Order on record had nobody in it.
+    /// </summary>
+    private bool AreaReady(ICoreServerAPI api, Vec3d at)
+    {
+        int cs = GlobalConstants.ChunkSize, cx = (int)at.X / cs, cz = (int)at.Z / cs;
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++)
+                if (api.WorldManager.GetMapChunk(cx + dx, cz + dz) == null) return false;
+        int h = api.World.BlockAccessor.GetTerrainMapheightAt(new BlockPos((int)at.X, 0, (int)at.Z));
+        if (h <= 1) return false;
+        return api.World.BlockAccessor.GetChunkAtBlockPos(new BlockPos((int)at.X, h, (int)at.Z)) != null;
+    }
+
+    /// <summary>A few seconds after founding: if none of the founders is in the world, the founding failed; clear it.</summary>
+    private void CheckFounding(ICoreServerAPI api, IServerPlayer caller)
+    {
+        api.Event.RegisterCallback(_ =>
+        {
+            if (state.Knights.Count == 0 || FoundersLoaded() > 0) return;
+            string msg = $"Founding failed: none of the {state.Knights.Count} founders is in the world (the ground there may not have loaded). The record is cleared; run /holyorder found again.";
+            api.Logger.Warning("[HolyOrder] " + msg);
+            caller?.SendMessage(GlobalConstants.GeneralChatGroup, msg, EnumChatType.CommandSuccess);
+            ClearOrder();
+        }, 5000);
+    }
+
+    private int FoundersLoaded() => state.Knights.Keys.Count(id => sapi.World.GetEntityById(id) is EntityKnight { Alive: true });
+
+    private void ClearOrder()
+    {
+        foreach (var k in LoadedKnights().ToList()) k.Die(EnumDespawnReason.Removed);
+        state = new FactionState();
+        Master = NewMaster();
+        HomeChest = null;
+        kingdoms.Clear();
+    }
+
     private void FoundWhenLoaded(ICoreServerAPI api, Vec3d at, IServerPlayer caller, int tries = 0)
     {
         void Tell(string msg)
@@ -1410,14 +1450,17 @@ public class HolyOrderSystem : ModSystem
             caller?.SendMessage(GlobalConstants.GeneralChatGroup, msg, EnumChatType.CommandSuccess);
         }
         if (state.Knights.Count > 0) return;
-        if (api.World.BlockAccessor.GetChunkAtBlockPos(at.AsBlockPos) != null)
+        if (AreaReady(api, at))
         {
-            try { Tell(FoundAt(api, at)); }
+            try { Tell(FoundAt(api, at)); CheckFounding(api, caller); }
             catch (Exception e) { Tell("Founding failed: " + e.Message); api.Logger.Error(e); }
             return;
         }
         if (tries >= 30) { Tell("The area still hasn't loaded after 30 seconds. Stand there and run /holyorder found without coordinates, or pick another place."); return; }
-        if (tries % 5 == 0) api.WorldManager.LoadChunkColumnPriority((int)at.X / GlobalConstants.ChunkSize, (int)at.Z / GlobalConstants.ChunkSize);
+        if (tries % 5 == 0)
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dz = -1; dz <= 1; dz++)
+                    api.WorldManager.LoadChunkColumnPriority((int)at.X / GlobalConstants.ChunkSize + dx, (int)at.Z / GlobalConstants.ChunkSize + dz);
         api.Event.RegisterCallback(_ => FoundWhenLoaded(api, at, caller, tries + 1), 1000);
     }
 
@@ -1445,7 +1488,15 @@ public class HolyOrderSystem : ModSystem
                 .WithArgs(p.OptionalWorldPosition("pos"))
                 .HandleWith(args =>
                 {
-                    if (state.Knights.Count > 0) return TextCommandResult.Error("The Order already exists. Use /holyorder reset first.");
+                    if (state.Knights.Count > 0)
+                    {
+                        // A founding that left a record and nobody in the world (founded less than 2 days ago, no
+                        // member loaded anywhere) is cleared and redone rather than blocking for good.
+                        bool stub = FoundersLoaded() == 0 && (state.FoundedDays < 0 || api.World.Calendar.TotalDays - state.FoundedDays < 2);
+                        if (!stub) return TextCommandResult.Error("The Order already exists. Use /holyorder reset first.");
+                        api.Logger.Warning("[HolyOrder] Clearing a failed founding ({0} on record, none in the world) and founding again.", state.Knights.Count);
+                        ClearOrder();
+                    }
                     var at = args.Parsers[0].IsMissing ? args.Caller.Entity?.Pos.XYZ : args[0] as Vec3d;
                     if (at == null) return TextCommandResult.Error("No position. From the console give one: /holyorder found x y z");
                     // Plain numbers are map coordinates (relative to spawn, as the in-game map shows them); =x =y =z are
@@ -1460,12 +1511,14 @@ public class HolyOrderSystem : ModSystem
                         at = asAbsolute;
                     }
                     KeepLoaded(at);
-                    if (api.World.BlockAccessor.GetChunkAtBlockPos(at.AsBlockPos) == null)
+                    if (!AreaReady(api, at))
                     {
                         FoundWhenLoaded(api, at, args.Caller.Player as IServerPlayer);
                         return TextCommandResult.Success("That area isn't loaded yet. Loading it now; the Order will be founded there as soon as it is ready (up to 30 seconds).");
                     }
-                    return TextCommandResult.Success(FoundAt(api, at));
+                    var report = FoundAt(api, at);
+                    CheckFounding(api, args.Caller.Player as IServerPlayer);
+                    return TextCommandResult.Success(report);
                 })
             .EndSubCommand()
             .BeginSubCommand("mind")
@@ -1888,11 +1941,7 @@ public class HolyOrderSystem : ModSystem
                 .WithDescription("Kill all knights and wipe the faction state. Cannot be undone.")
                 .HandleWith(_ =>
                 {
-                    foreach (var k in LoadedKnights().ToList()) k.Die(EnumDespawnReason.Removed);
-                    state = new FactionState();
-                    Master = NewMaster();
-                    HomeChest = null;
-                    kingdoms.Clear();
+                    ClearOrder();
                     return TextCommandResult.Success("The Order is no more.");
                 })
             .EndSubCommand();
