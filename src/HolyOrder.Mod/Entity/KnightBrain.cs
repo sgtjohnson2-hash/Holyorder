@@ -326,7 +326,10 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         int surface = Sys.Sense.GroundY(x, z);
         // Trapped is about where he is, not what he was sent to do: deep below the surface, or in a hollow whose
         // walls are too high to step up on any side (a sinkhole, a rock basin, a pit he fell in).
-        bool deep = K.Pos.Y <= surface - 3;
+        // Open sky straight above him (under a tree, on a ledge, in a ravine) is not "underground": the surface
+        // height can be a canopy or an overhang top. Then only the hollow test applies.
+        bool skyOpen = !RockRoof(x, y, z, surface);
+        bool deep = K.Pos.Y <= surface - 3 && !skyOpen;
         int rim = deep ? surface : RimHeight(x, y, z);
         if (!deep && rim < 0) { trappedSince = -1; return; }
         digOutTargetY = rim;
@@ -334,6 +337,22 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (now - trappedSince < Cfg.TrappedDigOutAfterSeconds) return;
         diggingOut = true; digOutDir = -1; digOutBlock = null;
         entity.World.Logger.Notification("[HolyOrder] knight {0} is trapped at {1}, {2:0} blocks under the surface; digging out", entity.EntityId, K.Pos.XYZ, surface - K.Pos.Y);
+    }
+
+    /// <summary>Is there earth or rock (not leaves, plants or water) overhead between his head and the surface?</summary>
+    private bool RockRoof(int x, int y, int z, int surface)
+    {
+        var ba = entity.World.BlockAccessor; var p = new BlockPos(x, 0, z, 0);
+        for (int yy = y + 2; yy <= Math.Min(surface + 1, y + 40); yy++)
+        {
+            p.Y = yy;
+            var b = ba.GetBlock(p);
+            if (b.Id == 0 || b.IsLiquid() || b.Replaceable >= 5000) continue;
+            var m = b.BlockMaterial;
+            if (m is EnumBlockMaterial.Leaves or EnumBlockMaterial.Plant or EnumBlockMaterial.Wood or EnumBlockMaterial.Snow) continue;
+            return true;
+        }
+        return false;
     }
 
     private static readonly int[,] Dirs = { { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 } };
