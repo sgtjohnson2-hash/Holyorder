@@ -109,7 +109,7 @@ public class WorldSense : ITerrain
     private bool Blighted(Entity e)
     {
         if (e.WatchedAttributes.GetBool("murmur:blighted") || e.WatchedAttributes.GetBool("murmur:turned") || e.WatchedAttributes.GetBool("wyrmbondBlighted")) return true;
-        try { return api.ObjectCache.TryGetValue("murmur.isBlighted", out var f) && f is Func<Entity, bool> test && test(e); }
+        try { return api.ObjectCache.TryGetValue("murmur.isBlighted", out var f) && f is System.Func<Entity, bool> test && test(e); }
         catch { return false; }
     }
 
