@@ -156,6 +156,16 @@ public sealed partial class BattleCommander
             // With no armed man among them, the bare-handed don't go looking for the beast; only those it is already on
             // fight back (local 0.8.28: bears killed 19 founders in the first 150 s as the whole band closed on them).
             bool anyArmed = fighters.Any(k => k.Weapon.Class != WeaponClass.None);
+            // In the camp itself, though, a beast picks them off one by one if only its victim fights back (stall0859:
+            // one brown bear killed six by Home). Enough bare hands together can bring it down: if all within 30 make
+            // the odds, they all go at it. If they can't, nobody stands to be picked off (they withdraw, below).
+            bool mob = false;
+            if (!anyArmed && nearHome)
+            {
+                double all = fighters.Where(k => hostiles.Min(s => s.Pos.HorizontalDistanceTo(k.Pos)) < 30).Sum(KnightStrength);
+                mob = Math.Sqrt(all / Math.Max(0.1, hostiles.Sum(s => EnemyStrength(s, doctrine)))) >= 1;
+                if (mob) anyArmed = true;
+            }
             // Armed men answer first; the empty-handed only make up the numbers (local 0.8.8: the lords stood in line bare-handed).
             foreach (var k in fighters.OrderBy(k => k.Weapon.Class == WeaponClass.None ? 1 : 0).ThenBy(k => hostiles.Min(s => s.Pos.HorizontalDistanceTo(k.Pos))))
             {
@@ -221,8 +231,10 @@ public sealed partial class BattleCommander
         ComputeReach(b, commander, fighters, profiles, now);
         if (b.Command.Issued.Count == 0 && !b.Avoiding) Shout(b, commander.EntityId, "plan", PlanCall(b.Plan), now, 0);
 
-        // If we were avoiding but they come at us, we fight.
-        if (b.Avoiding && beingAttacked)
+        // If we were avoiding but they come at us, we fight: unless we are bare-handed and outmatched, when standing
+        // only feeds it one man at a time.
+        bool hopelessBare = fighters.All(k => k.Weapon.Class == WeaponClass.None) && ratio < 1;
+        if (b.Avoiding && beingAttacked && !hopelessBare)
         {
             b.Avoiding = false;
             b.Plan = doctrine.ChoosePlan(rng, b.ContextKey, ratio, mix, nearHome, haveKeep);
@@ -232,7 +244,9 @@ public sealed partial class BattleCommander
 
         if (b.Avoiding)
         {
-            V3 safe = home ?? (Centroid(fighters.Select(f => f.Pos)) - (enemyCentre - Centroid(fighters.Select(f => f.Pos))).HorizontalNormalized() * 30);
+            // Home, unless the foe is at home: then simply away from it.
+            V3 safe = home is V3 hs && hs.HorizontalDistanceTo(enemyCentre) > 30 ? hs
+                : Centroid(fighters.Select(f => f.Pos)) - (enemyCentre - Centroid(fighters.Select(f => f.Pos))).HorizontalNormalized() * 40;
             foreach (var f in fighters)
                 orders[f.EntityId] = new Order { Kind = OrderKind.Fight, Reason = "withdraw from superior foe",
                     Combat = new CombatOrder { BattleId = b.Id, Stance = CombatStance.FallBack, FallBackTo = safe, Anchor = safe, Facing = b.Facing } };

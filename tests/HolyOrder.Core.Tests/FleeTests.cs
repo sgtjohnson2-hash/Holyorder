@@ -292,3 +292,28 @@ public class DragonVendettaTests
         Assert.Equal(8, gm.CurrentOrders.Count(kv => kv.Value.Reason == "flee the dragon")); // and they keep going
     }
 }
+
+public class BearInCampTests
+{
+    [Theory]
+    [InlineData(14)]
+    [InlineData(3)]
+    public void ABearInCampIsMobbedOrEveryoneWithdrawsNobodyStandsAlone(int men)
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= men; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        s.GrandMasterId = 1;
+        var bear = new Sighting { EntityId = 900, Code = "game:bear-brown-adult-female", Pos = new V3(2, 100, 2), Health = 18, MaxHealth = 18,
+            WeaponDamage = 6, GroupKey = "creatures", TargetingEntityId = 1 };
+        for (int t = 0; t < 3; t++)
+            gm.Think(new WorldSnapshot
+            {
+                TotalDays = 1 + t * 0.001, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100 + t,
+                Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = id == 1 ? new V3(3, 100, 3) : new V3(Math.Cos(id) * (8 + id), 100, Math.Sin(id) * (8 + id)), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8, Weapon = WeaponProfile.Unarmed }).ToList(),
+                Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }, Sightings = new() { bear }
+            }, new FlatTerrain());
+        var fighting = gm.CurrentOrders.Where(kv => kv.Value.Kind == OrderKind.Fight && kv.Value.Combat?.Stance != CombatStance.FallBack).Select(kv => kv.Key).ToList();
+        Assert.True(fighting.Count != 1, $"{men} men: only {string.Join(",", fighting)} stands against the bear");
+    }
+}
