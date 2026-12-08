@@ -190,6 +190,8 @@ public sealed class WorldSnapshot
     public int HomeNoPathRecent { get; init; }
     public List<KnightState> Knights { get; init; } = new();
     public List<Sighting> Sightings { get; init; } = new();
+    /// <summary>Wyrmbond dragons coming for the Order (phase 1 following, 2 flying to our land, 3 burning it).</summary>
+    public List<DragonVendetta> Vendettas { get; init; } = new();
     public List<ResourceSighting> NewResources { get; init; } = new();
     public List<SiteSurvey> SiteCandidates { get; init; } = new();
     /// <summary>Item key -> count, summed over the Order's chests and knights' packs.</summary>
@@ -228,6 +230,9 @@ public sealed class WorldSnapshot
     public float DamageDealt { get; init; }
     public float DamageTaken { get; init; }
 }
+
+/// <summary>A wyrmbond dragon on a vendetta against the Order (attacked by our men and not killed): where it is going.</summary>
+public sealed record DragonVendetta(V3 Target, long DragonId, int Phase);
 
 public sealed record DeathReport(long KnightId, V3 Pos, string? KillerCode, string? KillerGroup, string Cause, long? KillerId = null);
 public sealed record KillReport(long KnightId, long VictimId, string VictimCode, string VictimGroup);

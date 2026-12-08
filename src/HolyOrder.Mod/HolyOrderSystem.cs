@@ -535,6 +535,7 @@ public class HolyOrderSystem : ModSystem
             DaysPerMonth = sapi.World.Calendar.DaysPerMonth,
             RealSeconds = sapi.World.ElapsedMilliseconds / 1000.0,
             HomeNoPathRecent = HomeNoPathRecent(),
+            Vendettas = Vendettas(),
             Knights = knights.Select(KnightStateOf).ToList(),
             Sightings = seenNow,
             NewResources = newResources.ToList(),
@@ -1231,6 +1232,20 @@ public class HolyOrderSystem : ModSystem
         failTally[key] = failTally.GetValueOrDefault(key) + 1;
     }
     /// <summary>Failed routes to spots near home, by real second, per faction state (for giving up an unreachable camp).</summary>
+    /// <summary>wyrmbond 0.5.15: ObjectCache "wyrmbond.vendettas" = List&lt;double[]&gt; {x, z, dragonId, phase, side}; side 1 = the Order.</summary>
+    private List<DragonVendetta> Vendettas()
+    {
+        var list = new List<DragonVendetta>();
+        try
+        {
+            if (sapi.ObjectCache.TryGetValue("wyrmbond.vendettas", out var o) && o is IEnumerable<double[]> all)
+                foreach (var v in all.ToList())
+                    if (v != null && v.Length >= 5 && (int)v[4] == 1)
+                        list.Add(new DragonVendetta(new V3(v[0], 0, v[1]), (long)v[2], (int)v[3]));
+        }
+        catch (Exception e) { if (surveyErrorsLogged.Add("vendettas")) sapi.Logger.Warning("[HolyOrder] reading wyrmbond.vendettas failed: {0}", e.Message); }
+        return list;
+    }
     private readonly HashSet<string> surveyErrorsLogged = new();
     private int surveyErrors;
     private readonly Dictionary<FactionState, Queue<(double At, long Who)>> homeNoPath = new();

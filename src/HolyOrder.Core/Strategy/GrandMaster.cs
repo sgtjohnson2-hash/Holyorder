@@ -321,6 +321,7 @@ public sealed partial class GrandMaster
                     Combat = new CombatOrder { BattleId = battle.Id, Stance = CombatStance.FallBack, FallBackTo = refuge, Anchor = refuge, Facing = battle.Facing } }, force: true);
             }
         }
+        using (Phase("DragonComing")) DragonComing(snap, alive, result);
         using (Phase("StandByOurOwn")) StandByOurOwn(snap, alive, result);
         using (Phase("NoteAttacks")) NoteAttacks(snap);
         var inCombat = new HashSet<long>(result.Orders.Where(o => o.Value.Kind == OrderKind.Fight).Select(o => o.Key));
@@ -1044,6 +1045,7 @@ public sealed partial class GrandMaster
 
     private void Assign(ThinkResult r, long id, Order o, bool force = false)
     {
+        if (fleeingDragon.Contains(id) && o.Reason != "flee the dragon") return; // nothing else matters until he is clear
         if (!force && current.TryGetValue(id, out var cur) && SameIntent(cur, o)) return;
         current[id] = o;
         r.Orders[id] = o;
@@ -1342,6 +1344,43 @@ public sealed partial class GrandMaster
     public int SiteUnreachableReports { get; set; } = 30;
     /// <summary>Blocks placed at a camp site after which it is never given up as unreachable.</summary>
     public int SiteProgressKeeps { get; set; } = 5;
+    private readonly HashSet<string> quietBeast = new();
+    private readonly HashSet<long> warnedVendetta = new();
+
+    /// <summary>
+    /// A dragon wounded by our men is flying to our land to burn it (wyrmbond vendetta, phase 2) or burning it now
+    /// (phase 3). Everyone within 60 of where it is going gets clear: 90 blocks out on the far side from the lair, or
+    /// simply away. They come back when it has gone. No muster: they cannot hold it, and a second wound only starts
+    /// it over. (Strong enough to kill it, the call to arms decides as for any foe.)
+    /// </summary>
+    private readonly HashSet<long> fleeingDragon = new();
+    private void DragonComing(WorldSnapshot snap, List<KnightState> alive, ThinkResult result)
+    {
+        fleeingDragon.Clear();
+        foreach (var v in snap.Vendettas.Where(v => v.Phase >= 2))
+        {
+            var target = v.Target;
+            if (!Seats().Any(st => st.Center.HorizontalDistanceTo(target) < 80)) continue;
+            if (warnedVendetta.Add(v.DragonId * 10 + v.Phase))
+            {
+                D.Note(v.Phase == 2 ? $"The dragon we wounded is coming for our home at {target.X:0},{target.Z:0}. Everyone out, now." : $"The dragon burns our home at {target.X:0},{target.Z:0}.");
+                D.Danger.Add(target, 2.0, snap.TotalDays);
+            }
+            var lair = state.Lairs.OrderBy(l => l.HorizontalDistanceTo(target)).Cast<V3?>().FirstOrDefault();
+            foreach (var k in alive.Where(k => k.Pos.HorizontalDistanceTo(target) < 60))
+            {
+                fleeingDragon.Add(k.EntityId);
+                if (current.TryGetValue(k.EntityId, out var cur) && cur.Reason == "flee the dragon" && !k.JobFinishedOrFailed) continue;
+                V3 from = lair ?? target;
+                var dir = new V3(k.Pos.X - from.X, 0, k.Pos.Z - from.Z);
+                double len = Math.Sqrt(dir.X * dir.X + dir.Z * dir.Z);
+                if (len < 1) dir = new V3(1, 0, 0); else dir = new V3(dir.X / len, 0, dir.Z / len);
+                var to = new V3(target.X + dir.X * 90, k.Pos.Y, target.Z + dir.Z * 90);
+                Assign(result, k.EntityId, new Order { Kind = OrderKind.MoveTo, Target = to, Reason = "flee the dragon", Priority = 9 }, force: true);
+            }
+        }
+    }
+
     /// <summary>Blocks from a known lair within which the Order never settles (Bill: about 150).</summary>
     public double LairKeepAway { get; set; } = 150;
     private int lairKills;

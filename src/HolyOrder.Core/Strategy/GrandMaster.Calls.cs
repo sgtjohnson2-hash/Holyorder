@@ -207,6 +207,13 @@ public sealed partial class GrandMaster
         var (garrison, levies, knights) = ForcesOf(seat, alive);
         double S(IEnumerable<KnightState> ks) => ks.Sum(BattleCommander.KnightStrength);
         double spare = S(garrison) + S(levies) + S(knights);
+        // A beast that keeps a lair (a dragon) is not fought unless we can surely kill it: one wounded and let live
+        // follows its attackers home and burns it (wyrmbond 0.5.15, Bill).
+        if (thinkSnap?.Sightings.Any(x => x.GroupKey == group && x.Lair != null) == true && spare < strength * 3)
+        {
+            if (!quietBeast.Contains(group)) { quietBeast.Add(group); D.Note($"The {group} is too great for us. Nobody is to strike it: a wounded beast comes back for its hunters' home."); }
+            return;
+        }
         double w = Willingness(holder, asker, seat, group, at, strength, spare);
         if (n.Kind == "killing") w += 0.35; // they have killed our people: few lords sit on that
         string who = asker != null && asker.EntityId != holder.EntityId ? asker.Name : "his own men";

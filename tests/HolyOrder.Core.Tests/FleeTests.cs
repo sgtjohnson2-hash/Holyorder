@@ -264,3 +264,31 @@ public class LairTests
         Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }, Sightings = new() { d }
     };
 }
+
+public class DragonVendettaTests
+{
+    [Fact]
+    public void WhenAWoundedDragonComesForTheCampEveryoneGetsClear()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        s.Lairs.Add(new V3(200, 100, 0));
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 8; i++) gm.RegisterKnight(i, 0, estate: i <= 4 ? Estate.ManAtArms : Estate.Serf);
+        s.GrandMasterId = 1;
+        WorldSnapshot Snap(int phase, double t) => new()
+        {
+            TotalDays = 1 + t, DayOfYear = 20, HourOfDay = 10, RealSeconds = 500 + t * 1000,
+            Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = new V3(id * 3, 100, 5), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8 }).ToList(),
+            Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 },
+            Vendettas = phase > 0 ? new() { new DragonVendetta(new V3(0, 0, 0), 777, phase) } : new()
+        };
+        gm.Think(Snap(1, 0), new FlatTerrain());
+        Assert.DoesNotContain(gm.CurrentOrders, kv => kv.Value.Reason == "flee the dragon"); // still following its hunters: no alarm yet
+        gm.Think(Snap(2, 0.001), new FlatTerrain());
+        var flee = gm.CurrentOrders.Where(kv => kv.Value.Reason == "flee the dragon").ToList();
+        Assert.Equal(8, flee.Count);
+        Assert.All(flee, kv => Assert.True(kv.Value.Target!.Value.X < -50, $"{kv.Key} flees to {kv.Value.Target}, toward the lair side"));
+        gm.Think(Snap(2, 0.002), new FlatTerrain());
+        Assert.Equal(8, gm.CurrentOrders.Count(kv => kv.Value.Reason == "flee the dragon")); // and they keep going
+    }
+}
