@@ -534,6 +534,8 @@ public class HolyOrderSystem : ModSystem
         }
     }
     private readonly HashSet<long> takenSeen = new();
+    /// <summary>Each member's health at his last snapshot (and when), for the death-state log line.</summary>
+    private readonly Dictionary<long, (float hp, double at)> lastHealth = new();
 
     /// <summary>
     /// No chest yet: a man beside a store-keeper at the camp hands him the food he carries beyond a day's eating for
@@ -875,6 +877,7 @@ public class HolyOrderSystem : ModSystem
         var sidearmSlot = Items.Slots(inv, KnightSlots.FirstCarry).FirstOrDefault(s => !s.Empty && Weapons.IsWeapon(s.Itemstack));
         int armour = new[] { KnightSlots.Head, KnightSlots.Body, KnightSlots.Legs }.Count(i => !inv[i].Empty);
         bool Has(EnumTool t) => all.Any(s => Weapons.ToolOf(s.Itemstack) == t);
+        if (hb != null && hb.Health > 0) lastHealth[k.EntityId] = (hb.Health, sapi.World.ElapsedMilliseconds / 1000.0);
         return new KnightState
         {
             EntityId = k.EntityId,
@@ -1209,6 +1212,17 @@ public class HolyOrderSystem : ModSystem
         if (f.State != null) { string key = cause == "battle" && group != null ? "battle: " + group : cause; f.State.DeathCauses[key] = f.State.DeathCauses.GetValueOrDefault(key) + 1; }
         sapi.Logger.Notification("[HolyOrder] death: {0} ({1}) at {2}: {3}, killer {4} ({5})", k.GetName(), k.EntityId, k.Pos.XYZ, cause,
             killer?.Code.ToString() ?? "none", src?.Type.ToString() ?? "?");
+        // The state he died in (bench0883: the tester could not tell whether the Rangers raccoons killed were starving or knife-only).
+        var brainD = k.GetBehavior<EntityBehaviorKnightBrain>();
+        string held = k.RightHandItemSlot?.Itemstack?.Collectible?.Code?.ToString() ?? "none";
+        double satD = (brainD?.Satiety ?? Config.MaxSatiety) / Config.MaxSatiety;
+        string before = lastHealth.TryGetValue(k.EntityId, out var lh) ? $"{lh.hp:0.0} ({sapi.World.ElapsedMilliseconds / 1000.0 - lh.at:0}s before)" : "?";
+        var p = f.State != null && f.State.Knights.TryGetValue(k.EntityId, out var prof) ? prof : null;
+        string role = p == null ? "?" : p.Ranger ? "Ranger" : p.Estate.ToString();
+        string ord = brainD?.Order is Order o ? $"{o.Kind}:{o.Reason}" : "none";
+        sapi.Logger.Notification("[HolyOrder] death-state: {0} ({1}) role={2} weapon={3} hungry={4} satiety={5:0.00} health-before={6} order={7}",
+            k.GetName(), k.EntityId, role, held, satD < 0.3 ? "yes" : "no", satD, before, ord);
+        lastHealth.Remove(k.EntityId);
     }
 
     private void OnAnyEntityDeath(Entity e, DamageSource src)
