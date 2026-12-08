@@ -125,6 +125,7 @@ public class WorldSense : ITerrain
         var center = k.Pos.AsBlockPos;
         var pos = new BlockPos(0);
         var found = new Dictionary<string, int>();
+        int pitChecks = 0;
         // Coarse scan (every other column) to keep it cheap.
         for (int dx = -r; dx <= r; dx += 2)
             for (int dz = -r; dz <= r; dz += 2)
@@ -137,6 +138,7 @@ public class WorldSense : ITerrain
                     if (kind == null) continue;
                     if (found.TryGetValue(kind, out int n) && n >= 3) continue;
                     if (!ReachableFromGround(pos)) continue;
+                    if (pitChecks++ < 30 && InPit(pos)) continue; // down a ravine: not a place to send men
                     found[kind] = n + 1;
                     list.Add(new ResourceSighting(kind, B3(pos), nowDays, k.EntityId));
                 }
@@ -244,6 +246,7 @@ public class WorldSense : ITerrain
         var pos = new BlockPos(0);
         BlockPos best = null;
         double bestD = double.MaxValue;
+        var cands = new List<(double D, BlockPos P)>();
         for (int dx = -radius; dx <= radius; dx++)
             for (int dz = -radius; dz <= radius; dz++)
             {
@@ -261,11 +264,33 @@ public class WorldSense : ITerrain
                     // Trees: cut from the bottom log, the axe fells the rest.
                     if (kind == "wood" && KindOf(ba.GetBlock(pos.DownCopy())) == "wood") continue;
                     double d = dx * dx + dz * dz + dy * dy * 2;
-                    if (d < bestD) { bestD = d; best = pos.Copy(); }
+                    if (d < bestD) { bestD = d; best = pos.Copy(); cands.Add((d, best)); }
+                    else if (cands.Count < 400) cands.Add((d, pos.Copy()));
                 }
             }
+        // The nearest that isn't down a pit he couldn't climb out of (checked only for the few best, it costs heights).
+        if (best != null && !InPit(c))
+        {
+            best = null;
+            foreach (var (_, p) in cands.OrderBy(x => x.D).Take(12))
+                if (!InPit(p)) { best = p; break; }
+        }
         if (best == null && (exclude == null || exclude.Count == 0)) emptySearches[cell] = nowMs;
         return best;
+    }
+
+    /// <summary>
+    /// A ravine, shaft or sinkhole: the ground here is more than 6 blocks below the ground 8 blocks away on at least
+    /// three sides. A man who goes down for a stone or a reed there has no way back up without a pick (live 0.8.40:
+    /// six men in one shaft beside the camp, 15-29 blocks down, "no tool that can break his way out").
+    /// </summary>
+    public bool InPit(BlockPos p)
+    {
+        int g = Math.Min(GroundY(p.X, p.Z), p.Y);
+        int higher = 0;
+        foreach (var (ox, oz) in new[] { (8, 0), (-8, 0), (0, 8), (0, -8) })
+            if (GroundY(p.X + ox, p.Z + oz) - g > 6) higher++;
+        return higher >= 3;
     }
 
     /// <summary>
