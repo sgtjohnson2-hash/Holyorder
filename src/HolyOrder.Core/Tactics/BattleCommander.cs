@@ -117,8 +117,13 @@ public sealed partial class BattleCommander
     public int MinResponders { get; set; } = 3;
 
     public Dictionary<long, Order> Tick(WorldSnapshot snap, IReadOnlyDictionary<long, KnightProfile> profiles,
-        Doctrine doctrine, V3? home, bool haveKeep, V3? gatePos, Action<BattleOutcome> onFinished, long? grandMasterId = null)
+        Doctrine doctrine, V3? home, bool haveKeep, V3? gatePos, Action<BattleOutcome> onFinished, long? grandMasterId = null,
+        IReadOnlyList<V3>? beset = null)
     {
+        // beset: where our own people who are no fighters (a woodcutter, a miner, a man at a reed bed) are being set
+        // upon right now. A beast there is our fight too, though no fighting man stands near it (bench0881: bears and
+        // wolves killed 22 serfs at their trades out of sight of the line, and nobody went).
+        beset ??= Array.Empty<V3>();
         Shouts.Clear();
         tickProfiles = profiles;
         var orders = new Dictionary<long, Order>();
@@ -128,7 +133,8 @@ public sealed partial class BattleCommander
         var hostiles = snap.Sightings.Where(s => IsHostileNow(s, snap, home)).ToList();
         // Only threats near us or near home matter for a battle.
         hostiles = hostiles.Where(s => aliveKnights.Any(k => k.Pos.HorizontalDistanceTo(s.Pos) < DetectRadius)
-                                       || (home is V3 h && h.HorizontalDistanceTo(s.Pos) < DetectRadius)).ToList();
+                                       || (home is V3 h && h.HorizontalDistanceTo(s.Pos) < DetectRadius)
+                                       || beset.Any(p => p.HorizontalDistanceTo(s.Pos) < 12)).ToList();
 
         // A wild beast that only stands about is watched, not fought for ever (stall0865: three bear alarms, "seen"
         // 2552 times, held 25 men in line or rallying at a shaft for twenty minutes while the camp stood still). Once
@@ -177,7 +183,8 @@ public sealed partial class BattleCommander
         // Fighters: everyone except knights far away working who are not needed. Defending home pulls everyone.
         V3 enemyCentre = Centroid(hostiles.Select(s => s.Pos));
         bool nearHome = home is V3 hh && hh.HorizontalDistanceTo(enemyCentre) < DetectRadius;
-        var fighters = aliveKnights.Where(k => nearHome || k.Pos.HorizontalDistanceTo(enemyCentre) < DetectRadius * 1.5).ToList();
+        bool besetHere = beset.Any(p => p.HorizontalDistanceTo(enemyCentre) < 16);
+        var fighters = aliveKnights.Where(k => nearHome || k.Pos.HorizontalDistanceTo(enemyCentre) < (besetHere ? 120 : DetectRadius * 1.5)).ToList();
         if (fighters.Count == 0) return orders;
         // Send what the fight needs, not everyone (a lone crawler drew 37 men in the 0.6.1 live test, and 30 of them
         // spent the fight "rallying" out of touch while the work stood still). The nearest go first until we overmatch

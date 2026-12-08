@@ -79,13 +79,13 @@ public sealed partial class GrandMaster
         void Add(string label, string practice, double pri, Func<KnightState, Order> make, Func<KnightState, bool>? also = null) =>
             jobs.Add(new Job { Label = label, Priority = pri, Slots = Math.Max(2, snap.Knights.Count / 8), PracticeKey = practice,
                 CanDo = k => TradeOf(k) == practice && k.FreeSlots > 1 && (also == null || also(k)), Make = make });
-        Add("Serf trade, gather: fell timber", "gather:wood", 5.7, k => new Order { Kind = OrderKind.Gather, ResourceKind = "wood", Quantity = 8, Target = k.Pos, Reason = "fell timber for the camp" });
-        Add("Serf trade, gather: dig clay", "dig", 5.7, k => new Order { Kind = OrderKind.Gather, ResourceKind = "clay", Quantity = 8, Target = GatherTarget("clay") ?? k.Pos, Reason = "dig clay for pots and molds" });
-        Add("Serf trade, gather: cut grass for twine", "gather:food", 5.7, k => new Order { Kind = OrderKind.Gather, ResourceKind = "fiber", Quantity = 8, Target = k.Pos, Reason = "cut grass for twine" });
-        Add("Serf trade, gather: forage", "farm", 5.6, k => new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 6, Target = k.Pos, Reason = "forage and look for seed" });
-        Add("Serf trade, gather: gather stones", "gather:stones", 5.5, k => new Order { Kind = OrderKind.Gather, ResourceKind = "stones", Quantity = 8, Target = k.Pos, Reason = "gather stones" }, k => !k.HasPickaxe);
-        Add("Serf trade, gather: gather flint", "craft", 5.6, k => new Order { Kind = OrderKind.Gather, ResourceKind = "flint", Quantity = 6, Target = k.Pos, Reason = "gather flint for tools" });
-        Add("Serf trade, gather: gather sticks", "build", 5.6, k => new Order { Kind = OrderKind.Gather, ResourceKind = "sticks", Quantity = 10, Target = k.Pos, Reason = "gather sticks for building" });
+        Add("Serf trade, gather: fell timber", "gather:wood", 5.7, k => new Order { Kind = OrderKind.Gather, ResourceKind = "wood", Quantity = 8, Target = near, Reason = "fell timber for the camp" });
+        Add("Serf trade, gather: dig clay", "dig", 5.7, k => new Order { Kind = OrderKind.Gather, ResourceKind = "clay", Quantity = 8, Target = GatherTarget("clay") ?? near, Reason = "dig clay for pots and molds" });
+        Add("Serf trade, gather: cut grass for twine", "gather:food", 5.7, k => new Order { Kind = OrderKind.Gather, ResourceKind = "fiber", Quantity = 8, Target = near, Reason = "cut grass for twine" });
+        Add("Serf trade, gather: forage", "farm", 5.6, k => new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 6, Target = near, Reason = "forage and look for seed" });
+        Add("Serf trade, gather: gather stones", "gather:stones", 5.5, k => new Order { Kind = OrderKind.Gather, ResourceKind = "stones", Quantity = 8, Target = near, Reason = "gather stones" }, k => !k.HasPickaxe);
+        Add("Serf trade, gather: gather flint", "craft", 5.6, k => new Order { Kind = OrderKind.Gather, ResourceKind = "flint", Quantity = 6, Target = near, Reason = "gather flint for tools" });
+        Add("Serf trade, gather: gather sticks", "build", 5.6, k => new Order { Kind = OrderKind.Gather, ResourceKind = "sticks", Quantity = 10, Target = near, Reason = "gather sticks for building" });
         PlanMining(snap, near, jobs, founding: true);
     }
 }

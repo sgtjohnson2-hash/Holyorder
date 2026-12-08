@@ -348,7 +348,10 @@ public sealed partial class GrandMaster
             Sightings = snap.Sightings, Deaths = snap.Deaths, Kills = snap.Kills,
             DamageDealt = snap.DamageDealt, DamageTaken = snap.DamageTaken
         };
-        var combat = marshal.Tick(warSnap, state.Knights, D, HomeV, haveKeep, gate, OnBattleFinished, state.GrandMasterId);
+        // Our people at work who are being set upon (a beast going for them, or on top of them).
+        var beset = alive.Where(k => !fighterIds.Contains(k.EntityId) && snap.Sightings.Any(x => x.Stance == Stance.Unclean && !x.Tamed
+                && (x.TargetingEntityId == k.EntityId || x.Pos.HorizontalDistanceTo(k.Pos) < 5))).Select(k => k.Pos).ToList();
+        var combat = marshal.Tick(warSnap, state.Knights, D, HomeV, haveKeep, gate, OnBattleFinished, state.GrandMasterId, beset);
         foreach (var shout in marshal.Shouts) result.Speech.Add(shout);
         foreach (var kv in combat) Assign(result, kv.Key, kv.Value, force: true);
         // A Ranger fights his own fight: the one thing on him, at his own range, then back to his work.

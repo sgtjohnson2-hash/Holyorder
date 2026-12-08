@@ -669,3 +669,27 @@ public class WoundedTests
         Assert.NotEqual(CombatStance.FallBack, o.Combat!.Stance);
     }
 }
+
+public class BesetTests
+{
+    [Fact]
+    public void ABearOnASerfOutAtHisTradeDrawsTheArmedMenThoughNoneStandNear()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = 0 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 6; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        for (int i = 7; i <= 10; i++) gm.RegisterKnight(i, 0, estate: Estate.Serf);
+        s.GrandMasterId = 1;
+        var bear = new List<Sighting> { new() { EntityId = 900, Code = "game:bear-male-brown", Pos = new V3(90, 100, 2), Health = 40, MaxHealth = 40,
+            WeaponClass = WeaponClass.Melee, WeaponDamage = 8, GroupKey = "bear", Stance = Stance.Unclean, TargetingEntityId = 9 } };
+        for (int t = 0; t < 3; t++)
+            gm.Think(new WorldSnapshot
+            {
+                TotalDays = 1 + t * 0.001, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100 + t,
+                Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = id == 9 ? new V3(91, 100, 0) : new V3(id, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8,
+                    Weapon = id <= 6 ? new WeaponProfile(WeaponClass.Polearm, "game:spear-generic-flint", 4, 3f, 0, 1, false, 0) : WeaponProfile.Unarmed }).ToList(),
+                Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }, Sightings = bear
+            }, new FlatTerrain());
+        Assert.Contains(gm.CurrentOrders, kv => kv.Key <= 6 && kv.Value.Kind == OrderKind.Fight && kv.Value.Combat?.Stance != CombatStance.FallBack);
+    }
+}
