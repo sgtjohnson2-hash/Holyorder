@@ -512,6 +512,31 @@ public class RangerFightTests
     }
 }
 
+public class RangerNightTests
+{
+    [Fact]
+    public void RangersKeepNoCampWatchAndSleepOutOnTheMarch()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 8; i++) gm.RegisterKnight(i, 0, estate: Estate.Serf);
+        for (int i = 20; i <= 21; i++) { gm.RegisterKnight(i, 0, estate: Estate.ManAtArms); s.Knights[i].Ranger = true; }
+        var bow = new WeaponProfile(WeaponClass.Ranged, "game:bow-crude", 3, 20f, 0, 1, false, 0);
+        for (int t = 0; t < 2; t++)
+            gm.Think(new WorldSnapshot
+            {
+                TotalDays = 1.95 + t * 0.001, DayOfYear = 20, HourOfDay = 23, RealSeconds = 100 + t,
+                Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = id == 21 ? new V3(250, 100, 0) : new V3(id, 100, 0),
+                    Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8, JobFinishedOrFailed = true, Weapon = id >= 20 ? bow : WeaponProfile.Unarmed }).ToList(),
+                Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }
+            }, new FlatTerrain());
+        Assert.DoesNotContain(gm.CurrentOrders, kv => kv.Key >= 20 && kv.Value.Reason == "night watch");
+        var far = gm.CurrentOrders[21];
+        Assert.Equal(OrderKind.Rest, far.Kind);
+        Assert.True(far.Target!.Value.HorizontalDistanceTo(new V3(250, 100, 0)) < 20, $"walked home to sleep: {far.Target}");
+    }
+}
+
 public class GroundReadTests
 {
     private sealed class HoleyTerrain : ITerrain

@@ -530,7 +530,10 @@ public sealed partial class GrandMaster
             using (Phase("NightBurning")) NightBurning(snap, alive, free, watchers, result);
             foreach (var k in free)
             {
+                bool afield = state.Knights[k.EntityId].Ranger && HomeV is V3 hv0 && k.Pos.HorizontalDistanceTo(hv0) > 70;
+                // A Ranger far out sleeps at a lodge if one is near, else where he is: a walk home every night kept them close.
                 var seat = state.Knights[k.EntityId].Ranger && RangerShelter(k) is V3 lodge ? lodge
+                         : afield ? k.Pos
                          : ShelterBed is V3 cave && state.Knights[k.EntityId].Seat == null ? cave : SeatOf(state.Knights[k.EntityId]);
                 if (watchers.Contains(k)) Assign(result, k.EntityId, PatrolOrder("night watch", center: seat));
                 else if (!IsBusyWith(k, OrderKind.Rest))
@@ -1080,6 +1083,9 @@ public sealed partial class GrandMaster
                 // "gather fiber", because camp jobs outrank prospecting). They take Ranger work, hunting, scouting,
                 // meals, the fire, the tavern and their own errands; nothing else.
                 if (prof.Ranger && !RangerWork(j.Label)) continue;
+                // Out on the march he eats and sits by his own fire: walking home for the midday meal and the evening fire
+                // held bench0875's Rangers within 50 of camp.
+                if (prof.Ranger && (j.Label == "The midday meal" || j.Label == "Evening by the fire") && HomeV is V3 rh && k.Pos.HorizontalDistanceTo(rh) > 70) continue;
                 // He failed at this a moment ago: he leaves it a while.
                 if (BackingOff(k.EntityId, j.Label)) continue;
                 // What his cult forbids him, he will not do (a worshipper of the Murmur does not burn it).
@@ -1591,9 +1597,10 @@ public sealed partial class GrandMaster
         if (free.Count == 0) return new();
         var armed = free.Where(k => state.Knights.TryGetValue(k.EntityId, out var p) && p.IsFighter && !p.Ranger && k.Weapon.Class != WeaponClass.None)
             .OrderBy(k => k.EntityId).ToList();
+        // Rangers keep no camp watch (bench0875: with no armed man left, the fallback put Ranger Benedikt on it).
         var pool = armed.Count > 0 ? armed
-                 : free.Where(k => state.Knights.TryGetValue(k.EntityId, out var p) && p.IsFighter).OrderBy(k => k.EntityId).ToList();
-        if (pool.Count == 0) return free.OrderByDescending(k => Traits(k).Discipline + Traits(k).Piety).Take(1).ToList();
+                 : free.Where(k => state.Knights.TryGetValue(k.EntityId, out var p) && p.IsFighter && !p.Ranger).OrderBy(k => k.EntityId).ToList();
+        if (pool.Count == 0) return free.Where(k => !(state.Knights.TryGetValue(k.EntityId, out var p) && p.Ranger)).OrderByDescending(k => Traits(k).Discipline + Traits(k).Piety).Take(1).ToList();
         bool threat = HomeV is V3 hv && snap.Sightings.Any(x => x.Stance == Stance.Unclean && x.Pos.HorizontalDistanceTo(hv) < 80);
         int n = Math.Clamp((int)Math.Ceiling(free.Count / (threat ? 5.0 : 8.0)), 1, pool.Count);
         // Which watch of which night: the evening of day d is shift 2d, the small hours after it 2d+1.
