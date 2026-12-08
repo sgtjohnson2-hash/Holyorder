@@ -263,6 +263,13 @@ public class HolyOrderSystem : ModSystem
             cfg.ResourceBlocks = rebuilt;
             if (cfg.GatherableItems != null) { cfg.GatherableItems["game:cattailtops"] = "reeds"; cfg.GatherableItems["game:papyrustops"] = "reeds"; }
         }
+        // 0.8.34: the reed chest is game:stationarybasket-* (type "reed"); game:basket-* is the wearable basket and
+        // can't be placed as a camp chest. Swap it, and put the reed basket second, right after the wooden chest.
+        if (cfg.KeepLoadedSince < 4 && cfg.Materials != null && cfg.Materials.TryGetValue("Chest", out var chestOpts))
+        {
+            chestOpts.RemoveAll(o => o.Item == "game:basket-*" || o.Item == "game:stationarybasket-*");
+            chestOpts.Insert(Math.Min(1, chestOpts.Count), new MaterialOption("game:stationarybasket-*", 1));
+        }
         // 0.8.26: plain leaves give sticks too (sites with no loose sticks starved the camp).
         if (cfg.ResourceBlocks != null && cfg.ResourceBlocks.TryGetValue("sticks", out var sticks) && !sticks.Contains("game:leaves-grown-*") && cfg.KeepLoadedSince < 2)
             sticks.Add("game:leaves-grown-*");
@@ -272,7 +279,7 @@ public class HolyOrderSystem : ModSystem
             if (cfg.KeepLoadedRadius <= 0) cfg.KeepLoadedRadius = 1;
             cfg.KeepLoadedSince = 1;
         }
-        if (cfg.KeepLoadedSince < 3) cfg.KeepLoadedSince = 3; // also marks the 0.8.26 sticks and 0.8.33 reeds migrations done
+        if (cfg.KeepLoadedSince < 4) cfg.KeepLoadedSince = 4; // also marks the 0.8.26 sticks, 0.8.33 reeds and 0.8.34 chest migrations done
         if (!cfg.CapsLifted)
         {
             if (cfg.MaxFiefs > 0) cfg.MaxFiefs = -1;

@@ -417,7 +417,7 @@ public class HolyOrderConfig
         ["StoneWall"] = new() { new("game:cobblestone-*", 1), new("game:stonebricks-*", 1), new("game:rock-*", 1) },
         ["Floor"] = new() { new("game:planks-*", 1), new("game:log-placed-*-ud", 1) },
         ["Roof"] = new() { new("game:planks-*", 1), new("game:log-placed-*-ud", 1) },
-        ["Chest"] = new() { new("game:chest-*", 1), new("game:trunk-*", 1), new("game:storagevessel-*", 1), new("game:basket-*", 1) },
+        ["Chest"] = new() { new("game:chest-*", 1), new("game:trunk-*", 1), new("game:stationarybasket-*", 1), new("game:storagevessel-*", 1) },
         ["Torch"] = new() { new("game:torch-*", 1) },
         ["Ladder"] = new() { new("game:ladder-*", 1) },
         ["Altar"] = new() { new("game:cobblestone-*", 1), new("game:rock-*", 1) },
