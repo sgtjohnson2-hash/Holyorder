@@ -181,6 +181,9 @@ public class HolyOrderConfig
     };
     private HashSet<string> liveryItems;
     public HashSet<string> LiveryItems() => liveryItems ??= LiveryByRank.Values.SelectMany(v => v).Select(v => v.Item).ToHashSet();
+    /// <summary>A rank's livery, or a house tabard (rebel realms dress in their king's colours).</summary>
+    public bool IsLiveryItem(string code) => LiveryItems().Contains(code) || code.StartsWith(HouseTabardPrefix);
+    public const string HouseTabardPrefix = "ashenregalia:housetabard-";
 
     // ---------------- conversations (local chat, rule-based)
     /// <summary>Members answer players who speak near them and ask them simple yes/no questions.</summary>

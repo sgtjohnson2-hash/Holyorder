@@ -97,4 +97,30 @@ public class FiefTests
         Assert.Equal(taken.Count, taken.Distinct().Count());
         Assert.DoesNotContain("Sable, a sun in splendour Or", taken);
     }
+
+    [Fact]
+    public void HousesTakeArmsFromTheRollAndFlyTheirBannerAtTheirSeat()
+    {
+        var old = Heraldry.Roll;
+        try
+        {
+            Heraldry.Roll = new() { new("vert-tower-chevron-argent", "Vert, a tower between a chevron Argent"), new("sable-bells-plain-or", "Sable, three bells Or") };
+            var (gm, s) = Order();
+            for (int t = 0; t < 3; t++) Tick(gm, s, 5 + t * 0.01, t);
+            var fief = Assert.Single(s.Fiefs);
+            var arms = s.Houses[fief.House].Arms;
+            var code = Heraldry.CodeOf(arms);
+            Assert.NotNull(code);
+            var banner = Assert.Single(fief.Layout.SelectMany(l => l.Placements), p => p.Material == Material.Banner);
+            Assert.Equal("house:" + code, banner.Tag);
+            Assert.Equal(1, fief.Layout.FindIndex(l => l.Placements.Contains(banner))); // raised with the ringwork
+
+            // An old house with free arms is confirmed in roll arms; one already on the roll keeps its own.
+            var houses = new List<NobleHouse> { new() { Surname = "A", Arms = "Gules, a key Or" }, new() { Surname = "B", Arms = "Sable, three bells Or" } };
+            Assert.Equal(1, Heraldry.Confirm(houses, new Rng(1)));
+            Assert.Equal("Vert, a tower between a chevron Argent", houses[0].Arms);
+            Assert.Equal("Sable, three bells Or", houses[1].Arms);
+        }
+        finally { Heraldry.Roll = old; }
+    }
 }

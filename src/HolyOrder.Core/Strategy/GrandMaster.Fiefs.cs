@@ -142,6 +142,7 @@ public sealed partial class GrandMaster
         fief.House = knight.Surname;
         var house = HouseFor(knight, snap.TotalDays);
         house.Fiefs.Add(name);
+        CastlePlanner.AddBanner(fief.Layout, 1, site, gate, lastTerrain.GroundY, Heraldry.HouseTag(house.Arms) ?? "order");
 
         // His household: wife and children, his squire, a few of his men-at-arms, and serf families to work the land.
         var going = new List<KnightProfile> { knight };

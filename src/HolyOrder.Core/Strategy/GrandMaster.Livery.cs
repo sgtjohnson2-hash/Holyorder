@@ -10,6 +10,8 @@ namespace HolyOrder.Core.Strategy;
 public sealed class LiveryRules
 {
     public Dictionary<string, List<string>> ItemsByRank = new();
+    /// <summary>Item code prefix of a house tabard (code of the arms follows); null = none made on this server.</summary>
+    public string? HouseItemPrefix;
 }
 
 public sealed partial class GrandMaster
@@ -19,6 +21,8 @@ public sealed partial class GrandMaster
     /// <summary>The livery rank a member dresses as: Ranger, Grand Master, Chaplain, Noble, Knight, Sergeant, ManAtArms, Squire; null for none.</summary>
     public string? LiveryRank(KnightProfile p) =>
         p.OutlawTitle != null || !p.Adult ? null
+        // A realm that broke away wears its king's colours, not the Order's: his nobles and his fighting men.
+        : state.Polity == "kingdom" ? (p.Estate == Estate.Noble || p.IsFighter ? "House" : null)
         : p.Ranger && p.Clergy == ClergyRank.None ? "Ranger"
         : state.GrandMasterId == p.EntityId ? "GrandMaster"
         : p.Office == Office.Chaplain || p.Clergy >= ClergyRank.Priest ? "Chaplain"
@@ -29,14 +33,22 @@ public sealed partial class GrandMaster
     /// Members without their rank's livery fetch it from the chest if it's there, else the Order makes it (cloth and
     /// twine, by the same recipes a player uses). Low priority: livery comes after food, arms and walls.
     /// </summary>
+    /// <summary>The ruling house's tabard (a rebel realm), when its arms have cloth; else null.</summary>
+    public string? HouseLiveryItem() =>
+        LiverySettings.HouseItemPrefix is string pre && state.GrandMasterId is long g && state.Knights.TryGetValue(g, out var ruler)
+        && state.Houses.TryGetValue(ruler.Surname, out var h) && Heraldry.CodeOf(h.Arms) is string code ? pre + code : null;
+
     private void PlanLivery(WorldSnapshot snap, List<KnightState> alive, List<Job> jobs)
     {
-        if (LiverySettings.ItemsByRank.Count == 0 || !snap.HomeChestExists) return;
+        if ((LiverySettings.ItemsByRank.Count == 0 && LiverySettings.HouseItemPrefix == null) || !snap.HomeChestExists) return;
         var lacking = new Dictionary<string, List<long>>();
+        string? tabard = HouseLiveryItem();
         foreach (var k in alive)
         {
             var rank = LiveryRank(state.Knights[k.EntityId]);
-            if (rank == null || !LiverySettings.ItemsByRank.TryGetValue(rank, out var items)) continue;
+            List<string>? items = rank == "House" ? (tabard != null ? new List<string> { tabard } : null)
+                : rank != null && LiverySettings.ItemsByRank.TryGetValue(rank, out var byRank) ? byRank : null;
+            if (items == null) continue;
             foreach (var item in items.Where(i => !k.Livery.Contains(i)))
                 (lacking.TryGetValue(item, out var l) ? l : lacking[item] = new()).Add(k.EntityId);
         }

@@ -53,6 +53,10 @@ public sealed partial class GrandMaster
             else { king.Estate = Estate.Noble; king.Title = $"{(king.Female ? "Queen" : "King")} of {band.Name}"; }
         }
         ChoosePolity(ks, band, rng);
+        // The new realm flies its own colours: the king's house, or the commoners' crossed flails.
+        string? colours = band.Kind == "commune" ? "rising"
+            : band.LeaderId is long kl && ks.Knights.TryGetValue(kl, out var kp) && ks.Houses.TryGetValue(kp.Surname, out var kh) ? Heraldry.HouseTag(kh.Arms) : null;
+        if (colours != null) CastlePlanner.AddBanner(ks.Layout, Math.Max(1, ks.CompletedStage + 1), hold.Center, hold.Gate, lastTerrain.GroundY, colours);
         // What they knew of the land, and the Order now as an enemy.
         ks.Resources = state.Resources.Select(r => new ResourceMemory { Kind = r.Kind, Pos = r.Pos, SeenDays = r.SeenDays, Failures = r.Failures }).ToList();
         if (HomeV is V3 home)

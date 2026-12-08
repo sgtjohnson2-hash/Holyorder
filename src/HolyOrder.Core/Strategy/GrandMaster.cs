@@ -984,7 +984,7 @@ public sealed partial class GrandMaster
     private readonly Dictionary<(Material, string?), (string, int)?> itemFor = new();
     private (string MatchKey, int Quantity)? ItemFor(Placement p)
     {
-        var key = (p.Material, p.StationKind);
+        var key = (p.Material, p.StationKind ?? p.Tag);
         if (!itemFor.TryGetValue(key, out var v)) itemFor[key] = v = materials.ItemForPlacement(p);
         return v;
     }

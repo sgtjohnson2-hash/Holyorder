@@ -125,4 +125,26 @@ public class KingdomTests
         gm.TakeRemnants(band.Name, new[] { new KnightProfile { EntityId = 77, Name = "Hob Greyfen", Surname = "Greyfen" } }, new V3(300, 100, 0), 5.3);
         Assert.Contains(s.Bands, b => b.Kind == "bandits" && b.Members.Contains(77));
     }
+
+    [Fact]
+    public void ARealmFliesItsKingsBannerAndDressesInHisColours()
+    {
+        var old = Heraldry.Roll;
+        try
+        {
+            Heraldry.Roll = new() { new("azure-key-plain-or", "Azure, a key Or") };
+            var (gm, s) = Realm();
+            s.Houses[s.Knights[3].Surname] = new NobleHouse { Surname = s.Knights[3].Surname, Arms = "Azure, a key Or", HeadId = 3 };
+            var r = Tick(gm, 5, s.Knights.Keys.ToList(), id => Where(s, id));
+            var band = Assert.Single(s.Bands);
+            var ks = gm.FoundKingdom(band.Name, 5)!;
+            var banner = Assert.Single(ks.Layout.SelectMany(l => l.Placements), p => p.Material == Material.Banner);
+            Assert.Equal("house:azure-key-plain-or", banner.Tag);
+            var king = new GrandMaster(ks, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+            king.LiverySettings.HouseItemPrefix = "ashenregalia:housetabard-";
+            Assert.Equal("ashenregalia:housetabard-azure-key-plain-or", king.HouseLiveryItem());
+            Assert.Equal("House", king.LiveryRank(ks.Knights[3]));
+        }
+        finally { Heraldry.Roll = old; }
+    }
 }

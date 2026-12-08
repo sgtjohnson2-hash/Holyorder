@@ -160,7 +160,7 @@ public class HolyOrderSystem : ModSystem
         Sense = new WorldSense(api, Config) { ScansPerSecond = Math.Max(1, Config.BlockScansPerSecond) };
         survey = new Survey(api, Config);
         order.Tithe = new Tithe(api, Config, () => order.Master);
-        Materials = new VsMaterialCatalog(Config) { Stock = () => lastStock };
+        Materials = new VsMaterialCatalog(Config) { Stock = () => lastStock, BlockExists = code => api.World.GetBlock(new AssetLocation(code)) != null };
 
         api.Event.SaveGameLoaded += OnLoaded;
         api.Event.GameWorldSave += Save;
@@ -171,6 +171,7 @@ public class HolyOrderSystem : ModSystem
             // The Rangers' banner by their lodges, only if ashenregalia is there to make it (else the spot is skipped).
             if (api.ModLoader.IsModEnabled("ashenregalia") && !Config.Materials.ContainsKey("Banner"))
                 Config.Materials["Banner"] = new() { new("ashenregalia:orderbanner-ranger-ground-north", 1) };
+            LoadArmsRoll(api);
             Recipes = new VsRecipeBook(api, Config);
             foreach (var f in AllFactions()) { cur = f; Master = NewMaster(); }
             cur = order;
@@ -233,6 +234,34 @@ public class HolyOrderSystem : ModSystem
         }
         api.StoreModConfig(cfg, "holyorder.json");
         return cfg;
+    }
+
+    /// <summary>
+    /// The roll of arms that ashenregalia makes cloth for (banners, tabards). New houses take arms from it; houses
+    /// raised before it existed are confirmed in roll arms once, the Order's first and the realms' by the same name.
+    /// </summary>
+    private void LoadArmsRoll(ICoreAPI api)
+    {
+        Heraldry.Roll = new();
+        if (!api.ModLoader.IsModEnabled("ashenregalia")) return;
+        try
+        {
+            var asset = api.Assets.TryGet(new AssetLocation("ashenregalia", "config/arms-roll.json"));
+            if (asset == null) { api.Logger.Warning("[HolyOrder] ashenregalia has no arms roll; houses keep arms without banners."); return; }
+            var arr = Newtonsoft.Json.Linq.JArray.Parse(asset.ToText());
+            Heraldry.Roll = arr.Select(t => new ArmsRollEntry((string)t["code"], (string)t["blazon"])).Where(r => !string.IsNullOrEmpty(r.Code) && !string.IsNullOrEmpty(r.Blazon)).ToList();
+        }
+        catch (Exception e) { api.Logger.Error("[HolyOrder] Could not read the arms roll: {0}", e.Message); return; }
+        if (state == null) return;
+        var rng = new HolyOrder.Core.Rng(Environment.TickCount);
+        int n = Heraldry.Confirm(state.Houses.Values, rng);
+        foreach (var k in kingdoms)
+        {
+            foreach (var h in k.State.Houses.Values)
+                if (Heraldry.CodeOf(h.Arms) == null && state.Houses.TryGetValue(h.Surname, out var oh) && Heraldry.CodeOf(oh.Arms) != null) { h.Arms = oh.Arms; n++; }
+            n += Heraldry.Confirm(k.State.Houses.Values, rng);
+        }
+        api.Logger.Notification("[HolyOrder] Arms roll: {0} arms with cloth; {1} houses confirmed in new arms.", Heraldry.Roll.Count, n);
     }
 
     private void OnLoaded()
@@ -535,7 +564,7 @@ public class HolyOrderSystem : ModSystem
             Pen = k.WatchedAttributes.GetTreeAttribute("wyrmbondPen") is ITreeAttribute pen && pen.HasAttribute("x")
                 ? new V3(pen.GetDouble("x"), pen.GetDouble("y"), pen.GetDouble("z")) : null,
             Female = IsFemale(k),
-            Livery = new HashSet<string>(Items.Slots(k.KnightInv.Inventory).Where(x => !x.Empty && Config.LiveryItems().Contains(x.Itemstack.Collectible.Code.ToString())).Select(x => x.Itemstack.Collectible.Code.ToString())),
+            Livery = new HashSet<string>(Items.Slots(k.KnightInv.Inventory).Where(x => !x.Empty && Config.IsLiveryItem(x.Itemstack.Collectible.Code.ToString())).Select(x => x.Itemstack.Collectible.Code.ToString())),
             CurrentJobId = brain?.Order?.Id,
             JobFinishedOrFailed = brain?.Finished ?? true,
             LastJobFailure = brain?.Failure
@@ -737,7 +766,9 @@ public class HolyOrderSystem : ModSystem
         {
             bool smith = p.Practice.TryGetValue("craft:smith", out var sp) && sp >= 3;
             Outfits.Apply(k, p, state.GrandMasterId == k.EntityId, smith, Config.OutfitsByRank ??= Outfits.Defaults(),
-                Config.Livery && rank != null && Config.LiveryByRank.TryGetValue(rank, out var pieces) ? pieces.Where(pc => livery.Contains(pc.Item)).ToList() : null);
+                Config.Livery && rank == "House" && Master.HouseLiveryItem() is string tabard && livery.Contains(tabard)
+                    ? new List<LiveryPiece> { new(tabard, "upperbodyover", "upperbodyover-{sex}-ashen-house-" + tabard[HolyOrderConfig.HouseTabardPrefix.Length..]) }
+                : Config.Livery && rank != null && Config.LiveryByRank.TryGetValue(rank, out var pieces) ? pieces.Where(pc => livery.Contains(pc.Item)).ToList() : null);
             k.WatchedAttributes.SetString("holyorder-look", look);
         }
     }
@@ -840,6 +871,7 @@ public class HolyOrderSystem : ModSystem
         m.NewsSettings.GarbleChance = Config.RumourGarbleChance;
         m.NewsSettings.BirdLoss = Config.BirdLossChance;
         m.LiverySettings.ItemsByRank = Config.Livery ? Config.LiveryByRank.ToDictionary(kv => kv.Key, kv => kv.Value.Select(pc => pc.Item).Distinct().ToList()) : new();
+        m.LiverySettings.HouseItemPrefix = Config.Livery && sapi.ModLoader.IsModEnabled("ashenregalia") ? HolyOrderConfig.HouseTabardPrefix : null;
         m.TalkSettings.Enabled = Config.Conversations;
         m.TalkSettings.Range = Config.TalkRange;
         m.TalkSettings.AskEverySeconds = Config.AskPlayersEverySeconds;

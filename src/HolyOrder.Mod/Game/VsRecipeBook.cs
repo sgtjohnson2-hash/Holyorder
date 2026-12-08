@@ -358,6 +358,8 @@ public class VsMaterialCatalog : IMaterialCatalog
 {
     private readonly HolyOrderConfig cfg;
     public Func<Dictionary<string, int>> Stock = () => new();
+    /// <summary>Whether a block exists on this server (the house banners only exist with ashenregalia 0.3+).</summary>
+    public System.Func<string, bool> BlockExists = _ => false;
     public VsMaterialCatalog(HolyOrderConfig cfg) { this.cfg = cfg; }
 
     /// <summary>Picks the first acceptable item the Order already has, else the first (preferred) option.</summary>
@@ -365,6 +367,14 @@ public class VsMaterialCatalog : IMaterialCatalog
     {
         if (p.Material == Material.Station && p.StationKind != null)
             return cfg.Stations.TryGetValue(StationKind.Family(p.StationKind), out var st) && st.Item != null ? (st.Item, st.Quantity) : null;
+        if (p.Material == Material.Banner && p.Tag != null && cfg.Materials.ContainsKey("Banner"))
+        {
+            // A seat's colours (ashenregalia): the lord's house, the commoners' flails, or the Order's sun.
+            string code = p.Tag.StartsWith("house:") ? $"ashenregalia:housebanner-{p.Tag[6..]}-ground-north"
+                : p.Tag is "rising" or "outlaws" ? $"ashenregalia:housebanner-{p.Tag}-ground-north"
+                : "ashenregalia:orderbanner-sun-ground-north";
+            if (BlockExists(code)) return (code, 1);
+        }
         return ItemFor(p.Material);
     }
 

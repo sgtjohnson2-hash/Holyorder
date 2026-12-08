@@ -37,8 +37,42 @@ public sealed class Betrothal
     public int DowryMarks { get; set; }
 }
 
+/// <summary>One entry of the roll of arms that has cloth made for it: code is the item suffix, blazon the arms.</summary>
+public sealed record ArmsRollEntry(string Code, string Blazon);
+
 public static class Heraldry
 {
+    /// <summary>
+    /// The roll of arms that exists as cloth (ashenregalia housebanner-/housetabard-{code}). Filled by the mod at load
+    /// from the regalia mod's arms-roll.json; empty without it.
+    /// </summary>
+    public static List<ArmsRollEntry> Roll { get; set; } = new();
+
+    /// <summary>The roll code for these arms, or null when no banner or tabard exists for them.</summary>
+    public static string? CodeOf(string? arms) => arms == null ? null : Roll.FirstOrDefault(r => r.Blazon == arms)?.Code;
+
+    /// <summary>Banner tags for placements: "house:{code}", "outlaws", "rising"; null = the Order's own banner.</summary>
+    public static string? HouseTag(string? arms) => CodeOf(arms) is string c ? "house:" + c : null;
+
+    /// <summary>
+    /// Houses whose arms predate the roll take arms from it (once, on load, while it has free entries): heralds
+    /// confirming arms. A house that already bears roll arms keeps them.
+    /// </summary>
+    public static int Confirm(IEnumerable<NobleHouse> houses, Rng rng)
+    {
+        if (Roll.Count == 0) return 0;
+        var list = houses.ToList();
+        int n = 0;
+        foreach (var h in list.Where(h => CodeOf(h.Arms) == null))
+        {
+            var used = list.Select(x => x.Arms).ToHashSet();
+            var free = Roll.Where(r => !used.Contains(r.Blazon)).ToList();
+            if (free.Count == 0) break;
+            h.Arms = free[rng.Next(free.Count)].Blazon;
+            n++;
+        }
+        return n;
+    }
     private static readonly string[] Metals = { "Or", "Argent" };
     private static readonly string[] Colours = { "Gules", "Azure", "Vert", "Sable", "Purpure" };
     private static readonly string[] Charges =
@@ -56,6 +90,9 @@ public static class Heraldry
     public static string NewArms(Rng rng, IEnumerable<string> taken)
     {
         var used = new HashSet<string>(taken) { "Sable, a sun in splendour Or" };
+        // Arms on the roll first: those have real banners and tabards (ashenregalia). Past the roll, free arms with no cloth.
+        var free = Roll.Where(r => !used.Contains(r.Blazon)).ToList();
+        if (free.Count > 0) return free[rng.Next(free.Count)].Blazon;
         for (int tries = 0; tries < 50; tries++)
         {
             bool metalField = rng.Next(2) == 0;

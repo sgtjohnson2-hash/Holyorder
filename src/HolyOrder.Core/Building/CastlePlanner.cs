@@ -32,6 +32,8 @@ public sealed record Placement(BlockPos3 Pos, Material Material, int Stage)
     public string? StationKind { get; init; }
     /// <summary>For a bed: the direction (x, z) from the foot cell, which is this placement, to the head cell.</summary>
     public (int X, int Z)? Facing { get; init; }
+    /// <summary>For a banner: whose ("house:{code}", "outlaws", "rising"); null = the Order's own.</summary>
+    public string? Tag { get; init; }
 }
 
 public sealed record CastleStage(int Index, string Name, List<Placement> Placements);
@@ -487,6 +489,27 @@ public static class CastlePlanner
         list.Add(new(new BlockPos3(at.X + 1, y, at.Z + 1), Material.Torch, 60));
         list.Add(new(new BlockPos3(at.X + 2, y, at.Z + 4), Material.Banner, 60)); // outside, by the door: this is the Rangers' house
         return new CastleStage(60, "Lodge", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
+    }
+
+    /// <summary>
+    /// A banner on a seat's own ground: three to five blocks from the centre toward the gate, in the first cell no other
+    /// placement of the layout uses. Added to the given stage (a lord raises his banner over his ringwork).
+    /// </summary>
+    public static void AddBanner(List<CastleStage> layout, int stage, BlockPos3 center, V3 gate, Func<int, int, int> groundY, string? tag)
+    {
+        if (layout.Count == 0) return;
+        stage = Math.Clamp(stage, 0, layout.Count - 1);
+        var taken = layout.SelectMany(s => s.Placements).Select(p => (p.Pos.X, p.Pos.Z)).ToHashSet();
+        var g = gate.HorizontalNormalized();
+        for (int d = 3; d <= 8; d++)
+            for (int side = 0; side <= 3; side++)
+                foreach (int sgn in new[] { 1, -1 })
+                {
+                    int x = center.X + (int)Math.Round(g.X * d - g.Z * side * sgn), z = center.Z + (int)Math.Round(g.Z * d + g.X * side * sgn);
+                    if (taken.Contains((x, z))) continue;
+                    layout[stage].Placements.Add(new Placement(new BlockPos3(x, groundY(x, z), z), Material.Banner, layout[stage].Index) { Tag = tag });
+                    return;
+                }
     }
 
     /// <summary>A hideout: a low sod hut (earth walls, two high, turf-and-thatch roof), a bed and a chest, no light. Stage 61.</summary>

@@ -783,7 +783,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             var st = s.Itemstack;
             if (Weapons.ToolOf(st) is EnumTool t && keepTools.Add(t)) continue;           // keep one of each tool
             if (st.Collectible is ItemBow) continue;
-            if (Cfg.LiveryItems().Contains(st.Collectible.Code.ToString())) continue;        // his livery stays with him
+            if (Cfg.IsLiveryItem(st.Collectible.Code.ToString())) continue;        // his livery stays with him
             if (st.Collectible.Code.Path.StartsWith("arrow-") && Items.Count(K.KnightInv.Inventory.Take(2), "game:bow-*") > 0) continue;
             var left = Items.Give(Items.Slots(chest), st, entity.World);
             s.Itemstack = left;
