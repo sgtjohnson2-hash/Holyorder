@@ -187,7 +187,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 {
                     if (Reached(t, 3)) Done();
                     // A scout with no route walks straight out and looks at what he passes; he stops where the land stops him.
-                    else if (fleeDirect && Order.Kind == OrderKind.Scout) { if (!moving) { if (directTries++ > 0) Done(); else StepTo(WorldSense.Vd(t), Cfg.WalkSpeed, 2); } }
+                    else if (fleeDirect) { if (!moving) { if (directTries++ > 0) Done(); else StepTo(WorldSense.Vd(t), Cfg.WalkSpeed, 2); } }
                     else MoveTo(t, Cfg.WalkSpeed, 2);
                 }
                 else Done();
@@ -435,7 +435,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     {
         // No way home to rest: rest where he is (local 0.8.24: "Rest (a child at home): no path" x1264 in 5 min).
         if (Order?.Kind == OrderKind.Rest) { travelBlocked = true; StopMoving(); Sys?.NoteFail("Rest: no path home, resting here"); return; }
-        if (Order?.Kind == OrderKind.Scout && !fleeDirect) { fleeDirect = true; directTries = 0; Sys?.NoteFail("Scout: no path, walking straight"); return; }
+        if (Order?.Kind == OrderKind.Eat && !travelBlocked) { travelBlocked = true; Sys?.NoteFail("Eat: no path to the camp"); return; }
+        if (Order?.Kind is OrderKind.Scout or OrderKind.MoveTo && !fleeDirect) { fleeDirect = true; directTries = 0; Sys?.NoteFail($"{Order.Kind}: no path, walking straight"); return; }
         if (Order?.Kind == OrderKind.Fight) { fleeDirect = true; Sys?.NoteFail("Fight: no path, going straight"); return; }
         // On the way to a gathering ground he can't reach: look for the stuff where he is instead of giving up
         // (local 0.8.22: "Gather: no path" was the top failure, 93 in 5 min).
@@ -936,6 +937,16 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             return false;
         }
         if (TryEat(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry))) { if (Satiety > Cfg.MaxSatiety * 0.8f) Done(); return; }
+        if (Sys.ChestFor(K) == null)
+        {
+            // No chest yet: the food is in the packs of the others. Those beside him share (real food out of real
+            // packs); otherwise he goes to the camp where the others come in (local 0.8.26: "Eat: no chest" x2881 in
+            // 5 min while 56,000 satiety of food sat in packs, and 20 starved or fell).
+            foreach (var other in Sys.MembersNear(K, 8))
+                if (TryEat(Items.Slots(other.KnightInv.Inventory, KnightSlots.FirstCarry))) { if (Satiety > Cfg.MaxSatiety * 0.8f) Done(); return; }
+            if (Order.Target is V3 camp && !Reached(camp, 4) && !travelBlocked) { MoveTo(camp, Cfg.WalkSpeed, 3); return; }
+            Fail("no food at hand"); return;
+        }
         AtChest(() =>
         {
             var chest = ChestInv;
