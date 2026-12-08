@@ -86,6 +86,9 @@ public class HolyOrderSystem : ModSystem
     public Vec3d HomeCenter => state.Home is BlockPos3 h ? new Vec3d(h.X + 0.5, Sense.GroundY(h.X, h.Z), h.Z + 0.5) : null;
     public GrandMaster MasterOf(long id) => FactionOf(id).Master;
     public BlockPos HomeChestOf(long id) => FactionOf(id).HomeChest;
+    /// <summary>Is this spot within r blocks of his faction's shelter (the cave or ruin the founders took)?</summary>
+    public bool NearShelter(long id, Vec3d pos, double r) =>
+        FactionOf(id).State?.Shelter is BlockPos3 sh && Math.Abs(sh.X + 0.5 - pos.X) < r && Math.Abs(sh.Z + 0.5 - pos.Z) < r && Math.Abs(sh.Y - pos.Y) < 10;
     public Vec3d HomeCenterOf(long id) => FactionOf(id).State?.Home is BlockPos3 h ? new Vec3d(h.X + 0.5, Sense.GroundY(h.X, h.Z), h.Z + 0.5) : null;
 
     private ICoreServerAPI sapi;

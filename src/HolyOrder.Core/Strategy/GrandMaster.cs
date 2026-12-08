@@ -1082,6 +1082,31 @@ public sealed partial class GrandMaster
                     pick = opts.FirstOrDefault(o => o.MatchKey != k0 && CachedPlan(thinkSnap, o.MatchKey, o.Quantity) != null);
                 if (pick.MatchKey != null) v = (pick.MatchKey, pick.Quantity);
             }
+            // Chosen but never had in hand for StaleDays: the plan looks fine on paper and doesn't deliver (live 0.8.45:
+            // the camp waited 30 minutes on 24 reeds that never came, with hardly a "none found" to count). Set it
+            // aside for a day and take the next option that can be had.
+            if (v is (string kv, int qv) && thinkSnap != null && materials.OptionsFor(p.Material).Count > 1)
+            {
+                if (Have(thinkSnap.Stockpile, new List<string> { kv }) >= qv) pursuedSince.Remove(kv);
+                else
+                {
+                    if (!pursuedSince.TryGetValue(kv, out var since)) pursuedSince[kv] = since = currentDayExact;
+                    if (currentDayExact - since > StaleDays)
+                    {
+                        staleUntil[kv] = currentDayExact + 1;
+                        pursuedSince.Remove(kv);
+                        D.Note($"We have waited too long for {Short(kv)}. We make do with something else.");
+                    }
+                    if (staleUntil.TryGetValue(kv, out var until) && until > currentDayExact)
+                    {
+                        var opts = materials.OptionsFor(p.Material);
+                        var pick = opts.FirstOrDefault(o => o.MatchKey != kv && Obtainable(o.MatchKey, o.Quantity));
+                        if (pick.MatchKey == null)
+                            pick = opts.FirstOrDefault(o => o.MatchKey != kv && !IsStale(o.MatchKey) && CachedPlan(thinkSnap, o.MatchKey, o.Quantity) != null);
+                        if (pick.MatchKey != null) v = (pick.MatchKey, pick.Quantity);
+                    }
+                }
+            }
             itemFor[key] = v;
         }
         return v;
@@ -1096,6 +1121,7 @@ public sealed partial class GrandMaster
     {
         if (thinkSnap == null) return false;
         if (Have(thinkSnap.Stockpile, new List<string> { key }) >= qty) return true;
+        if (IsStale(key)) return false;
         var plan = CachedPlan(thinkSnap, key, qty);
         return plan != null && !plan.OfType<GatherStep>().Any(g => Hopeless(g.Kind));
     }
@@ -1103,6 +1129,12 @@ public sealed partial class GrandMaster
     /// <summary>Test hooks: the item a placement would take this think, and a run of fruitless searches.</summary>
     internal (string MatchKey, int Quantity)? ItemForTest(Placement p, WorldSnapshot snap) { itemFor.Clear(); thinkSnap = snap; return ItemFor(p); }
     internal void FruitlessForTest(string kind, int count) => fruitless[kind] = (currentDayExact, count);
+
+    /// <summary>Game days a chosen material may go unobtained before the next option is tried.</summary>
+    public double StaleDays { get; set; } = 0.3;
+    private readonly Dictionary<string, double> pursuedSince = new(), staleUntil = new();
+    private bool IsStale(string key) => staleUntil.TryGetValue(key, out var u) && u > currentDayExact;
+    internal void SetDayForTest(double day) => currentDayExact = day;
 
     private bool Hopeless(string kind) =>
         fruitless.TryGetValue(kind, out var f) && currentDayExact - f.Day < 2 && f.Count >= 4

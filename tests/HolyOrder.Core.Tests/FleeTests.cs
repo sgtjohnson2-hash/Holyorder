@@ -158,3 +158,31 @@ public class ChestFallbackTests
         public bool Matches(string matchKey, string itemKey) => inner.Matches(matchKey, itemKey);
     }
 }
+
+public class StaleMaterialTests
+{
+    private sealed class ChestMaterials : IMaterialCatalog
+    {
+        public (string MatchKey, int Quantity)? ItemFor(Material m) => m == Material.Chest ? ("game:stationarybasket-*", 1) : null;
+        public IReadOnlyList<(string MatchKey, int Quantity)> OptionsFor(Material m) => m == Material.Chest
+            ? new List<(string, int)> { ("game:stationarybasket-*", 1), ("game:storagevessel-*", 1) } : new();
+    }
+
+    [Fact]
+    public void AChestThatNeverComesIsSetAsideForAnother()
+    {
+        var book = new FakeRecipeBook();
+        book.Recipes.Add(new("grid-reedchest", "game:stationarybasket-east", 1, "grid", new() { new("game:stick", 24) }));
+        book.Recipes.Add(new("grid-vessel", "game:storagevessel-east", 1, "grid", new() { new("game:flint", 8) }));
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), book, new[] { "grid", "knap" }, new ChestMaterials(), new Rng(5));
+        var snap = new WorldSnapshot { TotalDays = 1, HourOfDay = 10, Stockpile = new() };
+        var chest = new Placement(new BlockPos3(0, 100, 0), Material.Chest, -1);
+        gm.SetDayForTest(1.0);
+        Assert.Equal("game:stationarybasket-*", gm.ItemForTest(chest, snap)?.MatchKey);
+        gm.SetDayForTest(1.2);
+        Assert.Equal("game:stationarybasket-*", gm.ItemForTest(chest, snap)?.MatchKey);
+        gm.SetDayForTest(1.4);
+        Assert.Equal("game:storagevessel-*", gm.ItemForTest(chest, snap)?.MatchKey);
+    }
+}
