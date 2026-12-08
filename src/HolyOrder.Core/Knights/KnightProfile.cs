@@ -98,6 +98,8 @@ public sealed class KnightProfile
     public string? Upbringing { get; set; }
     /// <summary>Friendship (+) and grudges (-) toward other members, -100..100. Only the strongest few are kept.</summary>
     public Dictionary<long, int> Bonds { get; set; } = new();
+    /// <summary>Likes, fears, ambition, memories, mood (made on first need for old saves).</summary>
+    public Mind? Mind { get; set; }
     public int BondWith(long other) => Bonds.TryGetValue(other, out int b) ? b : 0;
     public bool IsAdult => Adult;
     public string FirstName => Given1;

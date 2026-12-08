@@ -138,6 +138,8 @@ public sealed partial class GrandMaster
         // Serfs: strike, flee, rise.
         var serfs = state.Knights.Values.Where(p => p.Estate == Estate.Serf && p.Adult && p.Clergy == ClergyRank.None).ToList();
         double ease = CharterEase(now);
+        // Sour common folk rise sooner; content ones bear more (mean mood -1 halves the hungry days they bear).
+        if (MindsEnabled && serfs.Count > 0) ease *= Math.Clamp(1 + serfs.Average(p => MindOf(p).Mood) * 0.5, 0.5, 1.5);
         if (state.HungryDays >= sr.StrikeAfterHungryDays * ease && serfs.Count > 0)
         {
             if (state.StrikeUntilDays < now) D.Note("No bread, no work: the serfs lay down their tools.");
@@ -184,7 +186,9 @@ public sealed partial class GrandMaster
         double ambition = Math.Min(1, lord.Renown / 40.0) * 0.5 + lord.Traits.Zeal * 0.2;
         double restraint = lord.Traits.Discipline * 0.4 + lord.Traits.Piety * 0.2;
         double strength = Math.Min(0.3, state.Knights.Values.Count(p => p.FiefName == fief.Name) * 0.05);
-        return Math.Clamp(0.25 - bond * 0.6 - houses * 0.4 + ambition + strength - restraint, 0, 1);
+        // A lord who is miserable in himself (grief, hopes dashed, hunger) is readier to throw it all over.
+        double mood = MindsEnabled ? MindOf(lord).Mood : 0;
+        return Math.Clamp(0.25 - bond * 0.6 - houses * 0.4 + ambition + strength - restraint - mood * 0.2, 0, 1);
     }
 
     private void Rebel(Fief fief, KnightProfile lord, KnightProfile master, WorldSnapshot snap, List<KnightState> alive, ThinkResult result)
@@ -328,7 +332,8 @@ public sealed partial class GrandMaster
                 Assign(result, k.EntityId, o, force: true);
             }
             // A robbery: a lone member of the Order killed by brigands.
-            foreach (var d in snap.Deaths.Where(d => (d.KillerGroup == band.GroupKey || d.KillerId is long kid && band.Members.Contains(kid)) && state.Knights.ContainsKey(d.KnightId)))
+            // (The dead are already off the rolls by now: HandleDeaths ran first. The roll of all who ever lived still has them.)
+            foreach (var d in snap.Deaths.Where(d => (d.KillerGroup == band.GroupKey || d.KillerId is long kid && band.Members.Contains(kid)) && state.People.ContainsKey(d.KnightId) && !state.Outlaws.ContainsKey(d.KnightId)))
                 band.Robberies++;
             if (band.Kind == "rising") { Reckon(band, snap, fighters, result); continue; }
             if (band.Kind == "condemned" && band.Members.Count == 0) { EndBand(band, now, "hanged"); continue; }

@@ -1,0 +1,125 @@
+using HolyOrder.Core;
+using HolyOrder.Core.Building;
+using HolyOrder.Core.Knights;
+using HolyOrder.Core.Knowledge;
+using HolyOrder.Core.Strategy;
+using HolyOrder.Core.Tactics;
+using Xunit.Abstractions;
+
+namespace HolyOrder.Core.Tests;
+
+/// <summary>Bill's overnight goal: people with their own likes, hopes, memories and moods, that change what they do.</summary>
+public class MindTests
+{
+    private readonly ITestOutputHelper output;
+    public MindTests(ITestOutputHelper o) => output = o;
+
+    private static (GrandMaster gm, FactionState s) Order(int n = 12)
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0 };
+        s.Layout = CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
+        s.CompletedStage = 3;
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(3)) { ShelterFirst = false };
+        for (int i = 1; i <= n; i++) gm.RegisterKnight(i, 0, female: false, estate: i <= 2 ? Estate.Knight : i <= 6 ? Estate.ManAtArms : Estate.Serf);
+        return (gm, s);
+    }
+
+    private static ThinkResult Tick(GrandMaster gm, double day, List<DeathReport>? deaths = null, double satiety = 1) => gm.Think(new WorldSnapshot
+    {
+        TotalDays = day, HourOfDay = 10, RealSeconds = day * 2400, HomeChestExists = true, Deaths = deaths ?? new(),
+        Knights = gm.State.Knights.Keys.Where(id => deaths?.Any(d => d.KnightId == id) != true).Select(id => new KnightState { EntityId = id, Pos = new V3(id, 100, 0), Health = 15, MaxHealth = 15,
+            FreeSlots = 8, Satiety = satiety, JobFinishedOrFailed = true, Weapon = WeaponProfile.Unarmed }).ToList(),
+        Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }
+    }, new FlatTerrain());
+
+    [Fact]
+    public void EveryoneHasTheirOwnLeaningsAndAHope()
+    {
+        var (gm, s) = Order(30);
+        Tick(gm, 1);
+        var minds = s.Knights.Values.Select(gm.MindOf).ToList();
+        Assert.All(minds, m => Assert.False(string.IsNullOrEmpty(m.Ambition)));
+        Assert.True(minds.Select(m => m.Ambition).Distinct().Count() >= 4, string.Join(", ", minds.Select(m => m.Ambition)));
+        Assert.True(minds.Count(m => m.Likes.Count > 0) >= 20);
+        // Men-at-arms dream of the accolade more than serfs do; serfs of freedom, never of knighthood.
+        Assert.DoesNotContain(s.Knights.Values.Where(p => p.Estate == Estate.Serf), p => p.Mind!.Ambition == "knighthood");
+        output.WriteLine(gm.DescribeMind(s.Knights[3]));
+    }
+
+    [Fact]
+    public void LikedWorkIsReachedForAndWorkThatKeepsFailingSours()
+    {
+        var m = new Mind();
+        m.Likes["build"] = 0.9; m.Likes["hunt"] = -0.8;
+        Assert.True(Minds.WorkFactor(m, "build", "Build Camp") > 1.2);
+        Assert.True(Minds.WorkFactor(m, "hunt", "Hunt") < 0.8);
+        Assert.Equal(1, Minds.WorkFactor(null, "hunt", "Hunt"));
+        // Ambition pulls: a would-be knight is keen on patrols.
+        var squire = new Mind { Ambition = "knighthood" };
+        Assert.True(Minds.WorkFactor(squire, "patrol", "Patrol") > Minds.WorkFactor(squire, "build", "Build Camp"));
+    }
+
+    [Fact]
+    public void AKinsmansDeathIsGrievedFearedAndAvenged()
+    {
+        var (gm, s) = Order();
+        s.Knights[4].FatherId = 3; // 4 is 3's son
+        s.Knights[4].Traits.Zeal = 0.9; s.Knights[4].Traits.Courage = 0.9;
+        s.Knights[5].Bonds[3] = 70; s.Knights[3].Bonds[5] = 70; // 5 was 3's friend
+        Tick(gm, 1);
+        Tick(gm, 1.1, deaths: new() { new DeathReport(3, new V3(40, 100, 40), "game:ork-normal", "orcs", "battle") });
+        var son = gm.MindOf(s.Knights[4]);
+        Assert.Contains(son.Memories, x => x.Kind == "loss" && x.Who == 3 && x.Group == "orcs");
+        Assert.Equal("vengeance:orcs", son.Ambition);
+        Assert.True(son.Feelings["orcs"] < 0);
+        Assert.Contains(gm.State.Doctrine.Chronicle, l => l.Contains("swears vengeance"));
+        var friend = gm.MindOf(s.Knights[5]);
+        Assert.Contains(friend.Memories, x => x.Kind == "loss" && x.Who == 3);
+        // Next morning the grief shows in their mood.
+        Tick(gm, 2.2);
+        Assert.True(son.Mood < 0, $"mood {son.Mood}");
+        output.WriteLine(gm.DescribeMind(s.Knights[4]));
+        Assert.Contains("orcs", gm.SpeakMind(s.Knights[4]));
+    }
+
+    [Fact]
+    public void AHopeFulfilledIsRememberedAndANewOneTakesItsPlace()
+    {
+        var (gm, s) = Order();
+        Tick(gm, 1);
+        var p = s.Knights[5];
+        var m = gm.MindOf(p);
+        m.Ambition = "knighthood"; m.AmbitionSince = 1;
+        p.Estate = Estate.Knight; // dubbed
+        Tick(gm, 2.5);
+        Assert.Contains("knighthood", m.Achieved);
+        Assert.NotEqual("knighthood", m.Ambition);
+        Assert.Contains(m.Memories, x => x.Kind == "achieved");
+        Assert.Contains(gm.State.Doctrine.Chronicle, l => l.Contains("longed for"));
+    }
+
+    [Fact]
+    public void HungerSoursEveryone()
+    {
+        var (gm, s) = Order();
+        Tick(gm, 1);
+        Tick(gm, 2.2, satiety: 0.1);
+        Assert.True(gm.MeanMood(_ => true) < -0.2, $"mean {gm.MeanMood(_ => true)}");
+    }
+}
+
+public class MindTalkTests
+{
+    [Fact]
+    public void AskedHowTheyFareTheyAnswerFromTheirOwnMind()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid" }, new FakeMaterials(), new Rng(3));
+        gm.RegisterKnight(1, 0, female: false, estate: Estate.ManAtArms);
+        var m = gm.MindOf(s.Knights[1]);
+        m.Ambition = "land";
+        var r = gm.Hear("Bill", new V3(1, 100, 0), "What do you want, friend?", new List<(long, V3)> { (1, new V3(0, 100, 0)) }, 10, 1);
+        Assert.NotNull(r);
+        Assert.Contains("Land of my own", r!.Value.Text);
+    }
+}

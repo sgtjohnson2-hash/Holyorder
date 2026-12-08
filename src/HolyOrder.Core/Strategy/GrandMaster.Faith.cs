@@ -306,6 +306,7 @@ public sealed partial class GrandMaster
         {
             feastGiven = true;
             result.Feast.AddRange(who.Select(k => k.EntityId));
+            MindsOnFeast(who.Select(k => k.EntityId));
             var guests = who.Select(k => state.Knights[k.EntityId]).ToList();
             for (int i = 0; i < Math.Min(20, guests.Count * 2); i++)
             {

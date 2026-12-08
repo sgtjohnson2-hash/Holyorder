@@ -205,6 +205,7 @@ public sealed partial class GrandMaster
         using (Phase("CountTrappedDoves")) CountTrappedDoves(snap);
         using (Phase("NoteBurnedHalls")) NoteBurnedHalls(snap);
         using (Phase("HandleDeaths")) HandleDeaths(snap);
+        using (Phase("ReflectMinds")) ReflectMinds(snap);
         var alive = snap.Knights.Where(k => k.Alive && state.Knights.ContainsKey(k.EntityId)).ToList();
         if (alive.Count == 0) return result;
         alive = HoldCaptives(snap, alive, result); // men in an ork pen take no work and do not fight
@@ -897,7 +898,7 @@ public sealed partial class GrandMaster
                 double noise = 0.9 + rng.NextDouble() * 0.2; // brothers are not identical machines
                 double office = Society.OfficeAffinity(prof.Office, j.Label);
                 row[ji] = j.Priority * j.Affinity(traits) * EstateWorkAffinity(prof, j) * GangFactor(prof, j) * Society.WeekWorkFactor(prof.Estate, currentDay, j.Label)
-                          * office * practice * GuildFactor(prof, j) * FailureFactor(j.Label) * HonourFactor(prof, j.Label) * cult * noise - dist / 80.0;
+                          * office * practice * GuildFactor(prof, j) * FailureFactor(j.Label) * HonourFactor(prof, j.Label) * cult * noise * MindFactor(prof, j) - dist / 80.0;
             }
             baseScore[k.EntityId] = row;
         }
@@ -934,6 +935,7 @@ public sealed partial class GrandMaster
             if (!beatsRest && n < 3) { tries[e] = n + 1; heap.Enqueue(e, -score); continue; }
             Assign(result, k.EntityId, j.Make(k));
             jobOf[k.EntityId] = j.Label;
+            if (j.PracticeKey.Length > 0) lastWorkKey[k.EntityId] = Minds.Key(j.PracticeKey);
             if (!assignedTo.TryGetValue(j, out var cr)) assignedTo[j] = cr = new List<long>();
             cr.Add(k.EntityId);
             slots[j]--;
@@ -981,6 +983,8 @@ public sealed partial class GrandMaster
             _ => o.Kind.ToString().ToLowerInvariant()
         };
         p.AddPractice(key);
+        lastWorkKey[knightId] = Minds.Key(key);
+        MindJobOutcome(knightId, true, null);
         PayPieceRate(p, o);
         if (o.Kind == OrderKind.Hunt && lastWeapon.TryGetValue(knightId, out var wc) && wc == WeaponClass.Ranged) p.AddPractice("bow");
         current.Remove(knightId);
@@ -1056,6 +1060,7 @@ public sealed partial class GrandMaster
                 foreach (var c in state.Cults.Where(c => !c.Ended && c.Kind == "blight" && c.Members.Contains(d.KnightId))) c.History.Add($"day {snap.TotalDays:0}: {p.Name} went into the Choir.");
             }
             Mourn(p, d.KillerGroup != null ? "slain by the " + d.KillerGroup : "");
+            MindsOnDeath(p, d.KillerGroup, d.Pos);
             state.Knights.Remove(d.KnightId);
             current.Remove(d.KnightId);
             if (state.GrandMasterId == d.KnightId && state.Rule != null) { Succession(p, snap); continue; }
@@ -1085,6 +1090,7 @@ public sealed partial class GrandMaster
 
     private void OnBattleFinished(BattleOutcome o)
     {
+        MindsOnBattle(o, null);
         foreach (var id in o.Participants)
             if (state.Knights.TryGetValue(id, out var p))
             {
@@ -1126,6 +1132,7 @@ public sealed partial class GrandMaster
 
     private void LearnFromJobFailure(KnightState k)
     {
+        MindJobOutcome(k.EntityId, false, k.LastJobFailure);
         if (!current.TryGetValue(k.EntityId, out var o)) return;
         if (o.Kind == OrderKind.Gather && o.Target is V3 t)
         {

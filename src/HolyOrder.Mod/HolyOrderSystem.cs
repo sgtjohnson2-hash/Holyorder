@@ -914,6 +914,7 @@ public class HolyOrderSystem : ModSystem
         m.LiverySettings.ItemsByRank = Config.Livery ? Config.LiveryByRank.ToDictionary(kv => kv.Key, kv => kv.Value.Select(pc => pc.Item).Distinct().ToList()) : new();
         m.LiverySettings.HouseItemPrefix = Config.Livery && sapi.ModLoader.IsModEnabled("ashenregalia") ? HolyOrderConfig.HouseTabardPrefix : null;
         m.ShelterSearchDays = Config.ShelterSearchDays;
+        m.MindsEnabled = Config.Minds;
         m.TalkSettings.Enabled = Config.Conversations;
         m.TalkSettings.Range = Config.TalkRange;
         m.TalkSettings.AskEverySeconds = Config.AskPlayersEverySeconds;
@@ -1383,6 +1384,25 @@ public class HolyOrderSystem : ModSystem
                     state.Doctrine.Note($"They bring {rations} rations in their packs and {beasts} beasts. After this, nothing comes that they do not make.");
                     state.Doctrine.Note($"The {state.Name} is founded: {lords} lords, {men - lords} men-at-arms, {Config.FoundingRangers} Rangers and {serfs} serfs, with {wives} wives who came with their husbands and {children} children, and nothing else.");
                     return TextCommandResult.Success($"Founded with {men} men ({lords} lords), {Config.FoundingRangers} Rangers, {serfs} serfs, {wives} more wives and {children} children: {state.Knights.Count} souls.");
+                })
+            .EndSubCommand()
+            .BeginSubCommand("mind")
+                .WithDescription("One person's mind: mood, what they want, likes, fears and memories. By first name (or part of the full name).")
+                .WithArgs(p.Word("name"))
+                .HandleWith(args =>
+                {
+                    string q = ((string)args[0]).ToLowerInvariant();
+                    var who = state.Knights.Values.Where(k => k.Name.ToLowerInvariant().Contains(q)).OrderBy(k => k.FirstName.ToLowerInvariant() == q ? 0 : 1).ToList();
+                    if (who.Count == 0) return TextCommandResult.Error("Nobody of that name.");
+                    return TextCommandResult.Success(Master.DescribeMind(who[0]) + (who.Count > 1 ? $"\n({who.Count - 1} others match: {string.Join(", ", who.Skip(1).Take(6).Select(k => k.Name))})" : ""));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("moods")
+                .WithDescription("How the people feel, by estate, and what they most want.")
+                .HandleWith(_ =>
+                {
+                    var lines = state.Knights.Values.GroupBy(k => k.Estate).Select(g => $"{g.Key}: mood {g.Average(k => Master.MindOf(k).Mood):+0.00;-0.00} ({g.Count()}); most want {string.Join(", ", g.GroupBy(k => k.Mind?.Ambition ?? "-").OrderByDescending(x => x.Count()).Take(3).Select(x => $"{x.Key} {x.Count()}"))}");
+                    return TextCommandResult.Success(string.Join("\n", lines));
                 })
             .EndSubCommand()
             .BeginSubCommand("cullfounding")

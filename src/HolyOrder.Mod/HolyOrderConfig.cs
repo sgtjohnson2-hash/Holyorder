@@ -252,6 +252,8 @@ public class HolyOrderConfig
     public double LodNear = 48, LodFar = 128;
     /// <summary>Game days the founders look for a cave or ruin before camping in the open (0.15 = about 7 real minutes at the default day length).</summary>
     public double ShelterSearchDays = 0.15;
+    /// <summary>Each person has their own likes, hopes, memories and mood, which shape what work they take and what they say.</summary>
+    public bool Minds = true;
     /// <summary>New path searches per real second across all members out of players' sight (scaled down to a quarter by headroom).</summary>
     public double PathSearchesPerSecond = 20;
     /// <summary>Secret cults among the people, and the Church's inquiries (see README).</summary>
