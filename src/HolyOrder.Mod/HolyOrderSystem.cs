@@ -171,6 +171,7 @@ public class HolyOrderSystem : ModSystem
         api.Event.SaveGameLoaded += OnLoaded;
         api.Event.GameWorldSave += Save;
         api.Event.OnEntityDeath += OnAnyEntityDeath;
+        api.Event.OnEntityDespawn += OnAnyEntityDespawn;
         api.Event.PlayerChat += OnPlayerChat;
         api.Event.ServerRunPhase(EnumServerRunPhase.RunGame, () =>
         {
@@ -379,13 +380,13 @@ public class HolyOrderSystem : ModSystem
         if (Master == null) return "No Grand Master.";
         double now = sapi.World.Calendar.TotalDays;
         double age = state.FoundedDays >= 0 ? now - state.FoundedDays : 0;
-        int alive = 0, idle = 0, fighting = 0, resting = 0, hungry = 0, carrying = 0;
+        int alive = 0, idle = 0, fighting = 0, resting = 0, hungry = 0, carrying = 0, missing = 0;
         double packFood = 0, farFood = 0;
         var homeC = HomeCenter;
         var reasons = new Dictionary<string, int>();
         foreach (var id in state.Knights.Keys)
         {
-            if (sapi.World.GetEntityById(id) is not EntityKnight { Alive: true } ek) continue;
+            if (sapi.World.GetEntityById(id) is not EntityKnight { Alive: true } ek) { missing++; continue; }
             alive++;
             var br = ek.GetBehavior<EntityBehaviorKnightBrain>();
             if (br != null && br.Satiety < Config.MaxSatiety * 0.3f) hungry++;
@@ -408,7 +409,7 @@ public class HolyOrderSystem : ModSystem
         int food = lastStock != null && lastStock.TryGetValue(EquipmentPolicy.FoodKey, out var fv) ? fv : 0;
         double idleShare = alive > 0 ? idle / (double)alive : 0;
         var head = $"score age={age:0.00} alive={alive} dead={deaths} home={(state.Home != null ? 1 : 0)} stage={stage} placed={placed}/{total} chest={(HomeChest != null ? 1 : 0)} " +
-                   $"idle={idleShare:0.00} fighting={fighting} resting={resting} food={food} stuck={Master.StuckCount} stuckdropped={Master.StuckDropped}";
+                   $"idle={idleShare:0.00} fighting={fighting} resting={resting} food={food} stuck={Master.StuckCount} stuckdropped={Master.StuckDropped} notloaded={missing} unloadedsince={Unloaded}";
         var lines = new List<string> { head };
         lines.Add("Deaths: " + (deaths == 0 ? "none" : string.Join(", ", state.DeathCauses.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}"))));
         lines.Add($"Hunger: {hungry} hungry; food in packs {packFood:0} carried by {carrying}, {farFood:0} of it more than 96 from home");
@@ -553,7 +554,16 @@ public class HolyOrderSystem : ModSystem
         if (knights.Count == 0 && state.Knights.Count == 0) return;
         if (Config.KeepLoadedRadius > 0)
         {
-            foreach (var k in knights) KeepLoadedAround(k.Pos.XYZ);
+            foreach (var k in knights) { KeepLoadedAround(k.Pos.XYZ); lastSeenAt[k.EntityId] = k.Pos.XYZ; }
+            // A member on the roll whose body is not in the world: load the ground where he was last seen, so that if
+            // the game saved him there he comes back (bench0878). Once a minute; dead men are off the roll already.
+            if (sapi.World.ElapsedMilliseconds - lastRecall > 60_000)
+            {
+                lastRecall = sapi.World.ElapsedMilliseconds;
+                var here = knights.Select(k => k.EntityId).ToHashSet();
+                foreach (var id in state.Knights.Keys)
+                    if (!here.Contains(id) && lastSeenAt.TryGetValue(id, out var where)) KeepLoadedAround(where);
+            }
             if (state.Home is BlockPos3 hk) KeepLoaded(new Vec3d(hk.X, hk.Y, hk.Z));
             foreach (var fief in state.Fiefs) KeepLoaded(new Vec3d(fief.Center.X, fief.Center.Y, fief.Center.Z));
         }
@@ -872,6 +882,8 @@ public class HolyOrderSystem : ModSystem
 
     /// <summary>Chunk columns we hold loaded, with the real second someone last needed each.</summary>
     private readonly Dictionary<long, double> forcedColumns = new();
+    private readonly Dictionary<long, Vec3d> lastSeenAt = new();
+    private long lastRecall;
     private double lastRelease;
 
     /// <summary>
@@ -904,12 +916,12 @@ public class HolyOrderSystem : ModSystem
     {
         if (Config.KeepLoadedRadius <= 0 || at == null) return;
         int cs = GlobalConstants.ChunkSize, cx = (int)at.X / cs, cz = (int)at.Z / cs;
-        int lx = (int)at.X - cx * cs, lz = (int)at.Z - cz * cs;
-        int ex = lx < 8 ? -1 : lx >= cs - 8 ? 1 : 0, ez = lz < 8 ? -1 : lz >= cs - 8 ? 1 : 0;
-        Hold(cx, cz);
-        if (ex != 0) Hold(cx + ex, cz);
-        if (ez != 0) Hold(cx, cz + ez);
-        if (ex != 0 && ez != 0) Hold(cx + ex, cz + ez);
+        // The whole 3x3 around him (bench0878: with only the edge neighbour held, 37 men running from bears outpaced the
+        // think and the asynchronous load, walked into unloaded ground and were gone). Men stand together, so most of
+        // these columns are shared.
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++)
+                Hold(cx + dx, cz + dz);
     }
 
     private void Hold(int cx, int cz)
@@ -1002,6 +1014,19 @@ public class HolyOrderSystem : ModSystem
         f.DamageTaken += amount;
         if (attacker != null && (attacker is not EntityKnight || !SameSide(k.EntityId, attacker.EntityId)))
             f.Attackers[attacker.EntityId] = (k.EntityId, sapi.World.ElapsedMilliseconds / 1000.0);
+    }
+
+    /// <summary>Members who leave the world without dying (bench0878: 37 vanished in five minutes, none of them dead).</summary>
+    public int Unloaded { get; private set; }
+    private int despawnLogged;
+    private void OnAnyEntityDespawn(Entity e, EntityDespawnData d)
+    {
+        if (e is not EntityKnight k || d?.Reason == EnumDespawnReason.Death) return;
+        if (FactionOf(k.EntityId).State?.Knights.ContainsKey(k.EntityId) != true) return;
+        if (d?.Reason == EnumDespawnReason.Unload) Unloaded++;
+        if (despawnLogged++ < 40 || despawnLogged % 50 == 0)
+            sapi.Logger.Notification("[HolyOrder] despawn: {0} {1} at {2:0},{3:0},{4:0} (column held: {5}; {6} so far)", k.EntityId, d?.Reason,
+                k.Pos.X, k.Pos.Y, k.Pos.Z, forcedColumns.ContainsKey(((long)((int)k.Pos.X / GlobalConstants.ChunkSize) << 32) | (uint)((int)k.Pos.Z / GlobalConstants.ChunkSize)), despawnLogged);
     }
 
     public void OnKnightDied(EntityKnight k, DamageSource src)
