@@ -644,3 +644,28 @@ public class TradeAndMiningTests
         Assert.Contains(s.Resources, r => r.Kind == "game" && r.Note == "deer");
     }
 }
+
+public class WoundedTests
+{
+    [Fact]
+    public void AWoundedManWithABeastOnHimFightsItRatherThanTurnHisBack()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 6; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        s.GrandMasterId = 1;
+        var coon = new List<Sighting> { new() { EntityId = 900, Code = "game:raccoon-common-adult-female", Pos = new V3(5, 100, 2), Health = 6, MaxHealth = 6,
+            WeaponClass = WeaponClass.Melee, WeaponDamage = 2, GroupKey = "raccoon", Stance = Stance.Unclean, TargetingEntityId = 3 } };
+        for (int t = 0; t < 3; t++)
+            gm.Think(new WorldSnapshot
+            {
+                TotalDays = 1 + t * 0.001, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100 + t,
+                Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = id == 3 ? new V3(4, 100, 0) : new V3(id - 10, 100, 0), Health = id == 3 ? 3 : 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8,
+                    Weapon = new WeaponProfile(WeaponClass.Polearm, "game:spear-generic-flint", 4, 3f, 0, 1, false, 0) }).ToList(),
+                Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }, Sightings = coon
+            }, new FlatTerrain());
+        var o = gm.CurrentOrders[3];
+        Assert.Equal(OrderKind.Fight, o.Kind);
+        Assert.NotEqual(CombatStance.FallBack, o.Combat!.Stance);
+    }
+}

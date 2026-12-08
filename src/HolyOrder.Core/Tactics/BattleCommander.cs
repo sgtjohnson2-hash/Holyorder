@@ -347,6 +347,17 @@ public sealed partial class BattleCommander
 
             // Wounded rotate out. Brave and zealous knights stay a little longer, as people do.
             double retreatAt = doctrine.RetreatHealth * (1.15 - 0.3 * zeal);
+            // A beast already on a wounded man runs him down if he turns his back (bench0878: five armed men killed by
+            // raccoons, one at a time, on their way to the rear). He stands and fights it, as a player would.
+            var onHim = k.HealthFraction < retreatAt
+                ? hostiles.FirstOrDefault(h => h.TargetingEntityId == k.EntityId && !h.IsPlayer && h.WeaponClass is not (WeaponClass.Ranged or WeaponClass.Firearm)
+                                               && h.Pos.HorizontalDistanceTo(k.Pos) < 4)
+                : null;
+            if (onHim != null)
+            {
+                orders[k.EntityId] = Make(b, CombatStance.Engage, k, onHim.EntityId, null, V3.Zero, "wounded, but it is on him: he fights it");
+                continue;
+            }
             if (k.HealthFraction < retreatAt)
             {
                 b.RotatedToRear.Add(k.EntityId);
