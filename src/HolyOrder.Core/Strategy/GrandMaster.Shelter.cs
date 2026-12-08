@@ -45,7 +45,8 @@ public sealed partial class GrandMaster
         if (searchStartReal < 0 || snap.RealSeconds < searchStartReal) searchStartReal = snap.RealSeconds;
         if (state.Shelter == null)
         {
-            var found = state.Resources.Where(r => (r.Kind == "cave" || r.Kind == "ruin") && r.Failures < 3 && r.Pos.Center.HorizontalDistanceTo(state.BandAt.Value) < ShelterSearchRadius)
+            var found = state.Resources.Where(r => (r.Kind == "cave" || r.Kind == "ruin") && r.Failures < 3 && r.Pos.Center.HorizontalDistanceTo(state.BandAt.Value) < ShelterSearchRadius
+                                                   && !state.Lairs.Any(l => l.HorizontalDistanceTo(r.Pos.Center) < LairKeepAway))
                 .OrderBy(r => r.Pos.Center.HorizontalDistanceTo(state.BandAt.Value) * (r.Kind == "cave" ? 1 : 0.8) + D.Danger.At(r.Pos.Center, snap.TotalDays) * 40)
                 .FirstOrDefault();
             if (found != null)
@@ -56,6 +57,13 @@ public sealed partial class GrandMaster
             else if (snap.TotalDays - state.ArrivedDays > ShelterSearchDays
                      || (searchStartReal >= 0 ? snap.RealSeconds - searchStartReal : 0) > ShelterSearchRealSeconds)
             {
+                // Under the sky, but not under a lair: step off to LairKeepAway from the nearest one.
+                if (state.Lairs.Where(l => l.HorizontalDistanceTo(centroid) < LairKeepAway).OrderBy(l => l.HorizontalDistanceTo(centroid)).Cast<V3?>().FirstOrDefault() is V3 lr)
+                {
+                    var away = new V3(centroid.X - lr.X, 0, centroid.Z - lr.Z);
+                    double len = Math.Max(1, Math.Sqrt(away.X * away.X + away.Z * away.Z));
+                    centroid = new V3(lr.X + away.X / len * (LairKeepAway + 10), centroid.Y, lr.Z + away.Z / len * (LairKeepAway + 10));
+                }
                 state.Shelter = new BlockPos3((int)centroid.X, (int)centroid.Y, (int)centroid.Z); state.ShelterKind = "open";
                 D.Note("No cave, no ruin within a day's ranging. We make our camp under the sky.");
             }

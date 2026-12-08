@@ -236,3 +236,31 @@ public class StickyChoiceTests
         Assert.Equal("game:storagevessel-*", gm.ItemForTest(chest, snap)?.MatchKey);
     }
 }
+
+public class LairTests
+{
+    [Fact]
+    public void ACampUnderADragonsLairIsTakenUpAfterItKillsThree()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        s.Layout = Building.CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
+        foreach (var pl in s.Layout.SelectMany(st => st.Placements).Take(20)) s.Placed.Add(FactionState.Key(pl.Pos));
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 10; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        var dragon = new Sighting { EntityId = 900, Code = "fantasycreatures:dragon-red", Pos = new V3(20, 100, 0), Health = 200, MaxHealth = 200,
+            WeaponDamage = 12, GroupKey = "dragon", Lair = new V3(57, 100, 0), Stance = Stance.Unclean };
+        gm.Think(Snap(s, new(), dragon), new FlatTerrain());
+        Assert.NotNull(s.Home);
+        var deaths = Enumerable.Range(1, 3).Select(i => new DeathReport(i, new V3(i, 100, 0), dragon.Code, "dragon", "fire", 900)).ToList();
+        gm.Think(Snap(s, deaths, dragon), new FlatTerrain());
+        Assert.Null(s.Home);
+        Assert.Contains(new BlockPos3(0, 100, 0), s.AbandonedSites);
+    }
+
+    private static WorldSnapshot Snap(FactionState s, List<DeathReport> deaths, Sighting d) => new()
+    {
+        TotalDays = 1, DayOfYear = 20, HourOfDay = 10, RealSeconds = 500, Deaths = deaths,
+        Knights = s.Knights.Keys.Where(id => !deaths.Any(x => x.KnightId == id)).Select(id => new KnightState { EntityId = id, Pos = new V3(id, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8 }).ToList(),
+        Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }, Sightings = new() { d }
+    };
+}

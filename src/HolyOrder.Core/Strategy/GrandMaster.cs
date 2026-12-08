@@ -377,6 +377,16 @@ public sealed partial class GrandMaster
             }
         }
 
+        // 2a. A camp under a beast's lair: once it has killed three of us there, we move, whatever stands (live 0.8.56: a
+        // red dragon's lair 57 blocks from home, 34 dead in eight minutes).
+        if (state.Home is BlockPos3 lairHome && state.CompletedStage < 1 && lairKills >= 3
+            && state.Lairs.Any(l => l.HorizontalDistanceTo(lairHome.Center) < LairKeepAway))
+        {
+            state.AbandonedSites.Add(lairHome);
+            state.Home = null; state.Layout = new(); state.Fields = new(); state.Shelter = null;
+            finishedLists.Clear(); emptySurveys = 0; lairKills = 0;
+            D.Note($"The beast of the lair has killed too many of us at {lairHome}. We take up the camp and go far from it.");
+        }
         // 2b. A camp nobody can walk to: give it up before it starves them (local 0.8.28: the site sat in ground with no
         // route in; 15 of 310 blocks placed in an hour, the hungry could not reach the food, 26 dead).
         // Only a site nobody has built on: once blocks stand there, men plainly got in (fresh world 0.8.48: two sites at
@@ -394,6 +404,9 @@ public sealed partial class GrandMaster
         }
         if (state.AbandonedSites.Count > 0)
             snap.SiteCandidates.RemoveAll(c => state.AbandonedSites.Any(a => a.Center.HorizontalDistanceTo(c.Center.Center) < 16));
+        // Never settle within LairKeepAway of a known lair (Bill).
+        if (state.Lairs.Count > 0)
+            snap.SiteCandidates.RemoveAll(c => state.Lairs.Any(l => l.HorizontalDistanceTo(c.Center.Center) < LairKeepAway));
 
         // 3. Founding: no home yet -> survey and pick a site.
         if (state.Home == null)
@@ -1076,7 +1089,11 @@ public sealed partial class GrandMaster
         {
             v = materials.ItemForPlacement(p);
             var opts = materials.OptionsFor(p.Material);
-            if (v is (string k0, int q0) && thinkSnap != null && opts.Count > 1)
+            // Only the camp chest switches materials: walls, beds and the rest wait for their own (live 0.8.56: logs and
+            // hay beds were "waited too long" for within half an hour, and the chain ran dry).
+            if (p.Material == Material.Chest && opts.All(o => IsStale(o.MatchKey)))
+                foreach (var o in opts) staleUntil.Remove(o.MatchKey); // every option given up: start the round again
+            if (v is (string k0, int q0) && thinkSnap != null && opts.Count > 1 && p.Material == Material.Chest)
             {
                 // Once chosen, an option sticks until it is given up (live 0.8.50: the camp chest flipped between reeds
                 // and clay every two minutes as plans ran out of think time or a sighting came and went, so neither
@@ -1186,6 +1203,10 @@ public sealed partial class GrandMaster
             state.TotalFallen++;
             D.LearnFromDeath(d.Pos, d.Cause, snap.TotalDays);
             D.Note($"{p.Name} has fallen ({d.Cause}{(d.KillerGroup != null ? ", by the " + d.KillerGroup : "")}). Requiescat.");
+            // Killed by a beast that keeps a lair near our home.
+            if (state.Home is BlockPos3 hh && d.Pos.HorizontalDistanceTo(hh.Center) < LairKeepAway && d.KillerId is long kid
+                && snap.Sightings.Any(x => x.EntityId == kid && x.Lair != null || x.EntityId == kid && state.Lairs.Any(l => l.HorizontalDistanceTo(x.Pos) < 60)))
+                lairKills++;
             if (d.KillerGroup != null && !d.KillerGroup.StartsWith("player:") && d.KillerGroup != "the Murmur")
             {
                 // Our people killed on our own lands is a raid on us, not only at the gate (local 0.8.25: orks killed 7
@@ -1321,6 +1342,9 @@ public sealed partial class GrandMaster
     public int SiteUnreachableReports { get; set; } = 30;
     /// <summary>Blocks placed at a camp site after which it is never given up as unreachable.</summary>
     public int SiteProgressKeeps { get; set; } = 5;
+    /// <summary>Blocks from a known lair within which the Order never settles (Bill: about 150).</summary>
+    public double LairKeepAway { get; set; } = 150;
+    private int lairKills;
 
     private void Found(SiteSurvey site, ITerrain terrain, int population, double nowDays)
     {

@@ -916,6 +916,15 @@ public class HolyOrderSystem : ModSystem
     public void OnKnightDied(EntityKnight k, DamageSource src)
     {
         var killer = src?.GetCauseEntity();
+        // Breath, fire or a fall after a blow carry no killer: take whoever hit him last within 15 s (live 0.8.56:
+        // 34 brothers died in 8 minutes beside a dragon's lair and the Order never knew who killed them).
+        if (killer == null)
+        {
+            var fa0 = FactionOf(k.EntityId);
+            double now0 = sapi.World.ElapsedMilliseconds / 1000.0;
+            var last = fa0.Attackers.Where(a => a.Value.knightId == k.EntityId && now0 - a.Value.at < 15).OrderByDescending(a => a.Value.at).FirstOrDefault();
+            if (last.Key != 0) killer = sapi.World.GetEntityById(last.Key);
+        }
         string cause = src?.Type switch
         {
             EnumDamageType.Gravity => "fall",
@@ -933,6 +942,8 @@ public class HolyOrderSystem : ModSystem
         string group = killer is EntityKnight kk && FactionOf(kk.EntityId) is var kf && kf != f ? kf.State.Name
             : killer != null ? Relations.GroupKeyFor(killer.Code.ToString(), playerName) : null;
         f.Deaths.Add(new DeathReport(k.EntityId, WorldSense.V(k.Pos), killer?.Code.ToString(), group, cause, killer?.EntityId));
+        sapi.Logger.Notification("[HolyOrder] death: {0} ({1}) at {2}: {3}, killer {4} ({5})", k.GetName(), k.EntityId, k.Pos.XYZ, cause,
+            killer?.Code.ToString() ?? "none", src?.Type.ToString() ?? "?");
     }
 
     private void OnAnyEntityDeath(Entity e, DamageSource src)
