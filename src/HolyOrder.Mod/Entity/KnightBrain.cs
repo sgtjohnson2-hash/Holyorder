@@ -73,6 +73,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     {
         // Combat orders are refreshed every second; keep footwork and timers flowing instead of restarting.
         if (Order?.Kind == OrderKind.Fight && o.Kind == OrderKind.Fight && !Finished) { Order = o; return; }
+        bool sameRest = Order?.Kind == OrderKind.Rest && o.Kind == OrderKind.Rest && Equals(Order.Target, o.Target);
         Order = o;
         if (o.Kind != OrderKind.Fight) fleeDirect = false;
         Finished = false;
@@ -87,7 +88,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         workPos = null;
         mountTries = 0;
         goodsCheck = goodsWaited = 0;
-        travelBlocked = false;
+        if (!sameRest) travelBlocked = false; // the same rest order again: he still can't get home
         fetchedA = fetchedB = false;
         ropeAttached = false;
         consumed.Clear();
@@ -185,7 +186,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 else Done();
                 break;
             case OrderKind.Rest:
-                if (Order.Target is V3 h && !Reached(h, 5)) MoveTo(h, Cfg.WalkSpeed, 3); else StopMoving();
+                if (Order.Target is V3 h && !Reached(h, 5) && !travelBlocked) MoveTo(h, Cfg.WalkSpeed, 3); else StopMoving();
                 break;
             case OrderKind.Patrol: Patrol(); break;
             case OrderKind.Gather: Gather(dt); break;
@@ -424,6 +425,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     /// </summary>
     private void OnNoPath()
     {
+        // No way home to rest: rest where he is (local 0.8.24: "Rest (a child at home): no path" x1264 in 5 min).
+        if (Order?.Kind == OrderKind.Rest) { travelBlocked = true; StopMoving(); Sys?.NoteFail("Rest: no path home, resting here"); return; }
         if (Order?.Kind == OrderKind.Fight) { fleeDirect = true; Sys?.NoteFail("Fight: no path, going straight"); return; }
         // On the way to a gathering ground he can't reach: look for the stuff where he is instead of giving up
         // (local 0.8.22: "Gather: no path" was the top failure, 93 in 5 min).

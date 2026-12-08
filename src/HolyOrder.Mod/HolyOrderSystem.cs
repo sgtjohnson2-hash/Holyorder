@@ -419,7 +419,7 @@ public class HolyOrderSystem : ModSystem
         if (knights.Count == 0 && state.Knights.Count == 0) return;
         if (Config.KeepLoadedRadius > 0)
         {
-            foreach (var k in knights) KeepLoaded(k.Pos.XYZ);
+            foreach (var k in knights) KeepLoadedAround(k.Pos.XYZ);
             if (state.Home is BlockPos3 hk) KeepLoaded(new Vec3d(hk.X, hk.Y, hk.Z));
             foreach (var fief in state.Fiefs) KeepLoaded(new Vec3d(fief.Center.X, fief.Center.Y, fief.Center.Z));
         }
@@ -719,7 +719,7 @@ public class HolyOrderSystem : ModSystem
     private double lastRelease;
 
     /// <summary>
-    /// Let go of columns nobody of ours has stood in for 5 real minutes (a column a man only walked through), unless a
+    /// Let go of columns nobody of ours has stood in for 2 real minutes (a column a man only walked through), unless a
     /// player is close: otherwise every column a man ever crossed would stay loaded for good and the server would fill up.
     /// </summary>
     private void ReleaseColumns()
@@ -731,7 +731,7 @@ public class HolyOrderSystem : ModSystem
         var players = sapi.World.AllOnlinePlayers.Where(p => p.Entity != null).Select(p => ((int)p.Entity.Pos.X / cs, (int)p.Entity.Pos.Z / cs)).ToList();
         foreach (var (key, t) in forcedColumns.ToList())
         {
-            if (now - t < 300) continue;
+            if (now - t < 120) continue;
             int cx = (int)(key >> 32), cz = (int)(uint)key;
             if (players.Any(p => Math.Abs(p.Item1 - cx) <= 12 && Math.Abs(p.Item2 - cz) <= 12)) continue;
             forcedColumns.Remove(key);
@@ -740,6 +740,30 @@ public class HolyOrderSystem : ModSystem
     }
 
     /// <summary>Config KeepLoadedRadius: force-load the chunk columns around a point so the Order lives with nobody around.</summary>
+    /// <summary>
+    /// A member away from the seats: his own column, plus the next one only when he is within 8 blocks of its edge, so
+    /// he never walks into unloaded ground (local 0.8.24: 3x3 around everyone held 262 columns at minute 20).
+    /// </summary>
+    private void KeepLoadedAround(Vec3d at)
+    {
+        if (Config.KeepLoadedRadius <= 0 || at == null) return;
+        int cs = GlobalConstants.ChunkSize, cx = (int)at.X / cs, cz = (int)at.Z / cs;
+        int lx = (int)at.X - cx * cs, lz = (int)at.Z - cz * cs;
+        int ex = lx < 8 ? -1 : lx >= cs - 8 ? 1 : 0, ez = lz < 8 ? -1 : lz >= cs - 8 ? 1 : 0;
+        Hold(cx, cz);
+        if (ex != 0) Hold(cx + ex, cz);
+        if (ez != 0) Hold(cx, cz + ez);
+        if (ex != 0 && ez != 0) Hold(cx + ex, cz + ez);
+    }
+
+    private void Hold(int cx, int cz)
+    {
+        long key = ((long)cx << 32) | (uint)cz;
+        bool had = forcedColumns.ContainsKey(key);
+        forcedColumns[key] = sapi.World.ElapsedMilliseconds / 1000.0;
+        if (!had) sapi.WorldManager.LoadChunkColumnPriority(cx, cz, new ChunkLoadOptions { KeepLoaded = true });
+    }
+
     private void KeepLoaded(Vec3d at)
     {
         int r = Config.KeepLoadedRadius;
