@@ -37,6 +37,8 @@ public sealed class KnightState
     public bool HasHoe { get; init; }
     /// <summary>Item key -> count carried by this knight (hands, armour, pack).</summary>
     public Dictionary<string, int> Carried { get; init; } = new();
+    /// <summary>Satiety of the food in his pack (what he and those beside him can eat from).</summary>
+    public double PackFood { get; init; }
     /// <summary>Riding an animal (entity id of the mount) or sitting in a boat.</summary>
     public long? MountId { get; init; }
     public bool IsMounted => MountId != null;

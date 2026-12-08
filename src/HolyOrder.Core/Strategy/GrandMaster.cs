@@ -174,6 +174,26 @@ public sealed partial class GrandMaster
         jobs.Add(new Job { Label = "Bring what you carry to the camp", Priority = 6.2, Slots = carriers.Count, Where = camp, CanDo = k => carriers.Contains(k.EntityId),
             Make = _ => new Order { Kind = OrderKind.MoveTo, Target = camp + new V3(rng.NextDouble() * 4 - 2, 0, rng.NextDouble() * 4 - 2), Reason = "bring what I carry to the camp" } });
     }
+    /// <summary>
+    /// Before there is a chest, the camp's food is whatever is in the packs of the men who come in. bench0875: 23 men
+    /// on "Eat: hungry" at once with 139,720 satiety of food in packs, because the hungry chase the carriers about the
+    /// work sites. When men at the camp are hungry, those carrying plenty (and not hungry themselves) bring it in; the
+    /// hungry eat from those beside them.
+    /// </summary>
+    private void BringFoodToCamp(V3 camp, List<Job> jobs)
+    {
+        if (jobs.Any(j => j.Label == "Bring food to the camp")) return;
+        int hungryNear = lastAlive.Count(k => k.Satiety < 0.35 && k.PackFood < 1 && k.Pos.HorizontalDistanceTo(camp) < 40);
+        if (hungryNear == 0) return;
+        var carriers = lastAlive.Where(k => k.Satiety >= 0.5 && k.PackFood >= FoodCarrierSurplus && k.Pos.HorizontalDistanceTo(camp) > CampPoolRange
+                                            && k.Pos.HorizontalDistanceTo(camp) < 160 && !(state.Knights.TryGetValue(k.EntityId, out var p) && p.Ranger))
+            .OrderByDescending(k => k.PackFood).Take(Math.Max(1, (hungryNear + 3) / 4)).Select(k => k.EntityId).ToHashSet();
+        if (carriers.Count == 0) return;
+        jobs.Add(new Job { Label = "Bring food to the camp", Priority = 9, Slots = carriers.Count, Where = camp, CanDo = k => carriers.Contains(k.EntityId),
+            Make = _ => new Order { Kind = OrderKind.MoveTo, Target = camp + new V3(rng.NextDouble() * 3 - 1.5, 0, rng.NextDouble() * 3 - 1.5), Reason = "bring food: men at the camp are hungry" } });
+    }
+    /// <summary>Satiety a man must carry before he is sent in with it (a little over a day's eating for one).</summary>
+    public const double FoodCarrierSurplus = 1500;
     private HashSet<long> guardRoster = new();
     private int currentYear;
 
@@ -556,6 +576,7 @@ public sealed partial class GrandMaster
         using (Phase("PlanWorkshops")) PlanWorkshops(snap, jobs);
         using (Phase("PlanCollect")) PlanCollect(snap, jobs);
         using (Phase("PlanFood")) PlanFood(snap, alive.Count, food, jobs);
+        if (!snap.HomeChestExists && HomeV is V3 campV) BringFoodToCamp(campV, jobs);
         using (Phase("PlanHunters")) PlanHunters(snap, alive, food, jobs);
         using (Phase("PlanTech")) PlanTech(snap, alive, jobs);
         using (Phase("PlanEquipment")) PlanEquipment(snap, alive, jobs);
@@ -1160,7 +1181,18 @@ public sealed partial class GrandMaster
         if (!force && Stuck(id, o))
         {
             var instead = new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 4, Target = posOf.TryGetValue(id, out var at) ? at : null, Reason = "stuck: forage here instead" };
-            if (Stuck(id, instead) || current.TryGetValue(id, out var c0) && SameIntent(c0, instead)) return;
+            if (Stuck(id, instead) || current.TryGetValue(id, out var c0) && SameIntent(c0, instead))
+            {
+                // Foraging here fails too (bench0875: "stuck: forage here instead [failed]"): the spot itself is the trouble.
+                // He walks a little way off and starts over from there; if even that is barred, he waits it out.
+                if (posOf.TryGetValue(id, out var here))
+                {
+                    double a = rng.NextDouble() * Math.PI * 2;
+                    var step = new Order { Kind = OrderKind.MoveTo, Target = here + new V3(Math.Cos(a) * 16, 0, Math.Sin(a) * 16), Reason = "stuck: tries another spot" };
+                    if (!Stuck(id, step) && !(current.TryGetValue(id, out var c1) && c1.Reason == step.Reason && !failedNow.Contains(id))) { current[id] = step; r.Orders[id] = step; }
+                }
+                return;
+            }
             o = instead;
         }
         // The same order again is no new order, unless the last one failed: then it is a fresh try (and counts toward stuck).

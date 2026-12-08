@@ -379,13 +379,18 @@ public class HolyOrderSystem : ModSystem
         if (Master == null) return "No Grand Master.";
         double now = sapi.World.Calendar.TotalDays;
         double age = state.FoundedDays >= 0 ? now - state.FoundedDays : 0;
-        int alive = 0, idle = 0, fighting = 0, resting = 0;
+        int alive = 0, idle = 0, fighting = 0, resting = 0, hungry = 0, carrying = 0;
+        double packFood = 0, farFood = 0;
+        var homeC = HomeCenter;
         var reasons = new Dictionary<string, int>();
         foreach (var id in state.Knights.Keys)
         {
             if (sapi.World.GetEntityById(id) is not EntityKnight { Alive: true } ek) continue;
             alive++;
             var br = ek.GetBehavior<EntityBehaviorKnightBrain>();
+            if (br != null && br.Satiety < Config.MaxSatiety * 0.3f) hungry++;
+            double pf = Items.Slots(ek.KnightInv.Inventory, KnightSlots.FirstCarry).Where(s => !s.Empty).Sum(s => (double)Items.Satiety(s.Itemstack, sapi.World, ek) * s.StackSize);
+            if (pf > 0) { carrying++; packFood += pf; if (homeC != null && ek.Pos.XYZ.HorizontalSquareDistanceTo(homeC) > 96 * 96) farFood += pf; }
             var o = br?.Order;
             if (o == null || br.Finished || br.Failure != null) idle++;
             else if (o.Kind == OrderKind.Fight) fighting++;
@@ -406,6 +411,8 @@ public class HolyOrderSystem : ModSystem
                    $"idle={idleShare:0.00} fighting={fighting} resting={resting} food={food} stuck={Master.StuckCount} stuckdropped={Master.StuckDropped}";
         var lines = new List<string> { head };
         lines.Add("Deaths: " + (deaths == 0 ? "none" : string.Join(", ", state.DeathCauses.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value}"))));
+        lines.Add($"Hunger: {hungry} hungry; food in packs {packFood:0} carried by {carrying}, {farFood:0} of it more than 96 from home");
+        lines.Add("Stuck on: " + string.Join("; ", Master.StuckByOrder.Take(6).Select(kv => $"{kv.Key} x{kv.Value}")));
         lines.Add("Doing: " + string.Join("; ", reasons.OrderByDescending(kv => kv.Value).Take(8).Select(kv => $"{kv.Key} x{kv.Value}")));
         return string.Join("\n", lines);
     }
@@ -787,6 +794,7 @@ public class HolyOrderSystem : ModSystem
             HasShovel = Has(EnumTool.Shovel),
             HasKnife = Has(EnumTool.Knife),
             HasHoe = Has(EnumTool.Hoe),
+            PackFood = Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry).Where(s => !s.Empty).Sum(s => (double)Items.Satiety(s.Itemstack, sapi.World, k) * s.StackSize),
             Carried = all.GroupBy(s => Items.Key(s.Itemstack)).ToDictionary(g => g.Key, g => g.Sum(s => s.StackSize)),
             MountId = k.MountedOn?.Entity is EntityBoat ? null : k.MountedOn?.Entity?.EntityId,
             InBoat = k.MountedOn?.Entity is EntityBoat,

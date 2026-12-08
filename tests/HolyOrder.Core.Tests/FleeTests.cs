@@ -341,6 +341,32 @@ public class StuckTests
         for (double t = 10; t <= 40; t += 10) gm.Think(Snap(t), new FlatTerrain());
         Assert.Equal(OrderKind.Gather, gm.CurrentOrders[1].Kind);
         Assert.True(gm.StuckDropped >= 1);
+        // Finding his own food fails at that spot too: he walks off and starts over somewhere else.
+        bool steppedOff = false;
+        for (double t = 50; t <= 300; t += 10) { gm.Think(Snap(t), new FlatTerrain()); steppedOff |= gm.CurrentOrders[1].Reason == "stuck: tries another spot"; }
+        Assert.Contains(gm.StuckByOrder, kv => kv.Key.StartsWith("Gather:"));
+        Assert.True(steppedOff, "never tried another spot");
+    }
+}
+
+public class CampFoodTests
+{
+    [Fact]
+    public void WithNoChestAManCarryingPlentyBringsFoodInWhenTheCampIsHungry()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        s.Layout = Building.CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5)) { ShelterFirst = false };
+        for (int i = 1; i <= 8; i++) gm.RegisterKnight(i, 0, estate: Estate.Serf);
+        for (int t = 0; t < 3; t++)
+            gm.Think(new WorldSnapshot
+            {
+                TotalDays = 1 + t * 0.01, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100 + t * 10,
+                Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = id == 8 ? new V3(60, 100, 0) : new V3(id, 100, 2), Health = 15, MaxHealth = 15,
+                    Satiety = id == 8 ? 0.9 : id <= 3 ? 0.2 : 0.9, PackFood = id == 8 ? 100_000 : 0, FreeSlots = 8, JobFinishedOrFailed = true }).ToList(),
+                Stockpile = new() { [EquipmentPolicy.FoodKey] = 100_000 }
+            }, new FlatTerrain());
+        Assert.Equal("bring food: men at the camp are hungry", gm.CurrentOrders[8].Reason);
     }
 }
 

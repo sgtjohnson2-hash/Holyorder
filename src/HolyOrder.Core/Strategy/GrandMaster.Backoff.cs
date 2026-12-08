@@ -73,11 +73,15 @@ public sealed partial class GrandMaster
             stuckUntil[key] = realNow + StuckBarSeconds;
             list.Clear();
             stuckNotes++;
+            stuckByKind[key.Item2] = stuckByKind.GetValueOrDefault(key.Item2) + 1;
         }
         if (failTimes.Count > 5000) failTimes.Clear();
         if (stuckUntil.Count > 5000) foreach (var old in stuckUntil.Where(kv => kv.Value < realNow).Select(kv => kv.Key).ToList()) stuckUntil.Remove(old);
     }
     private int stuckNotes;
+    private readonly Dictionary<string, int> stuckByKind = new();
+    /// <summary>Which orders men got stuck on and dropped, since the start, most first.</summary>
+    public IEnumerable<KeyValuePair<string, int>> StuckByOrder => stuckByKind.OrderByDescending(kv => kv.Value);
     /// <summary>Men who got stuck on an order and dropped it, since the start.</summary>
     public int StuckDropped => stuckNotes;
 
