@@ -93,7 +93,7 @@ public class WorldSense : ITerrain
                     // Also anyone's owned beast, and tamed stock of any mod by code (warbeasts warboar-tamed-*,
                     // feverstonehorses horse-tamed-*): a tame beast is not an enemy unless it goes for someone.
                     // A dragon the Murmur has taken ("wyrmbondBlighted") is nobody's beast any more: it attacks everyone.
-                    Tamed = !e.WatchedAttributes.GetBool("wyrmbondBlighted")
+                    Tamed = !Blighted(e)
                         && (e.WatchedAttributes.GetBool("wyrmbondTamed") || e.WatchedAttributes.GetTreeAttribute("ownedby") != null
                         || e.Code.Path.Contains("-tamed") || e.Code.Path.Contains("-semitamed")),
                     Lair = e.WatchedAttributes.GetTreeAttribute("wyrmbondLair") is ITreeAttribute lair && lair.HasAttribute("x")
@@ -102,6 +102,15 @@ public class WorldSense : ITerrain
             }
         }
         return seen.Values.ToList();
+    }
+
+    /// <summary>Taken by the Murmur blight (Murmur owns this; wyrmbond dragons included): attrs murmur:blighted /
+    /// murmur:turned, or Murmur's own test ObjectCache "murmur.isBlighted" (Func&lt;Entity,bool&gt;) when loaded.</summary>
+    private bool Blighted(Entity e)
+    {
+        if (e.WatchedAttributes.GetBool("murmur:blighted") || e.WatchedAttributes.GetBool("murmur:turned") || e.WatchedAttributes.GetBool("wyrmbondBlighted")) return true;
+        try { return api.ObjectCache.TryGetValue("murmur.isBlighted", out var f) && f is Func<Entity, bool> test && test(e); }
+        catch { return false; }
     }
 
     /// <summary>Creatures don't hold weapons; read the damage of their melee AI task from their own JSON if present.</summary>
