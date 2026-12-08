@@ -1,3 +1,5 @@
+using HolyOrder.Core.Building;
+using HolyOrder.Core.Economy;
 using HolyOrder.Core;
 using HolyOrder.Core.Knights;
 using HolyOrder.Core.Knowledge;
@@ -119,5 +121,40 @@ public class NightWatchTests
         var second = Watch(2.05, 1.2);
         Assert.NotEqual(first, second);                   // the small-hours shift is other men
         Assert.Contains(gm.CurrentOrders, kv => kv.Value.Kind == OrderKind.Rest && kv.Value.Reason!.StartsWith("night"));
+    }
+}
+
+public class ChestFallbackTests
+{
+    private sealed class ChestMaterials : IMaterialCatalog
+    {
+        public (string MatchKey, int Quantity)? ItemFor(Material m) => m == Material.Chest ? ("game:chest-*", 1) : null;
+        public IReadOnlyList<(string MatchKey, int Quantity)> OptionsFor(Material m) => m == Material.Chest
+            ? new List<(string, int)> { ("game:chest-*", 1), ("game:stationarybasket-*", 1), ("game:storagevessel-*", 1) } : new();
+    }
+
+    [Fact]
+    public void WithNoReedsToBeFoundTheCampTakesAnotherChest()
+    {
+        var book = new FakeRecipeBook();
+        // The wooden chest needs nails nobody can make; the reed basket needs reeds; the vessel needs clay.
+        book.Recipes.Add(new("grid-chest", "game:chest-east", 1, "grid", new() { new("game:nails", 4) }));
+        book.Recipes.Add(new("grid-reedchest", "game:stationarybasket-east", 1, "grid", new() { new("game:cattailtops", 24) }));
+        book.Recipes.Add(new("grid-vessel", "game:storagevessel-east", 1, "grid", new() { new("game:clay-blue", 8) }));
+        var reeds = new KindBook(book, new() { ["game:cattailtops"] = "reeds", ["game:clay-blue"] = "clay" });
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), reeds, new[] { "grid", "knap" }, new ChestMaterials(), new Rng(5));
+        var snap = new WorldSnapshot { TotalDays = 1, HourOfDay = 10, Stockpile = new() };
+        var chest = new Placement(new BlockPos3(0, 100, 0), Material.Chest, -1);
+        Assert.Equal("game:stationarybasket-*", gm.ItemForTest(chest, snap)?.MatchKey);
+        gm.FruitlessForTest("reeds", 5);
+        Assert.Equal("game:storagevessel-*", gm.ItemForTest(chest, snap)?.MatchKey);
+    }
+
+    private sealed class KindBook(FakeRecipeBook inner, Dictionary<string, string> kinds) : IRecipeBook
+    {
+        public IEnumerable<RecipeOption> WaysToMake(string matchKey) => inner.WaysToMake(matchKey);
+        public string? GatherKindFor(string matchKey) => kinds.TryGetValue(matchKey, out var k) ? k : inner.GatherKindFor(matchKey);
+        public bool Matches(string matchKey, string itemKey) => inner.Matches(matchKey, itemKey);
     }
 }

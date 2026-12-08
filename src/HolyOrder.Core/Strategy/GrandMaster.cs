@@ -1064,13 +1064,40 @@ public sealed partial class GrandMaster
             // The catalog's first choice may be out of reach (a wooden chest needs metal nails, which a new Order cannot
             // make: in every live run so far the camp never got its chest). Take the first that can be had: in stock,
             // or with a known way to make it, so a reed chest of cattails stands in for the wooden one.
-            if (v is (string k0, int q0) && thinkSnap != null && Have(thinkSnap.Stockpile, new List<string> { k0 }) < q0 && CachedPlan(thinkSnap, k0, q0) == null)
-                foreach (var (k, q) in materials.OptionsFor(p.Material))
-                    if (k != k0 && (Have(thinkSnap.Stockpile, new List<string> { k }) >= q || CachedPlan(thinkSnap, k, q) != null)) { v = (k, q); break; }
+            if (v is (string k0, int q0) && thinkSnap != null && !Obtainable(k0, q0))
+            {
+                var opts = materials.OptionsFor(p.Material);
+                var pick = opts.FirstOrDefault(o => o.MatchKey != k0 && Obtainable(o.MatchKey, o.Quantity));
+                // Nothing promising: still prefer something with a plan (a hard search beats a recipe nobody can make).
+                if (pick.MatchKey == null && CachedPlan(thinkSnap, k0, q0) == null)
+                    pick = opts.FirstOrDefault(o => o.MatchKey != k0 && CachedPlan(thinkSnap, o.MatchKey, o.Quantity) != null);
+                if (pick.MatchKey != null) v = (pick.MatchKey, pick.Quantity);
+            }
             itemFor[key] = v;
         }
         return v;
     }
+
+    /// <summary>
+    /// In store, or a plan exists whose gathering isn't hopeless. A kind searched for in vain 4+ times in two days
+    /// with no known place for it is hopeless for now (live 0.8.34: the camp sat at 1061/2068 for 10 minutes, every
+    /// party "seek reeds" and "none found": no reeds near that site, and the chest waited on them).
+    /// </summary>
+    private bool Obtainable(string key, int qty)
+    {
+        if (thinkSnap == null) return false;
+        if (Have(thinkSnap.Stockpile, new List<string> { key }) >= qty) return true;
+        var plan = CachedPlan(thinkSnap, key, qty);
+        return plan != null && !plan.OfType<GatherStep>().Any(g => Hopeless(g.Kind));
+    }
+
+    /// <summary>Test hooks: the item a placement would take this think, and a run of fruitless searches.</summary>
+    internal (string MatchKey, int Quantity)? ItemForTest(Placement p, WorldSnapshot snap) { itemFor.Clear(); thinkSnap = snap; return ItemFor(p); }
+    internal void FruitlessForTest(string kind, int count) => fruitless[kind] = (currentDayExact, count);
+
+    private bool Hopeless(string kind) =>
+        fruitless.TryGetValue(kind, out var f) && currentDayExact - f.Day < 2 && f.Count >= 4
+        && !state.Resources.Any(r => KindIs(r.Kind, kind) && r.Failures < 3);
     private WorldSnapshot? thinkSnap;
     public void ReportDestroyed(BlockPos3 pos)
     {

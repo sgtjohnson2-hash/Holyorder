@@ -511,6 +511,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (Order?.Kind == OrderKind.Rest) { travelBlocked = true; StopMoving(); Sys?.NoteFail("Rest: no path home, resting here"); return; }
         if (Order?.Kind == OrderKind.Eat && !travelBlocked) { travelBlocked = true; Sys?.NoteFail("Eat: no path to the camp"); return; }
         if (Order?.Kind is OrderKind.Scout or OrderKind.MoveTo && !fleeDirect) { fleeDirect = true; directTries = 0; Sys?.NoteFail($"{Order.Kind}: no path, walking straight"); return; }
+        // A watch or patrol point he can't get to (a tree, the water): skip it and walk the next one.
+        if (Order?.Kind == OrderKind.Patrol) { waypointIndex++; if (Order.Waypoints == null || waypointIndex >= Order.Waypoints.Count) Done(); return; }
         if (Order?.Kind == OrderKind.Fight) { fleeDirect = true; Sys?.NoteFail("Fight: no path, going straight"); return; }
         // On the way to a gathering ground he can't reach: look for the stuff where he is instead of giving up
         // (local 0.8.22: "Gather: no path" was the top failure, 93 in 5 min).
