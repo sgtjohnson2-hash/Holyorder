@@ -168,6 +168,9 @@ public class WorldSense : ITerrain
     // thousands of blocks, so each block type is matched once.
     private readonly Dictionary<int, string> kindById = new();
 
+    /// <summary>A block of kind "have" serves a search for "want": any loose stone for walls, brown sedge for fibre.</summary>
+    public static bool KindFits(string have, string want) => have == want || (want == "stones" && have == "knapstone") || (want == "fiber" && have == "sedge");
+
     public string KindOf(Block block)
     {
         if (block == null) return null;
@@ -223,7 +226,7 @@ public class WorldSense : ITerrain
                     var block = ba.GetBlock(pos);
                     if (block.Id == 0) continue;
                     string bk = KindOf(block);
-                    if (bk != kind && !(kind == "stones" && bk == "knapstone")) continue; // any loose stone will do for walls
+                    if (!KindFits(bk, kind)) continue; // any loose stone will do for walls
                     if (exclude.Contains($"{pos.X},{pos.Y},{pos.Z}")) continue;
                     if (!ReachableFromGround(pos)) continue; // canopy leaves, cliff faces
                     // Trees: cut from the bottom log, the axe fells the rest.

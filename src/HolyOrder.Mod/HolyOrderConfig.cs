@@ -366,18 +366,28 @@ public class HolyOrderConfig
         ["flint"] = new() { "game:looseflints-*" },
         ["clay"] = new() { "game:rawclay-*" },
         ["rock"] = new() { "game:rock-*" },
-        // Cattails and papyrus: picked by hand (no knife needed), 24 tops make a reed chest, the one chest a new Order
-        // can make (the wooden one needs metal nails). Block codes are a GUESS ("coopersreed" = cattail).
-        ["reeds"] = new() { "game:tallplant-coopersreed-*", "game:tallplant-papyrus-*" },
-        // Tall grass gives dry grass only to a knife.
+        // Cattails and papyrus (1.22.7 blocktypes/plant/reedpapyrus.json): a standing reed ("-normal-") drops one
+        // cattailtops/papyrustops to bare hands, a knife or a scythe. With a knife the stalk is left standing
+        // ("-harvested-") and grows back; by hand the whole plant is gone. 24 tops make the reed chest
+        // (stationarybasket, 8 x 3 tops), the one chest a new Order can make (the wooden one needs metal nails).
+        ["reeds"] = new() { "game:tallplant-coopersreed-*-normal-*", "game:tallplant-papyrus-*-normal-*" },
+        // A cut reed bed: breaking the stalk gives the root (cattailroot/papyrusroot), food once roasted at a firepit.
+        ["roots"] = new() { "game:tallplant-coopersreed-*-harvested-*", "game:tallplant-papyrus-*-harvested-*" },
+        // Brown sedge drops dry grass to bare hands (the only hand source of fibre; listed before "fiber" so a man
+        // without a knife can be sent to it). Tall grass gives dry grass only to a knife or scythe.
+        ["sedge"] = new() { "game:tallplant-brownsedge-land-normal-*" },
         ["fiber"] = new() { "game:tallgrass-*" },
+        // Surface ore bits (looseores), picked up by hand: 1-3 nuggets each, 5 units of metal a nugget, 20 to an
+        // ingot. The first copper and tin of every playthrough; mined ore needs a copper pick (tin, iron: bronze).
+        ["copper"] = new() { "game:looseores-nativecopper-*", "game:looseores-malachite-*" },
+        ["tin"] = new() { "game:looseores-cassiterite-*" },
         ["food"] = new() { "game:smallberrybush-*-ripe", "game:bigberrybush-*-ripe", "game:mushroom-fieldmushroom-normal*", "game:mushroom-bolete-normal*" },
         ["sand"] = new() { "game:sand-*" },
         ["gravel"] = new() { "game:gravel-*" },
         ["soil"] = new() { "game:soil-*" },
         ["crop"] = new() { "game:crop-*" },
         // Ore showing in the rock near the surface (mined only with a pickaxe).
-        ["ore"] = new() { "game:ore-*" },
+        ["ore"] = new() { "game:ore-*", "game:looseores-*" },
         // Signs of ruins: aged timber and the old pots found in them. GUESS at the codes; extend if the server's ruins use others.
         ["ruin"] = new() { "game:*-aged*", "game:lootvessel-*", "game:agedwood*" },
     };
@@ -399,6 +409,13 @@ public class HolyOrderConfig
         ["game:clay-*"] = "clay",
         ["game:rock-*"] = "rock",
         ["game:drygrass"] = "fiber",
+        ["game:cattailroot"] = "roots",
+        ["game:papyrusroot"] = "roots",
+        ["game:nugget-nativecopper"] = "copper",
+        ["game:nugget-malachite"] = "copper",
+        ["game:nugget-cassiterite"] = "tin",
+        // Mined ore chunks (ore-{grade}-{ore}-{rock}): a pickaxe of the ore's tier.
+        ["game:ore-*"] = "ore",
         ["game:cattailtops"] = "reeds",
         ["game:papyrustops"] = "reeds",
         ["game:fruit-*"] = "food",
@@ -434,6 +451,12 @@ public class HolyOrderConfig
     public Relations Relations = new();
 
     /// <summary>Recipe methods the knights can execute. Others (smithing, clay forming, cooking) are planned for later versions.</summary>
+    /// <summary>
+    /// Class traits the knights count as having for trait-locked recipes. Vanilla locks the crude bow and the crude
+    /// arrow behind the hunter class's "bowyer"; a knight has no class, so none by default (they make the simple bow
+    /// from flax twine like any other player).
+    /// </summary>
+    public List<string> CraftTraits = new();
     public List<string> CraftMethods = new() { "grid", "knap", "clayform", "kiln", "roast", "foundry", "bloomery", "smith", "barrel", "quern", "charcoal", "ship" };
 
     /// <summary>Workshop blocks: the item consumed to set one up (null item = a dug spot), and the block that marks it built.</summary>
@@ -444,7 +467,9 @@ public class HolyOrderConfig
         ["forge"] = new() { Item = "game:forge", Quantity = 1, Block = "game:forge" },
         ["barrel"] = new() { Item = "game:barrel", Quantity = 1, Block = "game:barrel" },
         ["quern"] = new() { Item = "game:quern-*", Quantity = 1, Block = "game:quern-*" },
-        ["bloomery"] = new() { Item = "game:bloomery-*", Quantity = 1, Block = "game:bloomery-*" },
+        // 1.22.7: the bloomery is bloomerybase-{side} (7 fire bricks, recipes/grid/bloomerybase.json) with a
+        // bloomerychimney (4 fire bricks) on top. "game:bloomery-*" matched nothing, so no bloomery was ever set up.
+        ["bloomery"] = new() { Item = "game:bloomerybase-*", Quantity = 1, Block = "game:bloomerybase-*" },
         ["trough"] = new() { Item = "game:trough-*-small*", Quantity = 1, Block = "game:trough-*" },
         ["kiln"] = new() { Item = null, Block = null },
         ["charcoal"] = new() { Item = null, Block = null },

@@ -455,6 +455,8 @@ public sealed partial class GrandMaster
         using (Phase("PlanWorkshops")) PlanWorkshops(snap, jobs);
         using (Phase("PlanCollect")) PlanCollect(snap, jobs);
         using (Phase("PlanFood")) PlanFood(snap, alive.Count, food, jobs);
+        using (Phase("PlanHunters")) PlanHunters(snap, alive, food, jobs);
+        using (Phase("PlanTech")) PlanTech(snap, alive, jobs);
         using (Phase("PlanEquipment")) PlanEquipment(snap, alive, jobs);
         using (Phase("PlanUseStock")) PlanUseStock(snap, alive.Count, foodDays, jobs);
         using (Phase("PlanArmoury")) PlanArmoury(snap, alive, threatLevel, jobs);
@@ -543,6 +545,35 @@ public sealed partial class GrandMaster
         jobs.Add(new Job { Label = "Forage", Priority = pri - 0.5, Slots = Math.Max(1, n / 3), PracticeKey = "gather:food",
             Affinity = t => 0.6 + t.Diligence * 0.6,
             Make = _ => new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 8, Target = GatherTarget("food"), Reason = "the larder is thin" } });
+
+        // Berries alone can't feed a band (60 satiety a berry against ~1200 a man a day). What an experienced player
+        // lives on in the first days: reed roots roasted at the fire (a reed bed cut with a knife leaves stalks whose
+        // roots dig up by hand or shovel) and meat from the spear. Roots only once there's a fire to roast them.
+        if (stationsBuilt.Contains(StationKind.Firepit) || snap.StationsBuilt.Contains(StationKind.Firepit))
+        {
+            int roots = CountMatching(snap.Stockpile, "game:cattailroot") + CountMatching(snap.Stockpile, "game:papyrusroot");
+            if (roots < n * 4)
+                jobs.Add(new Job { Label = "Forage: dig reed roots", Priority = pri - 0.3, Slots = Math.Max(1, n / 4), PracticeKey = "gather:food",
+                    Affinity = t => 0.6 + t.Diligence * 0.6,
+                    Make = _ => new Order { Kind = OrderKind.Gather, ResourceKind = "roots", Quantity = 12, Target = GatherTarget("roots") ?? GatherTarget("reeds"), Reason = "roots to roast" } });
+        }
+    }
+
+    /// <summary>
+    /// Hunters need spears. A flint or stone spear is two knaps and a stick (spearhead + stick), the cheapest weapon
+    /// in the game and the one that brings meat and keeps wolves off. When food runs short, at least a fifth of the
+    /// band (two at least) carry one, ahead of the camp work.
+    /// </summary>
+    private void PlanHunters(WorldSnapshot snap, List<KnightState> alive, double food, List<Job> jobs)
+    {
+        double days = food / Math.Max(1, equipment.SatietyPerKnightPerDay * Math.Max(1, alive.Count));
+        if (days > 3 || alive.Count == 0) return;
+        int armed = alive.Count(k => k.Weapon.Class != WeaponClass.None);
+        int want = Math.Max(2, alive.Count / 5) - armed;
+        if (want <= 0 || !equipment.BootstrapTargets.TryGetValue(GearSlot.Weapon, out var spear)) return;
+        if (Have(snap.ChestStock, equipment.Preferences[GearSlot.Weapon]) > 0) return; // PlanEquipment hands them out
+        var plan = CachedPlan(snap, spear, Math.Min(want, 3));
+        if (plan != null) AddPlanJobs(plan, days < 1 ? 7 : 5.8, "Make spears for the hunt", jobs);
     }
 
     private void PlanEquipment(WorldSnapshot snap, List<KnightState> alive, List<Job> jobs)

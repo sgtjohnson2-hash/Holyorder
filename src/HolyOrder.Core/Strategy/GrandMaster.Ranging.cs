@@ -15,7 +15,8 @@ public sealed partial class GrandMaster
     /// <summary>Beyond this many blocks from home, what a man sees stays in his head until he returns.</summary>
     public double FarFromHome { get; set; } = 64;
     /// <summary>Kinds the Rangers look for while the Order is young.</summary>
-    public static readonly string[] ProspectKinds = { "flint", "knapstone", "clay", "ore", "ruin", "cave" };
+    /// Reeds (the first chest, roots), surface copper and tin (the first metal) are what a new player hunts for too.
+    public static readonly string[] ProspectKinds = { "flint", "knapstone", "reeds", "clay", "copper", "tin", "ore", "ruin", "cave" };
 
     private void TellFinds(WorldSnapshot snap, Dictionary<long, V3> where)
     {
@@ -41,6 +42,9 @@ public sealed partial class GrandMaster
                 "cave" => $"a cave at {Where(g.First())}",
                 "ore" => $"ore in the rock at {Where(g.First())}",
                 "knapstone" => $"hard stone fit for knapping at {Where(g.First())}",
+                "copper" => $"copper lying on the ground at {Where(g.First())}",
+                "tin" => $"tinstone (cassiterite) on the ground at {Where(g.First())}",
+                "reeds" => $"a reed bed at {Where(g.First())}",
                 _ => $"{g.Key} at {Where(g.First())}"
             })) + ".");
         }

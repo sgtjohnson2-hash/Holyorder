@@ -632,6 +632,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 if (!Sys.Sense.TakeScan()) { scanWait = 0.3f + (float)entity.World.Rand.NextDouble() * 0.7f; return; }
                 scanWait = 4;
                 var near = goal is V3 t ? WorldSense.Vd(t) : K.Pos.XYZ;
+                // Tall grass gives fibre only to a knife; without one he goes to the brown sedge, which gives it by hand.
+                if (kind == "fiber" && !HasToolInPack(EnumTool.Knife)) kind = "sedge";
                 workPos = Sys.Sense.FindNearest(kind, K.Pos.XYZ.SquareDistanceTo(near) < 24 * 24 ? K.Pos.XYZ : near, 20, badBlocks)
                           ?? Sys.Sense.FindNearest(kind, K.Pos.XYZ, searchRing switch { 0 => 32, 1 => 48, _ => 64 }, badBlocks);
                 if (workPos == null)
@@ -660,7 +662,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             case 2: // work the block (takes as long as it would take a player with this tool)
             {
                 var block = entity.World.BlockAccessor.GetBlock(workPos);
-                if (Sys.Sense.KindOf(block) != kind) { phase = 3; timer = 2; break; }
+                if (!WorldSense.KindFits(Sys.Sense.KindOf(block), kind)) { phase = 3; timer = 2; break; }
                 if (timer < 0) { badBlocks.Add($"{workPos.X},{workPos.Y},{workPos.Z}"); phase = 0; break; } // can't mine with this tool tier
                 K.AnimManager.StartAnimation("hit");
                 timer -= dt;
@@ -678,6 +680,10 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         }
     }
 
+    private bool HasToolInPack(EnumTool tool) =>
+        K.RightHandItemSlot?.Itemstack?.Collectible.Tool == tool
+        || Items.Slots(K.KnightInv.Inventory, 0).Any(s => !s.Empty && s.Itemstack.Collectible.Tool == tool);
+
     private void EquipToolFor(string kind)
     {
         EnumTool? tool = kind switch
@@ -685,7 +691,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             "wood" => EnumTool.Axe,
             "rock" or "ore" => EnumTool.Pickaxe,
             "clay" or "sand" or "gravel" => EnumTool.Shovel,
-            "fiber" => EnumTool.Knife,
+            "fiber" or "reeds" => EnumTool.Knife,
+            "roots" => EnumTool.Shovel,
             _ => null
         };
         if (tool != null) SwapIntoHand(s => Weapons.ToolOf(s) == tool);
@@ -746,8 +753,19 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             return 1;
         }
 
-        var drops = block.GetDrops(world, pos, null) ?? Array.Empty<ItemStack>();
-        world.BlockAccessor.SetBlock(0, pos);
+        var drops = (block.GetDrops(world, pos, null) ?? Array.Empty<ItemStack>()).ToList();
+        // Drops the game gives only to a tool in the breaker's hand (tall grass -> dry grass with a knife or scythe):
+        // GetDrops without a player skips them all, so a knight with a knife got nothing from grass (0.8.35 and before).
+        EnumTool? held = slot?.Itemstack?.Collectible.Tool;
+        if (held != null && block.Drops != null)
+            foreach (var d in block.Drops)
+                if (d?.Tool == held && d.GetNextItemStack(1) is ItemStack ts) drops.Add(ts);
+        // A reed cut with a knife (or scythe/sickle) leaves its stalk ("-harvested-"), which grows back and later gives
+        // the root; pulled by hand the plant is gone. Same rule as BlockReeds.OnBlockBroken for a player.
+        Block cutTo = null;
+        if (block is BlockReeds && block.Variant["state"] == "normal" && held is EnumTool.Knife or EnumTool.Sickle or EnumTool.Scythe)
+            cutTo = world.GetBlock(block.CodeWithVariants(new[] { "habitat", "state" }, new[] { "land", "harvested" }));
+        world.BlockAccessor.SetBlock(cutTo?.BlockId ?? 0, pos);
         world.BlockAccessor.TriggerNeighbourBlockUpdate(pos);
         if (block.Sounds != null) world.PlaySoundAt(block.Sounds.GetBreakSound(null), pos, 0);
         foreach (var d in drops) { got += d.StackSize; GiveOrDrop(d); }

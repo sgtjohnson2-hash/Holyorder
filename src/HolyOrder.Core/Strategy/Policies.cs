@@ -44,7 +44,9 @@ public sealed class EquipmentPolicy
     {
         [GearSlot.Weapon] = ByMetal("game:blade-longsword-{m}", "game:blade-falx-{m}", "game:spear-generic-{m}", "game:blade-{m}-*")
             .Concat(new[] { "game:spear-generic-*", "game:spear-*", "game:blade-*", "game:club-*" }).ToList(),
-        [GearSlot.Axe] = ByMetal("game:axe-felling-{m}").Append("game:axe-felling-*").ToList(),
+        // Metal axes are axe-felling-{metal}; the knapped stone ones are axe-{stone} (flint, chert, granite...) and
+        // axe-bone-{stone} (1.22.7 recipes/grid/tool/axe.json).
+        [GearSlot.Axe] = ByMetal("game:axe-felling-{m}").Concat(new[] { "game:axe-felling-*", "game:axe-flint", "game:axe-chert", "game:axe-obsidian", "game:axe-*" }).ToList(),
         [GearSlot.Pickaxe] = ByMetal("game:pickaxe-{m}").Append("game:pickaxe-*").ToList(),
         [GearSlot.Shovel] = ByMetal("game:shovel-{m}").Append("game:shovel-*").ToList(),
         [GearSlot.Knife] = ByMetal("game:knife-generic-{m}").Append("game:knife-*").ToList(),
@@ -91,7 +93,11 @@ public sealed class EquipmentPolicy
     /// <summary>What the brewhouse makes when there is surplus. First reachable wins.</summary>
     public List<string> BrewTargets { get; set; } = new() { "game:*mead*", "game:*wine*", "game:*cider*", "game:*beer*", "game:*ale*" };
     /// <summary>Raw foods to cook before they rot (the firepit roast recipes decide what is possible).</summary>
-    public List<string> RawFoodPatterns { get; set; } = new() { "game:redmeat-raw", "game:poultry-raw", "game:bushmeat-raw", "game:fish-raw*", "game:dough-*" };
+    /// <summary>
+    /// Cattail and papyrus roots are not food raw but roast at the firepit into vegetable-cookedcattailroot /
+    /// -cookedpapyrusroot: the staple of a new camp before the first harvest.
+    /// </summary>
+    public List<string> RawFoodPatterns { get; set; } = new() { "game:redmeat-raw", "game:poultry-raw", "game:bushmeat-raw", "game:fish-raw*", "game:cattailroot", "game:papyrusroot", "game:dough-*" };
     public List<string> HidePatterns { get; set; } = new() { "game:hide-raw-*" };
     public string LeatherItem { get; set; } = "game:leather-normal-plain";
 
@@ -101,11 +107,28 @@ public sealed class EquipmentPolicy
         // Any material the game can make them from: flint, or knapped stone (granite, andesite, basalt, chert,
         // peridotite, obsidian) where there is no flint. The planner picks the way the land allows.
         [GearSlot.Knife] = "game:knife-generic-*",
-        [GearSlot.Axe] = "game:axe-felling-*",
+        // "game:axe-felling-*" was metal only: with no smithy the founders could never plan an axe, so no logs and no
+        // firewood (0.8.35 and before). Any axe; the planner takes the cheapest the land allows (knapped flint/stone).
+        [GearSlot.Axe] = "game:axe-*",
         [GearSlot.Weapon] = "game:spear-generic-*",
         [GearSlot.Shovel] = "game:shovel-*",
         [GearSlot.Bow] = "game:bow-simple",
         [GearSlot.Ammo] = "game:arrow-flint",
+    };
+
+    /// <summary>
+    /// Tools that open the next age, in the order a player gets them (1.22.7). First unmet milestone with a plan is
+    /// worked on; After = something the Order must already have. Codes are real 1.22.7 outputs: tool molds cast
+    /// pickaxehead/hammerhead/axehead, the anvil mold (900 units) drops the anvil block, the saw blade is smithed.
+    /// </summary>
+    public List<TechMilestone> TechMilestones { get; set; } = new()
+    {
+        new("game:pickaxe-copper", "Tech: copper pickaxe", 3.4),
+        new("game:hammer-copper", "Tech: copper hammer", 3.0),
+        new("game:anvil-copper", "Tech: copper anvil", 2.8) { After = "game:hammer-*" },
+        new("game:saw-copper", "Tech: copper saw", 2.7) { After = "game:anvil-*" },
+        new("game:pickaxe-tinbronze", "Tech: bronze pickaxe", 2.4) { After = "game:pickaxe-*" },
+        new("game:bloomerybase-*", "Tech: bloomery", 2.2) { After = "game:pickaxe-tinbronze" },
     };
 
     /// <summary>Food items count by satiety; the mod puts total satiety in the stockpile under this key.</summary>
@@ -113,4 +136,12 @@ public sealed class EquipmentPolicy
     public const string SeedPattern = "game:seeds-*";
     /// <summary>Roughly what a player burns per in-game day.</summary>
     public double SatietyPerKnightPerDay { get; set; } = 1200;
+}
+
+/// <summary>A tool or station that opens the next step of the game.</summary>
+public sealed record TechMilestone(string Target, string Label, double Priority)
+{
+    public string? After { get; init; }
+    /// <summary>Castle stage that must be complete first (-1 = none: the camp chest and the firepit are always required).</summary>
+    public int MinStage { get; init; } = -1;
 }

@@ -270,6 +270,20 @@ public class HolyOrderSystem : ModSystem
             chestOpts.RemoveAll(o => o.Item == "game:basket-*" || o.Item == "game:stationarybasket-*");
             chestOpts.Insert(Math.Min(1, chestOpts.Count), new MaterialOption("game:stationarybasket-*", 1));
         }
+        // 0.8.40: real 1.22.7 drops. Standing reeds only ("-normal-": a cut stalk gives a root, not tops), brown sedge
+        // is hand fibre, surface copper and tin are their own kinds, and the kinds go in the default order because
+        // KindOf takes the first match (looseores must be "copper"/"tin" before the catch-all "ore").
+        if (cfg.KeepLoadedSince < 5 && cfg.ResourceBlocks != null)
+        {
+            var defs = new HolyOrderConfig();
+            var rebuilt = new Dictionary<string, List<string>>();
+            foreach (var kv in defs.ResourceBlocks)
+                rebuilt[kv.Key] = kv.Key is "reeds" or "roots" or "sedge" or "fiber" or "copper" or "tin" or "ore" || !cfg.ResourceBlocks.TryGetValue(kv.Key, out var mine) ? kv.Value : mine;
+            foreach (var kv in cfg.ResourceBlocks) if (!rebuilt.ContainsKey(kv.Key)) rebuilt[kv.Key] = kv.Value;
+            cfg.ResourceBlocks = rebuilt;
+            if (cfg.Stations != null && cfg.Stations.TryGetValue("bloomery", out var bl) && bl.Item == "game:bloomery-*")
+            { bl.Item = "game:bloomerybase-*"; bl.Block = "game:bloomerybase-*"; }
+        }
         // 0.8.26: plain leaves give sticks too (sites with no loose sticks starved the camp).
         if (cfg.ResourceBlocks != null && cfg.ResourceBlocks.TryGetValue("sticks", out var sticks) && !sticks.Contains("game:leaves-grown-*") && cfg.KeepLoadedSince < 2)
             sticks.Add("game:leaves-grown-*");
@@ -279,7 +293,7 @@ public class HolyOrderSystem : ModSystem
             if (cfg.KeepLoadedRadius <= 0) cfg.KeepLoadedRadius = 1;
             cfg.KeepLoadedSince = 1;
         }
-        if (cfg.KeepLoadedSince < 4) cfg.KeepLoadedSince = 4; // also marks the 0.8.26 sticks, 0.8.33 reeds and 0.8.34 chest migrations done
+        if (cfg.KeepLoadedSince < 5) cfg.KeepLoadedSince = 5; // also marks the 0.8.26 sticks, 0.8.33 reeds, 0.8.34 chest and 0.8.40 kinds migrations done
         if (!cfg.CapsLifted)
         {
             if (cfg.MaxFiefs > 0) cfg.MaxFiefs = -1;

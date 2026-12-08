@@ -41,13 +41,18 @@ public class VsRecipeBook : IRecipeBook
 
     private void Build()
     {
+        int traitSkipped = 0, tagSkipped = 0;
         foreach (var r in api.World.GridRecipes)
         {
             if (!r.Enabled || r.Output?.ResolvedItemStack == null || r.ResolvedIngredients == null) continue;
+            // Class-locked recipes (crude bow and arrows need the hunter's "bowyer" trait): a knight has no class.
+            if (!string.IsNullOrEmpty(r.RequiresTrait) && !cfg.CraftTraits.Contains(r.RequiresTrait)) { traitSkipped++; continue; }
             string id = "grid:" + (r.Name?.ToString() ?? r.Output.ResolvedItemStack.Collectible.Code.ToString()) + "#" + GridById.Count;
-            var inputs = r.ResolvedIngredients.Where(i => i != null)
-                .GroupBy(i => (key: i.Code.ToString(), tool: i.IsTool))
-                .Select(g => new Ingredient(g.Key.key, g.Sum(i => i.Quantity), g.Key.tool))
+            var keyed = r.ResolvedIngredients.Where(i => i != null).Select(i => (ing: i, key: KeyOf(i))).ToList();
+            if (keyed.Any(x => x.key == null)) { tagSkipped++; continue; }
+            var inputs = keyed
+                .GroupBy(x => (x.key, tool: x.ing.IsTool))
+                .Select(g => new Ingredient(g.Key.key, g.Sum(x => x.ing.Quantity), g.Key.tool))
                 .ToList();
             GridById[id] = r;
             options.Add(new RecipeOption(id, r.Output.ResolvedItemStack.Collectible.Code.ToString(), r.Output.ResolvedItemStack.StackSize, "grid", inputs));
@@ -63,6 +68,8 @@ public class VsRecipeBook : IRecipeBook
             options.Add(new RecipeOption(id, outStack.Collectible.Code.ToString(), outStack.StackSize, "knap",
                 new List<Ingredient> { new(r.Ingredient.Code.ToString(), Math.Max(1, r.Ingredient.Quantity)) }));
         }
+        api.Logger.Notification("[HolyOrder] Tool tags read as: {0}. Skipped {1} class-locked and {2} unreadable grid recipes.",
+            string.Join(", ", tagPatterns.Select(kv => $"{kv.Key} -> {kv.Value ?? "none"}")), traitSkipped, tagSkipped);
         try { BuildWorkshops(); }
         catch (Exception e) { api.Logger.Error("[HolyOrder] Reading workshop recipes failed, workshops disabled: {0}", e); }
         api.Logger.Notification("[HolyOrder] Recipe book: {0} grid, {1} knapping, {2} workshop recipes known ({3}).",
@@ -78,6 +85,37 @@ public class VsRecipeBook : IRecipeBook
     }
 
     private static string K(CollectibleObject c) => c.Code.ToString();
+
+    // Tag -> item pattern ("tool-axe" -> "game:axe-*"), worked out once from what the registry actually tags.
+    private readonly Dictionary<string, string> tagPatterns = new();
+
+    /// <summary>
+    /// The planner's key for a recipe ingredient. 1.22 names most tools by tag ({ tags: ["tool-axe"], isTool: true })
+    /// and leaves the code at its default "*:*". Read as a code, that is "any item at all": the planner then thought a
+    /// log or a stick was an axe, planned firewood with no axe, and the craft failed at the grid (0.8.35 and before).
+    /// A tag becomes the code pattern shared by the items that carry it; null if there is none (the recipe is skipped).
+    /// </summary>
+    private string KeyOf(CraftingRecipeIngredient i)
+    {
+        bool anyCode = i.Code == null || i.Code.Path == "*";
+        if (!anyCode || i.Tags.IsEmpty) return anyCode && i.Tags.IsEmpty ? null : i.Code.ToString();
+        string tagKey = i.Type + ":" + i.Tags.ToString();
+        if (tagPatterns.TryGetValue(tagKey, out var known)) return known;
+        var codes = new List<AssetLocation>();
+        foreach (var c in api.World.Collectibles)
+        {
+            if (c?.Code == null || c.ItemClass != i.Type) continue;
+            try { if (CraftingRecipeIngredient.CheckTags(i.Tags, new ItemStack(c), c)) codes.Add(c.Code); }
+            catch { /* odd collectibles that can't make a plain stack */ }
+        }
+        // Group by the first code part (knife, shears for "tool-trimming"); the biggest family stands for the tag.
+        var family = codes.GroupBy(c => (c.Domain, head: c.Path.Split('-')[0])).OrderByDescending(g => g.Count()).FirstOrDefault();
+        string pattern = family == null ? null
+            : family.Count() == 1 && !family.First().Path.Contains('-') ? family.First().ToString()
+            : $"{family.Key.Domain}:{family.Key.head}-*";
+        tagPatterns[tagKey] = pattern;
+        return pattern;
+    }
 
     /// <summary>
     /// Every workshop process the game has, turned into planner options: clay forming, pit-kiln firing, roasting,
