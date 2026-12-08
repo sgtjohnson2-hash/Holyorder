@@ -59,14 +59,16 @@ public sealed partial class GrandMaster
         bool lacking = ProspectKinds.Where(k => k != "ruin" && k != "cave").Any(k => !Known(k));
         if (!Founding && !lacking) return;
         // Someone carrying finds goes home with them first.
-        foreach (var k in rangers.Where(k => state.UntoldFinds.TryGetValue(k.EntityId, out var f) && f.Count >= 6))
+        // Someone carrying finds goes home with them first: a full head (6), or anything at all once his round is done.
+        foreach (var k in rangers.Where(k => state.UntoldFinds.TryGetValue(k.EntityId, out var f) && (f.Count >= 6 || f.Count > 0 && k.JobFinishedOrFailed)))
         {
             long id = k.EntityId;
             jobs.Add(new Job { Label = $"Ranger's finds ({state.Knights[id].FirstName})", Priority = 5.8, Slots = 1, CanDo = kk => kk.EntityId == id,
                 Make = _ => new Order { Kind = OrderKind.MoveTo, Target = home, Reason = "bring word of what the land holds" } });
         }
         double age = state.FoundedDays >= 0 ? snap.TotalDays - state.FoundedDays : 0;
-        double reach = Math.Min(260, 70 + 45 * age);
+        // Out to a few hundred blocks (Bill): 150 at first, further each day, rounds alternating near and far.
+        double reach = Math.Min(420, 150 + 60 * age) * ((int)(age * 3) % 2 == 0 ? 1 : 0.6);
         string[] dirs = { "east", "south", "west", "north" };
         for (int q = 0; q < 4; q++)
         {

@@ -91,7 +91,10 @@ public sealed class Governor
 
     private void Tick(float dt)
     {
-        double late = Math.Max(0, dt * 1000 - 100);
+        // One long stall (vanilla's chunk-unload GC took 36 of 53 slow ticks in a test with nobody online) counts as
+        // 250 ms at most: otherwise a single hiccup pinned the shared headroom at 0 for half a minute and throttled
+        // every mod sharing it (Living Wild saw "headroom 0.00" through a whole run).
+        double late = Math.Min(250, Math.Max(0, dt * 1000 - 100));
         LagMs = LagMs * 0.9 + late * 0.1;
         double now = Now;
         lock (gate)
@@ -108,7 +111,7 @@ public sealed class Governor
             double budget = Math.Clamp(1 - (total - 0.6 * BudgetMsPerSecond) / Math.Max(1, 0.4 * BudgetMsPerSecond), 0, 1);
             double target = Math.Min(LagFactor, budget);
             // Fall fast, recover slowly, so the factions don't all surge back at once.
-            factor = target < factor ? target : factor + (target - factor) * 0.05;
+            factor = target < factor ? target : factor + (target - factor) * 0.1;
         }
     }
 }

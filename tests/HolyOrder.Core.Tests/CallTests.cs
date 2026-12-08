@@ -44,6 +44,7 @@ public class CallTests
     public void ARangerSeesOrcsAndTheNearestLordSendsMenOnceTheWordReachesHim()
     {
         var (gm, s) = Realm();
+        s.Knights[7].Bonds[13] = 50; s.Knights[7].Traits.Zeal = 0.8; // a lord who answers his Ranger (the roll is seeded; keep it from deciding this)
         var orcsAt = new V3(380, 100, 60);
         // The Ranger sees two orcs out on the march, far from any seat.
         Tick(gm, s, 1.00, id => id == 13 ? orcsAt + new V3(-20, 0, 0) : Home(s, id), Orcs(orcsAt, 2));
@@ -81,6 +82,7 @@ public class CallTests
     {
         var (gm, s) = Realm();
         s.Knights[7].Bonds[13] = 50;
+        s.Knights[1].Bonds[7] = 80; s.Knights[1].Traits.Zeal = 0.9; s.Knights[1].Traits.Courage = 0.9; // a Grand Master who answers (the roll is seeded)
         var orcsAt = new V3(350, 100, 40);
         Tick(gm, s, 1.00, id => id == 13 ? orcsAt + new V3(-20, 0, 0) : Home(s, id), Orcs(orcsAt, 14));
         Tick(gm, s, 1.05, id => id == 13 ? new V3(305, 100, 5) : Home(s, id));

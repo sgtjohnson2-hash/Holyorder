@@ -10,6 +10,22 @@ namespace HolyOrder.Mod;
 /// Values marked GUESS need checking against the final mod list / in-game testing.
 /// </summary>
 /// <summary>Food each founder carries in his pack at the founding (the one gift; nothing after).</summary>
+public class ArmsConfig
+{
+    /// <summary>lord (knights and nobles), man (men-at-arms, sergeants, squires), ranger, or serf (one trade per entry).</summary>
+    public string Role = "";
+    /// <summary>Serf trades: the work this trade is practised in (a Mind work kind: gather:wood, dig, farm, hunt, craft, gather:stones...).</summary>
+    public string Trade = "";
+    public string Practice = "";
+    public List<ArmsItem> Items = new();
+}
+
+public class ArmsItem
+{
+    public List<string> Patterns = new();
+    public int Count = 1;
+}
+
 public class RationConfig
 {
     public string Code = "";
@@ -59,6 +75,36 @@ public class HolyOrderConfig
     {
         new() { Code = "game:bread-spelt-perfect", PerAdult = 6, PerChild = 3 },
         new() { Code = "game:redmeat-cured", PerAdult = 4, PerChild = 2 },
+    };
+    /// <summary>
+    /// Bill (12-08): the founders may come armed and tooled. ON: at the founding, once, lords and knights get a sword (or
+    /// the best spear the server has), men-at-arms, sergeants and squires a spear, Rangers a bow with arrows and a knife,
+    /// and every adult serf the tool of a trade dealt to them (axe, shovel, hoe, knife, hammer, pick, scythe, saw). This
+    /// is the one exception to "nothing they don't make", so it's a switch: false = they arm themselves by knapping and
+    /// crafting like everyone else. The founding chronicle says which way it ran. Patterns are tried in order; the
+    /// first item code that exists on the server is given (codes are guesses for 1.22.7; check with /holyorder items).
+    /// </summary>
+    public bool FoundingWeapons = true;
+    public List<ArmsConfig> FoundingArms = new()
+    {
+        new() { Role = "lord", Items = new() { new() { Patterns = new() { "game:blade-longsword-iron", "game:blade-falx-iron", "game:blade-longsword-*", "game:blade-falx-copper", "game:blade-falx-*", "game:spear-generic-copper", "game:spear-generic-flint" }, Count = 1 } } },
+        new() { Role = "man", Items = new() { new() { Patterns = new() { "game:spear-generic-copper", "game:spear-generic-iron", "game:spear-generic-flint", "game:spear-generic-*" }, Count = 1 } } },
+        new() { Role = "ranger", Items = new()
+        {
+            new() { Patterns = new() { "game:bow-recurve", "game:bow-long", "game:bow-simple", "game:bow-*" }, Count = 1 },
+            new() { Patterns = new() { "game:arrow-copper", "game:arrow-flint", "game:arrow-*" }, Count = 24 },
+            new() { Patterns = new() { "game:knife-generic-flint", "game:knife-generic-*" }, Count = 1 },
+        } },
+        // Serfs (Bill 12-08): each adult serf (and each wife who is no fighter) is given a trade, dealt out in turn, and
+        // its tool. The trade also starts them practised in that work, so they take it up first.
+        new() { Role = "serf", Trade = "woodcutter", Practice = "gather:wood", Items = new() { new() { Patterns = new() { "game:axe-felling-copper", "game:axe-felling-flint", "game:axe-felling-*" } } } },
+        new() { Role = "serf", Trade = "digger", Practice = "dig", Items = new() { new() { Patterns = new() { "game:shovel-copper", "game:shovel-flint", "game:shovel-*" } } } },
+        new() { Role = "serf", Trade = "husbandman", Practice = "farm", Items = new() { new() { Patterns = new() { "game:hoe-copper", "game:hoe-flint", "game:hoe-*" } } } },
+        new() { Role = "serf", Trade = "hunter", Practice = "hunt", Items = new() { new() { Patterns = new() { "game:knife-generic-copper", "game:knife-generic-flint", "game:knife-generic-*" } } } },
+        new() { Role = "serf", Trade = "smith", Practice = "craft", Items = new() { new() { Patterns = new() { "game:hammer-copper", "game:hammer-*" } } } },
+        new() { Role = "serf", Trade = "quarryman", Practice = "gather:stones", Items = new() { new() { Patterns = new() { "game:pickaxe-copper", "game:pickaxe-*" } } } },
+        new() { Role = "serf", Trade = "reaper", Practice = "gather:food", Items = new() { new() { Patterns = new() { "game:scythe-copper", "game:scythe-*" } } } },
+        new() { Role = "serf", Trade = "carpenter", Practice = "build", Items = new() { new() { Patterns = new() { "game:saw-copper", "game:saw-*" } } } },
     };
     /// <summary>
     /// Animals that come with the founders, once. Vanilla 1.22 codes for goats, sheep, pigs and chickens; horses only
@@ -251,7 +297,7 @@ public class HolyOrderConfig
     /// <summary>Thinking by distance: within LodNear of a player a member acts every tick; between LodNear and LodFar, every 1-4 ticks; beyond, every 2-12 (by headroom).</summary>
     public double LodNear = 48, LodFar = 128;
     /// <summary>Game days the founders look for a cave or ruin before camping in the open (0.15 = about 7 real minutes at the default day length).</summary>
-    public double ShelterSearchDays = 0.15;
+    public double ShelterSearchDays = 0.08;
     /// <summary>Each person has their own likes, hopes, memories and mood, which shape what work they take and what they say.</summary>
     public bool Minds = true;
     /// <summary>New path searches per real second across all members out of players' sight (scaled down to a quarter by headroom).</summary>

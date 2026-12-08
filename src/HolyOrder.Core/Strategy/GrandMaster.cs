@@ -291,7 +291,14 @@ public sealed partial class GrandMaster
         // 1. War comes first. Only squires, knights and nobles stand in the line; serfs run for the walls.
         V3? gate = state.Home is BlockPos3 h ? h.Center + state.GateDirection.HorizontalNormalized() * 9 : null;
         bool haveKeep = state.CompletedStage >= 3;
-        var fighterIds = new HashSet<long>(state.Knights.Values.Where(p => p.IsFighter && !Knights.Family.Confined(p, snap.TotalDays, Families)).Select(p => p.EntityId));
+        // Rangers are the Order's eyes, not its line: an alarm at home doesn't pull them back from the marches (live: every
+        // alarm drew them home to "hold the line", so they never ranged and nothing was ever found). A Ranger fights
+        // only when the enemy is on him (within 20, or going for him).
+        var kpos = snap.Knights.ToDictionary(k => k.EntityId, k => k.Pos);
+        bool RangerInContact(long id) => kpos.TryGetValue(id, out var rp) && snap.Sightings.Any(x => x.Stance == Stance.Unclean && !x.Tamed
+            && (x.TargetingEntityId == id || x.Pos.HorizontalDistanceTo(rp) < 20));
+        var fighterIds = new HashSet<long>(state.Knights.Values.Where(p => p.IsFighter && !Knights.Family.Confined(p, snap.TotalDays, Families)
+            && (!p.Ranger || RangerInContact(p.EntityId))).Select(p => p.EntityId));
         bool levy = fighterIds.Count == 0; // no fighters at all: every man takes up arms
         var levied = RaiseLevy(snap, alive, fighterIds);
         var warSnap = new WorldSnapshot

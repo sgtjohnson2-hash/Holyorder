@@ -26,7 +26,7 @@ public sealed partial class GrandMaster
     public double ShelterSearchDays { get; set; } = 0.15;
     public double ShelterSearchRadius { get; set; } = 200;
     /// <summary>Real seconds of searching (this session) after which they camp in the open, whatever the calendar says.</summary>
-    public double ShelterSearchRealSeconds { get; set; } = 420;
+    public double ShelterSearchRealSeconds { get; set; } = 240;
     private double searchStartReal = -1;
     private int emptySurveys;
 
@@ -111,6 +111,14 @@ public sealed partial class GrandMaster
                 jobs.Add(new Job { Label = $"Look for shelter ({q})", Priority = 5.5, Slots = 2, PracticeKey = "scout", Affinity = t => 0.4 + t.Curiosity * 0.8,
                     CanDo = k => state.Knights[k.EntityId].Adult, Make = _ => new Order { Kind = OrderKind.Scout, Target = c, Reason = "look for a cave or a ruin" } });
             }
+            // Game in sight and a weapon in hand: meat while we search (fresh0865: 46 prey in sight, nobody hunted until
+            // the camp stood).
+            var prey = snap.Sightings.Where(s => s.Stance == Stance.Prey && s.Pos.HorizontalDistanceTo(state.BandAt.Value) < 80)
+                .OrderBy(s => s.Pos.HorizontalDistanceTo(state.BandAt.Value)).FirstOrDefault();
+            if (prey != null)
+                jobs.Add(new Job { Label = "Hunt while we search", Priority = 5.2, Slots = 3, PracticeKey = "hunt", Where = prey.Pos, Affinity = t => 0.6 + t.Courage * 0.6,
+                    CanDo = k => k.Weapon.Class != WeaponClass.None,
+                    Make = _ => new Order { Kind = OrderKind.Hunt, TargetEntityId = prey.EntityId, Target = prey.Pos, Reason = "meat while we search" } });
             jobs.Add(new Job { Label = "Forage while we search", Priority = 5, Slots = Math.Max(4, alive.Count / 2), PracticeKey = "gather:food", Affinity = t => 0.5 + t.Diligence * 0.5,
                 CanDo = k => k.FreeSlots > 0, Make = k => new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 4, Target = k.Pos, Reason = "forage while we search" } });
             jobs.Add(new Job { Label = "Gather sticks and stones while we search", Priority = 4.6, Slots = Math.Max(2, alive.Count / 6), PracticeKey = "gather:stones",

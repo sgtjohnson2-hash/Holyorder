@@ -262,18 +262,24 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         // blocks over rough ground often came back "no path" though a man could walk it. He heads for a spot on the
         // ground about LegLength along the way, and from there searches the next leg (as a player picks a landmark).
         double far = target.HorizontalSquareDistanceTo(K.Pos.X, K.Pos.Z);
-        if (far > LegLength * LegLength * 1.5 && entity.World.BlockAccessor.GetChunkAtBlockPos(target.AsBlockPos) != null)
+        // Rangers (Bill: "better pathfinding, climbing and movement"): woodsmen who know how to cross country. They
+        // search routes five times deeper and take longer legs, and on a long trip go at a run, as a player sprints.
+        // Nothing beyond what a player's own body does: same step, same climb, same fall.
+        bool ranger = Sys.IsRanger(K.EntityId);
+        double legLen = ranger ? LegLength * 1.6 : LegLength;
+        if (ranger && far > 40 * 40 && Order?.Kind != OrderKind.Fight) speed = Math.Max(speed, Cfg.RunSpeed);
+        if (far > legLen * legLen * 1.5 && entity.World.BlockAccessor.GetChunkAtBlockPos(target.AsBlockPos) != null)
         {
             double d = Math.Sqrt(far);
             // The leg's end on open ground, not at the bottom of a ravine on the way.
-            foreach (double leg in new[] { LegLength, LegLength * 0.6, LegLength * 1.4 })
+            foreach (double leg in new[] { legLen, legLen * 0.6, legLen * 1.4 })
             {
                 double f = leg / d;
                 double lx = K.Pos.X + (target.X - K.Pos.X) * f, lz = K.Pos.Z + (target.Z - K.Pos.Z) * f;
                 var legAt = new BlockPos((int)Math.Floor(lx), 0, (int)Math.Floor(lz), 0);
                 if (entity.World.BlockAccessor.GetChunkAtBlockPos(legAt.X, 1, legAt.Z) == null) continue;
                 legAt.Y = Sys.Sense.GroundY(legAt.X, legAt.Z);
-                if (leg != LegLength * 1.4 && Sys.Sense.InPit(legAt)) continue;
+                if (leg != legLen * 1.4 && Sys.Sense.InPit(legAt)) continue;
                 target = new Vec3d(lx, legAt.Y, lz);
                 break;
             }
@@ -312,7 +318,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 () => { asyncPending = false; moving = false; trappedSince = -1; },
                 () => { asyncPending = false; moving = false; stuckCount++; if (stuckCount > 4) { stuckCount = 0; NoteNoPath(); if (!SkipUnreachableWork()) Fail("stuck"); } },
                 () => { asyncPending = false; moving = false; OnNoPath(); },
-                999, 0, null);
+                ranger ? 5000 : 999, 0, null);
             Sys.PathMs += System.Diagnostics.Stopwatch.GetElapsedTime(pt0).TotalMilliseconds; Sys.PathCount++;
             return;
         }

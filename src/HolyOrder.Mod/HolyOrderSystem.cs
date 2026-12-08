@@ -86,6 +86,8 @@ public class HolyOrderSystem : ModSystem
     public Vec3d HomeCenter => state.Home is BlockPos3 h ? new Vec3d(h.X + 0.5, Sense.GroundY(h.X, h.Z), h.Z + 0.5) : null;
     public GrandMaster MasterOf(long id) => FactionOf(id).Master;
     public BlockPos HomeChestOf(long id) => FactionOf(id).HomeChest;
+    public bool IsRanger(long id) => FactionOf(id).State?.Knights.TryGetValue(id, out var p) == true && p.Ranger;
+
     /// <summary>Is this spot within r blocks of his faction's shelter (the cave or ruin the founders took)?</summary>
     public bool NearShelter(long id, Vec3d pos, double r) =>
         FactionOf(id).State?.Shelter is BlockPos3 sh && Math.Abs(sh.X + 0.5 - pos.X) < r && Math.Abs(sh.Z + 0.5 - pos.Z) < r && Math.Abs(sh.Y - pos.Y) < 10;
@@ -312,6 +314,9 @@ public class HolyOrderSystem : ModSystem
             if (cfg.KeepLoadedRadius <= 0) cfg.KeepLoadedRadius = 1;
             cfg.KeepLoadedSince = 1;
         }
+        // 0.8.67: the shelter search ran most of a 30-minute test; camp in the open sooner.
+        if (cfg.KeepLoadedSince < 6 && cfg.ShelterSearchDays > 0.08) cfg.ShelterSearchDays = 0.08;
+        if (cfg.KeepLoadedSince < 6) cfg.KeepLoadedSince = 6;
         if (cfg.KeepLoadedSince < 5) cfg.KeepLoadedSince = 5; // also marks the 0.8.26 sticks, 0.8.33 reeds, 0.8.34 chest and 0.8.40 kinds migrations done
         if (cfg.PolicyMigrated < 2) cfg.PolicyMigrated = 2; // 0.8.45 equipment lists, 0.8.48 food blocks (own counter, so it can't clash with KeepLoadedSince numbers in other branches)
         if (!cfg.CapsLifted)
@@ -1455,6 +1460,62 @@ public class HolyOrderSystem : ModSystem
     /// The founders' one gift (Bill): rations in every pack, and a few beasts led along. Children carry less.
     /// Returns how many food items and animals were given.
     /// </summary>
+    /// <summary>The founders' arms, once, when Config.FoundingWeapons is on (Bill). Returns the number of items given.</summary>
+    private int FoundingArms()
+    {
+        int given = 0;
+        var resolved = new Dictionary<string, CollectibleObject>();
+        CollectibleObject Resolve(List<string> patterns)
+        {
+            string key = string.Join("|", patterns);
+            if (resolved.TryGetValue(key, out var hit)) return hit;
+            foreach (var pat in patterns)
+            {
+                hit = pat.Contains('*')
+                    ? (CollectibleObject)sapi.World.Items.FirstOrDefault(i => i?.Code != null && Glob.Match(pat, i.Code.ToString()))
+                      ?? sapi.World.Blocks.FirstOrDefault(b => b?.Code != null && Glob.Match(pat, b.Code.ToString()))
+                    : (CollectibleObject)sapi.World.GetItem(new AssetLocation(pat)) ?? sapi.World.GetBlock(new AssetLocation(pat));
+                if (hit != null) break;
+            }
+            if (hit == null) sapi.Logger.Warning("[HolyOrder] Founding arms: nothing on this server matches {0}; skipped.", key);
+            return resolved[key] = hit;
+        }
+        var trades = Config.FoundingArms?.Where(a => a.Role == "serf").ToList() ?? new();
+        int dealt = 0;
+        var tradeCount = new Dictionary<string, int>();
+        foreach (var id in state.Knights.Keys.OrderBy(i => i).ToList())
+        {
+            if (sapi.World.GetEntityById(id) is not EntityKnight k || !state.Knights.TryGetValue(id, out var p) || !p.Adult || p.Clergy != ClergyRank.None) continue;
+            string role = p.Ranger ? "ranger" : p.Female ? "serf" : p.Estate.IsLord() ? "lord" : p.Estate.IsRetainer() ? "man" : "serf";
+            ArmsConfig arms;
+            if (role == "serf")
+            {
+                // Trades dealt in turn, so the camp has a bit of everything (Bill: the tool of their trade).
+                if (trades.Count == 0) continue;
+                arms = trades[dealt++ % trades.Count];
+                if (!string.IsNullOrEmpty(arms.Practice))
+                {
+                    p.Practice[arms.Practice] = p.PracticeIn(arms.Practice) + 10;
+                    p.Mind?.Nudge(arms.Practice, 0.4);
+                }
+                tradeCount[arms.Trade] = tradeCount.GetValueOrDefault(arms.Trade) + 1;
+            }
+            else arms = Config.FoundingArms?.FirstOrDefault(a => a.Role == role);
+            if (arms == null) continue;
+            foreach (var it in arms.Items)
+            {
+                var item = Resolve(it.Patterns);
+                if (item == null) continue;
+                int n = Math.Max(1, it.Count);
+                var left = Items.Give(Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry), new ItemStack(item, n), sapi.World);
+                given += n - (left?.StackSize ?? 0);
+            }
+        }
+        if (tradeCount.Count > 0)
+            state.Doctrine.Note("The serfs come with the tools of their trades: " + string.Join(", ", tradeCount.Select(kv => $"{kv.Value} {kv.Key}{(kv.Value == 1 ? "" : "s")}")) + ".");
+        return given;
+    }
+
     private (int Rations, int Beasts) FoundingProvisions(Vec3d at)
     {
         int rations = 0, beasts = 0;
@@ -1637,8 +1698,12 @@ public class HolyOrderSystem : ModSystem
             }
         }
         var (rations, beasts) = FoundingProvisions(at);
+        int arms = Config.FoundingWeapons ? FoundingArms() : 0;
         state.Recruited = state.Knights.Count;
         state.Doctrine.Note($"They bring {rations} rations in their packs and {beasts} beasts. After this, nothing comes that they do not make.");
+        state.Doctrine.Note(Config.FoundingWeapons
+            ? $"They come armed and tooled ({arms} weapons, arrows and tools among them: FoundingWeapons is on)."
+            : "They come with no weapons or tools but their hands (FoundingWeapons is off): they must knap and craft their own.");
         state.Doctrine.Note($"The {state.Name} is founded: {lords} lords, {men - lords} men-at-arms, {Config.FoundingRangers} Rangers and {serfs} serfs, with {wives} wives who came with their husbands and {children} children, and nothing else.");
         return ($"Founded with {men} men ({lords} lords), {Config.FoundingRangers} Rangers, {serfs} serfs, {wives} more wives and {children} children: {state.Knights.Count} souls.");
     }
