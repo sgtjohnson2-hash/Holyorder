@@ -99,6 +99,17 @@ public class WorldSense : ITerrain
                     Lair = e.WatchedAttributes.GetTreeAttribute("wyrmbondLair") is ITreeAttribute lair && lair.HasAttribute("x")
                         ? new V3(lair.GetDouble("x"), lair.GetDouble("y"), lair.GetDouble("z")) : null
                 };
+                // Murmur 0.5: a creature (or one of our own) fully taken keeps its body. It is the Murmur's now: a thrall
+                // to us whatever it was, fought as one and burned.
+                if (e is not EntityPlayer && Blighted(e))
+                {
+                    var sb = seen[e.EntityId];
+                    seen[e.EntityId] = new Sighting
+                    {
+                        EntityId = sb.EntityId, Code = "murmur:thrall-blighted", Pos = sb.Pos, Health = sb.Health, MaxHealth = sb.MaxHealth,
+                        WeaponClass = sb.WeaponClass, WeaponDamage = sb.WeaponDamage, GroupKey = "thrall", TargetingEntityId = sb.TargetingEntityId
+                    };
+                }
             }
         }
         return seen.Values.ToList();
@@ -106,7 +117,7 @@ public class WorldSense : ITerrain
 
     /// <summary>Taken by the Murmur blight (Murmur owns this; wyrmbond dragons included): attrs murmur:blighted /
     /// murmur:turned, or Murmur's own test ObjectCache "murmur.isBlighted" (Func&lt;Entity,bool&gt;) when loaded.</summary>
-    private bool Blighted(Entity e)
+    public bool Blighted(Entity e)
     {
         if (e.WatchedAttributes.GetBool("murmur:blighted") || e.WatchedAttributes.GetBool("murmur:turned") || e.WatchedAttributes.GetBool("wyrmbondBlighted")) return true;
         try { return api.ObjectCache.TryGetValue("murmur.isBlighted", out var f) && f is System.Func<Entity, bool> test && test(e); }

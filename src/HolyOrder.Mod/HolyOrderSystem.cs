@@ -507,12 +507,39 @@ public class HolyOrderSystem : ModSystem
     // ------------------------------------------------------------------ the think loop
 
     private IEnumerable<EntityKnight> LoadedKnights() =>
-        sapi.World.LoadedEntities.Values.OfType<EntityKnight>().Where(k => k.Alive);
+        sapi.World.LoadedEntities.Values.OfType<EntityKnight>().Where(k => k.Alive && !Sense.Blighted(k));
+
+    /// <summary>
+    /// Murmur 0.5 (Murmur thread, 12-08): one of ours fully taken keeps his body and walks on as the Murmur's. To the
+    /// Order he is dead (the same report as a death by the Murmur: mourned, off every roster and job), his body is no
+    /// longer driven by us (Murmur's own AI tasks drive it), and he is seen as a thrall from now on.
+    /// </summary>
+    private void TakenByTheMurmur()
+    {
+        foreach (var k in sapi.World.LoadedEntities.Values.OfType<EntityKnight>())
+        {
+            if (!k.Alive || !Sense.Blighted(k) || !takenSeen.Add(k.EntityId)) continue;
+            var f = FactionOf(k.EntityId);
+            if (f.State == null) continue;
+            bool member = f.State.Knights.ContainsKey(k.EntityId);
+            if (!member && !f.State.Outlaws.ContainsKey(k.EntityId)) continue;
+            k.GetBehavior<EntityBehaviorKnightBrain>()?.Release();
+            if (member)
+            {
+                f.Deaths.Add(new DeathReport(k.EntityId, WorldSense.V(k.Pos), "murmur:blight", "thrall", "the Murmur", null));
+                f.State.DeathCauses["the Murmur"] = f.State.DeathCauses.GetValueOrDefault("the Murmur") + 1;
+            }
+            else f.State.Outlaws.Remove(k.EntityId);
+            sapi.Logger.Notification("[HolyOrder] death: {0} taken by the Murmur at {1:0},{2:0},{3:0} (body kept; now the Murmur's)", k.EntityId, k.Pos.X, k.Pos.Y, k.Pos.Z);
+        }
+    }
+    private readonly HashSet<long> takenSeen = new();
 
     private int thinkCount;
     private long nameTagTurn;
     private void Think(float dt)
     {
+        try { TakenByTheMurmur(); } catch (Exception e) { if (surveyErrorsLogged.Add("murmur-taken")) sapi.Logger.Warning("[HolyOrder] murmur check failed: {0}", e.Message); }
         if (thinkCount % 50 == 0) SaveLessons(carryThreats: false);
         // With no headroom, the brains think every other second unless a battle is on.
         if (Gov.Factor < 0.3 && ++thinkCount % 2 == 1 && AllFactions().All(f => f.Master?.Marshal.Current == null)) return;

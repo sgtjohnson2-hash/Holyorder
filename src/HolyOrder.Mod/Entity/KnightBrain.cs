@@ -103,6 +103,10 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         StopMoving();
     }
 
+    /// <summary>Set when the body is no longer ours to drive (taken by the Murmur): the brain does nothing from then on.</summary>
+    private bool released;
+    public void Release() { if (released) return; StopMoving(); Order = null; Finished = true; released = true; }
+
     private void Done() { Finished = true; StopMoving(); Sys?.OnJobDone(K, Order); }
     private void Fail(string why) { Sys?.NoteFail($"{Order?.Kind} ({Order?.Reason}): {why}"); Finished = true; Failure = why; StopMoving(); Sys?.Debug(K, $"[{Order?.Kind}] failed: {why}"); }
 
@@ -111,7 +115,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
 
     public override void OnGameTick(float dt)
     {
-        if (entity.World.Side != EnumAppSide.Server || !entity.Alive || Sys == null || path == null) return;
+        if (entity.World.Side != EnumAppSide.Server || !entity.Alive || Sys == null || path == null || released) return;
         // Load valve: on a struggling server, members far from players and not fighting act every Nth tick.
         int every = Sys.ThinkEvery(K, Finished ? null : Order);
         if (every > 1)
