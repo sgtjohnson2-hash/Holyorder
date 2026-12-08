@@ -161,3 +161,45 @@ public class ChatterTests
         Assert.DoesNotContain(Tick(gm, s, 1.0, 100, null).Speech, x => x.KnightId == 1);
     }
 }
+
+public class StandByOurOwnTests
+{
+    private static ThinkResult Tick(GrandMaster gm, FactionState s, List<Sighting> seen, Func<long, V3> where, Func<long, WeaponProfile> arms) =>
+        gm.Think(new WorldSnapshot
+        {
+            TotalDays = 1, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100, HomeChestExists = true,
+            Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = where(id), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8, Weapon = arms(id) }).ToList(),
+            Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }, Sightings = seen
+        }, new FlatTerrain());
+
+    private static WeaponProfile Spear => new(WeaponClass.Melee, "game:spear-generic-flint", 4, 2.5f, 0, 1, false, 0);
+
+    [Fact]
+    public void ABrotherComesToHisFriendsAidUnbidden()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = 1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid" }, new FakeMaterials(), new Rng(3));
+        for (int i = 1; i <= 6; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        s.Knights[2].Bonds[1] = 80; s.Knights[2].Traits.Courage = 0.7;
+        // Man 1 is far out at 200; a wolf goes for him; his friend 2 works 10 blocks off. Home is far: the marshal's call is not the point.
+        var wolf = new Sighting { EntityId = 900, Code = "game:wolf-male", GroupKey = "wolf", Pos = new V3(203, 100, 0), Health = 10, MaxHealth = 10, WeaponDamage = 4, Stance = Stance.Unclean, TargetingEntityId = 1 };
+        // Others stand nearer the wolf, so the marshal has enough men without him.
+        Tick(gm, s, new() { wolf }, id => id == 1 ? new V3(200, 100, 0) : id == 2 ? new V3(182, 100, 0) : new V3(201 + id, 100, 2), _ => Spear);
+        Assert.True(gm.CurrentOrders.TryGetValue(2, out var o) && o.Kind == OrderKind.Fight && o.Combat!.Stance != CombatStance.FallBack, $"friend does {o?.Reason}");
+    }
+
+    [Fact]
+    public void TheTimidKeepClearOfWhatKilledTheirKin()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = 1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid" }, new FakeMaterials(), new Rng(3));
+        for (int i = 1; i <= 3; i++) gm.RegisterKnight(i, 0, estate: Estate.Serf);
+        s.Knights[3].Traits.Courage = 0.2;
+        gm.MindOf(s.Knights[3]).Feelings["bear"] = -0.8;
+        var bear = new Sighting { EntityId = 901, Code = "game:bear-male-brown", GroupKey = "bear", Pos = new V3(150, 100, 10), Health = 40, MaxHealth = 40, WeaponDamage = 8, Stance = Stance.Unclean };
+        Tick(gm, s, new() { bear }, id => new V3(140 + id, 100, 0), _ => WeaponProfile.Unarmed);
+        Assert.True(gm.CurrentOrders.TryGetValue(3, out var o) && o.Reason == "keeps clear of the bear", $"timid one does {o?.Reason}");
+        var to = o!.Combat!.FallBackTo!.Value;
+        Assert.True(to.HorizontalDistanceTo(bear.Pos) > 25);
+    }
+}

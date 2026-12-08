@@ -320,6 +320,7 @@ public sealed partial class GrandMaster
                     Combat = new CombatOrder { BattleId = battle.Id, Stance = CombatStance.FallBack, FallBackTo = refuge, Anchor = refuge, Facing = battle.Facing } }, force: true);
             }
         }
+        using (Phase("StandByOurOwn")) StandByOurOwn(snap, alive, result);
         using (Phase("NoteAttacks")) NoteAttacks(snap);
         var inCombat = new HashSet<long>(result.Orders.Where(o => o.Value.Kind == OrderKind.Fight).Select(o => o.Key));
 

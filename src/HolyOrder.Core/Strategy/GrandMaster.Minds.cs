@@ -233,6 +233,8 @@ public sealed partial class GrandMaster
             string name = state.People.TryGetValue(w, out var r) ? r.Name.Split(' ')[0] : "him";
             lines.Add(p.Traits.Piety > 0.6 ? $"The Sun keep you, {name}." : $"{name} should be here.");
         }
+        if (vivid?.Kind == "aid" && vivid.Who is long helper && state.Knights.TryGetValue(helper, out var hp))
+            lines.Add(p.Traits.Piety > 0.6 ? $"The Sun sent {hp.FirstName} to me that day." : $"{hp.FirstName} stood by me. I won't forget it.");
         if (vivid?.Kind == "victory") lines.Add($"Did you see them run? The {vivid.Group} won't forget us.");
         if (vivid?.Kind is "wedding") lines.Add("Wed, at my age. Who'd have thought it.");
         if (vivid?.Kind is "child") lines.Add("The little one kept us up all night.");
@@ -250,6 +252,57 @@ public sealed partial class GrandMaster
         if (m.Ambition?.StartsWith("vengeance:") == true) lines.Add($"The {m.Ambition["vengeance:".Length..]} will pay.");
         if (m.Ambition == "knighthood" && p.Traits.Zeal > 0.5) lines.Add("One day they'll dub me. You'll see.");
         return lines.Count == 0 ? null : lines[mindRng.Next(lines.Count)];
+    }
+
+    private readonly Dictionary<(long, long), double> cameToAid = new();
+
+    /// <summary>
+    /// People stand by their own, and fear what has hurt them. When something goes for a man, his armed kin and friends
+    /// close by come to him whether or not the marshal sent them (the brave and the close sooner); and someone who has
+    /// learned to dread a kind of creature runs from it when it comes near, unless it is already on him.
+    /// </summary>
+    private void StandByOurOwn(WorldSnapshot snap, List<KnightState> alive, ThinkResult result)
+    {
+        if (!MindsEnabled) return;
+        var hunted = snap.Sightings.Where(s => s.TargetingEntityId is long t && state.Knights.ContainsKey(t) && s.Stance != Stance.Tolerated).ToList();
+        bool Fighting(long id) => result.Orders.TryGetValue(id, out var o) && o.Kind == OrderKind.Fight && o.Combat?.Stance != CombatStance.FallBack;
+        foreach (var s in hunted)
+        {
+            long victimId = s.TargetingEntityId!.Value;
+            var victim = state.Knights[victimId];
+            var vk = alive.FirstOrDefault(k => k.EntityId == victimId);
+            if (vk == null) continue;
+            foreach (var k in alive)
+            {
+                if (k.EntityId == victimId || k.Weapon.Class == Tactics.WeaponClass.None || Fighting(k.EntityId) || k.Pos.HorizontalDistanceTo(vk.Pos) > 24) continue;
+                if (!state.Knights.TryGetValue(k.EntityId, out var p) || !p.Adult) continue;
+                bool kin = Knights.Family.Kin(p, victim) || p.SpouseId == victimId;
+                int bond = p.BondWith(victimId);
+                if (!kin && bond < Social.Friend) continue;
+                double will = p.Traits.Courage + (kin ? 0.4 : 0.2) + bond / 200.0 + MindOf(p).Mood * 0.1;
+                if (will < 0.75) continue;
+                Assign(result, k.EntityId, new Order { Kind = OrderKind.Fight, Reason = $"to {victim.FirstName}'s aid",
+                    Combat = new CombatOrder { BattleId = marshal.Current?.Id ?? "aid", Stance = CombatStance.Engage, TargetId = s.EntityId, Anchor = s.Pos, Facing = (s.Pos - k.Pos).HorizontalNormalized() } }, force: true);
+                if (!cameToAid.TryGetValue((k.EntityId, victimId), out var when) || snap.RealSeconds - when > 300)
+                {
+                    cameToAid[(k.EntityId, victimId)] = snap.RealSeconds;
+                    Social.Bond(state.Knights, victimId, k.EntityId, 6);
+                    MindOf(victim).Remember(new Memory { Day = currentDayExact, Kind = "aid", Who = k.EntityId, Group = s.GroupKey, Feeling = 0.6, Weight = 0.8, Text = $"{p.FirstName} came to my side against the {s.GroupKey}." });
+                }
+            }
+        }
+        // Dread: the timid who have learned to fear a kind keep away from it.
+        foreach (var k in alive)
+        {
+            if (Fighting(k.EntityId) || !state.Knights.TryGetValue(k.EntityId, out var p) || p.Traits.Courage >= 0.45) continue;
+            var m = p.Mind;
+            if (m == null || m.Feelings.Count == 0) continue;
+            var dread = snap.Sightings.FirstOrDefault(s => s.Stance != Stance.Tolerated && m.Feelings.GetValueOrDefault(s.GroupKey) <= -0.5 && s.Pos.HorizontalDistanceTo(k.Pos) < 20 && s.TargetingEntityId != k.EntityId);
+            if (dread == null) continue;
+            var away = k.Pos + (k.Pos - dread.Pos).HorizontalNormalized() * 25;
+            Assign(result, k.EntityId, new Order { Kind = OrderKind.Fight, Reason = $"keeps clear of the {dread.GroupKey}",
+                Combat = new CombatOrder { BattleId = "dread", Stance = CombatStance.FallBack, FallBackTo = away, Anchor = away, Facing = (dread.Pos - k.Pos).HorizontalNormalized() } }, force: true);
+        }
     }
 
     private int lastCamaraderieDay = -1;
