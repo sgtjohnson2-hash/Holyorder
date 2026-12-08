@@ -1504,9 +1504,16 @@ public sealed partial class GrandMaster
     /// <summary>Blocks from a known lair within which the Order never settles (Bill: about 150).</summary>
     public double LairKeepAway { get; set; } = 150;
     private int lairKills, campFalls;
+    private bool badGroundNoted;
 
     private void Found(SiteSurvey site, ITerrain terrain, int population, double nowDays)
     {
+        // Never at the world's floor or under it: that height came from ground that wasn't loaded (bench0875).
+        if (site.Center.Y <= 1 || terrain.GroundY(site.Center.X, site.Center.Z) <= 1)
+        {
+            if (!badGroundNoted) { badGroundNoted = true; D.Note("The ground there could not be read. We look again."); }
+            return;
+        }
         state.Home = site.Center;
         // Gate faces away from where we have died most, else towards water/default south.
         V3 gate = new(0, 0, 1);
@@ -1518,6 +1525,13 @@ public sealed partial class GrandMaster
         }
         state.GateDirection = gate;
         state.Layout = CastlePlanner.Layout(site.Center, terrain.GroundY, gate, Math.Max(population, 6));
+        // Any part of the plan on ground that couldn't be read (an unloaded column): not yet; try again when it can be.
+        if (state.Layout.Any(st => st.Placements.Any(p => p.Pos.Y <= 1)))
+        {
+            state.Home = null; state.Layout = new();
+            if (!badGroundNoted) { badGroundNoted = true; D.Note("The ground there could not be read. We look again."); }
+            return;
+        }
         state.FoundedDays = nowDays;
         state.Fields = CastlePlanner.Fields(site.Center, terrain.GroundY, gate, Math.Max(population, 6));
         state.VillageName = rng.Pick(new[] { "Ashford", "Saint Odo's Rest", "Candlemere", "Holyhollow", "Greywater", "Bellchurch", "Penance Field" });

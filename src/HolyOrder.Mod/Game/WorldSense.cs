@@ -301,7 +301,10 @@ public class WorldSense : ITerrain
         int g = GroundY(p.X, p.Z);
         for (int dx = -r; dx <= r; dx += 2)
             for (int dz = -r; dz <= r; dz += 2)
-                if (g - GroundY(p.X + dx, p.Z + dz) > 6) return true;
+            {
+                int h = GroundY(p.X + dx, p.Z + dz);
+                if (h > 1 && g - h > 6) return true; // a column not loaded is not a hole (bench0875: every site "over a shaft")
+            }
         return false;
     }
 
@@ -398,12 +401,31 @@ public class WorldSense : ITerrain
     {
         var ba = api.World.BlockAccessor;
         int y = ba.GetTerrainMapheightAt(new BlockPos(x, 0, z));
+        // An unloaded or ungenerated column reads height 0 and air all the way down: the walk below then returned -11
+        // (bench0875: the camp was planted at y=-11, under the world, 5,522 blocks of digging). If the column's chunk at
+        // that height isn't there, say so with -1 rather than invent ground; if the height map is blank but the chunk
+        // is, find the surface from the top.
+        if (y <= 0)
+        {
+            int top = ba.MapSizeY - 1;
+            var probe = new BlockPos(x, Math.Min(top, 110), z);
+            if (ba.GetChunkAtBlockPos(probe) == null) return -1;
+            var p2 = new BlockPos(x, top, z);
+            while (p2.Y > 1)
+            {
+                if (ba.GetChunkAtBlockPos(p2) == null) { p2.Y -= 32; continue; }
+                var b2 = ba.GetBlock(p2);
+                if (b2.Id != 0 && b2.Replaceable < 5000) return p2.Y + 1;
+                p2.Y--;
+            }
+            return -1;
+        }
         var pos = new BlockPos(x, y, z);
         // Walk up through plants/snow, down through air, to the first solid surface.
         for (int i = 0; i < 12; i++)
         {
             var b = ba.GetBlock(pos);
-            if (b.Id == 0 || b.Replaceable >= 5000) { pos.Y--; continue; }
+            if (b.Id == 0 || b.Replaceable >= 5000) { if (pos.Y <= 1) return -1; pos.Y--; continue; }
             break;
         }
         return pos.Y + 1;
@@ -430,6 +452,9 @@ public class WorldSense : ITerrain
                 var outer = new List<int>();
                 for (int j = 0; j < 8; j++) outer.Add(GroundY(cx + (int)(Math.Cos(j * Math.PI / 4) * 36), cz + (int)(Math.Sin(j * Math.PI / 4) * 36)));
                 int cy = GroundY(cx, cz);
+                if (cy <= 1 || heights.Any(h => h <= 1)) continue; // ground not loaded there yet: no reading, no site
+                outer.RemoveAll(h => h <= 1);
+                if (outer.Count == 0) outer.Add(cy);
                 bool underwater = ba.GetBlock(new BlockPos(cx, cy, cz), BlockLayersAccess.Fluid).IsLiquid();
                 if (underwater) continue;
                 list.Add(new SiteSurvey

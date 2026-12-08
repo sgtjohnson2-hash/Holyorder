@@ -480,3 +480,29 @@ public class RangersRangeTests
         Assert.Contains(gm.CurrentOrders, kv => kv.Key >= 11 && kv.Value.Reason == "find clay for the chest");
     }
 }
+
+public class GroundReadTests
+{
+    private sealed class HoleyTerrain : ITerrain
+    {
+        public int GroundY(int x, int z) => x > 100 ? -11 : 100; // east of x=100 the columns aren't loaded
+    }
+
+    [Fact]
+    public void ACampIsNeverPlantedOnGroundThatCouldNotBeRead()
+    {
+        var s = new FactionState { FoundedDays = -1, Shelter = new BlockPos3(100, 100, 0), ShelterKind = "open" };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 6; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        for (int t = 0; t < 8; t++)
+            gm.Think(new WorldSnapshot
+            {
+                TotalDays = 1 + t * 0.01, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100 + t * 10,
+                Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = new V3(100 + id, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8 }).ToList(),
+                Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 },
+                SiteCandidates = t == 7 ? new() { new SiteSurvey { Center = new BlockPos3(140, -11, 0), Flatness = 1 } } : new()
+            }, new HoleyTerrain());
+        Assert.True(s.Home is null || s.Home.Value.Y > 1, $"home at {s.Home}");
+        Assert.All(s.Layout.SelectMany(st => st.Placements), p => Assert.True(p.Pos.Y > 1));
+    }
+}

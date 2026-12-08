@@ -80,7 +80,7 @@ public sealed partial class GrandMaster
                 if (Known(kind)) continue;
                 double tries = fruitless.TryGetValue(kind, out var fr) ? fr.Count : 0;
                 double far = Math.Min(320, 120 + 40 * tries);
-                var water = snap.WaterSeen.Where(w => w.HorizontalDistanceTo(home) > 20 && w.HorizontalDistanceTo(home) < far + 100 && D.Danger.At(w, snap.TotalDays) <= 1.5)
+                var water = snap.WaterSeen.Where(w => w.HorizontalDistanceTo(home) > 70 && w.HorizontalDistanceTo(home) < far + 100 && D.Danger.At(w, snap.TotalDays) <= 1.5)
                     .OrderBy(w => w.HorizontalDistanceTo(home)).Cast<V3?>().FirstOrDefault();
                 double ang = (n++ * 2.4 + snap.TotalDays * 3.1) % (Math.PI * 2);
                 V3 to = water ?? home + new V3(Math.Cos(ang), 0, Math.Sin(ang)) * far;

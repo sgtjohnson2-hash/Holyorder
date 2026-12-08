@@ -85,6 +85,7 @@ public sealed partial class GrandMaster
                 var spot = new[] { (6, 0), (-6, 0), (0, 6), (0, -6), (14, 0), (-14, 0), (0, 14), (0, -14) }
                     .Select(o => new BlockPos3(sh.X + o.Item1, lastTerrain!.GroundY(sh.X + o.Item1, sh.Z + o.Item2), sh.Z + o.Item2))
                     .Where(p => !state.AbandonedSites.Any(a => a.Center.HorizontalDistanceTo(p.Center) < 5))
+                    .Where(p => p.Y > 1 && Math.Abs(p.Y - sh.Y) < 24) // a column not loaded reads no ground (bench0875: y=-11)
                     .Select(p => (BlockPos3?)p).FirstOrDefault();
                 if (spot is not BlockPos3 sp) { state.Shelter = null; emptySurveys = 0; D.Note("Every side of the shelter is cut off. We look for another."); return true; }
                 Found(new SiteSurvey { Center = sp, Flatness = 0 }, lastTerrain!,
