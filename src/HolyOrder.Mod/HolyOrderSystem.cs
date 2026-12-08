@@ -307,6 +307,13 @@ public class HolyOrderSystem : ModSystem
         // 0.8.48: 1.22 berry bushes (fruitingbush-*) and all wholesome mushrooms are food; the old list named legacy blocks.
         if (cfg.PolicyMigrated < 2 && cfg.ResourceBlocks != null && cfg.ResourceBlocks.TryGetValue("food", out var foodBlocks))
             foreach (var f in new HolyOrderConfig().ResourceBlocks["food"]) if (!foodBlocks.Contains(f)) foodBlocks.Insert(0, f);
+        // 0.8.73: founding animal codes were in the wrong order for 1.22 (goat-nubian-female-adult never matched).
+        if (cfg.PolicyMigrated < 3 && cfg.FoundingAnimals != null)
+        {
+            var defs = new HolyOrderConfig().FoundingAnimals;
+            if (cfg.FoundingAnimals.Any(a => a.Patterns.Any(p => p.EndsWith("-female-adult") || p.EndsWith("-male-adult") || p == "game:pig-wild-female" || p == "game:sheep-bighorn-female" || p == "game:elk-*")))
+                cfg.FoundingAnimals = defs;
+        }
         // 0.8.26: plain leaves give sticks too (sites with no loose sticks starved the camp).
         if (cfg.ResourceBlocks != null && cfg.ResourceBlocks.TryGetValue("sticks", out var sticks) && !sticks.Contains("game:leaves-grown-*") && cfg.KeepLoadedSince < 2)
             sticks.Add("game:leaves-grown-*");
@@ -320,7 +327,7 @@ public class HolyOrderSystem : ModSystem
         if (cfg.KeepLoadedSince < 6 && cfg.ShelterSearchDays > 0.08) cfg.ShelterSearchDays = 0.08;
         if (cfg.KeepLoadedSince < 6) cfg.KeepLoadedSince = 6;
         if (cfg.KeepLoadedSince < 5) cfg.KeepLoadedSince = 5; // also marks the 0.8.26 sticks, 0.8.33 reeds, 0.8.34 chest and 0.8.40 kinds migrations done
-        if (cfg.PolicyMigrated < 2) cfg.PolicyMigrated = 2; // 0.8.45 equipment lists, 0.8.48 food blocks (own counter, so it can't clash with KeepLoadedSince numbers in other branches)
+        if (cfg.PolicyMigrated < 3) cfg.PolicyMigrated = 3; // 0.8.45 equipment lists, 0.8.48 food blocks, 0.8.73 founding animal codes (own counter, so it can't clash with KeepLoadedSince numbers in other branches)
         if (!cfg.CapsLifted)
         {
             if (cfg.MaxFiefs > 0) cfg.MaxFiefs = -1;
@@ -1716,6 +1723,7 @@ public class HolyOrderSystem : ModSystem
             {
                 type = ordered[i % ordered.Count];
                 var e = sapi.World.ClassRegistry.CreateEntity(type);
+                if (Config.FoundingAnimalGeneration > 0) e.WatchedAttributes.SetInt("generation", Config.FoundingAnimalGeneration);
                 e.Pos.SetPos(at.AddCopy(rng.NextDouble() * 8 - 4, 0, rng.NextDouble() * 8 - 4));
                 e.Pos.SetFrom(e.Pos);
                 sapi.World.SpawnEntity(e);

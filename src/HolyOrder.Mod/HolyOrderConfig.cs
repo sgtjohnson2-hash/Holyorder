@@ -112,16 +112,22 @@ public class HolyOrderConfig
     /// </summary>
     public List<AnimalConfig> FoundingAnimals = new()
     {
-        new() { Patterns = new() { "feverstonehorses:horse-tamed-*", "game:elk-*-female-adult", "game:elk-*" }, Count = 4 },
-        new() { Patterns = new() { "game:goat-nubian-female-adult", "game:goat-*-female-adult" }, Count = 3 },
-        new() { Patterns = new() { "game:goat-nubian-male-adult", "game:goat-*-male-adult" }, Count = 1 },
-        new() { Patterns = new() { "game:sheep-bighorn-female" }, Count = 3 },
-        new() { Patterns = new() { "game:sheep-bighorn-male" }, Count = 1 },
-        new() { Patterns = new() { "game:pig-wild-female" }, Count = 2 },
-        new() { Patterns = new() { "game:pig-wild-male" }, Count = 1 },
+        // 1.22.7 codes are {animal}-{type}-{age}-{gender} (goat-nubian-adult-female); tamed elk is tameddeer-elk-{gender}-adult.
+        new() { Patterns = new() { "feverstonehorses:horse-tamed-*", "game:tameddeer-elk-*", "game:tameddeer-*" }, Count = 4 },
+        new() { Patterns = new() { "game:goat-nubian-adult-female", "game:goat-*-adult-female" }, Count = 3 },
+        new() { Patterns = new() { "game:goat-nubian-adult-male", "game:goat-*-adult-male" }, Count = 1 },
+        new() { Patterns = new() { "game:sheep-bighorn-adult-female", "game:sheep-*-adult-female" }, Count = 3 },
+        new() { Patterns = new() { "game:sheep-bighorn-adult-male", "game:sheep-*-adult-male" }, Count = 1 },
+        new() { Patterns = new() { "game:pig-eurasian-adult-female", "game:pig-*-adult-female" }, Count = 2 },
+        new() { Patterns = new() { "game:pig-eurasian-adult-male", "game:pig-*-adult-male" }, Count = 1 },
         new() { Patterns = new() { "game:chicken-hen" }, Count = 5 },
         new() { Patterns = new() { "game:chicken-rooster" }, Count = 1 },
     };
+    /// <summary>
+    /// Generation the founders' beasts are born at. They are the Order's own long-kept stock, not wild animals: at
+    /// generation 2+ the game's rope takes them (ropetieable minGeneration 2). 0 makes them as wild as any in the woods.
+    /// </summary>
+    public int FoundingAnimalGeneration = 3;
     public double FoundingMenAtArmsMarried = 0.4;
     /// <summary>Share of the founding serfs who are married couples (paired among the 50).</summary>
     public double FoundingSerfsMarried = 0.5;
