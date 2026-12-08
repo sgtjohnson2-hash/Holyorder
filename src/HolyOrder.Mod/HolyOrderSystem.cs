@@ -1385,6 +1385,30 @@ public class HolyOrderSystem : ModSystem
                     return TextCommandResult.Success($"Founded with {men} men ({lords} lords), {Config.FoundingRangers} Rangers, {serfs} serfs, {wives} more wives and {children} children: {state.Knights.Count} souls.");
                 })
             .EndSubCommand()
+            .BeginSubCommand("cullfounding")
+                .WithDescription("Admin cleanup for worlds founded before 0.8.10: removes the founding animals beyond one herd (the config bug spawned a herd per restart). Loaded animals only; run again near the others.")
+                .HandleWith(_ =>
+                {
+                    if (state.FoundedDays < 0) return TextCommandResult.Error("No Order has been founded.");
+                    var founders = state.Herd.Values.Where(h => Math.Abs(h.AcquiredDays - state.FoundedDays) < 0.05).OrderBy(h => h.EntityId).ToList();
+                    var kept = new Dictionary<AnimalConfig, int>();
+                    int removed = 0, unloaded = 0, keptN = 0;
+                    foreach (var h in founders)
+                    {
+                        var cfgFor = Config.FoundingAnimals.FirstOrDefault(a => a.Patterns.Any(pt => Glob.Match(pt, h.Code)))
+                                     ?? Config.FoundingAnimals.FirstOrDefault(a => a.Patterns.Select(SpeciesOf).Any(sp => sp != null && h.Code.Contains(sp)));
+                        int have = cfgFor != null && kept.TryGetValue(cfgFor, out var n) ? n : 0;
+                        if (cfgFor != null && have < cfgFor.Count) { kept[cfgFor] = have + 1; keptN++; continue; }
+                        if (h.RiderId != null) { keptN++; continue; } // a knight's own mount stays
+                        var e = sapi.World.GetEntityById(h.EntityId);
+                        if (e == null) { unloaded++; continue; }
+                        e.Die(EnumDespawnReason.Removed);
+                        state.Herd.Remove(h.EntityId);
+                        removed++;
+                    }
+                    return TextCommandResult.Success($"Founding herd: kept {keptN}, removed {removed}, {unloaded} more are not loaded (stand near them and run this again).");
+                })
+            .EndSubCommand()
             .BeginSubCommand("status")
                 .WithDescription("What the Order is doing and planning.")
                 .HandleWith(_ => TextCommandResult.Success(Status()))

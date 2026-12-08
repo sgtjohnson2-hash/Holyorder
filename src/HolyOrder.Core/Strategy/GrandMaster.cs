@@ -637,6 +637,12 @@ public sealed partial class GrandMaster
             }
         }
 
+        // The chest first: until the Order has somewhere to keep things, every hand goes to the one chest, not to
+        // the timber of a dormitory for twenty (live 0.8.x: twenty minutes of gathering for everything, no chest).
+        // (If no way to the chest is known yet, everything the stage needs is gathered as before.)
+        if (todo.FirstOrDefault(p => p.Material == Material.Chest) is Placement firstChest && !snap.HomeChestExists && ItemFor(firstChest) is (string ck, int cq)
+            && (CountMatching(have, ck) >= cq || CachedPlan(snap, ck, cq, have) != null))
+            need = new Dictionary<string, int> { [ck] = cq };
         foreach (var (key, qty) in need)
         {
             int missing = qty - CountMatching(have, key);

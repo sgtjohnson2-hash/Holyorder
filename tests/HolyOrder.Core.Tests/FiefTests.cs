@@ -7,6 +7,7 @@ using HolyOrder.Core.Tactics;
 
 namespace HolyOrder.Core.Tests;
 
+[Collection("Static heraldry")]
 public class FiefTests
 {
     private static (GrandMaster gm, FactionState state) Order(int n = 14)

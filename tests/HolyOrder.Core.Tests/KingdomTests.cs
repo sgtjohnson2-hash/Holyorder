@@ -7,6 +7,7 @@ using HolyOrder.Core.Tactics;
 namespace HolyOrder.Core.Tests;
 
 /// <summary>A rebel baron's realm as a faction of its own, run by its own Grand Master on the same rules.</summary>
+[Collection("Static heraldry")]
 public class KingdomTests
 {
     private static (GrandMaster gm, FactionState s) Realm()
