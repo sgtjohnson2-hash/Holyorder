@@ -469,18 +469,25 @@ public class HolyOrderSystem : ModSystem
         if (fieldTimer-- <= 0) { fieldTimer = 10; fieldStatus = SurveyFields(); }
         // Slower surveys, staggered so no single second does all of them.
         surveyTick++;
-        try
+        // Each survey on its own: one throwing (live 0.8.29: "survey failed: Object reference...") must not starve the rest.
+        Try("stations", () => { if (surveyTick % 5 == 0) stationsBuilt = survey.StationsBuilt(state); });
+        Try("cellar", () => { if (surveyTick % 5 == 3) state.Cellar = survey.Cellar(state); });
+        Try("animals", () => { if (surveyTick % 5 == 1) animals = survey.Animals(knights.Where(k => k.Alive && k.World != null), state.Home); });
+        Try("traders", () => { if (surveyTick % 30 == 7 && Config.TradeWithTraders) traders = survey.Traders(state.Home); });
+        Try("boats", () => { if (surveyTick % 5 == 2) boats = survey.Boats(knights.Where(k => k.Alive && k.World != null), state.Home); });
+        Try("water", () => { if (surveyTick % 20 == 3) (waterSeen, shore) = survey.Water(knights.Where(k => k.Alive && k.World != null), state.Home); });
+        Try("structures", () => { if (surveyTick % 30 == 4) structures = survey.Structures(knights.Where(k => k.Alive && k.World != null), state); });
+        Try("blight", () => { if (surveyTick % 5 == 0) blight = Blight.Survey(sapi, knights); });
+        void Try(string name, Action a)
         {
-            if (surveyTick % 5 == 0) stationsBuilt = survey.StationsBuilt(state);
-            if (surveyTick % 5 == 3) state.Cellar = survey.Cellar(state);
-            if (surveyTick % 5 == 1) animals = survey.Animals(knights, state.Home);
-            if (surveyTick % 30 == 7 && Config.TradeWithTraders) traders = survey.Traders(state.Home);
-            if (surveyTick % 5 == 2) boats = survey.Boats(knights, state.Home);
-            if (surveyTick % 20 == 3) (waterSeen, shore) = survey.Water(knights, state.Home);
-            if (surveyTick % 30 == 4) structures = survey.Structures(knights, state);
-            if (surveyTick % 5 == 0) blight = Blight.Survey(sapi, knights);
+            try { a(); }
+            catch (Exception e)
+            {
+                // The whole trace once per survey, so the cause can be found from a server log; after that one line.
+                if (surveyErrorsLogged.Add(name)) sapi.Logger.Warning("[HolyOrder] survey {0} failed: {1}", name, e);
+                else if (++surveyErrors % 50 == 1) sapi.Logger.Warning("[HolyOrder] survey {0} failed again: {1}", name, e.Message);
+            }
         }
-        catch (Exception e) { sapi.Logger.Warning("[HolyOrder] survey failed: {0}", e.Message); }
         foreach (var (liquid, n) in state.Cellar) stock[liquid] = (stock.TryGetValue(liquid, out int have) ? have : 0) + n;
         Outer("stock+surveys", ref tOuter);
         var seenNow = TagFactions(Sense.Perceive(knights, new HashSet<long>(state.Knights.Keys), attackers, sapi.World.ElapsedMilliseconds / 1000.0));
@@ -1178,22 +1185,39 @@ public class HolyOrderSystem : ModSystem
         failTally[key] = failTally.GetValueOrDefault(key) + 1;
     }
     /// <summary>Failed routes to spots near home, by real second, per faction state (for giving up an unreachable camp).</summary>
-    private readonly Dictionary<FactionState, Queue<double>> homeNoPath = new();
+    private readonly HashSet<string> surveyErrorsLogged = new();
+    private int surveyErrors;
+    private readonly Dictionary<FactionState, Queue<(double At, long Who)>> homeNoPath = new();
+    /// <summary>When each faction's current camp site was chosen (real seconds), so a site is given a fair trial.</summary>
+    private readonly Dictionary<FactionState, double> homeChosenAt = new();
     public void NoteNoPathTo(EntityKnight k, Vec3d target)
     {
         var f = AllFactions().FirstOrDefault(x => x.State != null && x.State.Knights.ContainsKey(k.EntityId));
         if (f?.State?.Home is not BlockPos3 h) return;
         if (Math.Abs(target.X - h.X) > 10 || Math.Abs(target.Z - h.Z) > 10) return;
-        if (!homeNoPath.TryGetValue(f.State, out var q)) homeNoPath[f.State] = q = new Queue<double>();
-        q.Enqueue(sapi.World.ElapsedMilliseconds / 1000.0);
+        // A man who is underground (fell into a cave or ravine) can't reach anywhere: his failures say nothing about
+        // the site (live 0.8.29: trapped men at y=15..86 gave up 16 camp sites in 30 minutes).
+        if (k.Pos.Y <= Sense.GroundY((int)Math.Floor(k.Pos.X), (int)Math.Floor(k.Pos.Z)) - 3) return;
+        if (!homeNoPath.TryGetValue(f.State, out var q)) homeNoPath[f.State] = q = new Queue<(double, long)>();
+        q.Enqueue((sapi.World.ElapsedMilliseconds / 1000.0, k.EntityId));
     }
+    /// <summary>Real seconds a new camp site is kept before failed routes can make the Order give it up.</summary>
+    public const double SiteTrialSeconds = 600;
+    /// <summary>Distinct men on the surface who must have failed to reach the site before it counts as unreachable.</summary>
+    public const int SiteUnreachableMen = 4;
     private int HomeNoPathRecent()
     {
-        if (!homeNoPath.TryGetValue(state, out var q)) return 0;
         double now = sapi.World.ElapsedMilliseconds / 1000.0;
-        while (q.Count > 0 && now - q.Peek() > 180) q.Dequeue();
-        if (homeNoPathFor.TryGetValue(state, out var was) && !Equals(was, state.Home)) q.Clear(); // a new site: start counting afresh
+        if (!homeNoPathFor.TryGetValue(state, out var was) || !Equals(was, state.Home))
+        {
+            homeChosenAt[state] = now; // a new site: start counting afresh, and give it its trial
+            if (homeNoPath.TryGetValue(state, out var old)) old.Clear();
+        }
         homeNoPathFor[state] = state.Home;
+        if (!homeNoPath.TryGetValue(state, out var q)) return 0;
+        while (q.Count > 0 && now - q.Peek().At > 180) q.Dequeue();
+        if (now - homeChosenAt.GetValueOrDefault(state, now) < SiteTrialSeconds) return 0;
+        if (q.Select(e => e.Who).Distinct().Count() < SiteUnreachableMen) return 0;
         return q.Count;
     }
     private readonly Dictionary<FactionState, BlockPos3?> homeNoPathFor = new();

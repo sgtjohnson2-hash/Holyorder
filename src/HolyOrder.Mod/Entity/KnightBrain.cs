@@ -333,6 +333,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             digOutDir = order.FirstOrDefault(i => CanDigStep(x, y, z, i), -1);
             if (digOutDir < 0)
             {
+                // Can't dig: climb through the cave instead, towards any higher floor (tried every 20 s).
+                if (ClimbCave(x, y, z)) { digOutRetryAt = now + 20; return true; }
                 digOutRetryAt = now + 60;
                 world.Logger.Notification("[HolyOrder] knight {0} is trapped at {1} and has no tool that can break his way out", entity.EntityId, K.Pos.XYZ);
                 return true;
@@ -350,7 +352,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 var b = ba.GetBlock(p);
                 if (b.IsLiquid()) { digOutDir = -1; return true; }
                 var want = ToolForBlock(b, p);
-                if (!SwapIntoHand(st => Weapons.ToolOf(st) == want) && !SwapIntoHand(st => Weapons.ToolOf(st) is EnumTool.Pickaxe or EnumTool.Shovel or EnumTool.Axe))
+                if (!SwapIntoHand(st => Weapons.ToolOf(st) == want) && !SwapIntoHand(st => Weapons.ToolOf(st) is EnumTool.Pickaxe or EnumTool.Shovel or EnumTool.Axe)
+                    && !ByHand(b, p))
                 { digOutDir = -1; digOutRetryAt = now + 20; return true; }
                 digOutTimer = BreakSeconds(p);
                 if (digOutTimer < 0) { digOutDir = -1; digOutRetryAt = now + 20; return true; } // too hard for what he holds
@@ -397,6 +400,43 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         return lowest;
     }
 
+    /// <summary>Blocks a player can break with an empty hand at the normal (slow) speed: earth, sand, gravel, leaves, snow.</summary>
+    private bool ByHand(Block b, BlockPos p)
+    {
+        if (b.GetRequiredMiningTier(entity.World, p) > 0) return false;
+        var mat = b.GetBlockMaterial(entity.World.BlockAccessor, p);
+        return mat is EnumBlockMaterial.Soil or EnumBlockMaterial.Sand or EnumBlockMaterial.Gravel or EnumBlockMaterial.Leaves
+            or EnumBlockMaterial.Snow or EnumBlockMaterial.Plant;
+    }
+
+    /// <summary>
+    /// No tool for the rock around him: look for a way up through the cave itself. Picks the highest open standing
+    /// spot he can see within 20 blocks and above him, and walks there by a real route; from there he tries again.
+    /// </summary>
+    private bool ClimbCave(int x, int y, int z)
+    {
+        var ba = entity.World.BlockAccessor; var rand = entity.World.Rand;
+        Vec3d best = null; int bestY = y;
+        for (int i = 0; i < 40; i++)
+        {
+            int cx = x + rand.Next(-20, 21), cz = z + rand.Next(-20, 21);
+            for (int cy = y + 12; cy > bestY; cy--)
+            {
+                var feet = new BlockPos(cx, cy, cz, 0);
+                if (!Open(feet) || !Open(feet.UpCopy())) continue;
+                var under = ba.GetBlock(feet.DownCopy());
+                if (under.Id == 0 || under.IsLiquid() || !under.SideSolid[BlockFacing.UP.Index]) continue;
+                best = new Vec3d(cx + 0.5, cy, cz + 0.5); bestY = cy; break;
+            }
+        }
+        if (best == null) return false;
+        path.NavigateTo_Async(best, Cfg.WalkSpeed, 1.2f, () => { moving = false; }, () => { moving = false; }, () => { moving = false; }, 999, 0, null);
+        moving = true; moveTarget = best;
+        return true;
+
+        bool Open(BlockPos p) { var b = ba.GetBlock(p); return b.Id == 0 || b.Replaceable >= 5000 && !b.IsLiquid(); }
+    }
+
     private bool CanDigStep(int x, int y, int z, int dir)
     {
         var ba = entity.World.BlockAccessor;
@@ -406,6 +446,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             var b = ba.GetBlock(p);
             if (b.Id == 0 || b.Replaceable >= 5000) continue;
             if (b.IsLiquid()) return false;
+            if (ByHand(b, p)) continue; // soil, sand, gravel, leaves: a player scrapes through these bare-handed
             var want = ToolForBlock(b, p);
             var tool = Items.Slots(K.KnightInv.Inventory).FirstOrDefault(s => !s.Empty && (Weapons.ToolOf(s.Itemstack) == want || Weapons.ToolOf(s.Itemstack) == EnumTool.Pickaxe));
             if (tool == null) return false;
@@ -434,6 +475,9 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private void OnNoPath()
     {
         if (moveTarget != null) Sys?.NoteNoPathTo(K, moveTarget);
+        // Whatever he was sent to do, a man below ground whose every route fails is trapped: start the dig-out clock
+        // now (before, only some jobs reached it, and trapped men failed "Gather: no path" thousands of times).
+        if (Order?.Kind != OrderKind.Fight) NoteNoPath();
         // No way home to rest: rest where he is (local 0.8.24: "Rest (a child at home): no path" x1264 in 5 min).
         if (Order?.Kind == OrderKind.Rest) { travelBlocked = true; StopMoving(); Sys?.NoteFail("Rest: no path home, resting here"); return; }
         if (Order?.Kind == OrderKind.Eat && !travelBlocked) { travelBlocked = true; Sys?.NoteFail("Eat: no path to the camp"); return; }
@@ -442,7 +486,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         // On the way to a gathering ground he can't reach: look for the stuff where he is instead of giving up
         // (local 0.8.22: "Gather: no path" was the top failure, 93 in 5 min).
         if (Order?.Kind == OrderKind.Gather && phase == 0 && !travelBlocked) { travelBlocked = true; scanWait = 0; Sys?.NoteFail("Gather: no path to the ground, searching here"); return; }
-        NoteNoPath();
+        if (Order?.Kind == OrderKind.Fight) NoteNoPath();
         if (!SkipUnreachableWork()) Fail("no path");
     }
 
@@ -459,9 +503,38 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     {
         if (Riding) { RideTo(target, Math.Max(1.2f, dist)); return; }
         if (InBoat) return;
+        target = SafeLine(target);
         moveTarget = target;
         moving = true;
         path.WalkTowards(target, speed, dist, () => moving = false, () => moving = false);
+    }
+
+    /// <summary>
+    /// A straight walk ignores the ground, and the pathfinder isn't there to stop him: men walked off cliff edges and
+    /// into ravines and ended up 100 blocks down with no way out (live 0.8.29: 15 trapped at y=15..86). Cut the line
+    /// short at the first drop of more than 3 blocks. Underground (already below the surface) the map heights mean
+    /// nothing, so the line is left alone.
+    /// </summary>
+    private Vec3d SafeLine(Vec3d target)
+    {
+        double dx = target.X - K.Pos.X, dz = target.Z - K.Pos.Z, len = Math.Sqrt(dx * dx + dz * dz);
+        if (len < 2) return target;
+        int x0 = (int)Math.Floor(K.Pos.X), z0 = (int)Math.Floor(K.Pos.Z);
+        int prev = Sys.Sense.GroundY(x0, z0);
+        if (K.Pos.Y < prev - 2) return target;
+        int steps = (int)Math.Min(len, 48);
+        for (int i = 1; i <= steps; i++)
+        {
+            double px = K.Pos.X + dx / len * i, pz = K.Pos.Z + dz / len * i;
+            int h = Sys.Sense.GroundY((int)Math.Floor(px), (int)Math.Floor(pz));
+            if (prev - h > 3)
+            {
+                if (i == 1) return K.Pos.XYZ.Clone(); // he stands at the lip: don't step off
+                return new Vec3d(K.Pos.X + dx / len * (i - 1), prev, K.Pos.Z + dz / len * (i - 1));
+            }
+            prev = h;
+        }
+        return target;
     }
 
     private void StopMoving()

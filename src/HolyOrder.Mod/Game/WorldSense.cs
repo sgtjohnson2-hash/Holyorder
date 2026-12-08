@@ -282,7 +282,9 @@ public class WorldSense : ITerrain
             var c = q.Dequeue();
             int roof = -1;
             for (int h = 2; h <= 3 && roof < 0; h++) if (Solid(ba, c.UpCopy(h))) roof = h;
-            if (roof < 0) { mouth = true; continue; } // open to the sky above here: this is the way in
+            // Open to the sky above here: this is the way in. A tall cave ceiling deep underground is not a mouth
+            // (live 0.8.29: men sheltered in caves far below and could not get out).
+            if (roof < 0) { if (GroundY(c.X, c.Z) <= c.Y + 1) mouth = true; continue; }
             cells++;
             // The spot with the most rock over it is the back of the cave.
             int depth = 0;
