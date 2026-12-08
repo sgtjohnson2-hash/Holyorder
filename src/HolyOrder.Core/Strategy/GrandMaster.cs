@@ -379,7 +379,10 @@ public sealed partial class GrandMaster
 
         // 2b. A camp nobody can walk to: give it up before it starves them (local 0.8.28: the site sat in ground with no
         // route in; 15 of 310 blocks placed in an hour, the hungry could not reach the food, 26 dead).
-        if (state.Home is BlockPos3 oldHome && state.CompletedStage < 0 && !snap.HomeChestExists && snap.HomeNoPathRecent >= SiteUnreachableReports)
+        // Only a site nobody has built on: once blocks stand there, men plainly got in (fresh world 0.8.48: two sites at
+        // 75/485 and 61/575 were dropped over builders' failed routes to single awkward cells, and the work started over).
+        if (state.Home is BlockPos3 oldHome && state.CompletedStage < 0 && !snap.HomeChestExists && snap.HomeNoPathRecent >= SiteUnreachableReports
+            && state.Layout.SelectMany(st => st.Placements).Count(pl => state.Placed.Contains(FactionState.Key(pl.Pos))) < SiteProgressKeeps)
         {
             state.AbandonedSites.Add(oldHome);
             state.Home = null;
@@ -1317,6 +1320,8 @@ public sealed partial class GrandMaster
 
     /// <summary>How many failed routes to the camp (in 3 real minutes, before the first chest) make the Order give the site up.</summary>
     public int SiteUnreachableReports { get; set; } = 30;
+    /// <summary>Blocks placed at a camp site after which it is never given up as unreachable.</summary>
+    public int SiteProgressKeeps { get; set; } = 5;
 
     private void Found(SiteSurvey site, ITerrain terrain, int population, double nowDays)
     {
