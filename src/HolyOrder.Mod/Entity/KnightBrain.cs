@@ -1251,7 +1251,9 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         }
         if (K.KnightInv.FreeCarrySlots() == 0) { Done(); return; } // pack full of spoil: the Grand Master sends him to the chest
         var c = pos.ToVec3d().Add(0.5, 0, 0.5);
-        if (K.Pos.XYZ.HorizontalSquareDistanceTo(c.X, c.Z) > 3 * 3 || Math.Abs(K.Pos.Y - pos.Y) > 3) { MoveTo(WorldSense.V(c), Cfg.WalkSpeed, 2); return; }
+        // Walk to the ground over the cell, not into the soil he is to dig (the pathfinder refuses a solid target).
+        if (K.Pos.XYZ.HorizontalSquareDistanceTo(c.X, c.Z) > 3 * 3 || Math.Abs(K.Pos.Y - pos.Y) > 3)
+        { MoveTo(WorldSense.V(new Vec3d(c.X, Math.Max(pos.Y + 1, Sys.Sense.GroundY(pos.X, pos.Z)), c.Z)), Cfg.WalkSpeed, 2); return; }
         StopMoving();
         if (workPos == null || !workPos.Equals(pos))
         {

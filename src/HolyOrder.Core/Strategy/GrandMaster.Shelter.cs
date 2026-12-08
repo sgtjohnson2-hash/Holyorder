@@ -101,6 +101,12 @@ public sealed partial class GrandMaster
                 CanDo = k => k.FreeSlots > 0, Make = k => new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 4, Target = k.Pos, Reason = "forage while we search" } });
             jobs.Add(new Job { Label = "Gather sticks and stones while we search", Priority = 4.6, Slots = Math.Max(2, alive.Count / 6), PracticeKey = "gather:stones",
                 CanDo = k => k.FreeSlots > 1, Make = k => new Order { Kind = OrderKind.Gather, ResourceKind = "stones", Quantity = 6, Target = k.Pos, Reason = "gather stones for knapping" } });
+            // Nobody stands about (Bill, hosted 0.8.9: "they are just standing in a group"): the rest gather what any camp
+            // will need, sticks and flint, near the band.
+            jobs.Add(new Job { Label = "Gather sticks while we search", Priority = 4.4, Slots = Math.Max(2, alive.Count / 4), PracticeKey = "gather:sticks",
+                CanDo = k => k.FreeSlots > 1, Make = k => new Order { Kind = OrderKind.Gather, ResourceKind = "sticks", Quantity = 8, Target = k.Pos, Reason = "gather sticks for the camp" } });
+            jobs.Add(new Job { Label = "Look for flint while we search", Priority = 4.2, Slots = Math.Max(2, alive.Count / 8), PracticeKey = "gather:flint",
+                CanDo = k => k.FreeSlots > 1, Make = k => new Order { Kind = OrderKind.Gather, ResourceKind = "flint", Quantity = 4, Target = k.Pos, Reason = "look for flint" } });
             AssignJobs(result, free.Where(k => !current.TryGetValue(k.EntityId, out var o) || k.JobFinishedOrFailed || o.Reason == "keep with the band").ToList(), jobs, fallback: false);
         }
         LastJobs = jobs.Select(j => (j.Label, j.Priority, j.Make)).ToList(); // so /holyorder jobs shows the search
