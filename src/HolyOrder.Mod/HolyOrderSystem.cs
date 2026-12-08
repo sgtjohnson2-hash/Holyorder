@@ -212,9 +212,38 @@ public class HolyOrderSystem : ModSystem
     private static HolyOrderConfig LoadConfig(ICoreAPI api)
     {
         HolyOrderConfig cfg = null;
-        try { cfg = api.LoadModConfig<HolyOrderConfig>("holyorder.json"); }
+        // Read the file with ObjectCreationHandling.Replace. The game's LoadModConfig appends a file's list entries to
+        // the defaults the class already holds, and the config is saved back each start: every restart added another
+        // copy of every founding animal (local 0.8.9: 15 herds at founding, 325 horses).
+        try
+        {
+            string path = System.IO.Path.Combine(GamePaths.ModConfig, "holyorder.json");
+            if (System.IO.File.Exists(path))
+                cfg = JsonConvert.DeserializeObject<HolyOrderConfig>(System.IO.File.ReadAllText(path),
+                    new JsonSerializerSettings { ObjectCreationHandling = ObjectCreationHandling.Replace });
+            else cfg = api.LoadModConfig<HolyOrderConfig>("holyorder.json"); // a data path we didn't find: the game's reader, deduplicated below
+        }
         catch (Exception e) { api.Logger.Error("[HolyOrder] Bad config, using defaults: {0}", e.Message); }
         cfg ??= new HolyOrderConfig();
+        // Replace would drop keys a newer version added to a dictionary the file already has (materials, livery):
+        // add the defaults the file doesn't name.
+        var defaults = new HolyOrderConfig();
+        foreach (var f in typeof(HolyOrderConfig).GetFields())
+            if (f.GetValue(cfg) is System.Collections.IDictionary have && f.GetValue(defaults) is System.Collections.IDictionary def)
+                foreach (System.Collections.DictionaryEntry e in def)
+                    if (!have.Contains(e.Key)) have[e.Key] = e.Value;
+        // Files already grown by that bug: keep one of each.
+        int before = (cfg.FoundingAnimals?.Count ?? 0) + (cfg.FoundingRations?.Count ?? 0);
+        if (cfg.FoundingAnimals != null)
+        {
+            foreach (var a in cfg.FoundingAnimals) a.Patterns = a.Patterns?.Distinct().ToList() ?? new();
+            cfg.FoundingAnimals = cfg.FoundingAnimals.GroupBy(a => string.Join("|", a.Patterns)).Select(g => g.First()).ToList();
+        }
+        if (cfg.FoundingRations != null) cfg.FoundingRations = cfg.FoundingRations.GroupBy(r => r.Code).Select(g => g.First()).ToList();
+        foreach (var f in typeof(HolyOrderConfig).GetFields())
+            if (f.FieldType == typeof(List<string>) && f.GetValue(cfg) is List<string> ls) f.SetValue(cfg, ls.Distinct().ToList());
+        int after = (cfg.FoundingAnimals?.Count ?? 0) + (cfg.FoundingRations?.Count ?? 0);
+        if (after < before) api.Logger.Notification("[HolyOrder] Config had {0} duplicated founding entries (an old load bug); kept one of each.", before - after);
         // 0.8.0, Bill: no caps on any numbers. Old configs still carry the old limits; lift them once (a 0 = "none" is kept).
         // 0.8.3: Feverstone's tamed horses first (an old file still lists "feverstonehorses:*", which can pick a wild horse or foal).
         var horses = cfg.FoundingAnimals?.FirstOrDefault(a => a.Patterns.Any(p => p.Contains("horse") || p.Contains("elk")));
@@ -262,6 +291,18 @@ public class HolyOrderSystem : ModSystem
             n += Heraldry.Confirm(k.State.Houses.Values, rng);
         }
         api.Logger.Notification("[HolyOrder] Arms roll: {0} arms with cloth; {1} houses confirmed in new arms.", Heraldry.Roll.Count, n);
+    }
+
+    /// <summary>", next Camp 12/80 placed (dig 3/20)": how far the stage being built has come.</summary>
+    private string StageProgress()
+    {
+        int next = state.CompletedStage + 1;
+        if (state.Layout == null || next < 0 || next >= state.Layout.Count) return "";
+        var pl = state.Layout[next].Placements;
+        int done = pl.Count(p => state.Placed.Contains(FactionState.Key(p.Pos)));
+        var digs = pl.Where(p => MaterialRules.IsDig(p.Material)).ToList();
+        int dug = digs.Count(p => state.Placed.Contains(FactionState.Key(p.Pos)));
+        return $", next {state.Layout[next].Name} {done}/{pl.Count} placed (dig {dug}/{digs.Count})";
     }
 
     private void OnLoaded()
@@ -1370,7 +1411,7 @@ public class HolyOrderSystem : ModSystem
             .BeginSubCommand("jobs")
                 .WithDescription("The work the Grand Master planned on his last think, by priority.")
                 .HandleWith(_ => TextCommandResult.Success(Master == null ? "No Grand Master." :
-                    $"Home {(state.Home is BlockPos3 jh ? jh.ToString() : "none")}, shelter {(state.Shelter is BlockPos3 js ? $"{state.ShelterKind} {js}" : "none")}, stage done {state.CompletedStage}, chest {(HomeChest != null ? "yes" : "no")}\n" +
+                    $"Home {(state.Home is BlockPos3 jh ? jh.ToString() : "none")}, shelter {(state.Shelter is BlockPos3 js ? $"{state.ShelterKind} {js}" : "none")}, stage done {state.CompletedStage}{StageProgress()}, chest {(HomeChest != null ? "yes" : "no")}\n" +
                     string.Join("\n", Master.LastJobs.GroupBy(j => j.Label).Select(g => (g.Key, g.Max(j => j.Priority), g.Count()))
                         .OrderByDescending(x => x.Item2).Select(x => $"{x.Item2:0.0}  {x.Key}" + (x.Item3 > 1 ? $" (x{x.Item3})" : "")))))
             .EndSubCommand()
