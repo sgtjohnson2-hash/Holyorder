@@ -100,4 +100,15 @@ public class CallTests
     }
 
     private static Dictionary<int, NewsItem> state(FactionState s) => s.NewsItems;
+
+    [Fact]
+    public void ATameBeastNearTheMarchCallsNobodyToArms()
+    {
+        var (gm, s) = Realm();
+        var at = new V3(380, 100, 60);
+        var tame = Orcs(at, 3).Select(o => new Sighting { EntityId = o.EntityId, Code = o.Code, Pos = o.Pos, Health = o.Health, MaxHealth = o.MaxHealth, GroupKey = o.GroupKey, Stance = o.Stance, Tamed = true }).ToList();
+        Tick(gm, s, 1.00, id => id == 13 ? at + new V3(-20, 0, 0) : Home(s, id), tame);
+        Tick(gm, s, 1.05, id => id == 13 ? new V3(305, 100, 5) : Home(s, id));
+        Assert.Empty(s.Musters);
+    }
 }

@@ -90,7 +90,10 @@ public class WorldSense : ITerrain
                     GroupKey = Relations.GroupKeyFor(e.Code.ToString(), playerName),
                     TargetingEntityId = targeting,
                     // wyrmbond (soft dependency, read by name): tamed dragons and the lairs of wild ones.
-                    Tamed = e.WatchedAttributes.GetBool("wyrmbondTamed"),
+                    // Also anyone's owned beast, and tamed stock of any mod by code (warbeasts warboar-tamed-*,
+                    // feverstonehorses horse-tamed-*): a tame beast is not an enemy unless it goes for someone.
+                    Tamed = e.WatchedAttributes.GetBool("wyrmbondTamed") || e.WatchedAttributes.GetTreeAttribute("ownedby") != null
+                        || e.Code.Path.Contains("-tamed") || e.Code.Path.Contains("-semitamed"),
                     Lair = e.WatchedAttributes.GetTreeAttribute("wyrmbondLair") is ITreeAttribute lair && lair.HasAttribute("x")
                         ? new V3(lair.GetDouble("x"), lair.GetDouble("y"), lair.GetDouble("z")) : null
                 };

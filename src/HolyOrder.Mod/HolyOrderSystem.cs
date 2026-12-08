@@ -1522,14 +1522,24 @@ public class HolyOrderSystem : ModSystem
                 })
             .EndSubCommand()
             .BeginSubCommand("mind")
-                .WithDescription("One person's mind: mood, what they want, likes, fears and memories. By first name (or part of the full name).")
-                .WithArgs(p.Word("name"))
+                .WithDescription("One person's mind: mood, what they want, likes, fears and memories. By full name (\"Dame Margery Coldwell\"), part of it, or entity id.")
+                .WithArgs(p.All("name"))
                 .HandleWith(args =>
                 {
-                    string q = ((string)args[0]).ToLowerInvariant();
-                    var who = state.Knights.Values.Where(k => k.Name.ToLowerInvariant().Contains(q)).OrderBy(k => k.FirstName.ToLowerInvariant() == q ? 0 : 1).ToList();
+                    string q = ((string)args[0] ?? "").Trim().ToLowerInvariant();
+                    if (q.Length == 0) return TextCommandResult.Error("Give a name or an id.");
+                    if (long.TryParse(q, out long id))
+                        return state.Knights.TryGetValue(id, out var byId) ? TextCommandResult.Success(Master.DescribeMind(byId)) : TextCommandResult.Error("Nobody with that id.");
+                    int Score(KnightProfile k)
+                    {
+                        string n = k.Name.ToLowerInvariant(), st = k.Styled.ToLowerInvariant();
+                        return n == q || st == q ? 0 : k.FirstName.ToLowerInvariant() == q ? 1 : st.StartsWith(q) || n.StartsWith(q) ? 2 : 3;
+                    }
+                    var who = state.Knights.Values.Where(k => k.Name.ToLowerInvariant().Contains(q) || k.Styled.ToLowerInvariant().Contains(q))
+                        .OrderBy(Score).ThenBy(k => k.EntityId).ToList();
                     if (who.Count == 0) return TextCommandResult.Error("Nobody of that name.");
-                    return TextCommandResult.Success(Master.DescribeMind(who[0]) + (who.Count > 1 ? $"\n({who.Count - 1} others match: {string.Join(", ", who.Skip(1).Take(6).Select(k => k.Name))})" : ""));
+                    return TextCommandResult.Success(Master.DescribeMind(who[0]) + (who.Count > 1
+                        ? $"\n({who.Count - 1} others match; use the id: {string.Join(", ", who.Skip(1).Take(6).Select(k => $"{k.Name} #{k.EntityId}"))})" : ""));
                 })
             .EndSubCommand()
             .BeginSubCommand("moods")
@@ -1631,6 +1641,7 @@ public class HolyOrderSystem : ModSystem
                         "Slowest parts of the think (ms): " + string.Join(", ", Master.PhaseMs.OrderByDescending(kv => kv.Value).Take(6).Select(kv => $"{kv.Key} {kv.Value:0.0}")) + "\n" +
                         "Whole second (ms): " + string.Join(", ", OuterMs.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value:0.0}")) + "\n" +
                         $"Members loaded: {ks.Count}; thinking {string.Join(", ", tiers)}; rangers' places {state.RangerPlaces.Count(p => p.Done)}/{state.RangerPlaces.Count}\n" +
+                        "Slowest single plans (ms): " + (Master.SlowPlans.Count == 0 ? "none over 20" : string.Join(", ", Master.SlowPlans.OrderByDescending(kv => kv.Value).Take(5).Select(kv => $"{kv.Key} {kv.Value:0}"))) + "\n" +
                         $"Members on record: {state.Knights.Count}; chunk columns held loaded: {forcedColumns.Count} (radius {Config.KeepLoadedRadius}); players online: {sapi.World.AllOnlinePlayers.Length}");
                 })
             .EndSubCommand()

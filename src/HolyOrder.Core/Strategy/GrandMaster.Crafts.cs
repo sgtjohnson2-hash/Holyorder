@@ -39,13 +39,19 @@ public sealed partial class GrandMaster
         foreach (var kv in stock) h += (long)StringComparer.Ordinal.GetHashCode(kv.Key) * 31 + kv.Value * 1_000_003L;
         return h;
     }
+    private long planTicks;
+    /// <summary>Single plans that took over 20 ms (target#quantity -> worst ms), for /holyorder load.</summary>
+    public Dictionary<string, double> SlowPlans { get; } = new();
+    /// <summary>Planning time allowed per think (30 ms).</summary>
+    private static readonly long PlanBudgetTicks = System.Diagnostics.Stopwatch.Frequency * 30 / 1000;
+
     private List<PlanStep>? CachedPlan(WorldSnapshot snap, string target, int quantity, Dictionary<string, int>? stock = null)
     {
         stock ??= snap.Stockpile;
         string key = target + "#" + quantity + (ReferenceEquals(stock, snap.Stockpile) ? "" : "#own");
         // Stamps once per think and stock (0.8.7 live: hashing the stock and counting Resources on every call grew
         // PlanConstruction, PlanVillage and PlanHerd to 40-90 ms a think as the finds piled up).
-        if (!ReferenceEquals(stampSnap, snap)) { stampSnap = snap; stockStamps.Clear(); knowStamp = KnowledgeStamp(); knowEpoch = planEpoch; replansLeft = ReplansPerThink; }
+        if (!ReferenceEquals(stampSnap, snap)) { stampSnap = snap; stockStamps.Clear(); knowStamp = KnowledgeStamp(); knowEpoch = planEpoch; replansLeft = ReplansPerThink; planTicks = 0; }
         else if (knowEpoch != planEpoch) { knowStamp = KnowledgeStamp(); knowEpoch = planEpoch; }
         if (!stockStamps.TryGetValue(stock, out long stamp)) stockStamps[stock] = stamp = StockStamp(stock);
         long know = knowStamp;
@@ -62,7 +68,15 @@ public sealed partial class GrandMaster
             if (replansLeft <= 0) return c.Plan;
             replansLeft--;
         }
+        // A time budget for planning per think (local 0.8.17, 212 souls: PlanEquipment up to 329 ms and
+        // PlanConstruction up to 147 ms in single thinks). Past it, the rest wait for the next think.
+        if (planTicks > PlanBudgetTicks) return had ? c.Plan : null;
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         var plan = planner.Plan(target, quantity, stock);
+        long took = System.Diagnostics.Stopwatch.GetTimestamp() - t0;
+        planTicks += took;
+        double ms = took * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        if (ms > 20) SlowPlans[key] = Math.Max(ms, SlowPlans.GetValueOrDefault(key));
         planCache[key] = (snap.RealSeconds, stamp, know, plan);
         if (planCache.Count > 512)
             foreach (var old in planCache.Where(kv => snap.RealSeconds - kv.Value.At >= FailedPlanSeconds).Select(kv => kv.Key).ToList())

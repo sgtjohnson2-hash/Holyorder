@@ -161,7 +161,7 @@ public sealed partial class GrandMaster
             m.Men.RemoveAll(id => !state.Knights.ContainsKey(id));
             var there = alive.Where(k => m.Men.Contains(k.EntityId) && k.Pos.HorizontalDistanceTo(m.Target) < 20).ToList();
             if (m.ArrivedDays < 0 && there.Count > 0) { m.ArrivedDays = now; D.Note($"The men of {SeatName(m.Seat)} reach the {m.Group}'s ground."); }
-            bool enemyNear = snap.Sightings.Any(s => s.GroupKey == m.Group && s.Pos.HorizontalDistanceTo(m.Target) < 48);
+            bool enemyNear = snap.Sightings.Any(s => s.GroupKey == m.Group && s.Stance != Stance.Tolerated && s.Pos.HorizontalDistanceTo(m.Target) < 48);
             if (enemyNear && m.ArrivedDays >= 0) m.ArrivedDays = now; // still fighting: keep the field
             int wins = state.Intel.TryGetValue(m.Group, out var intel) ? intel.TimesWeBeatThem : 0;
             string? end = m.Men.Count == 0 ? "none of them came back"
