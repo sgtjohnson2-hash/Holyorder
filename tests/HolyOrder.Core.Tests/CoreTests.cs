@@ -92,6 +92,19 @@ public class PlannerTests
     }
 
     [Fact]
+    public void OutOfTimeThePlannerStillGathersWhatCanBeGathered()
+    {
+        var p = new RecipePlanner(new FakeRecipeBook(), Methods) { MaxMillis = 0 };
+        var plan = p.Plan("game:stick", 3, new Dictionary<string, int>());
+        Assert.NotNull(plan);
+        Assert.Contains(plan!, s => s is GatherStep { Kind: "sticks", Quantity: 3 });
+        // And the stock still counts first, through the match cache.
+        var p2 = new RecipePlanner(new FakeRecipeBook(), Methods);
+        var plan2 = p2.Plan("game:axe-felling-flint", 1, new Dictionary<string, int> { ["game:flint"] = 1, ["game:stick"] = 1 });
+        Assert.DoesNotContain(plan2!, s => s is GatherStep);
+    }
+
+    [Fact]
     public void UsesStockpileFirst()
     {
         var p = new RecipePlanner(new FakeRecipeBook(), Methods);

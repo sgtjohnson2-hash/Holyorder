@@ -40,8 +40,8 @@ public sealed partial class GrandMaster
         return h;
     }
     private long planTicks;
-    /// <summary>Single plans that took over 20 ms (target#quantity -> worst ms), for /holyorder load.</summary>
-    public Dictionary<string, double> SlowPlans { get; } = new();
+    /// <summary>Single plans over 20 ms: target#quantity -> (worst ms in the last 5 real minutes, when). For /holyorder load.</summary>
+    public Dictionary<string, (double Ms, double At)> SlowPlans { get; } = new();
     /// <summary>Planning time allowed per think (30 ms).</summary>
     private static readonly long PlanBudgetTicks = System.Diagnostics.Stopwatch.Frequency * 30 / 1000;
 
@@ -76,7 +76,9 @@ public sealed partial class GrandMaster
         long took = System.Diagnostics.Stopwatch.GetTimestamp() - t0;
         planTicks += took;
         double ms = took * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-        if (ms > 20) SlowPlans[key] = Math.Max(ms, SlowPlans.GetValueOrDefault(key));
+        if (ms > 20)
+            SlowPlans[key] = SlowPlans.TryGetValue(key, out var sp) && snap.RealSeconds - sp.At < 300 && sp.Ms > ms ? sp : (ms, snap.RealSeconds);
+        foreach (var gone in SlowPlans.Where(kv => snap.RealSeconds - kv.Value.At >= 300).Select(kv => kv.Key).ToList()) SlowPlans.Remove(gone);
         planCache[key] = (snap.RealSeconds, stamp, know, plan);
         if (planCache.Count > 512)
             foreach (var old in planCache.Where(kv => snap.RealSeconds - kv.Value.At >= FailedPlanSeconds).Select(kv => kv.Key).ToList())

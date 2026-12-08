@@ -54,6 +54,17 @@ public sealed class RecipePlanner
     /// </summary>
     public int MaxExpansions { get; set; } = 4000;
     private int budget;
+    /// <summary>
+    /// Wall-clock cap on one Plan() (local 0.8.19, 345 souls and a full chest: one knife plan took 1.5 s). Past it,
+    /// whatever can still be gathered is gathered rather than worked out from recipes.
+    /// </summary>
+    public double MaxMillis { get; set; } = 25;
+    private long deadline;
+    // Which stock keys a match key takes, for this Plan() (book.Matches over every stock key on every visit was the
+    // bulk of the cost with a big stockpile).
+    private readonly Dictionary<string, string[]> matchCache = new();
+    private HashSet<string> baseKeys = new();
+    private string[] baseOrder = Array.Empty<string>();
     /// <summary>Stations already standing at home. A recipe at a missing station needs the station item made first.</summary>
     public ISet<string> StationsAvailable { get; set; } = new HashSet<string>();
     /// <summary>
@@ -74,6 +85,10 @@ public sealed class RecipePlanner
         var virtualStock = new Dictionary<string, int>(stockpile);
         var steps = new List<PlanStep>();
         budget = MaxExpansions;
+        deadline = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(System.Diagnostics.Stopwatch.Frequency * MaxMillis / 1000);
+        matchCache.Clear();
+        baseOrder = virtualStock.Keys.ToArray();
+        baseKeys = new HashSet<string>(baseOrder);
         return Expand(matchKey, quantity, virtualStock, steps, 0, new HashSet<string>()) ? Merge(steps) : null;
     }
 
@@ -91,10 +106,16 @@ public sealed class RecipePlanner
         int need = qty - have;
         if (need <= 0) return true;
         if (depth > MaxDepth || visiting.Contains(key)) return false;
-        if (--budget < 0) return false;
 
         // Option A: gather directly.
         string? kind = book.GatherKindFor(key);
+        if (--budget < 0 || System.Diagnostics.Stopwatch.GetTimestamp() > deadline)
+        {
+            // Out of time: plain gathering still works where there is any; only the recipe search is cut short.
+            if (kind == null) return false;
+            steps.Add(new GatherStep(kind, key, need));
+            return true;
+        }
         double gatherCost = kind != null ? need + (GatherPenalty?.Invoke(kind) ?? 0) : double.PositiveInfinity;
 
         // Option B: cheapest recipe, trial-planned on a copy of the stockpile.
@@ -151,14 +172,26 @@ public sealed class RecipePlanner
     private int TakeFromStock(string key, int qty, Dictionary<string, int> stock)
     {
         int taken = 0;
-        foreach (var itemKey in stock.Keys.ToList())
+        if (!matchCache.TryGetValue(key, out var keys))
+            matchCache[key] = keys = baseOrder.Where(k => book.Matches(key, k)).ToArray();
+        foreach (var itemKey in keys)
         {
             if (taken >= qty) break;
-            if (!book.Matches(key, itemKey)) continue;
-            int t = Math.Min(stock[itemKey], qty - taken);
-            stock[itemKey] -= t;
+            if (!stock.TryGetValue(itemKey, out int v) || v <= 0) continue;
+            int t = Math.Min(v, qty - taken);
+            stock[itemKey] = v - t;
             taken += t;
         }
+        // Keys that were not in the stock at the start (a tool handed back by its pattern): the slow way.
+        if (taken < qty && stock.Count > baseKeys.Count)
+            foreach (var itemKey in stock.Keys.Where(k => !baseKeys.Contains(k)).ToList())
+            {
+                if (taken >= qty) break;
+                if (!book.Matches(key, itemKey)) continue;
+                int t = Math.Min(stock[itemKey], qty - taken);
+                stock[itemKey] -= t;
+                taken += t;
+            }
         return taken;
     }
 

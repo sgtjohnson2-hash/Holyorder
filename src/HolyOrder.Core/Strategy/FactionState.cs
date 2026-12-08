@@ -151,6 +151,11 @@ public sealed class FactionState
     public int TotalBorn { get; set; }
 
     public double FoundedDays { get; set; } = -1;
+    /// <summary>
+    /// Stamped on every body of this founding (entity attribute holyorderFounding). Bodies stamped otherwise, or not
+    /// at all, are leftovers of an Order that was reset while they were unloaded. Null for worlds founded before 0.8.20.
+    /// </summary>
+    public string? FoundingId { get; set; }
     public int TotalRecruited { get; set; }
     public int TotalFallen { get; set; }
     public double LastRecruitDays { get; set; } = -100;

@@ -188,6 +188,14 @@ public sealed partial class GrandMaster
         // An enemy seen far from this seat is someone else's business, unless he was asked.
         if (!summoned && sc.HorizontalDistanceTo(at) > (seat == Motherhouse ? CallSettings.MotherhouseMarch : CallSettings.FiefMarch)) return;
         if (now - n.SeenDays > 1.5) return; // stale
+        // A fox or a raccoon is cut down by whoever meets it; nobody calls the banners for one (local 0.8.19: the
+        // whole Order spent nine minutes "answering the call" against a fox). Wild creatures earn a call when they
+        // come as a pack, have raided us, or have taught us to fear them.
+        if (!summoned && ThreatKind(group) == "creatures")
+        {
+            var intel = state.Intel.TryGetValue(group, out var iv) ? iv : null;
+            if (count < 3 && (intel?.RaidsOnUs ?? 0) == 0 && D.ThreatOf(group) <= 1.5) return;
+        }
         // Already answered by this seat, or men already on their way there.
         if (state.Musters.Any(m => !m.Done && m.Group == group && m.Target.HorizontalDistanceTo(at) < 60 && (m.Seat == seat || !summoned && m.Men.Count >= 3))) return;
         if (state.Bands.Any(b => b.IsRealm && b.GroupKey == group) && !summoned) return; // a realm at war is the council's business

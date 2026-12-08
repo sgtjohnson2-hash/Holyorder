@@ -420,7 +420,21 @@ public class HolyOrderSystem : ModSystem
         }
 
         // Knights whose chunk is unloaded keep their profile; we only command loaded ones.
-        if (cur == order) foreach (var k in knights) if (!state.Knights.ContainsKey(k.EntityId) && !state.Outlaws.ContainsKey(k.EntityId)) Master.RegisterKnight(k.EntityId, sapi.World.Calendar.TotalDays, IsFemale(k));
+        if (cur == order)
+            foreach (var k in knights.ToList())
+            {
+                if (state.Knights.ContainsKey(k.EntityId) || state.Outlaws.ContainsKey(k.EntityId)) continue;
+                // A body nobody has on record: before 0.8.20 it was taken in. But bodies left unloaded when the Order
+                // was reset came back on the next founding and were counted in (local runs grew 100 -> 212 -> 345).
+                if (state.FoundingId != null && k.WatchedAttributes.GetString(FoundingAttr) != state.FoundingId)
+                {
+                    k.Die(EnumDespawnReason.Removed);
+                    knights.Remove(k);
+                    if (++orphansRemoved % 10 == 1) sapi.Logger.Notification("[HolyOrder] Removed {0} bodies left over from an Order that was reset.", orphansRemoved);
+                    continue;
+                }
+                Master.RegisterKnight(k.EntityId, sapi.World.Calendar.TotalDays, IsFemale(k));
+            }
 
         long tOuter = System.Diagnostics.Stopwatch.GetTimestamp();
         var stock = CountStock(knights);
@@ -1312,6 +1326,9 @@ public class HolyOrderSystem : ModSystem
 
     private static readonly string[] BabyWords = { "baby", "calf", "lamb", "kid", "foal", "piglet", "chick", "pup", "cub" };
 
+    private const string FoundingAttr = "holyorderFounding";
+    private int orphansRemoved;
+
     private EntityKnight Spawn(Vec3d at, bool? female = null)
     {
         bool fem = female ?? rng.Next(2) == 1;
@@ -1320,6 +1337,7 @@ public class HolyOrderSystem : ModSystem
         var e = (EntityKnight)sapi.World.ClassRegistry.CreateEntity(type);
         e.Pos.SetPos(at);
         e.Pos.SetFrom(e.Pos);
+        if (order?.State?.FoundingId is string fid) e.WatchedAttributes.SetString(FoundingAttr, fid);
         sapi.World.SpawnEntity(e);
         return e;
     }
@@ -1341,6 +1359,7 @@ public class HolyOrderSystem : ModSystem
             HomeChest = null;
             lessons.Note("The Order had died out. It is founded anew.");
         }
+        state.FoundingId = Guid.NewGuid().ToString("N");
         // The men first (the first of them is Grand Master), then the serfs, spread over a few blocks.
         int men = Math.Max(1, Config.FoundingKnights), lords = Math.Clamp(Config.FoundingLords, 1, men), serfs = Math.Max(0, Config.FoundingSerfs);
         double now = api.World.Calendar.TotalDays;
@@ -1641,7 +1660,7 @@ public class HolyOrderSystem : ModSystem
                         "Slowest parts of the think (ms): " + string.Join(", ", Master.PhaseMs.OrderByDescending(kv => kv.Value).Take(6).Select(kv => $"{kv.Key} {kv.Value:0.0}")) + "\n" +
                         "Whole second (ms): " + string.Join(", ", OuterMs.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value:0.0}")) + "\n" +
                         $"Members loaded: {ks.Count}; thinking {string.Join(", ", tiers)}; rangers' places {state.RangerPlaces.Count(p => p.Done)}/{state.RangerPlaces.Count}\n" +
-                        "Slowest single plans (ms): " + (Master.SlowPlans.Count == 0 ? "none over 20" : string.Join(", ", Master.SlowPlans.OrderByDescending(kv => kv.Value).Take(5).Select(kv => $"{kv.Key} {kv.Value:0}"))) + "\n" +
+                        "Slowest single plans, last 5 min (ms): " + (Master.SlowPlans.Count == 0 ? "none over 20" : string.Join(", ", Master.SlowPlans.OrderByDescending(kv => kv.Value.Ms).Take(5).Select(kv => $"{kv.Key} {kv.Value.Ms:0}"))) + "\n" +
                         $"Members on record: {state.Knights.Count}; chunk columns held loaded: {forcedColumns.Count} (radius {Config.KeepLoadedRadius}); players online: {sapi.World.AllOnlinePlayers.Length}");
                 })
             .EndSubCommand()

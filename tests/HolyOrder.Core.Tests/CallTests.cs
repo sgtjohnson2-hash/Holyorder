@@ -111,4 +111,19 @@ public class CallTests
         Tick(gm, s, 1.05, id => id == 13 ? new V3(305, 100, 5) : Home(s, id));
         Assert.Empty(s.Musters);
     }
+
+    [Fact]
+    public void NobodyCallsTheBannersForAFox()
+    {
+        // Several seeds: a lord may refuse a call anyway, so one seed proves nothing.
+        for (int seed = 1; seed <= 8; seed++)
+        {
+            var (gm, s) = Realm(seed);
+            var at = new V3(380, 100, 60);
+            var fox = Enumerable.Range(0, 2).Select(i => new Sighting { EntityId = 950 + i, Code = "game:fox-male", Pos = at + new V3(i, 0, 0), Health = 6, MaxHealth = 6, GroupKey = "fox", WeaponDamage = 2, Stance = Stance.Unclean }).ToList();
+            Tick(gm, s, 1.00, id => id == 13 ? at + new V3(-20, 0, 0) : Home(s, id), fox);
+            Tick(gm, s, 1.05, id => id == 13 ? new V3(305, 100, 5) : Home(s, id));
+            Assert.Empty(s.Musters);
+        }
+    }
 }
