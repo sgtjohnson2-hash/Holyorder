@@ -42,6 +42,6 @@
 
   <Target Name="ZipMod" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
     <MakeDir Directories="$(MSBuildProjectDirectory)/../../dist" />
-    <ZipDirectory SourceDirectory="$(OutputPath)" DestinationFile="$(MSBuildProjectDirectory)/../../dist/holyorder_0.8.84.zip" Overwrite="true" />
+    <ZipDirectory SourceDirectory="$(OutputPath)" DestinationFile="$(MSBuildProjectDirectory)/../../dist/holyorder_0.8.85.zip" Overwrite="true" />
   </Target>
 </Project>

@@ -568,6 +568,11 @@ public class HolyOrderSystem : ModSystem
         if (knights.Count == 0 && state.Knights.Count == 0) return;
         if (Config.KeepLoadedRadius > 0)
         {
+            foreach (var (rx, rz) in reloadAt)
+                for (int dx = -1; dx <= 1; dx++)
+                    for (int dz = -1; dz <= 1; dz++)
+                        Hold(rx + dx, rz + dz);
+            reloadAt.Clear();
             foreach (var k in knights)
             {
                 // A man on the move gets a wider ring: a column asked for is loaded a moment later, not at once, and a
@@ -906,6 +911,8 @@ public class HolyOrderSystem : ModSystem
     /// <summary>Chunk columns we hold loaded, with the real second someone last needed each.</summary>
     private readonly Dictionary<long, double> forcedColumns = new();
     private readonly Dictionary<long, Vec3d> lastSeenAt = new();
+    /// <summary>Columns a member was unloaded from, to be asked for again on the next think (not inside the unload).</summary>
+    private readonly HashSet<(int, int)> reloadAt = new();
     private long lastRecall;
     private double lastRelease;
 
@@ -926,6 +933,7 @@ public class HolyOrderSystem : ModSystem
             int cx = (int)(key >> 32), cz = (int)(uint)key;
             if (players.Any(p => Math.Abs(p.Item1 - cx) <= 12 && Math.Abs(p.Item2 - cz) <= 12)) continue;
             forcedColumns.Remove(key);
+            MarkKeepLoaded(cx, cz, false);
             sapi.WorldManager.UnloadChunkColumn(cx, cz);
         }
     }
@@ -952,7 +960,49 @@ public class HolyOrderSystem : ModSystem
         long key = ((long)cx << 32) | (uint)cz;
         bool had = forcedColumns.ContainsKey(key);
         forcedColumns[key] = sapi.World.ElapsedMilliseconds / 1000.0;
-        if (!had) sapi.WorldManager.LoadChunkColumnPriority(cx, cz, new ChunkLoadOptions { KeepLoaded = true });
+        bool loaded = sapi.WorldManager.GetMapChunk(cx, cz) != null;
+        // A load request does nothing for a column that is already loaded ("No effect when already loaded"), so its
+        // KeepLoaded never took: the game unloaded "held" columns with 41 men in them in one second (bench0883). An
+        // already-loaded column is marked keep-loaded directly; one that has gone is asked for again.
+        if (!had && loaded) MarkKeepLoaded(cx, cz, true);
+        if (!had || !loaded) sapi.WorldManager.LoadChunkColumnPriority(cx, cz, new ChunkLoadOptions { KeepLoaded = true });
+    }
+
+    private static readonly Dictionary<Type, System.Reflection.MemberInfo> keepLoadedMember = new();
+    private bool keepLoadedReported;
+    /// <summary>
+    /// Sets the server chunk's own keep-loaded flag (the one ChunkLoadOptions.KeepLoaded sets on a fresh load). The
+    /// server type is not in the API, so it is found by name once; what was found is logged once. GUESS at the name
+    /// (any bool field or property whose name contains "KeepLoaded").
+    /// </summary>
+    private void MarkKeepLoaded(int cx, int cz, bool keep)
+    {
+        int cs = GlobalConstants.ChunkSize, height = sapi.WorldManager.MapSizeY / cs;
+        int marked = 0;
+        for (int cy = 0; cy < height; cy++)
+        {
+            var c = sapi.WorldManager.GetChunk(cx, cy, cz);
+            if (c == null) continue;
+            var t = c.GetType();
+            if (!keepLoadedMember.TryGetValue(t, out var m))
+            {
+                const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+                m = (System.Reflection.MemberInfo)t.GetFields(all).FirstOrDefault(f => f.FieldType == typeof(bool) && f.Name.IndexOf("keeploaded", StringComparison.OrdinalIgnoreCase) >= 0)
+                    ?? t.GetProperties(all).FirstOrDefault(p => p.PropertyType == typeof(bool) && p.CanWrite && p.Name.IndexOf("keeploaded", StringComparison.OrdinalIgnoreCase) >= 0);
+                keepLoadedMember[t] = m;
+                if (!keepLoadedReported)
+                {
+                    keepLoadedReported = true;
+                    sapi.Logger.Notification("[HolyOrder] keep-loaded flag on {0}: {1}", t.FullName, m?.Name ?? "NONE FOUND (held columns may still unload; reloaded when a member unloads)");
+                }
+            }
+            try
+            {
+                if (m is System.Reflection.FieldInfo fi) { fi.SetValue(c, keep); marked++; }
+                else if (m is System.Reflection.PropertyInfo pi) { pi.SetValue(c, keep); marked++; }
+            }
+            catch { }
+        }
     }
 
     private void KeepLoaded(Vec3d at)
@@ -1046,7 +1096,16 @@ public class HolyOrderSystem : ModSystem
     {
         if (e is not EntityKnight k || d?.Reason == EnumDespawnReason.Death) return;
         if (FactionOf(k.EntityId).State?.Knights.ContainsKey(k.EntityId) != true) return;
-        if (d?.Reason == EnumDespawnReason.Unload) Unloaded++;
+        if (d?.Reason == EnumDespawnReason.Unload)
+        {
+            Unloaded++;
+            // His column went anyway: forget we "held" it and ask for it again, so he is back as soon as it loads.
+            int cs = GlobalConstants.ChunkSize, cx = (int)k.Pos.X / cs, cz = (int)k.Pos.Z / cs;
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dz = -1; dz <= 1; dz++)
+                    forcedColumns.Remove(((long)(cx + dx) << 32) | (uint)(cz + dz));
+            reloadAt.Add((cx, cz));
+        }
         if (despawnLogged++ < 40 || despawnLogged % 50 == 0)
             sapi.Logger.Notification("[HolyOrder] despawn: {0} {1} at {2:0},{3:0},{4:0} (column held: {5}; {6} so far)", k.EntityId, d?.Reason,
                 k.Pos.X, k.Pos.Y, k.Pos.Z, forcedColumns.ContainsKey(((long)((int)k.Pos.X / GlobalConstants.ChunkSize) << 32) | (uint)((int)k.Pos.Z / GlobalConstants.ChunkSize)), despawnLogged);
