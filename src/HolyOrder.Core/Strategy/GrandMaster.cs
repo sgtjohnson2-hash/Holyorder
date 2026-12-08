@@ -561,6 +561,8 @@ public sealed partial class GrandMaster
         public string? Fief;
     }
 
+    private bool InDanger(V3 p, WorldSnapshot snap) => D.Danger.At(p, snap.TotalDays) > 1.5;
+
     private void PlanFood(WorldSnapshot snap, int n, double food, List<Job> jobs)
     {
         double days = food / Math.Max(1, equipment.SatietyPerKnightPerDay * n);
@@ -575,6 +577,13 @@ public sealed partial class GrandMaster
                 // A kill is only meat if someone can butcher it: a knife is needed (the carcass gives nothing to bare hands).
                 CanDo = k => k.Weapon.Class != WeaponClass.None && (k.HasKnife || !alivePeopleHaveKnives),
                 Make = _ => new Order { Kind = OrderKind.Hunt, TargetEntityId = prey.EntityId, Target = prey.Pos, Reason = "we need meat" } });
+        else if (state.Resources.Where(r => r.Kind == "game" && snap.TotalDays - r.SeenDays < 1 && r.Failures < 3 && !InDanger(r.Pos.Center, snap))
+                     .OrderBy(r => HomeV is V3 h ? r.Pos.Center.HorizontalDistanceTo(h) : 0).FirstOrDefault() is { } game)
+            // No game in sight, but someone saw signs of a herd: the hunters go there, and hunt what they find.
+            jobs.Add(new Job { Label = "Hunt: track the game", Priority = pri, Slots = 2, Where = game.Pos.Center, PracticeKey = "hunt",
+                Affinity = t => 0.6 + t.Courage * 0.6,
+                CanDo = k => k.Weapon.Class != WeaponClass.None && (k.HasKnife || !alivePeopleHaveKnives),
+                Make = _ => { game.Failures++; return new Order { Kind = OrderKind.Scout, Target = game.Pos.Center, Reason = "track the game" }; } });
 
         jobs.Add(new Job { Label = "Forage", Priority = pri - 0.5, Slots = Math.Max(1, n / 3), PracticeKey = "gather:food",
             Affinity = t => 0.6 + t.Diligence * 0.6,

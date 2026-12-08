@@ -1265,6 +1265,32 @@ public class HolyOrderSystem : ModSystem
         catch (Exception e) { if (surveyErrorsLogged.Add("lairs")) sapi.Logger.Warning("[HolyOrder] reading wyrmbond.lairs failed: {0}", e.Message); }
         return list;
     }
+    /// <summary>
+    /// Living Wild (soft dependency): ObjectCache "livingwild.near"(x, z, r) -> List&lt;object[]&gt; {"sp-type", x, y, z,
+    /// count, id, name}. A man reads the signs of herds within 40 blocks of him (tracks, a herd on the next slope), as
+    /// a hunter would; nothing further off. Each is noted as "game" for the hunters.
+    /// </summary>
+    public List<ResourceSighting> HerdSigns(EntityKnight k, double days)
+    {
+        if (!sapi.ObjectCache.TryGetValue("livingwild.near", out var o) || o is not Delegate near) return null;
+        try
+        {
+            if (near.DynamicInvoke(k.Pos.X, k.Pos.Z, 40.0) is not System.Collections.IEnumerable herds) return null;
+            var list = new List<ResourceSighting>();
+            foreach (var h in herds)
+                if (h is object[] a && a.Length >= 4)
+                {
+                    int x = (int)Convert.ToDouble(a[1]), y = (int)Convert.ToDouble(a[2]), z = (int)Convert.ToDouble(a[3]);
+                    list.Add(new ResourceSighting("game", new BlockPos3(x, y, z), days, k.EntityId));
+                }
+            return list;
+        }
+        catch (Exception e)
+        {
+            if (surveyErrorsLogged.Add("livingwild")) sapi.Logger.Warning("[HolyOrder] reading livingwild.near failed: {0}", e.InnerException?.Message ?? e.Message);
+            return null;
+        }
+    }
     private readonly HashSet<string> surveyErrorsLogged = new();
     private int surveyErrors;
     private readonly Dictionary<FactionState, Queue<(double At, long Who)>> homeNoPath = new();

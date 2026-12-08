@@ -137,6 +137,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             long st0 = System.Diagnostics.Stopwatch.GetTimestamp();
             Watchdog.Enter($"knight {entity.EntityId} scanning resources");
             Sys.NoteResources(Sys.Sense.ScanResources(K, entity.World.Calendar.TotalDays));
+            // Tracks, droppings, a herd on the next slope: game he can read from where he stands (Living Wild herds).
+            if (Sys.HerdSigns(K, entity.World.Calendar.TotalDays) is { Count: > 0 } signs) Sys.NoteResources(signs);
             // Before the Order has a roof, everyone keeps an eye out for one (Bill: shelter in a cave or ruin first).
             if (Sys.WantsShelter && Sys.Sense.TakeScan() && Sys.Sense.FindShelter(K) is BlockPos cave)
                 Sys.NoteResources(new List<HolyOrder.Core.Knowledge.ResourceSighting> { new("cave", WorldSense.B3(cave), entity.World.Calendar.TotalDays, entity.EntityId) });

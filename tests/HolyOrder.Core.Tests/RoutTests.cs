@@ -74,3 +74,23 @@ public class RoutTests
         Assert.StartsWith("alone", gm.CurrentOrders[30].Reason);
     }
 }
+
+public class TrackGameTests
+{
+    [Fact]
+    public void WithNoGameInSightHuntersGoWhereHerdSignsWereSeen()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        s.Resources.Add(new ResourceMemory { Kind = "game", Pos = new BlockPos3(80, 100, 20), SeenDays = 1 });
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 6; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        s.GrandMasterId = 1;
+        gm.Think(new WorldSnapshot
+        {
+            TotalDays = 1.1, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100,
+            Knights = s.Knights.Keys.Select(id => Make.Knight(id, id, 0, knife: true)).ToList(),
+            Stockpile = new() { [EquipmentPolicy.FoodKey] = 10 }
+        }, new FlatTerrain());
+        Assert.Contains(gm.CurrentOrders, kv => kv.Value.Reason == "track the game" && kv.Value.Target!.Value.X == 80.5);
+    }
+}
