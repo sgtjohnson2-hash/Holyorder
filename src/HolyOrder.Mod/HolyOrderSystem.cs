@@ -356,6 +356,7 @@ public class HolyOrderSystem : ModSystem
         sapi.World.LoadedEntities.Values.OfType<EntityKnight>().Where(k => k.Alive);
 
     private int thinkCount;
+    private long nameTagTurn;
     private void Think(float dt)
     {
         // With no headroom, the brains think every other second unless a battle is on.
@@ -363,7 +364,12 @@ public class HolyOrderSystem : ModSystem
         Watchdog.Enter("Think (snapshot)");
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         try { RefreshPlayerDistances(); HearTheMurmur(); ThinkInner(); }
-        finally { Watchdog.Exit(); Gov.Report("holyorder", System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds + BodyMs); BodyMs = 0; }
+        finally
+        {
+            Watchdog.Exit();
+            OuterMs["bodies (per s)"] = OuterMs.TryGetValue("bodies (per s)", out var ob) ? ob * 0.8 + BodyMs * 0.2 : BodyMs;
+            Gov.Report("holyorder", System.Diagnostics.Stopwatch.GetElapsedTime(t0).TotalMilliseconds + BodyMs); BodyMs = 0;
+        }
     }
 
     private void ThinkInner()
@@ -408,6 +414,7 @@ public class HolyOrderSystem : ModSystem
         // Knights whose chunk is unloaded keep their profile; we only command loaded ones.
         if (cur == order) foreach (var k in knights) if (!state.Knights.ContainsKey(k.EntityId) && !state.Outlaws.ContainsKey(k.EntityId)) Master.RegisterKnight(k.EntityId, sapi.World.Calendar.TotalDays, IsFemale(k));
 
+        long tOuter = System.Diagnostics.Stopwatch.GetTimestamp();
         var stock = CountStock(knights);
         lastStock = stock;
         if (fieldTimer-- <= 0) { fieldTimer = 10; fieldStatus = SurveyFields(); }
@@ -426,6 +433,9 @@ public class HolyOrderSystem : ModSystem
         }
         catch (Exception e) { sapi.Logger.Warning("[HolyOrder] survey failed: {0}", e.Message); }
         foreach (var (liquid, n) in state.Cellar) stock[liquid] = (stock.TryGetValue(liquid, out int have) ? have : 0) + n;
+        Outer("stock+surveys", ref tOuter);
+        var seenNow = TagFactions(Sense.Perceive(knights, new HashSet<long>(state.Knights.Keys), attackers, sapi.World.ElapsedMilliseconds / 1000.0));
+        Outer("perceive", ref tOuter);
         var snap = new WorldSnapshot
         {
             TotalDays = sapi.World.Calendar.TotalDays,
@@ -435,7 +445,7 @@ public class HolyOrderSystem : ModSystem
             DaysPerMonth = sapi.World.Calendar.DaysPerMonth,
             RealSeconds = sapi.World.ElapsedMilliseconds / 1000.0,
             Knights = knights.Select(KnightStateOf).ToList(),
-            Sightings = TagFactions(Sense.Perceive(knights, new HashSet<long>(state.Knights.Keys), attackers, sapi.World.ElapsedMilliseconds / 1000.0)),
+            Sightings = seenNow,
             NewResources = newResources.ToList(),
             SiteCandidates = siteCandidates,
             Stockpile = stock,
@@ -462,9 +472,11 @@ public class HolyOrderSystem : ModSystem
         };
         newResources.Clear(); deaths.Clear(); kills.Clear(); damageDealt = damageTaken = 0;
 
+        Outer("snapshot", ref tOuter);
         Watchdog.Enter("GrandMaster.Think");
         Master.Headroom = Gov.Factor;
         var result = Master.Think(snap, Sense);
+        Outer("brain", ref tOuter);
         Watchdog.Enter("Think (applying orders)");
 
         if (result.RequestSiteSurveyAround is V3 around)
@@ -502,7 +514,11 @@ public class HolyOrderSystem : ModSystem
         }
         foreach (var n in result.Notices)
             (sapi.World.AllOnlinePlayers.FirstOrDefault(p => p.PlayerName == n.PlayerName) as IServerPlayer)?.SendMessage(GlobalConstants.GeneralChatGroup, $"<strong>{state.Name}:</strong> {n.Text}", EnumChatType.Notification);
-        foreach (var k in knights) UpdateNameTag(k);
+        Outer("apply orders", ref tOuter);
+        // Name tags and outfits: a tenth of the people each think (they change rarely).
+        nameTagTurn++;
+        foreach (var k in knights) if ((k.EntityId + nameTagTurn) % 10 == 0) UpdateNameTag(k);
+        Outer("name tags", ref tOuter);
         if (result.Focus != lastFocus && Config.DebugChat) sapi.Logger.Notification("[HolyOrder] {0} focus: {1}", state.Name, result.Focus);
         lastFocus = result.Focus;
     }
@@ -1046,6 +1062,15 @@ public class HolyOrderSystem : ModSystem
     public readonly Governor Gov = new();
     /// <summary>Ms the members' own ticks spent since the last think (summed here, reported once a second).</summary>
     public double BodyMs;
+    /// <summary>Smoothed ms of the parts of a second's work outside the brain (perceive, surveys, bodies...), for /holyorder load.</summary>
+    public readonly Dictionary<string, double> OuterMs = new();
+    private void Outer(string part, ref long since)
+    {
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        double ms = (now - since) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        OuterMs[part] = OuterMs.TryGetValue(part, out var old) ? old * 0.8 + ms * 0.2 : ms;
+        since = now;
+    }
     private readonly Dictionary<long, double> playerDist = new();
     private double pathTokens;
     private long pathTokenTicks = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -1494,6 +1519,7 @@ public class HolyOrderSystem : ModSystem
                     return TextCommandResult.Success($"Headroom {Gov.Factor:0.00} (lag {Gov.LagMs:0.0} ms -> {Gov.LagFactor:0.00}, budget -> {Gov.BudgetFactor:0.00} of {Gov.BudgetMsPerSecond:0} ms/s)\n" +
                         "Ms per second: " + string.Join(", ", Gov.Rates.Select(kv => $"{kv.Key} {kv.Value:0.0}")) + "\n" +
                         "Slowest parts of the think (ms): " + string.Join(", ", Master.PhaseMs.OrderByDescending(kv => kv.Value).Take(6).Select(kv => $"{kv.Key} {kv.Value:0.0}")) + "\n" +
+                        "Whole second (ms): " + string.Join(", ", OuterMs.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value:0.0}")) + "\n" +
                         $"Members loaded: {ks.Count}; thinking {string.Join(", ", tiers)}; rangers' places {state.RangerPlaces.Count(p => p.Done)}/{state.RangerPlaces.Count}");
                 })
             .EndSubCommand()

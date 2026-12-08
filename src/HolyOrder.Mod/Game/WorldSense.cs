@@ -55,7 +55,10 @@ public class WorldSense : ITerrain
     public List<Sighting> Perceive(IEnumerable<EntityKnight> knights, HashSet<long> memberIds, Dictionary<long, (long knightId, double at)> lastAttackers, double now)
     {
         var seen = new Dictionary<long, Sighting>();
-        foreach (var k in knights)
+        // Men standing together see the same things: two lookouts per 12-block cell are enough (a band of 120 in a
+        // clump made 120 entity searches a second of the same few hundred creatures).
+        var lookouts = knights.GroupBy(k => ((int)Math.Floor(k.Pos.X / 12), (int)Math.Floor(k.Pos.Z / 12))).SelectMany(g => g.Take(2));
+        foreach (var k in lookouts)
         {
             var around = api.World.GetEntitiesAround(k.Pos.XYZ, cfg.SightRange, 12, e => e.Alive && e is EntityAgent && e.EntityId != k.EntityId);
             foreach (var e in around)
