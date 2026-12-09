@@ -1067,11 +1067,14 @@ public class HolyOrderSystem : ModSystem
         int cs = GlobalConstants.ChunkSize;
         var players = sapi.World.AllOnlinePlayers.Where(p => p.Entity != null).Select(p => ((int)p.Entity.Pos.X / cs, (int)p.Entity.Pos.Z / cs)).ToList();
         // Other mods' held columns (wyrmbond's orks): ours to let go of only when nobody else holds them.
+        // (wyrmbond's orks, and the mages' roads: magesguild.heldColumns, same key layout)
         var others = sapi.ObjectCache.TryGetValue("wyrmbond.heldColumns", out var wo) ? wo as ICollection<long> : null;
+        var mages = sapi.ObjectCache.TryGetValue("magesguild.heldColumns", out var mo) ? mo as ICollection<long> : null;
         foreach (var (key, t) in forcedColumns.ToList())
         {
             if (now - t < 120) continue;
             if (others != null) { try { if (others.Contains(key)) { forcedColumns.Remove(key); continue; } } catch { } }
+            if (mages != null) { try { if (mages.Contains(key)) { forcedColumns.Remove(key); continue; } } catch { } }
             int cx = (int)(key >> 32), cz = (int)(uint)key;
             if (players.Any(p => Math.Abs(p.Item1 - cx) <= 12 && Math.Abs(p.Item2 - cz) <= 12)) continue;
             // UnloadChunkColumn also takes the column out of the server's force-loaded set, whoever put it there: another
