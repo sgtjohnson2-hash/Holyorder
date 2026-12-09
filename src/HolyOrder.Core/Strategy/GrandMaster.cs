@@ -810,8 +810,13 @@ public sealed partial class GrandMaster
         if (alive.Count - noBow > 0 && arrows < 10 * (alive.Count - noBow)) Want(GearSlot.Ammo, 4, 3 + threat * 0.5);
     }
 
+    /// <summary>For /holyorder jobs: what the next castle stage is waiting on, from the last think.</summary>
+    public string StageWhy { get; private set; } = "";
+    private string LastPlacementWhy = "";
+
     private void PlanConstruction(WorldSnapshot snap, List<Job> jobs)
     {
+        StageWhy = "not planned (no home, no layout, or stage gated)";
         if (state.Home == null || state.Layout.Count == 0) return;
         if (state.CompletedStage >= 3) PlanRepairs(snap, jobs);
         int next = state.CompletedStage + 1;
@@ -823,7 +828,10 @@ public sealed partial class GrandMaster
         var stage = state.Layout[next];
         double threat = state.Intel.Values.Count(i => snap.TotalDays - i.LastSeenDays < 3);
         double pri = next switch { 0 => 6, 1 => 4 + threat, 2 => 3.5 + threat * 0.5, 3 => 3.2, 4 => 3 + threat * 0.7, 5 => 2.5 + threat, 6 => 2.2, _ => 2 } * D.FortifyUrgency;
-        if (!PlanPlacements(stage.Placements, stage.Name, pri, snap, jobs, label: $"Build {stage.Name}"))
+        LastPlacementWhy = "";
+        bool more = PlanPlacements(stage.Placements, stage.Name, pri, snap, jobs, label: $"Build {stage.Name}");
+        StageWhy = $"{stage.Name} (pri {pri:0.0}): {(LastPlacementWhy.Length > 0 ? LastPlacementWhy : more ? "?" : "done")}";
+        if (!more)
         {
             state.CompletedStage = next;
             D.Note(next switch
@@ -901,14 +909,31 @@ public sealed partial class GrandMaster
         // (If no way to the chest is known yet, everything the stage needs is gathered as before.)
         if (todo.FirstOrDefault(p => p.Material == Material.Chest) is Placement firstChest && !snap.HomeChestExists && ItemFor(firstChest) is (string ck, int cq)
             && (CountMatching(have, ck) >= cq || CachedPlan(snap, ck, cq, have) != null))
+        {
+            // The chest goes first, but the rest is not left waiting on it (bench08109: camp stuck at 36/327 for 40 min,
+            // 4 men on the chest's materials and the rest on patrol "nothing better to do"): its materials rank lower.
+            var rest = need.Where(kv => kv.Key != ck).ToList();
             need = new Dictionary<string, int> { [ck] = cq };
+            foreach (var (key, qty) in rest)
+            {
+                int missing = qty - CountMatching(have, key);
+                if (missing <= 0) continue;
+                var plan = CachedPlan(snap, key, Math.Min(missing, 32), have);
+                if (plan != null) AddPlanJobs(plan, pri - 0.6, $"Materials for {name}", jobs);
+            }
+        }
+        bool chestFirst = need.Count == 1 && todo.Any(p => p.Material == Material.Chest) && !snap.HomeChestExists;
+        var why = new List<string>();
         foreach (var (key, qty) in need)
         {
             int missing = qty - CountMatching(have, key);
             if (missing <= 0) continue;
             var plan = CachedPlan(snap, key, Math.Min(missing, 32), have);
             if (plan != null) AddPlanJobs(plan, pri - 0.3, $"Materials for {name}", jobs);
+            why.Add($"{key} {CountMatching(have, key)}/{qty}{(plan == null ? " NO PLAN" : "")}");
         }
+        LastPlacementWhy = $"{todo.Count} to do, {digs.Count} digs, {buildable.Count} buildable from stock{(chestFirst ? ", chest first (only its material pursued)" : "")}"
+            + (why.Count == 0 ? "" : "; short: " + string.Join(", ", why.Take(8)) + (why.Count > 8 ? $" (+{why.Count - 8} more)" : ""));
         return true;
     }
 

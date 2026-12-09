@@ -2373,6 +2373,7 @@ public class HolyOrderSystem : ModSystem
                 .WithDescription("The work the Grand Master planned on his last think, by priority.")
                 .HandleWith(_ => TextCommandResult.Success(Master == null ? "No Grand Master." :
                     $"Home {(state.Home is BlockPos3 jh ? jh.ToString() : "none")}, shelter {(state.Shelter is BlockPos3 js ? $"{state.ShelterKind} {js}" : "none")}, stage done {state.CompletedStage}{StageProgress()}, chest {(HomeChest != null ? "yes" : "no")}\n" +
+                    $"Stage: {Master.StageWhy}\n" +
                     string.Join("\n", Master.LastJobs.GroupBy(j => j.Label).Select(g => (g.Key, g.Max(j => j.Priority), g.Count()))
                         .OrderByDescending(x => x.Item2).Select(x => $"{x.Item2:0.0}  {x.Key}" + (x.Item3 > 1 ? $" (x{x.Item3})" : ""))) +
                     (failTally.Count == 0 ? "" : "\nFailures, last 5 min: " + string.Join("; ", failTally.OrderByDescending(kv => kv.Value).Take(6).Select(kv => $"{kv.Key} x{kv.Value}")))))
