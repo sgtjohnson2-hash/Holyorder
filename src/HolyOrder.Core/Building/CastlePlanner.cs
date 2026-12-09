@@ -593,7 +593,7 @@ public static class CastlePlanner
     /// cellar is only cool once a door is hung. Its chest is placed after the dig, tagged "cellar": food goes there.
     /// Digs are within the reach of a man standing on the turf (3 down), so nothing here needs tunnelling.
     /// </summary>
-    public const string CellarChestTag = "cellar-chest", CellarTag = "cellar";
+    public const string CellarChestTag = "cellar-chest", CellarTag = "cellar", CellarDoorTag = "cellar-door";
 
     public static List<Placement> Cellar(int hx, int hz, BlockPos3 center, int r, Func<int, int, int> groundY, int stage, ISet<(int, int)> taken)
     {
@@ -640,7 +640,8 @@ public static class CastlePlanner
         foreach (var (a, depth) in new[] { (3, 3), (4, 2), (5, 1) })
         {
             var (x, z) = C(a, 0);
-            for (int d = 1; d <= depth; d++) list.Add(new(new BlockPos3(x, g - d, z), Material.Ditch, stage));
+            // The opening's bottom cell (a=3, 3 down) is where the cellar's door hangs once the Order has one.
+            for (int d = 1; d <= depth; d++) list.Add(new(new BlockPos3(x, g - d, z), Material.Ditch, stage) { Tag = a == 3 && d == 3 ? CellarDoorTag : null });
         }
         return list;
     }

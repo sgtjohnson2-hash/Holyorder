@@ -24,12 +24,12 @@ public class FoundingStoresTests
         return (gm, s);
     }
 
-    private static void Tick(GrandMaster gm, double day, bool chest, int chests = 0) => gm.Think(new WorldSnapshot
+    private static void Tick(GrandMaster gm, double day, bool chest, int chests = 0, int planks = 0) => gm.Think(new WorldSnapshot
     {
         TotalDays = day, DayOfYear = 20, HourOfDay = 10, HomeChestExists = chest,
         Knights = Enumerable.Range(1, 8).Select(i => new KnightState { EntityId = i, Pos = new V3(i, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1,
             FreeSlots = 8, JobFinishedOrFailed = true, Weapon = WeaponProfile.Unarmed }).ToList(),
-        Stockpile = { [EquipmentPolicy.FoodKey] = 100_000, ["game:chest-east"] = chests }
+        Stockpile = { [EquipmentPolicy.FoodKey] = 100_000, ["game:chest-east"] = chests, ["game:plank-oak"] = planks }
     }, new FlatTerrain());
 
     [Fact]
@@ -93,5 +93,15 @@ public class FoundingStoresTests
         Assert.True(s.CellarChestPlanned);
         Assert.DoesNotContain(FactionState.Key(cellar.Pos), s.Placed);
         Assert.Contains(gm.LastJobs, j => j.Label == "Build Hall: the cellar's stores");
+
+        // The doorway gets a door (the test catalog's door is two planks) once the Order has the makings in hand.
+        var doorway = s.Layout[3].Placements.Single(p => p.Tag == CastlePlanner.CellarDoorTag);
+        Assert.Equal(97, doorway.Pos.Y);
+        Tick(gm, 2.01, chest: true, chests: 1, planks: 2);
+        Assert.True(s.CellarDoorPlanned);
+        Assert.Contains(gm.LastJobs, j => j.Label == "Build Hall: the cellar's door");
+        s.Placed.Add(FactionState.Key(doorway.Pos)); // hung
+        Tick(gm, 2.02, chest: true, chests: 1, planks: 2);
+        Assert.DoesNotContain(gm.LastJobs, j => j.Label.Contains("cellar's door"));
     }
 }

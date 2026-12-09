@@ -919,7 +919,27 @@ public sealed partial class GrandMaster
         }
         cellarChest ??= new List<Placement> { new(spot.Pos, Material.Chest, 3) { Tag = CastlePlanner.CellarTag } };
         PlanPlacements(cellarChest, "cellar", 2.4, snap, jobs, label: "Build Hall: the cellar's stores");
+
+        // The door. A 1.22 room only counts when it is closed, and only a solid plank door closes one (a crude door
+        // doesn't), so an open cellar keeps food no better than the yard. Nothing else waits on it: the door is made
+        // when the Order can (planks need a saw) and hung on the doorway, which is handed back once for it.
+        var doorway = state.Layout[3].Placements.FirstOrDefault(p => p.Material == Material.Ditch && p.Tag == CastlePlanner.CellarDoorTag);
+        if (doorway == null || !state.Placed.Contains(FactionState.Key(doorway.Pos)) && !state.CellarDoorPlanned) return; // not dug yet
+        if (materials.ItemFor(Material.Door) is not (string doorKey, int doorQty)) return; // this server has no door
+        if (!state.CellarDoorPlanned)
+        {
+            state.Placed.Remove(FactionState.Key(doorway.Pos));
+            state.CellarDoorPlanned = true;
+        }
+        if (state.Placed.Contains(FactionState.Key(doorway.Pos))) return; // hung
+        if (CountMatching(snap.Stockpile, doorKey) >= doorQty)
+        {
+            cellarDoor ??= new List<Placement> { new(doorway.Pos, Material.Door, 3) { Tag = CastlePlanner.CellarTag } };
+            PlanPlacements(cellarDoor, "cellar door", 2.3, snap, jobs, label: "Build Hall: the cellar's door");
+        }
+        else if (CachedPlan(snap, doorKey, doorQty) is { } plan) AddPlanJobs(plan, 1.6, "Make a door for the cellar", jobs);
     }
+    private List<Placement>? cellarDoor;
 
     /// <summary>
     /// Shared by castle stages, village houses and counter-castles. Adds dig jobs (needs a shovel, yields earth),
@@ -1516,6 +1536,8 @@ public sealed partial class GrandMaster
         // The cellar's chest stands on a dug cell of the hall: losing it means a new chest, not a new hall.
         if (state.CellarChestPlanned && state.Layout.Count > 3
             && state.Layout[3].Placements.Any(p => p.Tag == CastlePlanner.CellarChestTag && p.Pos.Equals(pos))) return;
+        if (state.CellarDoorPlanned && state.Layout.Count > 3
+            && state.Layout[3].Placements.Any(p => p.Tag == CastlePlanner.CellarDoorTag && p.Pos.Equals(pos))) return;
         int stage = state.Layout.FindIndex(s => s.Placements.Any(p => p.Pos.Equals(pos)));
         if (stage >= 0 && stage <= state.CompletedStage) state.CompletedStage = stage - 1; // rebuild from there
     }
