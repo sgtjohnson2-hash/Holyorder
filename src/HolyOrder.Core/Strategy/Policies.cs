@@ -52,15 +52,15 @@ public sealed class EquipmentPolicy
         [GearSlot.Knife] = ByMetal("game:knife-generic-{m}").Append("game:knife-*").ToList(),
         [GearSlot.Hoe] = ByMetal("game:hoe-{m}").Append("game:hoe-*").ToList(),
         [GearSlot.Shield] = ByMetal("game:shield-*-{m}*").Append("game:shield-*").ToList(),
-        [GearSlot.Head] = ByMetal("game:armor-head-plate-{m}", "game:armor-head-scale-{m}", "game:armor-head-chain-{m}", "game:armor-head-brigandine-{m}")
-            // Cheap kinds a young Order can make without a smithy (codes are guesses for 1.22.7; unplannable ones are skipped).
-            .Concat(new[] { "game:armor-head-gambeson-*", "game:armor-head-jerkin-*", "game:armor-head-improvised-*", "game:armor-head-*" }).ToList(),
-        [GearSlot.Body] = ByMetal("game:armor-body-plate-{m}", "game:armor-body-scale-{m}", "game:armor-body-chain-{m}", "game:armor-body-brigandine-{m}")
-            // Cheap kinds a young Order can make without a smithy (codes are guesses for 1.22.7; unplannable ones are skipped).
-            .Concat(new[] { "game:armor-body-gambeson-*", "game:armor-body-jerkin-*", "game:armor-body-improvised-*", "game:armor-body-*" }).ToList(),
-        [GearSlot.Legs] = ByMetal("game:armor-legs-plate-{m}", "game:armor-legs-scale-{m}", "game:armor-legs-chain-{m}", "game:armor-legs-brigandine-{m}")
-            // Cheap kinds a young Order can make without a smithy (codes are guesses for 1.22.7; unplannable ones are skipped).
-            .Concat(new[] { "game:armor-legs-gambeson-*", "game:armor-legs-jerkin-*", "game:armor-legs-improvised-*", "game:armor-legs-*" }).ToList(),
+        [GearSlot.Head] = ByMetal("game:armor-head-plate-{m}", "game:armor-head-scale-{m}", "game:armor-head-chain-{m}", "game:armor-head-brigandine-{m}", "game:armor-head-lamellar-{m}")
+            // Cheap kinds a young Order can make without a smithy, best first (1.22.7 codes from the real assets; kinds a slot lacks, or that can't be planned, are skipped).
+            .Concat(new[] { "game:armor-head-sewn-linen", "game:armor-head-lamellar-wood", "game:armor-head-sewn-leather", "game:armor-head-hide-bear-*", "game:armor-head-improvised-wood", "game:armor-head-jerkin-leather", "game:armor-head-*" }).ToList(),
+        [GearSlot.Body] = ByMetal("game:armor-body-plate-{m}", "game:armor-body-scale-{m}", "game:armor-body-chain-{m}", "game:armor-body-brigandine-{m}", "game:armor-body-lamellar-{m}")
+            // Cheap kinds a young Order can make without a smithy, best first (1.22.7 codes from the real assets; kinds a slot lacks, or that can't be planned, are skipped).
+            .Concat(new[] { "game:armor-body-sewn-linen", "game:armor-body-lamellar-wood", "game:armor-body-sewn-leather", "game:armor-body-hide-bear-*", "game:armor-body-improvised-wood", "game:armor-body-jerkin-leather", "game:armor-body-*" }).ToList(),
+        [GearSlot.Legs] = ByMetal("game:armor-legs-plate-{m}", "game:armor-legs-scale-{m}", "game:armor-legs-chain-{m}", "game:armor-legs-brigandine-{m}", "game:armor-legs-lamellar-{m}")
+            // Cheap kinds a young Order can make without a smithy, best first (1.22.7 codes from the real assets; kinds a slot lacks, or that can't be planned, are skipped).
+            .Concat(new[] { "game:armor-legs-sewn-linen", "game:armor-legs-lamellar-wood", "game:armor-legs-sewn-leather", "game:armor-legs-hide-bear-*", "game:armor-legs-improvised-wood", "game:armor-legs-jerkin-leather", "game:armor-legs-*" }).ToList(),
         // Guns from the server's gun mod are put at the top of this list by the mod from its Firearms config.
         // Gearlock Firearms 2.0.0 guns first (they only come from traders or loot: the rifle needs a bought schematic).
         [GearSlot.Bow] = new() {

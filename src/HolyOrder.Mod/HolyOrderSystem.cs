@@ -335,16 +335,20 @@ public class HolyOrderSystem : ModSystem
             cfg.KeepLoadedSince = 7;
         }
         // 0.8.126 (Bill 12-09): armour in the founding kit, plate for the nobles, padded for men-at-arms, leather for Rangers. Saved configs replace the default lists, so it is added to them once.
-        if (cfg.KeepLoadedSince < 8)
+        if (cfg.KeepLoadedSince < 9)
         {
             foreach (var a in cfg.FoundingArms ?? new())
+            {
+                // 0.8.126 shipped guessed codes for a few minutes: replace them with the real ones.
+                if (cfg.KeepLoadedSince == 8) a.Items.RemoveAll(i => i.Patterns.Any(p => p.Contains("armor-")));
                 if (!a.Items.Any(i => i.Patterns.Any(p => p.Contains("armor-"))))
                 {
                     if (a.Role == "lord") a.Items.AddRange(HolyOrderConfig.PlateArmour());
                     else if (a.Role == "man") a.Items.AddRange(HolyOrderConfig.PaddedArmour());
                     else if (a.Role == "ranger") a.Items.AddRange(HolyOrderConfig.LeatherArmour());
                 }
-            cfg.KeepLoadedSince = 8;
+            }
+            cfg.KeepLoadedSince = 9;
         }
         if (cfg.KeepLoadedSince < 5) cfg.KeepLoadedSince = 5; // also marks the 0.8.26 sticks, 0.8.33 reeds, 0.8.34 chest and 0.8.40 kinds migrations done
         if (cfg.PolicyMigrated < 3) cfg.PolicyMigrated = 3; // 0.8.45 equipment lists, 0.8.48 food blocks, 0.8.73 founding animal codes (own counter, so it can't clash with KeepLoadedSince numbers in other branches)

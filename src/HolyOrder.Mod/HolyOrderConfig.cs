@@ -85,27 +85,16 @@ public class HolyOrderConfig
     /// first item code that exists on the server is given (codes are guesses for 1.22.7; check with /holyorder items).
     /// </summary>
     public bool FoundingWeapons = true;
-    /// <summary>Light armour in the founding kit (Bill 12-09, card): padded for lords and men-at-arms, leather for Rangers.
-    /// Codes are guesses for 1.22.7 (first that exists wins; unmatched are logged). Goes on, not in the pack.</summary>
-    public static List<ArmsItem> PaddedArmour() => new()
-    {
-        new() { Patterns = new() { "game:armor-head-gambeson-*", "game:armor-head-jerkin-*", "game:armor-head-improvised-*" } },
-        new() { Patterns = new() { "game:armor-body-gambeson-*", "game:armor-body-jerkin-*", "game:armor-body-improvised-*" } },
-        new() { Patterns = new() { "game:armor-legs-gambeson-*", "game:armor-legs-jerkin-*", "game:armor-legs-improvised-*" } },
-    };
-    /// <summary>Bill (12-09): the nobles start in good armour, plate (iron first; padded if no plate exists on the server).</summary>
-    public static List<ArmsItem> PlateArmour() => new()
-    {
-        new() { Patterns = new() { "game:armor-head-plate-iron", "game:armor-head-plate-*", "game:armor-head-gambeson-*", "game:armor-head-jerkin-*" } },
-        new() { Patterns = new() { "game:armor-body-plate-iron", "game:armor-body-plate-*", "game:armor-body-gambeson-*", "game:armor-body-jerkin-*" } },
-        new() { Patterns = new() { "game:armor-legs-plate-iron", "game:armor-legs-plate-*", "game:armor-legs-gambeson-*", "game:armor-legs-jerkin-*" } },
-    };
-    public static List<ArmsItem> LeatherArmour() => new()
-    {
-        new() { Patterns = new() { "game:armor-head-jerkin-*", "game:armor-head-gambeson-*", "game:armor-head-improvised-*" } },
-        new() { Patterns = new() { "game:armor-body-jerkin-*", "game:armor-body-gambeson-*", "game:armor-body-improvised-*" } },
-        new() { Patterns = new() { "game:armor-legs-jerkin-*", "game:armor-legs-gambeson-*", "game:armor-legs-improvised-*" } },
-    };
+    // Founding kit armour (Bill 12-09). 1.22.7 codes read from the real assets (tester): game:armor-{head|body|legs}-{construction}-{material}.
+    // There is no "plate" in vanilla; iron scale (then iron brigandine, then any scale or brigandine) is the nearest.
+    private static List<ArmsItem> Set(params string[] kinds) => new[] { "head", "body", "legs" }
+        .Select(part => new ArmsItem { Patterns = kinds.Select(k => $"game:armor-{part}-{k}").ToList() }).ToList();
+    /// <summary>Lords: the best the game has short of steel.</summary>
+    public static List<ArmsItem> PlateArmour() => Set("scale-iron", "brigandine-iron", "scale-*", "brigandine-*", "sewn-linen");
+    /// <summary>Men-at-arms: the gambeson (sewn linen).</summary>
+    public static List<ArmsItem> PaddedArmour() => Set("sewn-linen", "sewn-leather");
+    /// <summary>Rangers: sewn leather, quiet and light.</summary>
+    public static List<ArmsItem> LeatherArmour() => Set("sewn-leather", "jerkin-leather");
     public List<ArmsConfig> FoundingArms = new()
     {
         new() { Role = "lord", Items = new List<ArmsItem> { new() { Patterns = new() { "game:blade-longsword-iron", "game:blade-falx-iron", "game:blade-longsword-*", "game:blade-falx-copper", "game:blade-falx-*", "game:spear-generic-copper", "game:spear-generic-flint" }, Count = 1 } }.Concat(PlateArmour()).ToList() },
