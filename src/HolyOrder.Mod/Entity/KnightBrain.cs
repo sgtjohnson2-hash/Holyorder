@@ -194,6 +194,27 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     }
     private long lipCheckAt, lipLoggedAt;
 
+    /// <summary>
+    /// A door's turn: toward the outside, a quarter turn. The outside is the side of the doorway with open ground (no
+    /// wall or roof cell planned there); the angle points along +z for 0, as the game reads atan2(dx, dz). A guess where
+    /// both sides look alike: it then faces south or east.
+    /// </summary>
+    private float DoorAngle(BlockPos pos)
+    {
+        var ba = entity.World.BlockAccessor;
+        bool Solid(int x, int z) { var b = ba.GetBlock(new BlockPos(x, pos.Y, z, pos.dimension)); return b.Id != 0 && b.SideSolid[BlockFacing.UP.Index]; }
+        // The wall runs through the doorway: walls either side along x, or along z.
+        bool wallAlongX = Solid(pos.X - 1, pos.Z) || Solid(pos.X + 1, pos.Z);
+        if (wallAlongX)
+        {
+            // Out is +z or -z: the side whose next cell up is open sky (no roof over it).
+            bool southOpen = ba.GetRainMapHeightAt(pos.X, pos.Z + 1) <= pos.Y + 1;
+            return southOpen ? 0f : GameMath.PI;
+        }
+        bool eastOpen = ba.GetRainMapHeightAt(pos.X + 1, pos.Z) <= pos.Y + 1;
+        return eastOpen ? GameMath.PIHALF : -GameMath.PIHALF;
+    }
+
     /// <summary>Does the straight line to there (its first 48 blocks) cross a column where a man has fallen?</summary>
     private bool CrossesKnownDrop(Vec3d to)
     {
@@ -2080,6 +2101,33 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             ba.SetBlock(head.Id, headPos);
             ba.SetBlock(foot.Id, pos);
             if (head.Sounds != null) entity.World.PlaySoundAt(head.Sounds.Place, pos, 0);
+            Face(c);
+            K.AnimManager.StartAnimation("hit");
+            Master.ReportPlaced(pl.Pos);
+            placementIndex++;
+            return;
+        }
+        // A 1.22 door (door-solid-*: block behaviour Door, a filler block above). Not through TryPlaceBlock (it needs a
+        // player for the turn); set as the storage thread found in the decompiled game (notes/doors-1.22.7.md).
+        if (stack.Block?.GetBehavior<BlockBehaviorDoor>() is BlockBehaviorDoor doorBeh)
+        {
+            var above = pos.UpCopy();
+            if (ba.GetBlock(pos).Replaceable < 5000 || ba.GetBlock(above).Replaceable < 5000) { placementIndex++; return; }
+            slot.TakeOut(qty); slot.MarkDirty();
+            ba.SetBlock(stack.Block.Id, pos);
+            if (ba.GetBlockEntity(pos)?.GetBehavior<BEBehaviorDoor>() is BEBehaviorDoor bd)
+            {
+                bd.RotateYRad = DoorAngle(pos);
+                try
+                {
+                    typeof(BEBehaviorDoor).GetMethod("SetupRotationsAndColSelBoxes", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)
+                        ?.Invoke(bd, new object[] { true });
+                }
+                catch (Exception e) { entity.World.Logger.Warning("[HolyOrder] door turn: {0}", e.Message); }
+                doorBeh.placeMultiblockParts(entity.World, pos);
+                bd.Blockentity.MarkDirty(true);
+            }
+            if (stack.Block.Sounds != null) entity.World.PlaySoundAt(stack.Block.Sounds.Place, pos, 0);
             Face(c);
             K.AnimManager.StartAnimation("hit");
             Master.ReportPlaced(pl.Pos);

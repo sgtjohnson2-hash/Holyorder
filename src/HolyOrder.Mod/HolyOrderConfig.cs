@@ -529,7 +529,9 @@ public class HolyOrderConfig
         // skipped as "nothing to place" and the pen was only a trough in the open.
         ["Fence"] = new() { new("game:wattle-sticks-*", 1), new("game:roughhewnfence-*", 1), new("game:woodenfence-*", 1) },
         ["FenceGate"] = new() { new("game:wattlegate-*", 1), new("game:roughhewnfencegate-*", 1), new("game:woodenfencegate-*", 1) },
-        // Doors are multi-block or orientation-sensitive: an opening is left instead.
+        // Doors (1.22.7, notes/doors-1.22.7.md): the solid plank door seals a room (crude and ruined ones don't). Hung
+        // only when the Order has one in hand; otherwise a doorway is left open (nothing waits on a door).
+        ["Door"] = new() { new("game:door-solid-*", 1) },
     };
 
     public EquipmentPolicy Equipment = new();

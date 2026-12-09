@@ -416,6 +416,10 @@ public class VsMaterialCatalog : IMaterialCatalog
                 : "ashenregalia:orderbanner-sun-ground-north";
             if (BlockExists(code)) return (code, 1);
         }
+        // A door is hung only when the Order has one in hand; otherwise the doorway is left open, as before 0.8.141, so no
+        // building waits on planks and a saw.
+        if (p.Material == Material.Door)
+            return ItemFor(p.Material) is (string dk, int dq) && Stock().Where(kv => Glob.Match(dk, kv.Key)).Sum(kv => kv.Value) >= dq ? (dk, dq) : null;
         // The cellar's stores: a storage vessel keeps food as a player keeps it down there; any other chest if the Order
         // has one in hand and no vessel.
         if (p.Material == Material.Chest && p.Tag == "cellar" && cfg.Materials.TryGetValue("Chest", out var chests)
