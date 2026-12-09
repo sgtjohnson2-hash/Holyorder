@@ -133,7 +133,7 @@ public sealed partial class GrandMaster
 
     /// <summary>The family a wife was born into: her father's family name, if he is in the rolls.</summary>
     private string PrevSurname(KnightProfile wife) =>
-        wife.FatherId is long f && state.People.TryGetValue(f, out var father) ? father.Name.Split(' ').Last() : wife.Surname;
+        wife.MaidenSurname ?? (wife.FatherId is long f && state.Knights.TryGetValue(f, out var father) ? father.Surname : wife.Surname);
 
     /// <summary>Alliance (+) or rivalry (-) between two houses. Announced when it crosses ±30.</summary>
     private void HouseTie(string a, string b, int delta, string why)
@@ -148,7 +148,7 @@ public sealed partial class GrandMaster
     }
 
     private int HouseStanding(KnightProfile a, KnightProfile b) =>
-        state.HouseRelations.TryGetValue(Social.HouseKey(a.Surname, b.Surname), out int v) ? v : 0;
+        state.HouseRelations.TryGetValue(Social.HouseKey(a.MaidenSurname ?? a.Surname, b.MaidenSurname ?? b.Surname), out int v) ? v : 0;
 
     // ---------------------------------------------------------------- clergy and church building
 
@@ -306,6 +306,7 @@ public sealed partial class GrandMaster
         {
             feastGiven = true;
             result.Feast.AddRange(who.Select(k => k.EntityId));
+            MindsOnFeast(who.Select(k => k.EntityId));
             var guests = who.Select(k => state.Knights[k.EntityId]).ToList();
             for (int i = 0; i < Math.Min(20, guests.Count * 2); i++)
             {

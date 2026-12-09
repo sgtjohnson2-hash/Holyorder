@@ -9,6 +9,39 @@ namespace HolyOrder.Mod;
 /// ModConfig/holyorder.json. Every number that touches fairness lives here so both players can audit it.
 /// Values marked GUESS need checking against the final mod list / in-game testing.
 /// </summary>
+/// <summary>Food each founder carries in his pack at the founding (the one gift; nothing after).</summary>
+public class ArmsConfig
+{
+    /// <summary>lord (knights and nobles), man (men-at-arms, sergeants, squires), ranger, or serf (one trade per entry).</summary>
+    public string Role = "";
+    /// <summary>Serf trades: the work this trade is practised in (a Mind work kind: gather:wood, dig, farm, hunt, craft, gather:stones...).</summary>
+    public string Trade = "";
+    public string Practice = "";
+    public List<ArmsItem> Items = new();
+}
+
+public class ArmsItem
+{
+    public List<string> Patterns = new();
+    public int Count = 1;
+    /// <summary>Itemstack attributes (1.22 round shields take metal/wood/deco from these, not from the code).</summary>
+    public Dictionary<string, string> Attributes;
+}
+
+public class RationConfig
+{
+    public string Code = "";
+    public int PerAdult;
+    public int PerChild;
+}
+
+/// <summary>Beasts the founders bring: the first entity type matching any pattern (adults only), this many.</summary>
+public class AnimalConfig
+{
+    public List<string> Patterns = new();
+    public int Count;
+}
+
 public class StationConfig
 {
     public string? Item;
@@ -19,8 +52,106 @@ public class StationConfig
 public class HolyOrderConfig
 {
     // ---------------- founding & growth
-    /// <summary>How many knights /holyorder found spawns. They arrive with empty hands. GUESS: agree this with your friend.</summary>
-    public int FoundingKnights = 3;
+    /// <summary>
+    /// How many fighting men /holyorder found spawns (Bill: 20). The first <see cref="FoundingLords"/> are knights (the
+    /// first of them Grand Master); the rest are men-at-arms sworn into their lances. They arrive empty-handed and
+    /// build a barracks for themselves first.
+    /// </summary>
+    public int FoundingKnights = 20;
+    /// <summary>Lords (nobles, the first of them Grand Master) among the founding men. Each leads a work gang at the start (gangs of about 10).</summary>
+    public int FoundingLords = 6;
+    /// <summary>Serfs who come with the founders (Bill: 50). Empty-handed too; they build their own cottages, two to a house.</summary>
+    public int FoundingSerfs = 50;
+    /// <summary>
+    /// The founders come with their families (Bill): every lord married, most with children; some men-at-arms marry
+    /// wives who come along; some serfs come as couples. Wives and children are extra people (more load on the server).
+    /// </summary>
+    public bool FoundingFamilies = true;
+    /// <summary>Rangers who come with the founders (Bill: 5), on top of the men and serfs. From day one they range out for flint, stone, clay, ore and ruins and bring word home.</summary>
+    public int FoundingRangers = 15; // Bill 12-08: fifteen at the start
+    /// <summary>
+    /// Rations in each founder's pack, once, at the founding (Bill: "enough to get them started"). Roughly 4-5 days of
+    /// food a head with the defaults. A code that doesn't exist on the server is skipped with a warning.
+    /// </summary>
+    public List<RationConfig> FoundingRations = new()
+    {
+        new() { Code = "game:bread-spelt-perfect", PerAdult = 6, PerChild = 3 },
+        new() { Code = "game:redmeat-cured", PerAdult = 4, PerChild = 2 },
+    };
+    /// <summary>
+    /// Bill (12-08): the founders may come armed and tooled. ON: at the founding, once, lords and knights get a sword (or
+    /// the best spear the server has), men-at-arms, sergeants and squires a spear, Rangers a bow with arrows and a knife,
+    /// and every adult serf the tool of a trade dealt to them (axe, shovel, hoe, knife, hammer, pick, scythe, saw). This
+    /// is the one exception to "nothing they don't make", so it's a switch: false = they arm themselves by knapping and
+    /// crafting like everyone else. The founding chronicle says which way it ran. Patterns are tried in order; the
+    /// first item code that exists on the server is given (codes are guesses for 1.22.7; check with /holyorder items).
+    /// </summary>
+    public bool FoundingWeapons = true;
+    // Founding kit armour (Bill 12-09). 1.22.7 codes read from the real assets (tester): game:armor-{head|body|legs}-{construction}-{material}.
+    // There is no "plate" in vanilla; iron scale (then iron brigandine, then any scale or brigandine) is the nearest.
+    private static List<ArmsItem> Set(params string[] kinds) => new[] { "head", "body", "legs" }
+        .Select(part => new ArmsItem { Patterns = kinds.Select(k => $"game:armor-{part}-{k}").ToList() }).ToList();
+    /// <summary>Bill (12-09): shields in the kit, on the left arm. 1.22.7 (tester, shield.json/roundshield.json): all block 0.2 passive,
+    /// 0.9 active; variants are itemstack attributes. Nobles an iron metal shield (absorbs 5), men-at-arms an iron-rimmed
+    /// wood shield (4); a crude shield if the round ones are missing.</summary>
+    public static ArmsItem NobleShield() => new() { Patterns = new() { "game:shield-metal", "game:shield-woodmetal", "game:shield-crude" },
+        Attributes = new() { ["metal"] = "iron", ["wood"] = "generic", ["deco"] = "none" } };
+    public static ArmsItem ManShield() => new() { Patterns = new() { "game:shield-woodmetal", "game:shield-crude" },
+        Attributes = new() { ["metal"] = "iron", ["wood"] = "generic", ["deco"] = "none" } };
+    /// <summary>Lords: the best the game has short of steel.</summary>
+    public static List<ArmsItem> PlateArmour() => Set("scale-iron", "brigandine-iron", "scale-*", "brigandine-*", "sewn-linen");
+    /// <summary>Men-at-arms: the gambeson (sewn linen).</summary>
+    public static List<ArmsItem> PaddedArmour() => Set("sewn-linen", "sewn-leather");
+    /// <summary>Rangers: sewn leather, quiet and light.</summary>
+    public static List<ArmsItem> LeatherArmour() => Set("sewn-leather", "jerkin-leather");
+    public List<ArmsConfig> FoundingArms = new()
+    {
+        new() { Role = "lord", Items = new List<ArmsItem> { new() { Patterns = new() { "game:blade-longsword-iron", "game:blade-falx-iron", "game:blade-longsword-*", "game:blade-falx-copper", "game:blade-falx-*", "game:spear-generic-copper", "game:spear-generic-flint" }, Count = 1 } }.Concat(PlateArmour()).Append(NobleShield()).ToList() },
+        new() { Role = "man", Items = new List<ArmsItem> { new() { Patterns = new() { "game:spear-generic-copper", "game:spear-generic-iron", "game:spear-generic-flint", "game:spear-generic-*" }, Count = 1 } }.Concat(PaddedArmour()).Append(ManShield()).ToList() },
+        new() { Role = "ranger", Items = new List<ArmsItem>
+        {
+            new() { Patterns = new() { "game:bow-recurve", "game:bow-long", "game:bow-simple", "game:bow-*" }, Count = 1 },
+            new() { Patterns = new() { "game:arrow-copper", "game:arrow-flint", "game:arrow-*" }, Count = 24 },
+            new() { Patterns = new() { "game:knife-generic-flint", "game:knife-generic-*" }, Count = 1 },
+        }.Concat(LeatherArmour()).ToList() },
+        // Serfs (Bill 12-08): each adult serf (and each wife who is no fighter) is given a trade, dealt out in turn, and
+        // its tool. The trade also starts them practised in that work, so they take it up first.
+        new() { Role = "serf", Trade = "woodcutter", Practice = "gather:wood", Items = new() { new() { Patterns = new() { "game:axe-felling-copper", "game:axe-felling-flint", "game:axe-felling-*" } } } },
+        new() { Role = "serf", Trade = "digger", Practice = "dig", Items = new() { new() { Patterns = new() { "game:shovel-copper", "game:shovel-flint", "game:shovel-*" } } } },
+        new() { Role = "serf", Trade = "husbandman", Practice = "farm", Items = new() { new() { Patterns = new() { "game:hoe-copper", "game:hoe-flint", "game:hoe-*" } } } },
+        new() { Role = "serf", Trade = "hunter", Practice = "hunt", Items = new() { new() { Patterns = new() { "game:knife-generic-copper", "game:knife-generic-flint", "game:knife-generic-*" } } } },
+        new() { Role = "serf", Trade = "smith", Practice = "craft", Items = new() { new() { Patterns = new() { "game:hammer-copper", "game:hammer-*" } } } },
+        new() { Role = "serf", Trade = "quarryman", Practice = "gather:stones", Items = new() { new() { Patterns = new() { "game:pickaxe-copper", "game:pickaxe-*" } } } },
+        new() { Role = "serf", Trade = "reaper", Practice = "gather:food", Items = new() { new() { Patterns = new() { "game:scythe-copper", "game:scythe-*" } } } },
+        new() { Role = "serf", Trade = "carpenter", Practice = "build", Items = new() { new() { Patterns = new() { "game:saw-copper", "game:saw-*" } } } },
+    };
+    /// <summary>
+    /// Animals that come with the founders, once. Vanilla 1.22 codes for goats, sheep, pigs and chickens; horses only
+    /// if the server has a horse (vanilla or a mod) matching one of the patterns, else skipped with a warning.
+    /// </summary>
+    public List<AnimalConfig> FoundingAnimals = new()
+    {
+        // 1.22.7 codes are {animal}-{type}-{age}-{gender} (goat-nubian-adult-female); tamed elk is tameddeer-elk-{gender}-adult.
+        new() { Patterns = new() { "feverstonehorses:horse-tamed-*", "game:tameddeer-elk-*", "game:tameddeer-*" }, Count = 4 },
+        new() { Patterns = new() { "game:goat-nubian-adult-female", "game:goat-*-adult-female" }, Count = 3 },
+        new() { Patterns = new() { "game:goat-nubian-adult-male", "game:goat-*-adult-male" }, Count = 1 },
+        new() { Patterns = new() { "game:sheep-bighorn-adult-female", "game:sheep-*-adult-female" }, Count = 3 },
+        new() { Patterns = new() { "game:sheep-bighorn-adult-male", "game:sheep-*-adult-male" }, Count = 1 },
+        new() { Patterns = new() { "game:pig-eurasian-adult-female", "game:pig-*-adult-female" }, Count = 2 },
+        new() { Patterns = new() { "game:pig-eurasian-adult-male", "game:pig-*-adult-male" }, Count = 1 },
+        new() { Patterns = new() { "game:chicken-hen" }, Count = 5 },
+        new() { Patterns = new() { "game:chicken-rooster" }, Count = 1 },
+    };
+    /// <summary>
+    /// Generation the founders' beasts are born at. They are the Order's own long-kept stock, not wild animals: at
+    /// generation 2+ the game's rope takes them (ropetieable minGeneration 2). 0 makes them as wild as any in the woods.
+    /// </summary>
+    public int FoundingAnimalGeneration = 3;
+    public double FoundingMenAtArmsMarried = 0.4;
+    /// <summary>Share of the founding serfs who are married couples (paired among the 50).</summary>
+    public double FoundingSerfsMarried = 0.5;
+    public int FoundingMaxChildrenLord = 4;
+    public int FoundingMaxChildrenCommon = 3;
     /// <summary>Recruiting a brother costs this much satiety worth of food taken from the Order's chests. GUESS.</summary>
     public float RecruitFoodCost = 3000;
     public double RecruitIntervalDays = 2;
@@ -30,7 +161,8 @@ public class HolyOrderConfig
     /// </summary>
     public int PopulationBase = 4;
     public int PopulationPerStage = 2;
-    public int PopulationHardCap = 30;
+    /// <summary>-1 = no limit.</summary>
+    public int PopulationHardCap = -1;
 
     // ---------------- families (in-game days; a vanilla month is 9 days, a year 108)
     /// <summary>Conception to birth. GUESS: a month, so growth is visible; a real nine months would be ~80 days.</summary>
@@ -45,9 +177,9 @@ public class HolyOrderConfig
     // ---------------- fiefs
     /// <summary>
     /// Most fiefs the Grand Master will grant. Each fief is a lord's household working and pathing far from the
-    /// motherhouse, so this is the main CPU knob for a small server. 0 = no fiefs.
+    /// motherhouse. -1 = no limit (default since 0.8.0: the load governor holds new grants back while the server is loaded). 0 = no fiefs.
     /// </summary>
-    public int MaxFiefs = 3;
+    public int MaxFiefs = -1;
     /// <summary>The Order must number this many before it grants land.</summary>
     public int FiefMinPopulation = 12;
     public int FiefRetinueMenAtArms = 2;
@@ -82,7 +214,8 @@ public class HolyOrderConfig
 
     // ---------------- roads and logistics
     public int WaystationEvery = 40;
-    public int MaxWaystationsPerRoad = 2;
+    /// <summary>-1 = no limit.</summary>
+    public int MaxWaystationsPerRoad = -1;
     /// <summary>Days a man holds a waystation before he is relieved.</summary>
     public double WaystationPostDays = 3;
     /// <summary>Days of food porters keep in each fief's chest.</summary>
@@ -113,10 +246,15 @@ public class HolyOrderConfig
         ["Sergeant"] = new() { new("ashenregalia:surcoat-sergeant", "upperbodyover", "upperbodyover-{sex}-ashen-surcoat-sergeant"), new("ashenregalia:mantle-sergeant", "neck", "neck-ashen-mantle-sergeant") },
         ["ManAtArms"] = new() { new("ashenregalia:surcoat-manatarms", "upperbodyover", "upperbodyover-{sex}-ashen-surcoat-manatarms") },
         ["Squire"] = new() { new("ashenregalia:surcoat-squire", "upperbodyover", "upperbodyover-{sex}-ashen-surcoat-squire") },
+        ["Ranger"] = new() { new("ashenregalia:rangerjerkin", "upperbodyover", "upperbodyover-{sex}-ashen-ranger-jerkin"), new("ashenregalia:rangercloak", "neck", "neck-ashen-ranger-cloak"),
+            new("ashenregalia:quiver-ranger", "waist", "waist-ashen-quiver-ranger") },
         ["Chaplain"] = new() { new("ashenregalia:robe-chaplain", "upperbodyover", "upperbodyover-{sex}-ashen-robe-chaplain"), new("ashenregalia:coif-white", "head", "head-ashen-coif-white") },
     };
     private HashSet<string> liveryItems;
     public HashSet<string> LiveryItems() => liveryItems ??= LiveryByRank.Values.SelectMany(v => v).Select(v => v.Item).ToHashSet();
+    /// <summary>A rank's livery, or a house tabard (rebel realms dress in their king's colours).</summary>
+    public bool IsLiveryItem(string code) => LiveryItems().Contains(code) || code.StartsWith(HouseTabardPrefix);
+    public const string HouseTabardPrefix = "ashenregalia:housetabard-";
 
     // ---------------- conversations (local chat, rule-based)
     /// <summary>Members answer players who speak near them and ask them simple yes/no questions.</summary>
@@ -138,7 +276,23 @@ public class HolyOrderConfig
     public double StrikeAfterHungryDays = 1.5;
     public double SerfsFleeChancePerDay = 0.35;
     public double SerfsRiseAfterHungryDays = 4;
-    public int MaxOutlawBands = 3;
+    /// <summary>-1 = no limit.</summary>
+    public int MaxOutlawBands = -1;
+    /// <summary>A rebel baron's band becomes a realm of its own with its own Grand Master, stores and works (false: the Order runs it as a band, as before 0.3.1).</summary>
+    public bool RebelKingdoms = true;
+    /// <summary>Towns: the village may be chartered; craftsmen become burghers and form guilds; merchant houses; market and fair; liberties.</summary>
+    public bool Towns = true;
+    /// <summary>Money: coin struck from the Order's own silver and gold, wages, rents, a counting house for players (deposits, payouts, loans).</summary>
+    public bool Money = true;
+    /// <summary>The Order's coin (GUESS: vanilla metal bits, made from an ingot with a chisel). Worth 1 penny (silver) and 10 (gold).</summary>
+    public string SilverCoin = "game:metalbit-silver";
+    public string GoldCoin = "game:metalbit-gold";
+    public double LoanInterestPerMonth = 0.05;
+    /// <summary>Days a craftsman must live under the charter to be free ("a year and a day"). Below 0: one game year and a day.</summary>
+    public double TownAirDays = -1;
+    public int TownCharterCottages = 8;
+    public int TownCharterCommoners = 20;
+    public double TownBurgherShare = 0.35;
     /// <summary>A fresh ruin makes rebellion this much less likely, fading over RuinsMemoryDays.</summary>
     public double RuinsDeterrence = 0.8;
     public double RuinsMemoryDays = 60;
@@ -153,11 +307,42 @@ public class HolyOrderConfig
     public double ThrottleBeyondPlayerDistance = 96;
     /// <summary>Throttled members act on every Nth game tick (with the time added up), and scan resources N times less often.</summary>
     public int ThrottleEveryNthTick = 4;
+    /// <summary>Block searches (a gatherer looking about him for wood, stone, food) allowed per real second across all members.
+    /// Lower it on a weak CPU; men whose search would go over it wait a moment.</summary>
+    public int BlockScansPerSecond = 12;
+    /// <summary>
+    /// The shared load governor (Holy Order, wyrmbond, Mages Guild; see README). Milliseconds of main-thread time per
+    /// real second all faction mods together may use before they start doing less (200 = a fifth of one core).
+    /// </summary>
+    public double GovernorBudgetMsPerSecond = 200;
+    /// <summary>Set once 0.8.0 has lifted the old fixed limits in this file. Leave it.</summary>
+    public bool CapsLifted;
+    /// <summary>How late a 100 ms timer may fire (smoothed, ms) before the governor cuts back, and the lateness at which headroom is 0. GUESS: tune from /holyorder load.</summary>
+    public double GovernorLagLowMs = 20, GovernorLagHighMs = 80;
+    /// <summary>Thinking by distance: within LodNear of a player a member acts every tick; between LodNear and LodFar, every 1-4 ticks; beyond, every 2-12 (by headroom).</summary>
+    public double LodNear = 48, LodFar = 128;
+    /// <summary>Game days the founders look for a cave or ruin before camping in the open (0.15 = about 7 real minutes at the default day length).</summary>
+    public double ShelterSearchDays = 0.08;
+    /// <summary>Each person has their own likes, hopes, memories and mood, which shape what work they take and what they say.</summary>
+    public bool Minds = true;
+    /// <summary>New path searches per real second across all members out of players' sight (scaled down to a quarter by headroom).</summary>
+    public double PathSearchesPerSecond = 20;
+    /// <summary>Secret cults among the people, and the Church's inquiries (see README).</summary>
+    public CultRules Cults = new();
+    /// <summary>Calls to arms: when lords send men against an enemy seen near their lands (see README).</summary>
+    public CallRules Calls = new();
     /// <summary>
     /// Chunk columns (radius, in chunks) kept loaded around every knight, so the Order keeps living with no player
-    /// nearby. 0 = off (vanilla behaviour: knights freeze when nobody is around). Costs server memory/CPU.
+    /// nearby, plus the home and every fief seat. 0 = off (vanilla behaviour: knights and their chunks unload when no
+    /// player is near, and the Order stops). Columns nobody has needed for 5 real minutes are let go again.
     /// </summary>
-    public int KeepLoadedRadius = 0;
+    public int KeepLoadedRadius = 1;
+    /// <summary>Search walking routes off the game thread (the game's NavigateTo_Async), as vanilla creatures do. False = the old synchronous search.</summary>
+    public bool AsyncPathfinding = true;
+    /// <summary>One-time migration marker: 1 = KeepLoadedRadius was switched on for old configs (0.8.17).</summary>
+    public int KeepLoadedSince;
+    /// <summary>Policy-list migrations done (1 = 0.8.45 equipment/feed lists).</summary>
+    public int PolicyMigrated;
     /// <summary>Knights keep moving and working when no player is within simulation range (vanilla freezes them).</summary>
     public bool KnightsAlwaysActive = true;
     /// <summary>
@@ -179,11 +364,14 @@ public class HolyOrderConfig
     /// </summary>
     public bool FriendlyFire = false;
     /// <summary>
-    /// A knight who falls into a cave or ravine he can't climb out of (no pickaxe for the rock, no blocks to pillar
-    /// with) is brought back to the surface by home after this many seconds of every route failing. A player would dig
-    /// or pillar out; the knights can't yet. 0 leaves them down there.
+    /// A knight whose every route has failed for this long while 3+ blocks under the surface digs a stair out with his
+    /// own pick or shovel. Nobody rescues him: without a tool that can break the way, he stays (and starves).
     /// </summary>
-    public float RescueTrappedAfterSeconds = 90;
+    public float TrappedDigOutAfterSeconds = 45;
+    /// <summary>Old setting, no longer used: nobody joins after the founding (see <see cref="RecruitsAfterFounding"/>).</summary>
+    public int FoundingRecruits = 20;
+    /// <summary>Newcomers who may join for food after the founding. 0: the Order grows by births only (Bill's rule).</summary>
+    public int RecruitsAfterFounding = 0;
 
     // ---------------- body (player-equivalent, never higher)
     /// <summary>Vanilla player max health is 15. Knights get exactly the same.</summary>
@@ -206,6 +394,8 @@ public class HolyOrderConfig
     public float SightRange = 40;
     public float HearingRange = 8;   // sees through walls only this close (footsteps, noise)
     public float ResourceScanRadius = 12;
+    /// <summary>How far a Ranger reads the surface about him (loose ore, flint, clay, reeds, peat, ruins).</summary>
+    public float RangerScanRadius = 40;
 
     // ---------------- combat timing (player-equivalent)
     /// <summary>Seconds between melee swings. A player clicking as fast as the swing animation allows is about this.</summary>
@@ -242,17 +432,47 @@ public class HolyOrderConfig
     public Dictionary<string, List<string>> ResourceBlocks = new()
     {
         ["wood"] = new() { "game:log-grown-*", "game:log-resin-*", "game:log-resinharvested-*" },
-        ["sticks"] = new() { "game:loosestick*", "game:leavesbranchy-grown*" }, // branchy leaves always drop a stick; some places have no loose sticks at all
+        // Branchy leaves always drop a stick; plain leaves sometimes do (GUESS at the odds), and low bushes are in reach.
+        ["sticks"] = new() { "game:loosestick*", "game:leavesbranchy-grown*", "game:leaves-grown-*" },
+        // Loose stones of rock hard enough to knap (stone tools where there is no flint). Listed before "stones" so they
+        // are known apart; a search for plain stones takes these too.
+        // Halite (1.22.7: rock-halite in salt domes and desert dry lake beds, loose halite stones on top): ground in a
+        // quern, one stone gives two salt, for salting meat and brine. Before "knapstone"/"stones"/"rock" (first match wins).
+        ["halite"] = new() { "game:rock-halite", "game:loosestones-halite-*" },
+        ["knapstone"] = new() { "game:loosestones-granite-*", "game:loosestones-andesite-*", "game:loosestones-basalt-*", "game:loosestones-chert-*", "game:loosestones-peridotite-*", "game:loosestones-obsidian-*" },
         ["stones"] = new() { "game:loosestones-*" },
         ["flint"] = new() { "game:looseflints-*" },
         ["clay"] = new() { "game:rawclay-*" },
         ["rock"] = new() { "game:rock-*" },
-        ["fiber"] = new() { "game:tallplant-*", "game:tallgrass-*" },
-        ["food"] = new() { "game:smallberrybush-*-ripe", "game:bigberrybush-*-ripe", "game:mushroom-fieldmushroom-normal*", "game:mushroom-bolete-normal*" },
+        // Cattails and papyrus (1.22.7 blocktypes/plant/reedpapyrus.json): a standing reed ("-normal-") drops one
+        // cattailtops/papyrustops to bare hands, a knife or a scythe. With a knife the stalk is left standing
+        // ("-harvested-") and grows back; by hand the whole plant is gone. 24 tops make the reed chest
+        // (stationarybasket, 8 x 3 tops), the one chest a new Order can make (the wooden one needs metal nails).
+        ["reeds"] = new() { "game:tallplant-coopersreed-*-normal-*", "game:tallplant-papyrus-*-normal-*" },
+        // A cut reed bed: breaking the stalk gives the root (cattailroot/papyrusroot), food once roasted at a firepit.
+        ["roots"] = new() { "game:tallplant-coopersreed-*-harvested-*", "game:tallplant-papyrus-*-harvested-*" },
+        // Brown sedge drops dry grass to bare hands (the only hand source of fibre; listed before "fiber" so a man
+        // without a knife can be sent to it). Tall grass gives dry grass only to a knife or scythe.
+        ["sedge"] = new() { "game:tallplant-brownsedge-land-normal-*" },
+        ["fiber"] = new() { "game:tallgrass-*" },
+        // Surface ore bits (looseores), picked up by hand: 1-3 nuggets each, 5 units of metal a nugget, 20 to an
+        // ingot. The first copper and tin of every playthrough; mined ore needs a copper pick (tin, iron: bronze).
+        ["copper"] = new() { "game:looseores-nativecopper-*", "game:looseores-malachite-*" },
+        ["tin"] = new() { "game:looseores-cassiterite-*" },
+        // 1.22 berry bushes are fruitingbush-{wild|grown}-{type}-{cover}: ripeness is in the block entity (checked when
+        // searching). The smallberrybush/bigberrybush codes are legacy blocks new worlds don't generate (0.8.45 and
+        // before foraged for those, so forage found nothing). Mushrooms: wholesome kinds only (checked by nutrition).
+        ["food"] = new() { "game:fruitingbush-*", "game:mushroom-*-normal*", "game:smallberrybush-*-ripe", "game:bigberrybush-*-ripe" },
+        // Peat by the bogs and lakes (fuel before charcoal), seen at the surface.
+        ["peat"] = new() { "game:peat-*" },
         ["sand"] = new() { "game:sand-*" },
         ["gravel"] = new() { "game:gravel-*" },
         ["soil"] = new() { "game:soil-*" },
         ["crop"] = new() { "game:crop-*" },
+        // Ore showing in the rock near the surface (mined only with a pickaxe).
+        ["ore"] = new() { "game:ore-*", "game:looseores-*" },
+        // Signs of ruins: aged timber and the old pots found in them. GUESS at the codes; extend if the server's ruins use others.
+        ["ruin"] = new() { "game:*-aged*", "game:lootvessel-*", "game:agedwood*" },
     };
 
     /// <summary>Item pattern -> resource kind (what gathering a kind yields). Used by the recipe planner.</summary>
@@ -261,12 +481,27 @@ public class HolyOrderConfig
         ["game:log-placed-*"] = "wood",
         ["game:log-*"] = "wood",
         ["game:stick"] = "sticks",
+        ["game:stone-halite"] = "halite",
+        ["game:stone-granite"] = "knapstone",
+        ["game:stone-andesite"] = "knapstone",
+        ["game:stone-basalt"] = "knapstone",
+        ["game:stone-chert"] = "knapstone",
+        ["game:stone-peridotite"] = "knapstone",
+        ["game:stone-obsidian"] = "knapstone",
         ["game:stone-*"] = "stones",
         ["game:flint"] = "flint",
         ["game:clay-*"] = "clay",
         ["game:rock-*"] = "rock",
         ["game:drygrass"] = "fiber",
-        ["game:cattailtops"] = "fiber",
+        ["game:cattailroot"] = "roots",
+        ["game:papyrusroot"] = "roots",
+        ["game:nugget-nativecopper"] = "copper",
+        ["game:nugget-malachite"] = "copper",
+        ["game:nugget-cassiterite"] = "tin",
+        // Mined ore chunks (ore-{grade}-{ore}-{rock}): a pickaxe of the ore's tier.
+        ["game:ore-*"] = "ore",
+        ["game:cattailtops"] = "reeds",
+        ["game:papyrustops"] = "reeds",
         ["game:fruit-*"] = "food",
         ["game:mushroom-*"] = "food",
         ["game:sand-*"] = "sand",
@@ -278,11 +513,12 @@ public class HolyOrderConfig
     /// <summary>Building material -> list of acceptable items, best first. The item itself is placed (it must be a block).</summary>
     public Dictionary<string, List<MaterialOption>> Materials = new()
     {
+        // Added at startup only when ashenregalia is installed: ["Banner"] = ashenregalia:orderbanner-ranger-ground-north.
         ["WoodWall"] = new() { new("game:log-placed-*-ud", 1), new("game:log-placed-*", 1) },
         ["StoneWall"] = new() { new("game:cobblestone-*", 1), new("game:stonebricks-*", 1), new("game:rock-*", 1) },
         ["Floor"] = new() { new("game:planks-*", 1), new("game:log-placed-*-ud", 1) },
         ["Roof"] = new() { new("game:planks-*", 1), new("game:log-placed-*-ud", 1) },
-        ["Chest"] = new() { new("game:chest-*", 1), new("game:trunk-*", 1), new("game:storagevessel-*", 1), new("game:basket-*", 1) },
+        ["Chest"] = new() { new("game:chest-*", 1), new("game:trunk-*", 1), new("game:stationarybasket-*", 1), new("game:storagevessel-*", 1) },
         ["Torch"] = new() { new("game:torch-*", 1) },
         ["Ladder"] = new() { new("game:ladder-*", 1) },
         ["Altar"] = new() { new("game:cobblestone-*", 1), new("game:rock-*", 1) },
@@ -290,14 +526,29 @@ public class HolyOrderConfig
         ["Earth"] = new() { new("game:soil-*", 1), new("game:gravel-*", 1), new("game:sand-*", 1) },
         // Roads: the turf is cut and the surface laid in gravel (or cobble if there is no gravel). GUESS: change to a path block if you have one.
         ["Road"] = new() { new("game:gravel-*", 1), new("game:cobblestone-*", 1) },
-        // Doors, gates and beds are multi-block or orientation-sensitive. v0.1 leaves an opening instead.
+        // Beds (barracks): a crafted bed, laid foot and head along the planned direction. Hay beds are the cheapest.
+        ["Bed"] = new() { new("game:bed-hay-head-*", 1), new("game:bed-woodaged-head-*", 1), new("game:bed-wood-head-*", 1) },
+        // Pens (1.22.7 recipes): wattle = knife + 5 sticks -> 5 (stone age), rough-hewn fence = axe + log + 2 sticks
+        // -> 8, plank fence after the saw. Before 0.8.45 there was no Fence entry at all, so paddock fences were
+        // skipped as "nothing to place" and the pen was only a trough in the open.
+        ["Fence"] = new() { new("game:wattle-sticks-*", 1), new("game:roughhewnfence-*", 1), new("game:woodenfence-*", 1) },
+        ["FenceGate"] = new() { new("game:wattlegate-*", 1), new("game:roughhewnfencegate-*", 1), new("game:woodenfencegate-*", 1) },
+        // Doors (1.22.7, notes/doors-1.22.7.md): the solid plank door seals a room (crude and ruined ones don't). Hung
+        // only when the Order has one in hand; otherwise a doorway is left open (nothing waits on a door).
+        ["Door"] = new() { new("game:door-solid-*", 1) },
     };
 
     public EquipmentPolicy Equipment = new();
     public Relations Relations = new();
 
     /// <summary>Recipe methods the knights can execute. Others (smithing, clay forming, cooking) are planned for later versions.</summary>
-    public List<string> CraftMethods = new() { "grid", "knap", "clayform", "kiln", "roast", "foundry", "bloomery", "smith", "barrel", "quern", "charcoal", "ship" };
+    /// <summary>
+    /// Class traits the knights count as having for trait-locked recipes. Vanilla locks the crude bow and the crude
+    /// arrow behind the hunter class's "bowyer"; a knight has no class, so none by default (they make the simple bow
+    /// from flax twine like any other player).
+    /// </summary>
+    public List<string> CraftTraits = new();
+    public List<string> CraftMethods = new() { "grid", "knap", "clayform", "kiln", "roast", "foundry", "bloomery", "smith", "barrel", "quern", "charcoal", "ship", "meal" };
 
     /// <summary>Workshop blocks: the item consumed to set one up (null item = a dug spot), and the block that marks it built.</summary>
     public Dictionary<string, StationConfig> Stations = new()
@@ -307,14 +558,24 @@ public class HolyOrderConfig
         ["forge"] = new() { Item = "game:forge", Quantity = 1, Block = "game:forge" },
         ["barrel"] = new() { Item = "game:barrel", Quantity = 1, Block = "game:barrel" },
         ["quern"] = new() { Item = "game:quern-*", Quantity = 1, Block = "game:quern-*" },
-        ["bloomery"] = new() { Item = "game:bloomery-*", Quantity = 1, Block = "game:bloomery-*" },
+        // 1.22.7: the bloomery is bloomerybase-{side} (7 fire bricks, recipes/grid/bloomerybase.json) with a
+        // bloomerychimney (4 fire bricks) on top. "game:bloomery-*" matched nothing, so no bloomery was ever set up.
+        ["bloomery"] = new() { Item = "game:bloomerybase-*", Quantity = 1, Block = "game:bloomerybase-*" },
         ["trough"] = new() { Item = "game:trough-*-small*", Quantity = 1, Block = "game:trough-*" },
+        // Hen box (planks + dry grass): where hens lay (1.22.7 BlockEntityHenBox).
+        ["henbox"] = new() { Item = "game:henbox", Quantity = 1, Block = "game:henbox" },
         ["kiln"] = new() { Item = null, Block = null },
         ["charcoal"] = new() { Item = null, Block = null },
         ["dock"] = new() { Item = null, Block = null },
     };
-    /// <summary>Seconds a knight spends knapping one recipe (a player clicks ~20-40 voxels).</summary>
-    public float KnapSeconds = 25;
+    /// <summary>Seconds per voxel stroke when knapping or clay forming, done voxel by voxel on the real work block (GUESS: a player clicks 3-4 a second).</summary>
+    public float VoxelStrokeSeconds = 0.3f;
+    /// <summary>Real seconds a knight tends a firepit before giving up on food that won't cook (casting gets twice this).</summary>
+    public float HearthGiveUpSeconds = 600;
+    /// <summary>Seconds between hammer strokes at the anvil (GUESS: a player strikes about twice a second).</summary>
+    public float HammerStrokeSeconds = 0.5f;
+    /// <summary>Damage from handling hot metal without tongs (GUESS, players are burned too).</summary>
+    public float HotMetalBurn = 1f;
     /// <summary>Seconds a knight spends on one grid craft (moving items around).</summary>
     public float GridCraftSeconds = 3;
     /// <summary>Seconds a knight needs to place one block (players place ~3-4 per second when stocked; knights are slower and walk). </summary>
@@ -326,7 +587,12 @@ public class HolyOrderConfig
     /// <summary>Clothing per estate/office (cosmetic only). Null = built-in defaults from base game villager clothes.</summary>
     public Dictionary<string, Dictionary<string, string[]>>? OutfitsByRank = null;
 
+    /// <summary>Debug lines (failures, focus, workshop notes) go to the server log when on. Never to chat.</summary>
     public bool DebugChat = false;
+    /// <summary>Seconds before the same knight may speak again (replies to a player excepted).</summary>
+    public float SpeechCooldownSeconds = 45;
+    /// <summary>Seconds between any two lines from the whole Order (replies to a player excepted).</summary>
+    public float OrderSpeechGapSeconds = 6;
 }
 
 public class MaterialOption

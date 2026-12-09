@@ -167,7 +167,8 @@ public sealed partial class GrandMaster
             if (snap.TitheChestItems > 0 && state.Placed.Contains(FactionState.Key(tc)))
                 jobs.Add(new Job { Label = "Forage: carry in the tithe", Priority = 2.4 + Math.Min(2, snap.TitheChestItems / 16.0), Slots = 1, Where = tc.Center,
                     CanDo = k => k.FreeSlots >= 4,
-                    Make = _ => new Order { Kind = OrderKind.Collect, ResourceKind = "tithe", Target = tc.Center, Reason = "carry the tithe to the stores" } });
+                    Make = _ => new Order { Kind = OrderKind.Collect, ResourceKind = "tithe", Target = tc.Center, Reason = "carry the tithe to the stores",
+                        Quantity = (int)Math.Ceiling(state.Ledger.Values.Sum(a => a.AwaitingCollection)) } }); // coin laid out for depositors stays
         }
     }
 }

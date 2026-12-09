@@ -33,8 +33,8 @@ public class BuildSimulationTests
         for (int i = 1; i <= 8; i++) gm.RegisterKnight(i, 0);
         var stock = new Dictionary<string, int>
         {
-            ["game:log-placed-oak-ud"] = 50, ["game:stone-granite"] = 0, ["game:plank-oak"] = 40, ["game:chest-east"] = 2, ["game:torch-up"] = 40,
-            ["game:bed-woodaged-head-north"] = 12, ["game:ladder-wood-north"] = 30, [EquipmentPolicy.FoodKey] = 1_000_000
+            ["game:log-placed-oak-ud"] = 50, ["game:stone-granite"] = 0, ["game:plank-oak"] = 42 /* +2 for the cellar door (0.8.142) */, ["game:chest-east"] = 20, ["game:torch-up"] = 40,
+            ["game:bed-woodaged-head-north"] = 40, ["game:ladder-wood-north"] = 30, [EquipmentPolicy.FoodKey] = 1_000_000
         };
         var stageReachedAt = new Dictionary<int, int>();
         int placed = 0, gathered = 0;

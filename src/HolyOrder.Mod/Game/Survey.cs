@@ -23,6 +23,28 @@ public class Survey
 
     private IBlockAccessor Ba => api.World.BlockAccessor;
 
+    /// <summary>The cellar is the barrels themselves: what liquid stands in each of the Order's barrels, counted as items.</summary>
+    public Dictionary<string, int> Cellar(FactionState state)
+    {
+        var cellar = new Dictionary<string, int>();
+        foreach (var (kind, spot) in state.StationSpots)
+        {
+            if (StationKind.Family(kind) != StationKind.Barrel) continue;
+            var p = new BlockPos(0);
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dz = -1; dz <= 1; dz++)
+                    {
+                        p.Set(spot.X + dx, spot.Y + dy, spot.Z + dz);
+                        if (Ba.GetBlockEntity(p) is not BlockEntityBarrel be || be.Inventory[1].Empty) continue;
+                        var st = be.Inventory[1].Itemstack;
+                        string key = st.Collectible.Code.ToString();
+                        cellar[key] = cellar.GetValueOrDefault(key) + st.StackSize;
+                    }
+        }
+        return cellar;
+    }
+
     public HashSet<string> StationsBuilt(FactionState state)
     {
         var built = new HashSet<string>();
@@ -42,7 +64,7 @@ public class Survey
                     {
                         p.Set(spot.X + dx, spot.Y + dy, spot.Z + dz);
                         var b = Ba.GetBlock(p);
-                        if (b?.Code != null && Glob.Match(sc.Block, b.Code.ToString())) found = true;
+                        if (b?.Code != null && Glob.Match(sc.Block, b.Code.ToString()) && !(b is Vintagestory.GameContent.BlockFirepit fp && fp.Stage < 5)) found = true;
                     }
             if (found) built.Add(kind);
         }
@@ -63,8 +85,12 @@ public class Survey
             if (inv == null) continue;
             var buys = new Dictionary<string, (int, int)>();
             var sells = new Dictionary<string, (int, int)>();
-            foreach (var s in inv.BuyingSlots) if (s?.TradeItem?.Stack != null) buys[s.TradeItem.Stack.Collectible.Code.ToString()] = (s.TradeItem.Price, s.TradeItem.Stock);
-            foreach (var s in inv.SellingSlots) if (s?.TradeItem?.Stack != null) sells[s.TradeItem.Stack.Collectible.Code.ToString()] = (s.TradeItem.Price, s.TradeItem.Stock);
+            // 1.22 traders that have not been opened yet have no trade lists (null slots): nothing to read until they do.
+            if (inv.BuyingSlots == null || inv.SellingSlots == null) continue;
+            // A trade item whose block or item isn't resolved (a removed mod, a trader mid-refresh) has no Collectible
+            // (bench0881: "survey traders failed: NullReferenceException"). Skip that line, not the trader.
+            foreach (var s in inv.BuyingSlots) if (s?.TradeItem?.Stack?.Collectible?.Code != null) buys[s.TradeItem.Stack.Collectible.Code.ToString()] = (s.TradeItem.Price, s.TradeItem.Stock);
+            foreach (var s in inv.SellingSlots) if (s?.TradeItem?.Stack?.Collectible?.Code != null) sells[s.TradeItem.Stack.Collectible.Code.ToString()] = (s.TradeItem.Price, s.TradeItem.Stock);
             int assets = 0;
             try { assets = inv.GetTraderAssets(); } catch (Exception) { }
             list.Add(new TraderSighting { EntityId = e.EntityId, Pos = WorldSense.V(e.Pos), Assets = assets, Buys = buys, Sells = sells });
@@ -81,19 +107,25 @@ public class Survey
             foreach (var e in api.World.GetEntitiesAround(at, r, 12, e => e is EntityAgent && e.Alive && e is not EntityPlayer && e is not EntityKnight))
             {
                 if (seen.ContainsKey(e.EntityId)) continue;
-                bool lead = e.HasBehavior<EntityBehaviorRopeTieable>();
+                var rope = e.GetBehavior<EntityBehaviorRopeTieable>();
+                // Wild stock (generation 0-1) can't take a rope in 1.22 (minGeneration 2): it has to be trapped first.
+                bool lead = rope != null && rope.CanAttach();
                 var rb = e.GetBehavior<EntityBehaviorRideable>();
-                if (!lead && rb == null) continue;
+                var trap = e.Properties?.Attributes?["trappable"];
+                bool trapSmall = trap?["small"]?["trapChance"]?.AsFloat(0) > 0, trapLarge = trap?["large"]?["trapChance"]?.AsFloat(0) > 0;
+                if (rope == null && rb == null && !trapSmall && !trapLarge) continue;
                 if (e.WatchedAttributes.GetTreeAttribute("ownedby") != null) continue; // someone's beast: not ours to take
                 bool saddle = false, bridle = false;
                 var att = e.GetBehavior<EntityBehaviorAttachable>();
                 if (att?.Inventory != null)
                     foreach (var s in att.Inventory)
                     {
-                        var a = s.Itemstack?.Collectible.Attributes;
-                        if (a == null) continue;
-                        saddle |= a.IsTrue("isSaddle");
-                        bridle |= a.IsTrue("isBridle");
+                        if (s.Itemstack == null) continue;
+                        // By attribute (vanilla) or by name (Feverstone: saddle-{type}, bridle-{type}).
+                        string ip = s.Itemstack.Collectible.Code.Path;
+                        var a = s.Itemstack.Collectible.Attributes;
+                        saddle |= a?.IsTrue("isSaddle") == true || ip.Contains("saddle");
+                        bridle |= a?.IsTrue("isBridle") == true || ip.Contains("bridle") || ip.Contains("reins");
                     }
                 var seats = e.GetBehavior<EntityBehaviorSeatable>()?.Seats;
                 string path = e.Code.Path;
@@ -103,7 +135,7 @@ public class Survey
                     Code = e.Code.ToString(),
                     Pos = WorldSense.V(e.Pos),
                     Generation = e.WatchedAttributes.GetInt("generation"),
-                    IsBaby = BabyWords.Any(w => path.Contains(w)),
+                    IsBaby = path.Split('-').Any(seg => BabyWords.Contains(seg)), // by word: "chicken-hen" is no chick
                     CanLead = lead,
                     Rideable = rb != null,
                     HasSaddle = saddle,
@@ -112,10 +144,27 @@ public class Survey
                     LastSaddleBreakDays = rb?.LastSaddleBreakTotalDays ?? 0,
                     RiderId = seats?.FirstOrDefault(s => s.Passenger != null)?.Passenger.EntityId,
                     Milkable = e.HasBehavior("milkable"),
+                    CanMilkNow = CanMilkNow(e),
+                    Male = path.Split('-').Any(seg => seg == "male" || seg == "rooster"),
+                    Female = path.Split('-').Any(seg => seg == "female" || seg == "hen"),
+                    TrapSmall = trapSmall,
+                    TrapLarge = trapLarge,
                     Health = e.GetBehavior<EntityBehaviorHealth>()?.Health ?? 0
                 };
             }
         return seen.Values.ToList();
+    }
+
+    /// <summary>Same test as EntityBehaviorMilkable.CanMilk (1.22.7): calm, gave birth within the lactation window, not milked today.</summary>
+    bool CanMilkNow(Entity e)
+    {
+        if (!e.HasBehavior("milkable")) return false;
+        var mul = e.GetBehavior<EntityBehaviorMultiply>();
+        if (mul == null) return false;
+        if (e.WatchedAttributes.GetFloat("stressLevel") > 0.1f) return false;
+        var cal = e.World.Calendar;
+        if (Math.Max(0, cal.TotalDays - mul.TotalDaysLastBirth) >= 21) return false; // lactatingDaysAfterBirth default; vanilla goats/sheep keep it
+        return cal.TotalHours - e.WatchedAttributes.GetFloat("lastMilkedTotalHours") >= cal.HoursPerDay;
     }
 
     public List<BoatSighting> Boats(IEnumerable<EntityKnight> knights, BlockPos3? home)

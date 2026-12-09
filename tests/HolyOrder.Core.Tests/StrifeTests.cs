@@ -154,6 +154,10 @@ public class StrifeTests
         var serf = s.Knights[12];
         serf.Practice["bow"] = 4; serf.Practice["hunt"] = 5; serf.Practice["sword"] = 2;
         serf.Estate = Estate.ManAtArms; // a serf who took up arms (fighters only)
+        var mate = s.Knights[11]; // and a second, so neither ranges alone (Bill: teams of two or three)
+        mate.Practice["bow"] = 4; mate.Practice["hunt"] = 5; mate.Practice["sword"] = 2; mate.Estate = Estate.ManAtArms;
+        // Pinned: a very curious Ranger rates "Scout" (survey the land) level with the hunt, and the 10% roll decides.
+        serf.Traits.Curiosity = 0.3; mate.Traits.Curiosity = 0.3;
         var knight = s.Knights[2]; // a knight with no woodcraft is not chosen
         knight.Practice["sword"] = 9;
         Tick(gm, 5);
@@ -164,6 +168,7 @@ public class StrifeTests
         Tick(gm, 5.1);
         Assert.Contains(gm.LastJobs, j => j.Label == "Rangers: hunt the Blackwood brigands");
         Assert.Equal(OrderKind.Patrol, gm.CurrentOrders[12].Kind);
-        Assert.Equal("hunt the Blackwood brigands", gm.CurrentOrders[12].Reason);
+        Assert.Equal("hunt the Blackwood brigands", gm.CurrentOrders[12].Reason.Replace(" (with his team)", ""));
+        Assert.Equal("hunt the Blackwood brigands", gm.CurrentOrders[11].Reason.Replace(" (with his team)", ""));
     }
 }

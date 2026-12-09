@@ -14,9 +14,15 @@ public sealed class Relations
     /// <summary>Wildcard patterns of entity codes that count as human (players are always human).</summary>
     public List<string> HumanCodes { get; set; } = new() { "*humanoid*", "*villager*", "*trader*", "*bandit*", "*human*", "*knight*" };
     /// <summary>Animals the Order hunts for food.</summary>
-    public List<string> PreyCodes { get; set; } = new() { "*chicken*", "*hare*", "*pig-*", "*sheep*", "*goat*", "*deer*", "*moose*", "*fowl*", "*rabbit*", "*bighorn*" };
+    public List<string> PreyCodes { get; set; } = new() { "*chicken*", "*hare*", "*pig-*", "*sheep*", "*goat*", "*deer*", "*moose*", "*fowl*", "*rabbit*", "*bighorn*", "*gazelle*" };
     /// <summary>Things never worth fighting (critters, items, projectiles).</summary>
     public List<string> IgnoredCodes { get; set; } = new() { "*butterfly*", "*fish*", "*salmon*", "*item*", "*arrow*", "*projectile*", "*bullet*", "*boat*", "*raft*", "*armorstand*", "*strawdummy*", "*firefly*" };
+    /// <summary>
+    /// Beasts of burden and riding: left alone (and taken in to the paddock), never cut down as unclean. Horses
+    /// (Feverstone's included), donkeys. Ork war mounts (warbeasts' wargs and war boars) are NOT here: they are the
+    /// enemy's cavalry and wild wargs are predators.
+    /// </summary>
+    public List<string> MountCodes { get; set; } = new() { "*horse*", "*foal*", "*donkey*", "*mule*" };
     /// <summary>Player names treated as brothers (Bill can add himself if he wants to walk among them).</summary>
     public List<string> BrotherPlayers { get; set; } = new();
     /// <summary>Player names tolerated (not attacked unless they attack).</summary>
@@ -39,6 +45,7 @@ public sealed class Relations
         }
         if (Glob.AnyMatch(IgnoredCodes, entityCode)) return Stance.Tolerated;
         if (Glob.AnyMatch(PreyCodes, entityCode)) return Stance.Prey;
+        if (!entityCode.StartsWith("warbeasts:") && Glob.AnyMatch(MountCodes, entityCode)) return Stance.Tolerated;
         if (Glob.AnyMatch(HumanCodes, entityCode)) return Stance.Suspect;
         return Stance.Unclean;
     }

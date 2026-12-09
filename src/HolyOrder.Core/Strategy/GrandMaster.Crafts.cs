@@ -17,6 +17,75 @@ namespace HolyOrder.Core.Strategy;
 public sealed partial class GrandMaster
 {
     private readonly Dictionary<string, (double At, List<PlanStep>? Plan, string? Target)> ladderCache = new();
+    /// <summary>
+    /// Plans, failures included. A failed chain (leather, ale, a station item) burns the planner's whole search budget,
+    /// and live 0.8.4 spent over a second a think re-running them all every think. A failure is kept 20 real seconds;
+    /// a plan that worked is kept while the stock it was made against is unchanged (at most 20 s), else 5 s.
+    /// </summary>
+    private readonly Dictionary<string, (double At, long Stamp, long Know, List<PlanStep>? Plan)> planCache = new();
+    /// <summary>Bumped when what the Order knows changes the planner's answers (a search failed).</summary>
+    private long planEpoch;
+    private long KnowledgeStamp() => planEpoch * 1_000_003L + state.Resources.Count * 7919L + planner.StationsAvailable.Count * 104_729L
+                                     + state.Resources.Count(r => r.Failures >= 3) * 15_485_863L;
+    private const double FailedPlanSeconds = 20, StalePlanSeconds = 5;
+    private WorldSnapshot? stampSnap;
+    private const int ReplansPerThink = 3;
+    private int replansLeft;
+    private long knowStamp, knowEpoch;
+    private readonly Dictionary<Dictionary<string, int>, long> stockStamps = new(ReferenceEqualityComparer.Instance);
+    private static long StockStamp(IReadOnlyDictionary<string, int> stock)
+    {
+        long h = stock.Count;
+        foreach (var kv in stock) h += (long)StringComparer.Ordinal.GetHashCode(kv.Key) * 31 + kv.Value * 1_000_003L;
+        return h;
+    }
+    private long planTicks;
+    /// <summary>Single plans over 20 ms: target#quantity -> (worst ms in the last 5 real minutes, when). For /holyorder load.</summary>
+    public Dictionary<string, (double Ms, double At)> SlowPlans { get; } = new();
+    /// <summary>Planning time allowed per think (30 ms).</summary>
+    private static readonly long PlanBudgetTicks = System.Diagnostics.Stopwatch.Frequency * 30 / 1000;
+
+    private List<PlanStep>? CachedPlan(WorldSnapshot snap, string target, int quantity, Dictionary<string, int>? stock = null)
+    {
+        stock ??= snap.Stockpile;
+        string key = target + "#" + quantity + (ReferenceEquals(stock, snap.Stockpile) ? "" : "#own");
+        // Stamps once per think and stock (0.8.7 live: hashing the stock and counting Resources on every call grew
+        // PlanConstruction, PlanVillage and PlanHerd to 40-90 ms a think as the finds piled up).
+        if (!ReferenceEquals(stampSnap, snap)) { stampSnap = snap; stockStamps.Clear(); knowStamp = KnowledgeStamp(); knowEpoch = planEpoch; replansLeft = ReplansPerThink; planTicks = 0; }
+        else if (knowEpoch != planEpoch) { knowStamp = KnowledgeStamp(); knowEpoch = planEpoch; }
+        if (!stockStamps.TryGetValue(stock, out long stamp)) stockStamps[stock] = stamp = StockStamp(stock);
+        long know = knowStamp;
+        bool had = planCache.TryGetValue(key, out var c);
+        if (had && c.Know == know)
+        {
+            double age = snap.RealSeconds - c.At;
+            if (age >= 0 && age < FailedPlanSeconds && (c.Plan == null || c.Stamp == stamp || age < StalePlanSeconds)) return c.Plan;
+        }
+        // Spread the re-planning: a few stale plans are redone each think, the rest keep their old answer a little
+        // longer (0.8.8 live: PlanConstruction spiked to 94 ms when every camp material re-planned in the same think).
+        if (had)
+        {
+            if (replansLeft <= 0) return c.Plan;
+            replansLeft--;
+        }
+        // A time budget for planning per think (local 0.8.17, 212 souls: PlanEquipment up to 329 ms and
+        // PlanConstruction up to 147 ms in single thinks). Past it, the rest wait for the next think.
+        if (planTicks > PlanBudgetTicks) return had ? c.Plan : null;
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        var plan = planner.Plan(target, quantity, stock);
+        long took = System.Diagnostics.Stopwatch.GetTimestamp() - t0;
+        planTicks += took;
+        double ms = took * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        if (ms > 20)
+            SlowPlans[key] = SlowPlans.TryGetValue(key, out var sp) && snap.RealSeconds - sp.At < 300 && sp.Ms > ms ? sp : (ms, snap.RealSeconds);
+        foreach (var gone in SlowPlans.Where(kv => snap.RealSeconds - kv.Value.At >= 300).Select(kv => kv.Key).ToList()) SlowPlans.Remove(gone);
+        planCache[key] = (snap.RealSeconds, stamp, know, plan);
+        if (planCache.Count > 512)
+            foreach (var old in planCache.Where(kv => snap.RealSeconds - kv.Value.At >= FailedPlanSeconds).Select(kv => kv.Key).ToList())
+                planCache.Remove(old);
+        return plan;
+    }
+    private List<RecipeOption>? roastRecipes, mealRecipes;
     private HashSet<string> stationsBuilt = new();
 
     private static string CraftVerb(string method) => method switch
@@ -64,8 +133,16 @@ public sealed partial class GrandMaster
             // Second copies only once the first is standing and busy.
             if (kind != fam && (!stationsBuilt.Contains(fam) || !StationBusy(fam))) continue;
             var placement = new Placement(spot, Material.Station, 30) { StationKind = kind };
-            if (materials.ItemForPlacement(placement) is not (string key, int qty)) continue;
-            bool have = CountMatching(snap.ChestStock, key) >= qty || CountMatching(snap.Stockpile, key) >= qty;
+            if (ItemFor(placement) is not (string key, int qty)) continue;
+            bool Has(string k, int q) => CountMatching(snap.ChestStock, k) >= q || CountMatching(snap.Stockpile, k) >= q;
+            bool have = Has(key, qty);
+            var missingExtra = materials.ExtrasForPlacement(placement).FirstOrDefault(e => !Has(e.MatchKey, e.Quantity));
+            if (have && missingExtra.MatchKey != null)
+            {
+                var ep = CachedPlan(snap, missingExtra.MatchKey, missingExtra.Quantity);
+                if (ep != null) AddPlanJobs(ep, 3.0, "Hearth", jobs);
+                continue;
+            }
             if (have)
             {
                 jobs.Add(new Job { Label = $"Set up the {fam}", Priority = 3.6, PracticeKey = "build", Where = spot.Center,
@@ -74,7 +151,7 @@ public sealed partial class GrandMaster
             else if (fam == StationKind.Firepit && state.CompletedStage >= 0)
             {
                 // The hearth is the first workshop of any household: cooking, and later smelting.
-                var plan = planner.Plan(key, qty, snap.Stockpile);
+                var plan = CachedPlan(snap, key, qty);
                 if (plan != null) AddPlanJobs(plan, 3.0, "Hearth", jobs);
             }
         }
@@ -97,16 +174,73 @@ public sealed partial class GrandMaster
     private void PlanUseStock(WorldSnapshot snap, int population, double foodDays, List<Job> jobs)
     {
         if (state.Home == null) return;
-        // Cooking: raw meat rots and is not edible raw; the firepit turns it into food.
+        // Salting: raw meat cooked keeps five days, salted in a barrel it keeps a year. Players salt what they can't eat
+        // soon, and everything they lay in for the winter (wiki Barrel, Guide:Prepare for Winter). Only with salt in
+        // hand: salt is ground halite, which is found, not planned for.
+        string? curing = null;
+        int salt = CountMatching(snap.Stockpile, equipment.SaltItem);
+        if (salt >= equipment.SaltPerCut && (snap.Season is 2 or 3 || foodDays > 10))
+            foreach (var (raw, cured) in equipment.CureTargets)
+            {
+                int have = CountMatching(snap.Stockpile, raw);
+                if (have < 2) continue;
+                var plan = CachedPlan(snap, cured, Math.Min(have, salt / equipment.SaltPerCut));
+                if (plan == null) continue;
+                AddPlanJobs(plan, 3.2, "Salt the meat", jobs);
+                curing = raw;
+                break;
+            }
+        // Salt for it: when meat waits on salt and halite is known (a Ranger saw a salt dome or a dry lake bed) or in hand,
+        // the halite is fetched and ground (wiki Halite: a dome never runs out; a dry lake bed lies a few blocks down).
+        if (curing == null && (snap.Season is 2 or 3 || foodDays > 10)
+            && (CountMatching(snap.Stockpile, equipment.SaltSource) > 0 || state.Resources.Any(r => r.Kind == equipment.SaltKind && r.Failures < 3)))
+        {
+            int meat = equipment.CureTargets.Keys.Sum(raw => CountMatching(snap.Stockpile, raw));
+            int want = Math.Max(16, meat * equipment.SaltPerCut) - salt;
+            if (want > 0 && CachedPlan(snap, equipment.SaltItem, Math.Min(want, 32)) is { } saltPlan) AddPlanJobs(saltPlan, 2.4, "Salt for the barrel", jobs);
+        }
+        // Meals: with a fired pot at home the hearth cooks a pot of porridge or stew from what is in store (most
+        // servings first), before any roasting: a meal feeds more from the same food, and grain feeds no one otherwise.
+        // No pot yet: one is made (shaped and fired) while the roasting goes on.
+        bool cookedMeal = false;
         if (stationsBuilt.Contains(StationKind.Firepit) && !StationBusy(StationKind.Firepit))
         {
-            foreach (var r in recipes.ByMethod("roast"))
+            mealRecipes ??= recipes.ByMethod("meal").ToList();
+            RecipeOption? best = null;
+            int bestServings = 0;
+            foreach (var r in mealRecipes)
             {
-                var input = r.Inputs.FirstOrDefault(i => !i.IsTool);
-                if (input == null || !equipment.RawFoodPatterns.Any(p => Glob.Match(p, input.MatchKey) || Glob.Match(input.MatchKey, p))) continue;
+                var food = r.Inputs.Where(i => !i.IsTool && !i.MatchKey.Contains("firewood")).ToList();
+                if (food.Count == 0) continue;
+                if (curing != null && food.Any(i => Glob.Match(i.MatchKey, curing) || Glob.Match(curing, i.MatchKey))) continue; // going to the barrel
+                int servings = Math.Min(r.MaxBatch, food.Min(i => CountMatching(snap.Stockpile, i.MatchKey) / Math.Max(1, i.Quantity)));
+                if (servings > bestServings) { best = r; bestServings = servings; }
+            }
+            if (best != null && bestServings >= (foodDays < 2 ? 1 : 2))
+            {
+                if (CountMatching(snap.Stockpile, equipment.PotItem) > 0)
+                {
+                    var plan = CachedPlan(snap, best.OutputKey, bestServings);
+                    if (plan != null) { AddPlanJobs(plan, foodDays < 2 ? 6.2 : 4.2, "Cook a meal", jobs); cookedMeal = true; }
+                }
+                else if (CachedPlan(snap, equipment.PotItem, 1) is { } potPlan) AddPlanJobs(potPlan, foodDays < 2 ? 3.0 : 2.2, "A cooking pot", jobs);
+            }
+        }
+        // Cooking: raw meat rots and is not edible raw; the firepit turns it into food.
+        if (!cookedMeal && stationsBuilt.Contains(StationKind.Firepit) && !StationBusy(StationKind.Firepit))
+        {
+            roastRecipes ??= recipes.ByMethod("roast").Where(r =>
+            {
+                var i0 = r.Inputs.FirstOrDefault(i => !i.IsTool);
+                return i0 != null && equipment.RawFoodPatterns.Any(p => Glob.Match(p, i0.MatchKey) || Glob.Match(i0.MatchKey, p));
+            }).ToList();
+            foreach (var r in roastRecipes)
+            {
+                var input = r.Inputs.First(i => !i.IsTool);
+                if (curing != null && (Glob.Match(input.MatchKey, curing) || Glob.Match(curing, input.MatchKey))) continue; // going to the barrel
                 int have = CountMatching(snap.Stockpile, input.MatchKey);
                 if (have < input.Quantity) continue;
-                var plan = planner.Plan(r.OutputKey, Math.Min(have / Math.Max(1, input.Quantity), r.MaxBatch) * r.OutputQuantity, snap.Stockpile);
+                var plan = CachedPlan(snap, r.OutputKey, Math.Min(have / Math.Max(1, input.Quantity), r.MaxBatch) * r.OutputQuantity);
                 if (plan != null) AddPlanJobs(plan, foodDays < 2 ? 6 : 4, "Cook", jobs);
                 break; // one dish at a time per hearth
             }
@@ -114,7 +248,7 @@ public sealed partial class GrandMaster
         // Hides: tan them before they spoil; leather is needed for tack, armour and bags.
         if (equipment.HidePatterns.Any(p => Have(snap.Stockpile, new() { p }) > 0))
         {
-            var plan = planner.Plan(equipment.LeatherItem, 1, snap.Stockpile);
+            var plan = CachedPlan(snap, equipment.LeatherItem, 1);
             if (plan != null) AddPlanJobs(plan, 2.6, "Tannery", jobs);
         }
         // Brewing: only with a food surplus. Ale for the Sabbath table and for trade.
@@ -123,7 +257,7 @@ public sealed partial class GrandMaster
             foreach (var target in equipment.BrewTargets)
             {
                 if (CountMatching(snap.Stockpile, target) >= 10) break;
-                var plan = planner.Plan(target, 10, snap.Stockpile);
+                var plan = CachedPlan(snap, target, 10);
                 if (plan == null) continue;
                 AddPlanJobs(plan, 1.6, "Brewhouse", jobs);
                 break;
@@ -139,7 +273,36 @@ public sealed partial class GrandMaster
     private void PlanArmoury(WorldSnapshot snap, List<KnightState> alive, double threat, List<Job> jobs)
     {
         var fighters = alive.Where(k => state.Knights.TryGetValue(k.EntityId, out var p) && p.IsFighter).ToList();
-        if (fighters.Count == 0 || state.CompletedStage < 1) return;
+        if (fighters.Count == 0) return;
+        // Before the ringwork: only a fighting man with no real weapon (his spear broke: bench08134, four copper spears in
+        // 30 min, Osric died empty-handed) gets one, from the chest if there is one, else the cheapest that can be made.
+        if (state.CompletedStage < 1)
+        {
+            var bare = fighters.Where(k => !k.RealWeapon && !(state.Knights.TryGetValue(k.EntityId, out var bp) && (bp.Ranger || bp.Female))).ToList();
+            if (bare.Count == 0) return;
+            var wl = equipment.Preferences[GearSlot.Weapon];
+            if (wl.Any(p => CountMatching(snap.ChestStock, p) > 0))
+            {
+                long id = bare[0].EntityId;
+                jobs.Add(new Job { Label = "Arm (Weapon)", Priority = 7, CanDo = k => k.EntityId == id,
+                    Make = _ => new Order { Kind = OrderKind.Equip, Target = HomeV, Reason = "a weapon from the armoury: his broke" } });
+                return;
+            }
+            const string key = "early-weapon";
+            if (!ladderCache.TryGetValue(key, out var ew) || snap.RealSeconds - ew.At > 30)
+            {
+                ew = (snap.RealSeconds, null, null);
+                // From the cheapest named rung up: whatever can be made soonest.
+                foreach (var rung in wl.AsEnumerable().Reverse().Where(r => !(r.EndsWith("-*") && r.Count(c => c == '-') <= 1)))
+                {
+                    var plan = CachedPlan(snap, rung, Math.Min(bare.Count, 3));
+                    if (plan != null) { ew = (snap.RealSeconds, plan, rung); break; }
+                }
+                ladderCache[key] = ew;
+            }
+            if (ew.Plan != null) AddPlanJobs(ew.Plan, 6 + threat * 0.5, "Make Weapon (a broken one)", jobs);
+            return;
+        }
 
         void Climb(GearSlot slot, double pri, bool everyone)
         {
@@ -174,7 +337,7 @@ public sealed partial class GrandMaster
                 for (int i = 0; i < worstRank && i < ladder.Count; i++)
                 {
                     if (ladder[i].EndsWith("-*") && ladder[i].Count(c => c == '-') <= 1) break;
-                    var plan = planner.Plan(ladder[i], 1, snap.Stockpile);
+                    var plan = CachedPlan(snap, ladder[i], 1);
                     if (plan != null) { cached = (snap.RealSeconds, plan, ladder[i]); break; }
                 }
                 ladderCache[cacheKey] = cached;
@@ -198,7 +361,7 @@ public sealed partial class GrandMaster
             int users = alive.Count(k => k.Carried.Keys.Any(key => Glob.Match(weapon, key)));
             if (users == 0) continue;
             if (CountMatching(snap.Stockpile, ammo) >= users * 12) continue;
-            var plan = planner.Plan(ammo, Math.Min(users * 12, 24), snap.Stockpile);
+            var plan = CachedPlan(snap, ammo, Math.Min(users * 12, 24));
             if (plan != null) AddPlanJobs(plan, 3 + threat * 0.5, "Ammunition", jobs);
         }
     }

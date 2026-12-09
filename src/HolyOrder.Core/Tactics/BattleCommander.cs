@@ -21,6 +21,12 @@ public sealed class Battle
     public bool WeInitiated { get; set; }
     public bool NearHome { get; set; }
     public bool Avoiding { get; set; }
+    /// <summary>The fight went so badly that we broke it off: no turning back to it this battle, and every man makes off his own way.</summary>
+    public bool Broken { get; set; }
+    /// <summary>A beast fight that dragged on with nothing killed: the line stands down and goes back to work; only those
+    /// it goes for fight it (bench08111: one warboar kept up to 132 of 144 in Fight for 50 min, never killed, never gone).</summary>
+    public bool StoodDown { get; set; }
+    public double StartSeconds { get; set; }
     public double StartRatio { get; set; }
     public double StartDays { get; set; }
     public double LastContactSeconds { get; set; }
@@ -31,6 +37,8 @@ public sealed class Battle
     public HashSet<long> EnemiesSeen { get; } = new();
     public int OurDeaths { get; set; }
     public int EnemyDeaths { get; set; }
+    /// <summary>Real seconds of the last enemy killed (0 = none yet).</summary>
+    public double LastEnemyDeathSeconds { get; set; }
     public HashSet<long> RotatedToRear { get; } = new();
     public HashSet<long> FlankGroup { get; } = new();
     /// <summary>Cavalry cycle per rider: waiting on the wing, charging, or rallying back to re-form.</summary>
@@ -54,6 +62,12 @@ public sealed partial class BattleCommander
 {
     public const double DetectRadius = 40;
     public const double BattleEndQuietSeconds = 12;
+    /// <summary>Real seconds a fight with beasts may go on with none of them killed before the men stand down.</summary>
+    public double BeastStalemateSeconds { get; set; } = 180;
+    /// <summary>Real seconds a wild (not hated) beast may stand in view doing nothing before the men stand down.</summary>
+    public double StandDownSeconds { get; set; } = 60;
+    private readonly Dictionary<long, double> firstSeen = new(), lastThreat = new();
+    private readonly HashSet<long> watched = new();
 
     private readonly Rng rng;
     public Battle? Current { get; private set; }
@@ -108,9 +122,18 @@ public sealed partial class BattleCommander
     /// Called every think tick. Returns combat orders for the knights involved (others keep their jobs),
     /// or an empty dictionary if there is no fight.
     /// </summary>
+    /// <summary>How many times the enemy's strength we send against it (the rest keep working).</summary>
+    public double ResponseOvermatch { get; set; } = 2.5;
+    public int MinResponders { get; set; } = 3;
+
     public Dictionary<long, Order> Tick(WorldSnapshot snap, IReadOnlyDictionary<long, KnightProfile> profiles,
-        Doctrine doctrine, V3? home, bool haveKeep, V3? gatePos, Action<BattleOutcome> onFinished, long? grandMasterId = null)
+        Doctrine doctrine, V3? home, bool haveKeep, V3? gatePos, Action<BattleOutcome> onFinished, long? grandMasterId = null,
+        IReadOnlyList<V3>? beset = null)
     {
+        // beset: where our own people who are no fighters (a woodcutter, a miner, a man at a reed bed) are being set
+        // upon right now. A beast there is our fight too, though no fighting man stands near it (bench0881: bears and
+        // wolves killed 22 serfs at their trades out of sight of the line, and nobody went).
+        beset ??= Array.Empty<V3>();
         Shouts.Clear();
         tickProfiles = profiles;
         var orders = new Dictionary<long, Order>();
@@ -120,12 +143,47 @@ public sealed partial class BattleCommander
         var hostiles = snap.Sightings.Where(s => IsHostileNow(s, snap, home)).ToList();
         // Only threats near us or near home matter for a battle.
         hostiles = hostiles.Where(s => aliveKnights.Any(k => k.Pos.HorizontalDistanceTo(s.Pos) < DetectRadius)
-                                       || (home is V3 h && h.HorizontalDistanceTo(s.Pos) < DetectRadius)).ToList();
+                                       || (home is V3 h && h.HorizontalDistanceTo(s.Pos) < DetectRadius)
+                                       || beset.Any(p => p.HorizontalDistanceTo(s.Pos) < 12)).ToList();
+
+        // A wild beast that only stands about is watched, not fought for ever (stall0865: three bear alarms, "seen"
+        // 2552 times, held 25 men in line or rallying at a shaft for twenty minutes while the camp stood still). Once
+        // one has been in view StandDownSeconds without going for anyone, coming within 6 of a man or 12 of home, the
+        // men stand down; the moment it does any of that it is a fight again. The hated (orcs, thralls) are never let be.
+        {
+            double nowS = snap.RealSeconds;
+            foreach (var s in hostiles)
+            {
+                firstSeen.TryAdd(s.EntityId, nowS);
+                bool threat = s.TargetingEntityId is long tt && aliveKnights.Any(k => k.EntityId == tt)
+                              || aliveKnights.Any(k => k.Pos.DistanceTo(s.Pos) < 6)
+                              || home is V3 hm && hm.HorizontalDistanceTo(s.Pos) < 12
+                              || snap.DamageTaken > 0 && aliveKnights.Any(k => k.Pos.DistanceTo(s.Pos) < 10);
+                if (threat) { lastThreat[s.EntityId] = nowS; watched.Remove(s.EntityId); }
+            }
+            bool Idle(Sighting s) => !doctrine.IsHated(s.GroupKey) && s.Stance != Stance.Suspect
+                && nowS - firstSeen[s.EntityId] > StandDownSeconds
+                && nowS - (lastThreat.TryGetValue(s.EntityId, out var lt) ? lt : firstSeen[s.EntityId]) > StandDownSeconds;
+            int before = hostiles.Count;
+            var idle = hostiles.Where(Idle).ToList();
+            if (idle.Count > 0)
+            {
+                hostiles = hostiles.Except(idle).ToList();
+                foreach (var s in idle)
+                    if (watched.Add(s.EntityId)) doctrine.Note($"The {s.GroupKey} keeps its distance; the men stand down and keep an eye on it.");
+            }
+            if (firstSeen.Count > 500) { firstSeen.Clear(); lastThreat.Clear(); watched.Clear(); }
+        }
 
         if (Current != null)
         {
-            foreach (var d in snap.Deaths) if (Current.OurFighters.Contains(d.KnightId)) Current.OurDeaths++;
-            foreach (var k in snap.Kills) if (Current.EnemiesSeen.Contains(k.VictimId)) Current.EnemyDeaths++;
+            // Every one of ours killed at the fight counts, serfs closing up behind the line too (bench0898: 28 dead
+            // to two bears at home before the break, the serfs' deaths not counted).
+            foreach (var d in snap.Deaths)
+                if (Current.OurFighters.Contains(d.KnightId) || d.Pos.HorizontalDistanceTo(Current.Anchor) < 40 && d.KillerGroup == Current.EnemyGroup) Current.OurDeaths++;
+            // The commander's death is seen as his death (bench0898: two commanders died and only "away from the fight" handovers were logged).
+            if (Current.Command.CommanderId is long cmd && snap.Deaths.Any(d => d.KnightId == cmd)) Current.Command.CommanderDied = true;
+            foreach (var k in snap.Kills) if (Current.EnemiesSeen.Contains(k.VictimId)) { Current.EnemyDeaths++; Current.LastEnemyDeathSeconds = snap.RealSeconds; }
             Current.DamageTaken += snap.DamageTaken;
             Current.DamageDealt += snap.DamageDealt;
         }
@@ -140,8 +198,45 @@ public sealed partial class BattleCommander
         // Fighters: everyone except knights far away working who are not needed. Defending home pulls everyone.
         V3 enemyCentre = Centroid(hostiles.Select(s => s.Pos));
         bool nearHome = home is V3 hh && hh.HorizontalDistanceTo(enemyCentre) < DetectRadius;
-        var fighters = aliveKnights.Where(k => nearHome || k.Pos.HorizontalDistanceTo(enemyCentre) < DetectRadius * 1.5).ToList();
+        bool besetHere = beset.Any(p => p.HorizontalDistanceTo(enemyCentre) < 16);
+        var fighters = aliveKnights.Where(k => nearHome || k.Pos.HorizontalDistanceTo(enemyCentre) < (besetHere ? 120 : DetectRadius * 1.5)).ToList();
         if (fighters.Count == 0) return orders;
+        // Send what the fight needs, not everyone (a lone crawler drew 37 men in the 0.6.1 live test, and 30 of them
+        // spent the fight "rallying" out of touch while the work stood still). The nearest go first until we overmatch
+        // the enemy ResponseOvermatch times; anyone within 5 blocks of a foe, or attacked, fights regardless.
+        {
+            double need = Math.Max(1, hostiles.Sum(s => EnemyStrength(s, doctrine))) * ResponseOvermatch;
+            var chosen = new List<KnightState>();
+            double have = 0;
+            // With no armed man among them, the bare-handed don't go looking for the beast; only those it is already on
+            // fight back (local 0.8.28: bears killed 19 founders in the first 150 s as the whole band closed on them).
+            bool anyArmed = fighters.Any(k => k.Weapon.Class != WeaponClass.None);
+            // Men with only a work tool stay out of the line while men with real arms are there to hold it; they fight
+            // only what is already on them, or if the armed are too few to make the odds (they make up the numbers last).
+            bool Kitted(KnightState k) => k.RealWeapon && k.Weapon.Class != WeaponClass.None;
+            bool anyKitted = fighters.Any(Kitted);
+            // In the camp itself, though, a beast picks them off one by one if only its victim fights back (stall0859:
+            // one brown bear killed six by Home). Enough bare hands together can bring it down: if all within 30 make
+            // the odds, they all go at it. If they can't, nobody stands to be picked off (they withdraw, below).
+            bool mob = false;
+            if (!anyArmed && nearHome)
+            {
+                double all = fighters.Where(k => hostiles.Min(s => s.Pos.HorizontalDistanceTo(k.Pos)) < 30).Sum(KnightStrength);
+                mob = Math.Sqrt(all / Math.Max(0.1, hostiles.Sum(s => EnemyStrength(s, doctrine)))) >= 1;
+                if (mob) anyArmed = true;
+            }
+            // Armed men answer first; the empty-handed only make up the numbers (local 0.8.8: the lords stood in line bare-handed).
+            foreach (var k in fighters.OrderBy(k => k.Weapon.Class == WeaponClass.None ? 2 : Kitted(k) ? 0 : 1).ThenBy(k => hostiles.Min(s => s.Pos.HorizontalDistanceTo(k.Pos))))
+            {
+                bool inContact = hostiles.Any(s => s.Pos.HorizontalDistanceTo(k.Pos) < 5 || s.TargetingEntityId == k.EntityId);
+                if (!inContact && have >= need && chosen.Count >= MinResponders) continue;
+                if (!inContact && !anyArmed) continue;
+                if (!inContact && anyKitted && !Kitted(k) && have >= need) continue;
+                chosen.Add(k); have += KnightStrength(k);
+            }
+            if (chosen.Count == 0) chosen.Add(fighters.OrderBy(k => hostiles.Min(s => s.Pos.HorizontalDistanceTo(k.Pos))).First()); // someone keeps an eye on it
+            fighters = chosen;
+        }
 
         double ours = fighters.Sum(KnightStrength);
         double theirs = hostiles.Sum(s => EnemyStrength(s, doctrine));
@@ -170,7 +265,8 @@ public sealed partial class BattleCommander
             double theirHp = hostiles.Sum(s => Math.Max(1, s.Health));
             Current.PredictedDamageTaken = theirDps * (theirHp / Math.Max(0.5, ourDps));
 
-            if (!beingAttacked && ratio < doctrine.EngageRatioVs(group))
+            bool bareHanded = fighters.All(k => k.Weapon.Class == WeaponClass.None);
+            if ((!beingAttacked || bareHanded && ratio < 1) && ratio < doctrine.EngageRatioVs(group))
             {
                 Current.Avoiding = true;
                 doctrine.Note($"Sighted {hostiles.Count} {group}. Odds {ratio:0.00} below our rule of {doctrine.EngageRatioVs(group):0.00}: we withdraw and watch.");
@@ -185,6 +281,27 @@ public sealed partial class BattleCommander
         }
 
         var b = Current;
+        if (b.StartSeconds <= 0) b.StartSeconds = snap.RealSeconds;
+        bool beastsOnly = hostiles.All(h => !h.IsPlayer && h.WeaponClass is not (WeaponClass.Ranged or WeaponClass.Firearm) && !h.GroupKey.Contains("orc") && !h.GroupKey.Contains("ork") && !h.GroupKey.Contains("goblin"));
+        // Three minutes with no beast killed, counted from the start or the last kill (bench08134: one wolf of a pack
+        // killed early and the "none killed" rule never fired; 120+ in Fight for 20 minutes).
+        if (!b.StoodDown && beastsOnly && snap.RealSeconds - Math.Max(b.StartSeconds, b.LastEnemyDeathSeconds) > BeastStalemateSeconds)
+        {
+            b.StoodDown = true;
+            doctrine.Note($"Three minutes and the {group} is neither killed nor gone. The men stand down and go back to work; whoever it goes for fights it off.");
+        }
+        if (b.StoodDown)
+        {
+            fighters = fighters.Where(k => hostiles.Any(s => s.TargetingEntityId == k.EntityId || s.Pos.HorizontalDistanceTo(k.Pos) < 4)).ToList();
+            b.LastContactSeconds = snap.RealSeconds;
+            foreach (var k in fighters)
+            {
+                var foe = hostiles.Where(s => s.TargetingEntityId == k.EntityId || s.Pos.HorizontalDistanceTo(k.Pos) < 4).OrderBy(s => s.Pos.HorizontalDistanceTo(k.Pos)).First();
+                orders[k.EntityId] = Make(b, k.Weapon.CanShoot && foe.Pos.HorizontalDistanceTo(k.Pos) > 4 ? CombatStance.Shoot : CombatStance.Engage, k, foe.EntityId, null, V3.Zero,
+                    k.Weapon.Class == WeaponClass.None ? "the line stood down: it went for him, he fights it off" : "the line stood down: it went for him, he fights it");
+            }
+            return orders;
+        }
         b.LastContactSeconds = snap.RealSeconds;
         foreach (var f in fighters) b.OurFighters.Add(f.EntityId);
         foreach (var h in hostiles) b.EnemiesSeen.Add(h.EntityId);
@@ -195,8 +312,22 @@ public sealed partial class BattleCommander
         ComputeReach(b, commander, fighters, profiles, now);
         if (b.Command.Issued.Count == 0 && !b.Avoiding) Shout(b, commander.EntityId, "plan", PlanCall(b.Plan), now, 0);
 
-        // If we were avoiding but they come at us, we fight.
-        if (b.Avoiding && beingAttacked)
+        // If we were avoiding but they come at us, we fight: unless we are bare-handed and outmatched, when standing
+        // only feeds it one man at a time.
+        bool hopelessBare = fighters.All(k => k.Weapon.Class == WeaponClass.None) && ratio < 1;
+        // Losses and nothing to show for them: break it off (bench0894: one brown bear killed 34 in two and a half minutes,
+        // one every few seconds, while the line kept feeding men into it). Four dead, or a sixth of those who fought,
+        // for fewer than a third as many of theirs.
+        // Against big beasts (a bear) the bar is lower: three dead, or a tenth.
+        bool bigBeasts = hostiles.All(h => !h.IsPlayer && h.MaxHealth > 22);
+        int breakAt = bigBeasts ? Math.Max(3, b.OurFighters.Count / 10) : Math.Max(4, b.OurFighters.Count / 6);
+        if (!b.Broken && b.OurDeaths >= breakAt && b.EnemyDeaths * 3 < b.OurDeaths)
+        {
+            b.Broken = true; b.Avoiding = true;
+            doctrine.Note($"{b.OurDeaths} of ours dead and {b.EnemyDeaths} of the {group}: we break off the fight and scatter.");
+            Shout(b, commander.EntityId, "break", "Break off! Every man away, scatter!", now, 0);
+        }
+        if (b.Avoiding && beingAttacked && !hopelessBare && !b.Broken)
         {
             b.Avoiding = false;
             b.Plan = doctrine.ChoosePlan(rng, b.ContextKey, ratio, mix, nearHome, haveKeep);
@@ -206,10 +337,23 @@ public sealed partial class BattleCommander
 
         if (b.Avoiding)
         {
-            V3 safe = home ?? (Centroid(fighters.Select(f => f.Pos)) - (enemyCentre - Centroid(fighters.Select(f => f.Pos))).HorizontalNormalized() * 30);
+            // Home, unless the foe is at home: then simply away from it.
+            V3 safe = home is V3 hs && hs.HorizontalDistanceTo(enemyCentre) > 30 ? hs
+                : Centroid(fighters.Select(f => f.Pos)) - (enemyCentre - Centroid(fighters.Select(f => f.Pos))).HorizontalNormalized() * 40;
             foreach (var f in fighters)
-                orders[f.EntityId] = new Order { Kind = OrderKind.Fight, Reason = "withdraw from superior foe",
-                    Combat = new CombatOrder { BattleId = b.Id, Stance = CombatStance.FallBack, FallBackTo = safe, Anchor = safe, Facing = b.Facing } };
+            {
+                var to = safe;
+                if (b.Broken)
+                {
+                    // Scattered: each his own way out, all away from it, so it can run down one at most, not the crowd.
+                    var away = (f.Pos - enemyCentre).HorizontalNormalized();
+                    if (double.IsNaN(away.X) || away.HorizontalLength < 0.5) away = (safe - enemyCentre).HorizontalNormalized();
+                    double ang = ((f.EntityId * 37) % 100 / 100.0 - 0.5) * 1.6;
+                    to = f.Pos + new V3(away.X * Math.Cos(ang) - away.Z * Math.Sin(ang), 0, away.X * Math.Sin(ang) + away.Z * Math.Cos(ang)) * 45;
+                }
+                orders[f.EntityId] = new Order { Kind = OrderKind.Fight, Reason = b.Broken ? "break off and scatter" : "withdraw from superior foe",
+                    Combat = new CombatOrder { BattleId = b.Id, Stance = CombatStance.FallBack, FallBackTo = to, Anchor = to, Facing = b.Facing } };
+            }
             Shout(b, commander.EntityId, "withdraw", "Too many. Back, quietly. We watch them.", now, 30);
             return Deliver(b, orders, commander, fighters, hostiles, now);
         }
@@ -274,6 +418,46 @@ public sealed partial class BattleCommander
 
             // Wounded rotate out. Brave and zealous knights stay a little longer, as people do.
             double retreatAt = doctrine.RetreatHealth * (1.15 - 0.3 * zeal);
+            // A big beast (a bear) takes a man from 60% to dead in a few blows: against one he leaves the front early (bench08109).
+            if (hostiles.Any(h => h.MaxHealth > Math.Max(1, k.MaxHealth) * 1.5 && h.Pos.HorizontalDistanceTo(k.Pos) < 20)) retreatAt = Math.Max(retreatAt, 0.6);
+            // A beast already on a wounded man runs him down if he turns his back (bench0878: five armed men killed by
+            // raccoons, one at a time, on their way to the rear). He stands and fights it, as a player would.
+            // Only a small beast (a raccoon, a fox, a wolf: no bigger than half again a man). A wounded man who stands
+            // against a bear dies (bench0894: 31 of a bear's 34 victims were wounded men told to stand and fight it).
+            var onHim = k.HealthFraction < retreatAt
+                ? hostiles.FirstOrDefault(h => h.TargetingEntityId == k.EntityId && !h.IsPlayer && h.WeaponClass is not (WeaponClass.Ranged or WeaponClass.Firearm)
+                                               && h.Pos.HorizontalDistanceTo(k.Pos) < 4 && h.MaxHealth <= Math.Max(1, k.MaxHealth) * 1.5)
+                : null;
+            if (onHim != null)
+            {
+                orders[k.EntityId] = Make(b, CombatStance.Engage, k, onHim.EntityId, null, V3.Zero, "wounded, but it is on him: he fights it");
+                continue;
+            }
+            // A big beast after a wounded man follows him to the rear and into the crowd (bench0898: lords killed on
+            // "rotating to the rear"). He runs well clear his own way; the line goes at the beast from behind.
+            if (k.HealthFraction < retreatAt && hostiles.FirstOrDefault(h => h.TargetingEntityId == k.EntityId && h.MaxHealth > Math.Max(1, k.MaxHealth) * 1.5) is { } after)
+            {
+                var away = (k.Pos - after.Pos).HorizontalNormalized();
+                if (double.IsNaN(away.X) || away.HorizontalLength < 0.5) away = b.Facing * -1;
+                // A man cannot outrun a bear (bench08109: men died on "he runs clear"). If sound armed men are near and not
+                // past the beast, he gets behind them and they take it on the spears; else he runs clear as before.
+                var sound = fighters.Where(o => o.EntityId != k.EntityId && o.Weapon.Class != WeaponClass.None && o.HealthFraction >= 0.6
+                                                && o.Pos.HorizontalDistanceTo(k.Pos) < 30).ToList();
+                if (sound.Count >= 2)
+                {
+                    var c0 = Centroid(sound.Select(o => o.Pos));
+                    var toLine = (c0 - k.Pos).HorizontalNormalized();
+                    bool notPast = c0.HorizontalDistanceTo(after.Pos) > 3 && (double.IsNaN(toLine.X) || toLine.X * away.X + toLine.Z * away.Z > -0.3);
+                    var behind = (c0 - after.Pos).HorizontalNormalized();
+                    if (notPast && !double.IsNaN(behind.X))
+                    {
+                        orders[k.EntityId] = Make(b, CombatStance.FallBack, k, null, c0 + behind * 6, V3.Zero, $"wounded, the {after.GroupKey} after him: he gets behind the spears");
+                        continue;
+                    }
+                }
+                orders[k.EntityId] = Make(b, CombatStance.FallBack, k, null, k.Pos + away * 45, V3.Zero, $"wounded, the {after.GroupKey} after him: he runs clear");
+                continue;
+            }
             if (k.HealthFraction < retreatAt)
             {
                 b.RotatedToRear.Add(k.EntityId);
@@ -310,6 +494,16 @@ public sealed partial class BattleCommander
                 continue;
             }
 
+            // Bare hands or a tool against a big beast is no fight (bench0898: noble ladies, a constable and a sergeant
+            // with weapon=none killed on "strike" by bears). They keep well back of the line, out of its reach.
+            if (k.Weapon.Class == WeaponClass.None && target != null && target.MaxHealth > Math.Max(1, k.MaxHealth) * 1.5)
+            {
+                var away = (k.Pos - target.Pos).HorizontalNormalized();
+                if (double.IsNaN(away.X) || away.HorizontalLength < 0.5) away = b.Facing * -1;
+                var back = target.Pos.HorizontalDistanceTo(k.Pos) < 12 ? k.Pos + away * 25 : b.Anchor - b.Facing * 14;
+                orders[k.EntityId] = Make(b, CombatStance.FallBack, k, null, back, V3.Zero, $"no weapon against the {target.GroupKey}: he keeps back");
+                continue;
+            }
             // Melee: hold the slot until the enemy reaches the line. Undisciplined knights break ranks earlier.
             double engageDistance = b.Plan == BattlePlan.WedgeCharge ? 8 : 2.5 + (1 - discipline) * 3;
             double slotToTarget = target != null ? FormationGeometry.ToWorld(b.Anchor, b.Facing, slot.Offset).HorizontalDistanceTo(target.Pos) : 999;

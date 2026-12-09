@@ -17,7 +17,9 @@ public enum Material { WoodWall, StoneWall, Floor, Roof, Door, Gate, Chest, Bed,
     /// <summary>Remove whatever block is here (breaching an enemy wall, clearing a path). Needs the right tool.</summary>
     Breach,
     /// <summary>A road surface: the turf at ground level is cut with a shovel and replaced (gravel by default).</summary>
-    Road }
+    Road,
+    /// <summary>A standing banner (ashenregalia's Ranger banner). Skipped when the server has no banner item configured.</summary>
+    Banner }
 
 public static class MaterialRules
 {
@@ -28,6 +30,10 @@ public static class MaterialRules
 public sealed record Placement(BlockPos3 Pos, Material Material, int Stage)
 {
     public string? StationKind { get; init; }
+    /// <summary>For a bed: the direction (x, z) from the foot cell, which is this placement, to the head cell.</summary>
+    public (int X, int Z)? Facing { get; init; }
+    /// <summary>For a banner: whose ("house:{code}", "outlaws", "rising"); null = the Order's own.</summary>
+    public string? Tag { get; init; }
 }
 
 public sealed record CastleStage(int Index, string Name, List<Placement> Placements);
@@ -42,9 +48,14 @@ public static class CastlePlanner
     public static readonly string[] StageNames = { "Camp", "Ringwork", "Motte", "Hall", "Shell keep", "Stone curtain", "Chapel", "Concentric wall" };
 
     /// <summary>Choose the best site among surveyed candidates, using learned weights.</summary>
-    public static SiteSurvey? ChooseSite(IEnumerable<SiteSurvey> candidates, Doctrine d)
+    /// <param name="reeds">Known reed beds (cattail, papyrus) and <paramref name="clay"/> clay banks. The players' day one
+    /// (wiki Starter Guide, forum "first 5 days"): camp by a lake with cattails, because the first chest, baskets and
+    /// the clay pots all come from the shore. A site within 48 blocks of both is worth about as much as a flat one.</param>
+    public static SiteSurvey? ChooseSite(IEnumerable<SiteSurvey> candidates, Doctrine d, IReadOnlyCollection<V3>? reeds = null, IReadOnlyCollection<V3>? clay = null)
     {
-        double W(string k) => d.SiteWeights.TryGetValue(k, out var v) ? v : 1;
+        double W(string k) => d.SiteWeights.TryGetValue(k, out var v) ? v : k switch { "reeds" => 0.9, "clay" => 0.6, _ => 1 };
+        static double Near(BlockPos3 c, IReadOnlyCollection<V3>? spots) =>
+            spots == null || spots.Count == 0 ? 0 : 1 - Math.Clamp(spots.Min(s => s.HorizontalDistanceTo(c.Center)) / 48.0, 0, 1);
         return candidates
             .Select(s => (s, score:
                 W("flatness") * s.Flatness
@@ -52,6 +63,8 @@ public static class CastlePlanner
                 + W("water") * (1 - Math.Clamp(s.WaterDistance / 40.0, 0, 1))
                 + W("wood") * s.WoodDensity
                 + W("stone") * s.StoneAccess
+                + W("reeds") * Near(s.Center, reeds)
+                + W("clay") * Near(s.Center, clay)
                 - W("danger") * Math.Min(2, s.DangerNearby)))
             .OrderByDescending(x => x.score)
             .Select(x => x.s)
@@ -78,12 +91,24 @@ public static class CastlePlanner
         var gd = gateDir.HorizontalNormalized();
         (int gx, int gz) = Math.Abs(gd.X) > Math.Abs(gd.Z) ? (Math.Sign(gd.X), 0) : (0, gd.Z >= 0 ? 1 : -1);
 
-        // 0 Camp
-        stages.Add(new CastleStage(0, StageNames[0], new List<Placement>
+        // 0 Camp: the stockpile and fire, then a barracks for the founding band (one bed each, Templar fashion:
+        // the Rule had every brother sleep in the common dormitory, lit through the night).
+        var camp = new List<Placement>
         {
             new(At(center.X, center.Z, groundY), Material.Chest, 0),
             new(At(center.X + 1, center.Z, groundY), Material.Torch, 0)
-        }));
+        };
+        bool barracks = r >= 12;
+        // The long side wall opposite the workshops, running from front to back of the bailey.
+        (int sx, int sz) = (fz2(gx, gz), fx2(gx, gz)); // left of the gate direction
+        if (barracks)
+        {
+            // The dormitory, designed for the band and fitted to the ground, against the side wall of the bailey, door to the yard.
+            int bx = center.X + sx * (r - 5), bz = center.Z + sz * (r - 5);
+            camp.AddRange(Architect.Design(new ArchRequest { Purpose = "barracks", At = new BlockPos3(bx, 0, bz), Front = (-sx, -sz), Occupants = Math.Clamp(brothers, 2, 2 * (r - 2)),
+                Wealth = 0.3, Seed = center.X * 31 + center.Z, Stage = 0 }, groundY).Placements);
+        }
+        stages.Add(new CastleStage(0, StageNames[0], camp.GroupBy(p => p.Pos).Select(g => g.Last()).ToList()));
 
         // 1 Ringwork: ditch two wide, two deep, at r+2..r+3 (causeway left at the gate), palisade at r.
         var ring = new List<Placement>();
@@ -121,7 +146,15 @@ public static class CastlePlanner
         // 3 Hall in the bailey, to one side of the motte.
         var hall = new List<Placement>();
         int hx = center.X + (gz != 0 ? (r - 4) : 0), hz = center.Z + (gx != 0 ? (r - 4) : 0);
-        BuildBox(hall, hx, groundY(hx, hz), hz, 2, 3, 3, Material.WoodWall, Material.Roof, 3, doorDir: (gz != 0 ? -1 : 0, gx != 0 ? -1 : 0));
+        (int, int) hallDoor = (gz != 0 ? -1 : 0, gx != 0 ? -1 : 0);
+        if (barracks)
+        {
+            // The barracks has that side wall; the hall goes to the front corner on the workshop side, door facing in.
+            hx = center.X - sx * (r - 6) + gx * (r - 5);
+            hz = center.Z - sz * (r - 6) + gz * (r - 5);
+            hallDoor = (sx, sz);
+        }
+        BuildBox(hall, hx, groundY(hx, hz), hz, 2, 3, 3, Material.WoodWall, Material.Roof, 3, doorDir: hallDoor);
         hall.Add(new(At(hx, hz, groundY), Material.Chest, 3)); // the stores
         stages.Add(new CastleStage(3, StageNames[3], hall));
 
@@ -181,6 +214,12 @@ public static class CastlePlanner
         stages.Add(new CastleStage(7, StageNames[7], outer));
 
         // Later placements win where shapes overlap.
+        {
+            // The hall's cellar, kept clear of everything else in the bailey (camp, barracks, motte, keep, chapel, workshops).
+            var taken = stages.Where(st => st.Index != 1).SelectMany(st => st.Placements).Select(p => (p.Pos.X, p.Pos.Z))
+                .Concat(Workshop(center, groundY, gateDir, brothers).Values.Select(v => (v.X, v.Z))).ToHashSet();
+            hall.AddRange(Cellar(hx, hz, center, r, groundY, 3, taken));
+        }
         return stages.Select(st => st with { Placements = st.Placements.GroupBy(p => p.Pos).Select(g => g.Last()).ToList() }).ToList();
     }
 
@@ -229,7 +268,8 @@ public static class CastlePlanner
     }
 
     /// <summary>A serf's cottage: 3x3 inside, log walls two high, plank roof, an opening for a door.</summary>
-    public static CastleStage Cottage(int index, BlockPos3 center, Func<int, int, int> groundY, V3 gateDir, int brothers)
+    public static CastleStage Cottage(int index, BlockPos3 center, Func<int, int, int> groundY, V3 gateDir, int brothers,
+        int occupants = 4, double wealth = 0.25, string culture = "order", bool stone = false)
     {
         int r = Math.Clamp(7 + brothers / 2, 7, 14) + 4;
         var gd = gateDir.HorizontalNormalized();
@@ -239,9 +279,9 @@ public static class CastlePlanner
         int along = r + 20 + (index / 2) * 7;
         int hx = center.X + gx * along + (gz != 0 ? side * 5 : 0);
         int hz = center.Z + gz * along + (gx != 0 ? side * 5 : 0);
-        var list = new List<Placement>();
-        BuildBox(list, hx, groundY(hx, hz), hz, 2, 2, 2, Material.WoodWall, Material.Roof, 10 + index, doorDir: (gz != 0 ? -side : 0, gx != 0 ? -side : 0));
-        return new CastleStage(10 + index, $"Cottage {index + 1}", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
+        // Each house is designed for its household (Architect): size, form and walls by who lives there, on its own plot.
+        return Architect.Design(new ArchRequest { Purpose = "house", At = new BlockPos3(hx, 0, hz), Front = (gz != 0 ? -side : 0, gx != 0 ? -side : 0),
+            Occupants = occupants, Wealth = wealth, Culture = culture, Stone = stone, Seed = index * 7919 + center.X * 31 + center.Z, Stage = 10 + index, Name = $"Cottage {index + 1}" }, groundY);
     }
 
     /// <summary>
@@ -291,6 +331,8 @@ public static class CastlePlanner
             list.Add(new(new BlockPos3(x, groundY(x, z), z), gate ? Material.FenceGate : Material.Fence, 20 + index));
         }
         list.Add(new(new BlockPos3(cx, groundY(cx, cz), cz), Material.Station, 20 + index) { StationKind = Strategy.StationKind.Trough });
+        // Hens lay in a hen box when there is one (else on the bare ground, where the eggs are hard to find).
+        if (index == 0) list.Add(new(new BlockPos3(cx - rx * 3 - fx * 3, groundY(cx - rx * 3 - fx * 3, cz - rz * 3 - fz * 3), cz - rz * 3 - fz * 3), Material.Station, 20) { StationKind = Strategy.StationKind.Henbox });
         return new CastleStage(20 + index, index == 0 ? "Paddock" : $"Paddock {index + 1}", list);
     }
 
@@ -448,6 +490,160 @@ public static class CastlePlanner
         BuildBox(list, at.X, y, at.Z, 1, 1, 4, Material.WoodWall, Material.Roof, 52, doorDir: (0, 1));
         list.Add(new(new BlockPos3(at.X, y, at.Z), Material.Ladder, 52));
         return new CastleStage(52, "Dovecote", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
+    }
+
+    /// <summary>A Rangers' lodge: a log hut (5x5 outside, three high, roofed) with two beds, a chest and a torch. Stage 60.</summary>
+    public static CastleStage RangerLodge(BlockPos3 at, Func<int, int, int> groundY)
+    {
+        var list = new List<Placement>();
+        int y = groundY(at.X, at.Z);
+        BuildBox(list, at.X, y, at.Z, 2, 2, 3, Material.WoodWall, Material.Roof, 60, doorDir: (0, 1));
+        list.Add(new(new BlockPos3(at.X - 1, y, at.Z), Material.Bed, 60) { Facing = (0, -1) });
+        list.Add(new(new BlockPos3(at.X + 1, y, at.Z), Material.Bed, 60) { Facing = (0, -1) });
+        list.Add(new(new BlockPos3(at.X, y, at.Z - 1), Material.Chest, 60));
+        list.Add(new(new BlockPos3(at.X + 1, y, at.Z + 1), Material.Torch, 60));
+        list.Add(new(new BlockPos3(at.X + 2, y, at.Z + 4), Material.Banner, 60)); // outside, by the door: this is the Rangers' house
+        return new CastleStage(60, "Lodge", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
+    }
+
+    /// <summary>
+    /// A banner on a seat's own ground: three to five blocks from the centre toward the gate, in the first cell no other
+    /// placement of the layout uses. Added to the given stage (a lord raises his banner over his ringwork).
+    /// </summary>
+    public static void AddBanner(List<CastleStage> layout, int stage, BlockPos3 center, V3 gate, Func<int, int, int> groundY, string? tag)
+    {
+        if (layout.Count == 0) return;
+        stage = Math.Clamp(stage, 0, layout.Count - 1);
+        var taken = layout.SelectMany(s => s.Placements).Select(p => (p.Pos.X, p.Pos.Z)).ToHashSet();
+        var g = gate.HorizontalNormalized();
+        for (int d = 3; d <= 8; d++)
+            for (int side = 0; side <= 3; side++)
+                foreach (int sgn in new[] { 1, -1 })
+                {
+                    int x = center.X + (int)Math.Round(g.X * d - g.Z * side * sgn), z = center.Z + (int)Math.Round(g.Z * d + g.X * side * sgn);
+                    if (taken.Contains((x, z))) continue;
+                    layout[stage].Placements.Add(new Placement(new BlockPos3(x, groundY(x, z), z), Material.Banner, layout[stage].Index) { Tag = tag });
+                    return;
+                }
+    }
+
+    /// <summary>A hideout: a low sod hut (earth walls, two high, turf-and-thatch roof), a bed and a chest, no light. Stage 61.</summary>
+    public static CastleStage Hideout(BlockPos3 at, Func<int, int, int> groundY)
+    {
+        var list = new List<Placement>();
+        int y = groundY(at.X, at.Z);
+        BuildBox(list, at.X, y, at.Z, 2, 1, 2, Material.Earth, Material.Roof, 61, doorDir: (0, 1));
+        list.Add(new(new BlockPos3(at.X - 1, y, at.Z), Material.Bed, 61) { Facing = (1, 0) });
+        list.Add(new(new BlockPos3(at.X + 1, y, at.Z), Material.Chest, 61));
+        return new CastleStage(61, "Hideout", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
+    }
+
+    /// <summary>The village tavern: a log hall (9x7 outside, three high), a chest for the tavern's stores and torches. Stage 62.</summary>
+    public static CastleStage Tavern(BlockPos3 at, Func<int, int, int> groundY)
+    {
+        var list = new List<Placement>();
+        int y = groundY(at.X, at.Z);
+        BuildBox(list, at.X, y, at.Z, 4, 3, 3, Material.WoodWall, Material.Roof, 62, doorDir: (0, 1));
+        list.Add(new(new BlockPos3(at.X - 3, y, at.Z - 2), Material.Chest, 62));
+        list.Add(new(new BlockPos3(at.X + 3, y, at.Z - 2), Material.Torch, 62));
+        list.Add(new(new BlockPos3(at.X - 3, y, at.Z + 2), Material.Torch, 62));
+        return new CastleStage(62, "Tavern", list.GroupBy(p => p.Pos).Select(g => g.Last()).ToList());
+    }
+
+    private static int fz2(int gx, int gz) => gz;   // left of (gx, gz) is (gz, -gx)
+    private static int fx2(int gx, int gz) => -gx;
+
+    /// <summary>
+    /// The barracks: a long log hall against the side wall of the bailey, one bed per brother (up to 20) in two rows,
+    /// heads to the walls and an aisle down the middle, a door at the front end, a torch inside.
+    /// </summary>
+    private static List<Placement> Barracks(BlockPos3 center, Func<int, int, int> groundY, int r, int gx, int gz, int sx, int sz, int brothers)
+    {
+        int beds = Math.Clamp(brothers, 2, 2 * (r - 4));
+        int perSide = (beds + 1) / 2;
+        int halfLen = (perSide + 1) / 2 + 1; // bed rows run -(halfLen-1)..(halfLen-1); the ends stay clear for the door and the torch
+        int bx = center.X + sx * (r - 5), bz = center.Z + sz * (r - 5);
+        int y0 = groundY(bx, bz);
+        var list = new List<Placement>();
+        // Long axis along the gate direction; the hall is 3 wide inside (bed, aisle, bed; a bed is 2 long, so 5 wide inside).
+        int hxW = gx != 0 ? halfLen + 1 : 3, hzW = gz != 0 ? halfLen + 1 : 3;
+        BuildBox(list, bx, y0, bz, hxW, hzW, 3, Material.WoodWall, Material.Roof, 0, doorDir: (gx, gz));
+        int n = 0;
+        for (int i = -(halfLen - 1); i <= halfLen - 1 && n < beds; i++)
+        {
+            foreach (int side in new[] { -1, 1 })
+            {
+                if (n >= beds) break;
+                // Foot one cell off the aisle, head against the wall.
+                int fx = bx + gx * i + sx * side * 1, fz = bz + gz * i + sz * side * 1;
+                list.Add(new(new BlockPos3(fx, y0, fz), Material.Bed, 0) { Facing = (sx * side, sz * side) });
+                n++;
+            }
+        }
+        list.Add(new(new BlockPos3(bx - gx * halfLen, y0, bz - gz * halfLen), Material.Torch, 0)); // on the floor at the far end of the aisle
+        return list;
+    }
+
+    /// <summary>
+    /// A food cellar beside the hall, on the bailey side: a 3x3 room two high, dug out under the turf so the natural
+    /// soil is its walls and roof, with a stepped trench down to its opening. This is how players keep food in 1.22
+    /// (wiki Guide:Cellar): a room no bigger than 7x7x7 whose walls are mostly stone, soil or ceramic and that lets in
+    /// no sky is cooler than outside, down to about a quarter of the spoil rate with storage vessels in it. A room only
+    /// counts once a real door closes it (a crude door does not); the Order leaves door cells open for now, so the
+    /// cellar is only cool once a door is hung. Its chest is placed after the dig, tagged "cellar": food goes there.
+    /// Digs are within the reach of a man standing on the turf (3 down), so nothing here needs tunnelling.
+    /// </summary>
+    public const string CellarChestTag = "cellar-chest", CellarTag = "cellar", CellarDoorTag = "cellar-door";
+
+    public static List<Placement> Cellar(int hx, int hz, BlockPos3 center, int r, Func<int, int, int> groundY, int stage, ISet<(int, int)> taken)
+    {
+        // Room cells a = 0..2 out from the hall, b = -1..1 across, starting 4 out from the hall's centre (clear of its
+        // wall), then the steps at a = 3..5. The first side that fits inside the palisade and clear of everything else:
+        // toward the middle of the bailey first, then either flank, then behind.
+        int dxc = center.X - hx, dzc = center.Z - hz;
+        (int, int) main = Math.Abs(dxc) >= Math.Abs(dzc) ? (Math.Sign(dxc) == 0 ? 1 : Math.Sign(dxc), 0) : (0, Math.Sign(dzc));
+        var sides = new[] { main, (-main.Item2, main.Item1), (main.Item2, -main.Item1), (-main.Item1, -main.Item2) };
+        foreach (var (ax, az) in sides)
+        foreach (int shift in new[] { 0, -2, 2, -4, 4 }) // slid along the hall's side if something is in the way
+        {
+            (int bx, int bz) = (-az, ax);
+            int ox = hx + ax * 4 + bx * shift, oz = hz + az * 4 + bz * shift;
+            (int x, int z) C(int a, int b) => (ox + ax * a + bx * b, oz + az * a + bz * b);
+            bool fits = true;
+            for (int a = 0; a <= 5 && fits; a++)
+                for (int b = -1; b <= 1 && fits; b++)
+                {
+                    if (a >= 3 && b != 0) continue;
+                    var (x, z) = C(a, b);
+                    fits = Math.Abs(x - center.X) <= r - 1 && Math.Abs(z - center.Z) <= r - 1 && !taken.Contains((x, z));
+                }
+            if (fits) return CellarAt(C, groundY(C(1, 0).x, C(1, 0).z), stage);
+        }
+        return new List<Placement>(); // no room in this bailey
+    }
+
+    private static List<Placement> CellarAt(Func<int, int, (int x, int z)> C, int g, int stage)
+    {
+        // g: first air above the turf at the room's middle.
+        var list = new List<Placement>();
+        for (int a = 0; a <= 2; a++)
+            for (int b = -1; b <= 1; b++)
+            {
+                var (x, z) = C(a, b);
+                list.Add(new(new BlockPos3(x, g - 2, z), Material.Ditch, stage));
+                // The corner where the cellar's chest will stand once the hole is dug (a placement holds one block, so
+                // the chest is planned after the stage is done, on this spot: see GrandMaster.PlanCellar).
+                list.Add(new(new BlockPos3(x, g - 3, z), Material.Ditch, stage) { Tag = a == 0 && b == -1 ? CellarChestTag : null });
+            }
+        // The way in, from the far side (toward the yard): steps of one block down to the room's floor.
+        // a=3 opening (3 deep under open sky so a man can walk in upright), a=4 two deep, a=5 one deep, then the yard.
+        foreach (var (a, depth) in new[] { (3, 3), (4, 2), (5, 1) })
+        {
+            var (x, z) = C(a, 0);
+            // The opening's bottom cell (a=3, 3 down) is where the cellar's door hangs once the Order has one.
+            for (int d = 1; d <= depth; d++) list.Add(new(new BlockPos3(x, g - d, z), Material.Ditch, stage) { Tag = a == 3 && d == 3 ? CellarDoorTag : null });
+        }
+        return list;
     }
 
     private static void BuildBox(List<Placement> list, int cx, int y0, int cz, int hx, int hz, int height,

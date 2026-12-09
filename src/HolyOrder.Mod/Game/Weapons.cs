@@ -86,18 +86,44 @@ public static class Weapons
         double dist = from.DistanceTo(to);
         double yaw = Math.Atan2(to.X - from.X, to.Z - from.Z);
         double pitch = Math.Atan2(to.Y - from.Y, Math.Sqrt((to.X - from.X) * (to.X - from.X) + (to.Z - from.Z) * (to.Z - from.Z)));
+        // Nobody shoots almost straight down or at arm's length: it goes into his own feet.
+        if (dist < 3.5 || pitch < -50 * GameMath.DEG2RAD) return false;
         pitch += 0.0045 * dist / Math.Max(0.3, speed); // arc compensation, a rule of thumb not a solver. GUESS: tune in game.
         double err = cfg.AimErrorDegrees * GameMath.DEG2RAD;
         yaw += Gauss() * err;
         pitch += Gauss() * err;
         var dir = new Vec3d(Math.Sin(yaw) * Math.Cos(pitch), Math.Sin(pitch), Math.Cos(yaw) * Math.Cos(pitch));
 
+        // Out of his own body first (bench08102: four Rangers killed by their own arrows, killer = himself at distance 0:
+        // the arrow was born inside his own hitbox, and at a close, low target it struck him on the way out).
+        from = from.AddCopy(dir.X * 1.0, dir.Y * 1.0, dir.Z * 1.0);
+        // A block between him and the mark (he shoots from beside cover, a trunk, a rise): the arrow would strike it and
+        // can glance back into him (bench08104: one more Ranger killed by his own arrow, standing by cover against wolves).
+        if (!ClearFlight(k.World, from, to)) return false;
         e.Pos.SetPosWithDimension(from);
         e.Pos.Motion.Set(dir.X * speed, dir.Y * speed, dir.Z * speed);
         e.World = k.World;
         (e as IProjectile)?.PreInitialize();
         k.World.SpawnPriorityEntity(e);
         k.Pos.Yaw = (float)yaw;
+        return true;
+    }
+
+    /// <summary>No solid block on the straight line between the two points (half-block steps).</summary>
+    private static bool ClearFlight(IWorldAccessor world, Vec3d a, Vec3d b)
+    {
+        var ba = world.BlockAccessor;
+        double dist = a.DistanceTo(b);
+        var step = (b - a) / Math.Max(1, dist * 2);
+        var p = a.Clone();
+        var bp = new BlockPos(0);
+        for (int i = 0; i <= dist * 2; i++)
+        {
+            bp.Set((int)Math.Floor(p.X), (int)Math.Floor(p.Y), (int)Math.Floor(p.Z));
+            var block = ba.GetBlock(bp);
+            if (block.Id != 0 && block.CollisionBoxes != null && block.CollisionBoxes.Length > 0) return false;
+            p.Add(step);
+        }
         return true;
     }
 
@@ -157,8 +183,12 @@ public class MeleeAdapter : IWeaponAdapter
         if (target.ReceiveDamage(src, damage) && target is EntityAgent victim) k.DidAttack(src, victim);
         if (slot != null && !slot.Empty)
         {
+            string had = slot.Itemstack.Collectible.Code?.ToString();
             slot.Itemstack.Collectible.OnAttackingWith(k.World, k, target, slot);
             slot.MarkDirty();
+            // Worn out on that blow, as a player's would be (bench08132: a lord died with an empty hand; this tells a
+            // broken weapon apart from a lost one).
+            if (slot.Empty) k.World.Logger.Notification("[HolyOrder] weapon broke: {0} ({1}) {2}", k.GetName(), k.EntityId, had);
         }
         float after = target.WatchedAttributes.GetTreeAttribute("health")?.GetFloat("currenthealth") ?? 0;
         return Math.Max(0, before - after);
@@ -188,6 +218,7 @@ public class BowAdapter : IWeaponAdapter
     {
         var arrowSlot = NextArrow(k);
         if (arrowSlot == null) return false;
+        if (k.Pos.XYZ.DistanceTo(target.Pos.XYZ) < 3.5) return false; // never at arm's length (the arrow is kept)
         var bow = slot.Itemstack.Collectible;
         float damage = (bow.Attributes?["damage"].AsFloat(0) ?? 0) + (arrowSlot.Itemstack.Collectible.Attributes?["damage"].AsFloat(0) ?? 0);
         var stack = arrowSlot.TakeOut(1);
@@ -198,6 +229,13 @@ public class BowAdapter : IWeaponAdapter
         if (strength <= 0) strength = 1;
         k.World.PlaySoundAt(new AssetLocation("sounds/bow-release"), k, null, false, 8);
         bool ok = Weapons.Launch(k, target, code, stack, damage, bow.Attributes?["damageTier"].AsInt(0) ?? 0, strength, 1 - breakChance, slot.Itemstack);
+        if (!ok)
+        {
+            // Not loosed: the arrow goes back in the quiver.
+            if (arrowSlot.Empty) arrowSlot.Itemstack = stack; else arrowSlot.Itemstack.StackSize += stack.StackSize;
+            arrowSlot.MarkDirty();
+            return false;
+        }
         bow.DamageItem(k.World, k, slot);
         slot.MarkDirty();
         return ok;

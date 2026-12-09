@@ -16,6 +16,10 @@ public interface IMaterialCatalog
     (string MatchKey, int Quantity)? ItemFor(Material m);
     /// <summary>Per placement (stations differ by kind). Defaults to the material's item.</summary>
     (string MatchKey, int Quantity)? ItemForPlacement(Placement p) => ItemFor(p.Material);
+    /// <summary>Anything else the placement consumes (a firepit is lit on dry grass under its firewood).</summary>
+    IReadOnlyList<(string MatchKey, int Quantity)> ExtrasForPlacement(Placement p) => System.Array.Empty<(string, int)>();
+    /// <summary>Every item that would do for this material, in the catalog's order (a wooden chest, a trunk, a reed chest...).</summary>
+    IReadOnlyList<(string MatchKey, int Quantity)> OptionsFor(Material m) => System.Array.Empty<(string, int)>();
 }
 
 public enum GearSlot { Weapon, Sidearm, Axe, Pickaxe, Shovel, Knife, Hoe, Shield, Head, Body, Legs, Bow, Ammo }
@@ -39,19 +43,26 @@ public sealed class EquipmentPolicy
     public Dictionary<GearSlot, List<string>> Preferences { get; set; } = new()
     {
         [GearSlot.Weapon] = ByMetal("game:blade-longsword-{m}", "game:blade-falx-{m}", "game:spear-generic-{m}", "game:blade-{m}-*")
-            .Concat(new[] { "game:spear-generic-*", "game:spear-*", "game:blade-*", "game:club-*" }).ToList(),
-        [GearSlot.Axe] = ByMetal("game:axe-felling-{m}").Append("game:axe-felling-*").ToList(),
+            // A knapped flint spear: the weapon a young Order can make before it has a smithy (code a guess for 1.22.7).
+            .Concat(new[] { "game:spear-generic-flint", "game:spear-generic-*", "game:spear-*", "game:blade-*", "game:club-*" }).ToList(),
+        // Metal axes are axe-felling-{metal}; the knapped stone ones are axe-{stone} (flint, chert, granite...) and
+        // axe-bone-{stone} (1.22.7 recipes/grid/tool/axe.json).
+        [GearSlot.Axe] = ByMetal("game:axe-felling-{m}").Concat(new[] { "game:axe-felling-*", "game:axe-flint", "game:axe-chert", "game:axe-obsidian", "game:axe-*" }).ToList(),
         [GearSlot.Pickaxe] = ByMetal("game:pickaxe-{m}").Append("game:pickaxe-*").ToList(),
         [GearSlot.Shovel] = ByMetal("game:shovel-{m}").Append("game:shovel-*").ToList(),
         [GearSlot.Knife] = ByMetal("game:knife-generic-{m}").Append("game:knife-*").ToList(),
         [GearSlot.Hoe] = ByMetal("game:hoe-{m}").Append("game:hoe-*").ToList(),
-        [GearSlot.Shield] = ByMetal("game:shield-*-{m}*").Append("game:shield-*").ToList(),
-        [GearSlot.Head] = ByMetal("game:armor-head-plate-{m}", "game:armor-head-scale-{m}", "game:armor-head-chain-{m}", "game:armor-head-brigandine-{m}")
-            .Concat(new[] { "game:armor-head-*" }).ToList(),
-        [GearSlot.Body] = ByMetal("game:armor-body-plate-{m}", "game:armor-body-scale-{m}", "game:armor-body-chain-{m}", "game:armor-body-brigandine-{m}")
-            .Concat(new[] { "game:armor-body-*" }).ToList(),
-        [GearSlot.Legs] = ByMetal("game:armor-legs-plate-{m}", "game:armor-legs-scale-{m}", "game:armor-legs-chain-{m}", "game:armor-legs-brigandine-{m}")
-            .Concat(new[] { "game:armor-legs-*" }).ToList(),
+        // 1.22.7 shields (variants are itemstack attributes, not codes); the crude one is sticks and reed tops, a young Order's shield.
+        [GearSlot.Shield] = new() { "game:shield-metal", "game:shield-woodmetalleather", "game:shield-woodmetal", "game:shield-crude", "game:shield-*" },
+        [GearSlot.Head] = ByMetal("game:armor-head-plate-{m}", "game:armor-head-scale-{m}", "game:armor-head-chain-{m}", "game:armor-head-brigandine-{m}", "game:armor-head-lamellar-{m}")
+            // Cheap kinds a young Order can make without a smithy, best first (1.22.7 codes from the real assets; kinds a slot lacks, or that can't be planned, are skipped).
+            .Concat(new[] { "game:armor-head-sewn-linen", "game:armor-head-lamellar-wood", "game:armor-head-sewn-leather", "game:armor-head-hide-bear-*", "game:armor-head-improvised-wood", "game:armor-head-jerkin-leather", "game:armor-head-*" }).ToList(),
+        [GearSlot.Body] = ByMetal("game:armor-body-plate-{m}", "game:armor-body-scale-{m}", "game:armor-body-chain-{m}", "game:armor-body-brigandine-{m}", "game:armor-body-lamellar-{m}")
+            // Cheap kinds a young Order can make without a smithy, best first (1.22.7 codes from the real assets; kinds a slot lacks, or that can't be planned, are skipped).
+            .Concat(new[] { "game:armor-body-sewn-linen", "game:armor-body-lamellar-wood", "game:armor-body-sewn-leather", "game:armor-body-hide-bear-*", "game:armor-body-improvised-wood", "game:armor-body-jerkin-leather", "game:armor-body-*" }).ToList(),
+        [GearSlot.Legs] = ByMetal("game:armor-legs-plate-{m}", "game:armor-legs-scale-{m}", "game:armor-legs-chain-{m}", "game:armor-legs-brigandine-{m}", "game:armor-legs-lamellar-{m}")
+            // Cheap kinds a young Order can make without a smithy, best first (1.22.7 codes from the real assets; kinds a slot lacks, or that can't be planned, are skipped).
+            .Concat(new[] { "game:armor-legs-sewn-linen", "game:armor-legs-lamellar-wood", "game:armor-legs-sewn-leather", "game:armor-legs-hide-bear-*", "game:armor-legs-improvised-wood", "game:armor-legs-jerkin-leather", "game:armor-legs-*" }).ToList(),
         // Guns from the server's gun mod are put at the top of this list by the mod from its Firearms config.
         // Gearlock Firearms 2.0.0 guns first (they only come from traders or loot: the rifle needs a bought schematic).
         [GearSlot.Bow] = new() {
@@ -77,29 +88,99 @@ public sealed class EquipmentPolicy
     public Dictionary<string, string> WaddingFor { get; set; } = new() { ["forgottenfirearms:gearlock-*"] = "game:drygrass" };
 
     /// <summary>Riding tack. Patterns because the codes differ between versions and mods.</summary>
-    public List<string> SaddlePatterns { get; set; } = new() { "game:*saddle*" };
-    public List<string> BridlePatterns { get; set; } = new() { "game:*bridle*", "game:*reins*" };
+    public List<string> SaddlePatterns { get; set; } = new() { "game:*saddle*", "feverstonehorses:saddle-*", "*:*saddle*" };
+    public List<string> BridlePatterns { get; set; } = new() { "game:*bridle*", "game:*reins*", "feverstonehorses:bridle-*", "*:*bridle*" };
     public string RopeItem { get; set; } = "game:rope";
     /// <summary>What goes into troughs (the trough itself decides which animals eat it).</summary>
-    public List<string> FeedPatterns { get; set; } = new() { "game:grain-*", "game:hay*", "game:drygrass", "game:vegetable-*" };
+    /// <summary>
+    /// What troughs take (1.22.7 blocktypes/wood/trough-small.json contentConfig): grain, vegetables, legumes, pressed
+    /// mash, raw cassava. Not hay or dry grass: an animal fed those never counts a portion toward breeding.
+    /// </summary>
+    public List<string> FeedPatterns { get; set; } = new() { "game:grain-*", "game:vegetable-*", "game:legume-*", "game:pressedmash-*", "game:rawcassava-raw" };
+    /// <summary>Bait for animal traps: anything a wild animal's diet takes (grain for fowl, vegetables and fruit for beasts).</summary>
+    public List<string> TrapBaitPatterns { get; set; } = new() { "game:grain-*", "game:vegetable-*", "game:fruit-*", "game:legume-*" };
+    /// <summary>Reed basket trap (stationarybasket + stick: stone age) for fowl and young; the trap crate (planks + nails) for young beasts.</summary>
+    public string SmallTrap { get; set; } = "game:baskettrap-*";
+    public string LargeTrap { get; set; } = "game:trapcrate-*";
+    public string EggPattern { get; set; } = "game:egg-chicken-raw";
+    /// <summary>Milk goes into a liquid container: the wooden bucket (planks + rope), then into a barrel.</summary>
+    public string MilkPail { get; set; } = "game:woodbucket";
+    /// <summary>One herdsman per this many animals (at least two once there is a herd).</summary>
+    public int AnimalsPerHerdsman { get; set; } = 6;
+    /// <summary>Breeding stock: one male kept for this many females of his kind; the rest of the males go to the table.</summary>
+    public int FemalesPerMale { get; set; } = 5;
+    /// <summary>A flock or herd below this many of a kind is left to breed (hens keep their eggs to hatch).</summary>
+    public int BreedTo { get; set; } = 8;
+    /// <summary>
+    /// Fertilisers (1.22.7 fertilizerProps, N/P/K): compost 40/8/8 (64 L of rot sealed in a barrel 20 days gives 16),
+    /// bone meal 3/30/0 (a bone in the quern), saltpeter 13/0/44, potash (K plus a lasting boost). A field holds at
+    /// most 150 of each waiting to be released.
+    /// </summary>
+    public List<string> FertilizerPatterns { get; set; } = new() { "game:compost", "game:bonemeal", "game:saltpeter", "game:potash" };
+    /// <summary>Fertiliser kept in store once there are fields.</summary>
+    public int FertilizerStock { get; set; } = 16;
     public List<string> FishingRodPatterns { get; set; } = new() { "game:fishingpole*", "game:fishingrod*" };
     public List<string> BaitPatterns { get; set; } = new() { "game:*bait*", "game:worm*", "game:insect-*", "game:redmeat-raw", "game:fish-raw*" };
     /// <summary>What the brewhouse makes when there is surplus. First reachable wins.</summary>
     public List<string> BrewTargets { get; set; } = new() { "game:*mead*", "game:*wine*", "game:*cider*", "game:*beer*", "game:*ale*" };
     /// <summary>Raw foods to cook before they rot (the firepit roast recipes decide what is possible).</summary>
-    public List<string> RawFoodPatterns { get; set; } = new() { "game:redmeat-raw", "game:poultry-raw", "game:bushmeat-raw", "game:fish-raw*", "game:dough-*" };
+    /// <summary>
+    /// Cattail and papyrus roots are not food raw but roast at the firepit into vegetable-cookedcattailroot /
+    /// -cookedpapyrusroot: the staple of a new camp before the first harvest.
+    /// </summary>
+    /// <summary>
+    /// Salting (1.22.7 barrel recipe curedmeat: 2 salt and 1 raw meat sealed 480 h). Cured meat keeps a year fresh where
+    /// cooked meat keeps five days. Salt is ground halite (quern). Raw item -> cured item.
+    /// </summary>
+    public Dictionary<string, string> CureTargets { get; set; } = new()
+    {
+        ["game:redmeat-raw"] = "game:redmeat-cured", ["game:poultry-raw"] = "game:poultry-cured",
+        ["game:bushmeat-raw"] = "game:bushmeat-cured", ["game:fish-raw"] = "game:fish-cured"
+    };
+    public string SaltItem { get; set; } = "game:salt";
+    /// <summary>What salt is ground from (one halite stone gives two salt in a quern) and the resource kind it is found as.</summary>
+    public string SaltSource { get; set; } = "game:stone-halite";
+    public string SaltKind { get; set; } = "halite";
+    /// <summary>Salt this much at least per meat cut (the recipe's ratio).</summary>
+    public int SaltPerCut { get; set; } = 2;
+    /// <summary>
+    /// The fired clay pot meals are cooked in (porridge, meaty and vegetable stew, scrambled eggs). A meal is worth more
+    /// than the same food roasted (raw red meat 420 satiety a portion in a stew, 280 roasted) and grain is food only in
+    /// a meal or bread, so with a pot at home the hearth cooks meals first.
+    /// </summary>
+    public string PotItem { get; set; } = "game:claypot-*-fired";
+    public List<string> RawFoodPatterns { get; set; } = new() { "game:redmeat-raw", "game:poultry-raw", "game:bushmeat-raw", "game:fish-raw*", "game:cattailroot", "game:papyrusroot", "game:dough-*" };
     public List<string> HidePatterns { get; set; } = new() { "game:hide-raw-*" };
     public string LeatherItem { get; set; } = "game:leather-normal-plain";
 
     /// <summary>The cheapest item the Order should actually try to make for each slot early on.</summary>
     public Dictionary<GearSlot, string> BootstrapTargets { get; set; } = new()
     {
-        [GearSlot.Knife] = "game:knife-generic-flint",
-        [GearSlot.Axe] = "game:axe-felling-flint",
-        [GearSlot.Weapon] = "game:spear-generic-flint",
-        [GearSlot.Shovel] = "game:shovel-flint",
+        // Any material the game can make them from: flint, or knapped stone (granite, andesite, basalt, chert,
+        // peridotite, obsidian) where there is no flint. The planner picks the way the land allows.
+        [GearSlot.Knife] = "game:knife-generic-*",
+        // "game:axe-felling-*" was metal only: with no smithy the founders could never plan an axe, so no logs and no
+        // firewood (0.8.35 and before). Any axe; the planner takes the cheapest the land allows (knapped flint/stone).
+        [GearSlot.Axe] = "game:axe-*",
+        [GearSlot.Weapon] = "game:spear-generic-*",
+        [GearSlot.Shovel] = "game:shovel-*",
         [GearSlot.Bow] = "game:bow-simple",
         [GearSlot.Ammo] = "game:arrow-flint",
+    };
+
+    /// <summary>
+    /// Tools that open the next age, in the order a player gets them (1.22.7). First unmet milestone with a plan is
+    /// worked on; After = something the Order must already have. Codes are real 1.22.7 outputs: tool molds cast
+    /// pickaxehead/hammerhead/axehead, the anvil mold (900 units) drops the anvil block, the saw blade is smithed.
+    /// </summary>
+    public List<TechMilestone> TechMilestones { get; set; } = new()
+    {
+        new("game:pickaxe-copper", "Tech: copper pickaxe", 3.4),
+        new("game:hammer-copper", "Tech: copper hammer", 3.0),
+        new("game:anvil-copper", "Tech: copper anvil", 2.8) { After = "game:hammer-*" },
+        new("game:saw-copper", "Tech: copper saw", 2.7) { After = "game:anvil-*" },
+        new("game:pickaxe-tinbronze", "Tech: bronze pickaxe", 2.4) { After = "game:pickaxe-*" },
+        new("game:bloomerybase-*", "Tech: bloomery", 2.2) { After = "game:pickaxe-tinbronze" },
     };
 
     /// <summary>Food items count by satiety; the mod puts total satiety in the stockpile under this key.</summary>
@@ -107,4 +188,12 @@ public sealed class EquipmentPolicy
     public const string SeedPattern = "game:seeds-*";
     /// <summary>Roughly what a player burns per in-game day.</summary>
     public double SatietyPerKnightPerDay { get; set; } = 1200;
+}
+
+/// <summary>A tool or station that opens the next step of the game.</summary>
+public sealed record TechMilestone(string Target, string Label, double Priority)
+{
+    public string? After { get; init; }
+    /// <summary>Castle stage that must be complete first (-1 = none: the camp chest and the firepit are always required).</summary>
+    public int MinStage { get; init; } = -1;
 }

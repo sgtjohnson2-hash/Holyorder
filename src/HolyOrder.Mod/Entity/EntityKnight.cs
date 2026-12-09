@@ -27,6 +27,46 @@ public class EntityKnight : EntityDressedHumanoid
     /// </summary>
     public override bool AlwaysActive => HolyOrderSystem.Instance?.Config?.KnightsAlwaysActive ?? true;
 
+    /// <summary>
+    /// Getting on a horse. The game's seat refuses anything that isn't a player (EntityRideableSeat.CanMount starts
+    /// with "is not EntityPlayer: no"), which kept cavalry on foot. A knight is let on by the same rules a player
+    /// meets, checked here: a free seat, an animal tame enough to ride (the game's own MinGeneration), and not owned
+    /// by a player. Saddle and bridle are still the game's business: without them the horse won't move (its own
+    /// CanRide checks), and an unbroken horse still bucks and throws him. Then the same mounting steps the game takes.
+    /// </summary>
+    public override bool TryMount(IMountableSeat onmount)
+    {
+        if (onmount == null) return false;
+        if (onmount.CanMount(this)) return base.TryMount(onmount);
+        var mount = onmount.Entity;
+        var rideable = mount?.GetBehavior<EntityBehaviorRideable>();
+        if (rideable == null || !mount.Alive) return false;
+        if (onmount.Passenger != null && onmount.Passenger != this) return false;
+        if (mount.WatchedAttributes.GetInt("generation") < rideable.MinGeneration) return false;
+        if (mount.WatchedAttributes.GetTreeAttribute("ownedby")?.GetString("uid") != null) return false;
+
+        onmount.Controls.FromInt(Controls.ToInt());
+        if (MountedOn != null && MountedOn != onmount)
+        {
+            if (!TryUnmount()) return false;
+        }
+        doMount(onmount);
+        var tree = new TreeAttribute();
+        onmount.MountableToTreeAttributes(tree);
+        WatchedAttributes["mountedOn"] = tree;
+        if (World.Side == EnumAppSide.Server)
+        {
+            var sebh = MountedOn?.MountSupplier.OnEntity?.GetBehavior("seatable");
+            if (sebh != null)
+            {
+                sebh.ToBytes(true);
+                MountedOn?.MountSupplier.OnEntity.WatchedAttributes.MarkPathDirty("seatdata");
+            }
+            WatchedAttributes.MarkPathDirty("mountedOn");
+        }
+        return true;
+    }
+
     /// <summary>An arrow or ball loosed by a knight (vanilla sets CauseEntity, but read the projectile too).</summary>
     private bool FromABrothersShot(DamageSource src)
     {
@@ -34,8 +74,13 @@ public class EntityKnight : EntityDressedHumanoid
         var shooter = src.CauseEntity ?? (src.SourceEntity as IProjectile)?.FiredBy ?? (src.SourceEntity as EntityProjectile)?.FiredBy;
         var by = shooter as EntityKnight ?? (src.SourceEntity as IProjectile)?.FiredBy as EntityKnight ?? (src.SourceEntity as EntityProjectile)?.FiredBy as EntityKnight;
         // Only a shot from his own side glances off: rebels and brigands are fair game, and so are we to them.
-        return by != null && by != this && (HolyOrderSystem.Instance?.SameSide(by.EntityId, EntityId) ?? true);
+        // His own arrow never hurts him either (bench0894-08105: every "friendly fire" death was a man killed by his own
+        // arrow, killer = himself at distance 0; his brothers' shots already glanced off).
+        return by != null && (by == this || (HolyOrderSystem.Instance?.SameSide(by.EntityId, EntityId) ?? true));
     }
+
+    /// <summary>World ms when he last took real damage (0 = never). Rangers use it: a small beast that has not bitten him is kited, not fought.</summary>
+    public long LastBittenMs;
 
     public override bool ReceiveDamage(DamageSource damageSource, float damage)
     {
@@ -49,6 +94,7 @@ public class EntityKnight : EntityDressedHumanoid
         if (World.Side == EnumAppSide.Server && Alive)
             damage = Armor.Apply(this, damage, damageSource, GetBehavior<EntityBehaviorKnightBrain>()?.ShieldUp ?? false);
         bool hurt = base.ReceiveDamage(damageSource, damage);
+        if (hurt && World.Side == EnumAppSide.Server && damage > 0) LastBittenMs = World.ElapsedMilliseconds;
         if (World.Side == EnumAppSide.Server && HolyOrderSystem.Instance?.Config?.DebugChat == true)
         {
             var by = damageSource.SourceEntity ?? damageSource.CauseEntity;

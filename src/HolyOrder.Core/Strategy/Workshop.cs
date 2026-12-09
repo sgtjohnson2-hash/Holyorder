@@ -7,7 +7,7 @@ public static class StationKind
 {
     public const string Firepit = "firepit", Firepit2 = "firepit2", Forge = "forge", Anvil = "anvil",
         Barrel = "barrel", Barrel2 = "barrel2", Barrel3 = "barrel3", Quern = "quern",
-        Kiln = "kiln", Charcoal = "charcoal", Bloomery = "bloomery", Trough = "trough", Dock = "dock";
+        Kiln = "kiln", Charcoal = "charcoal", Bloomery = "bloomery", Trough = "trough", Dock = "dock", Henbox = "henbox";
 
     /// <summary>Stations that are interchangeable copies: a recipe "at a barrel" may use any of them.</summary>
     public static string Family(string kind) => kind switch

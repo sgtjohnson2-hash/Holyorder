@@ -14,7 +14,7 @@ namespace HolyOrder.Core.Knights;
 public static class Society
 {
     /// <summary>Wanted share of fighters (men-at-arms, sergeants, squires, knights, nobles) given the threat level. The rest work the land.</summary>
-    public static double DesiredFighterShare(double threat) => Math.Clamp(0.35 + 0.1 * threat, 0.35, 0.7);
+    public static double DesiredFighterShare(double threat) => Math.Clamp(0.25 + 0.1 * threat, 0.25, 0.7);
 
     public const int BattlesForAccolade = 2;
     public const int KillsForAccolade = 3;
@@ -40,8 +40,10 @@ public static class Society
 
         // Serf -> Man-at-arms: when the Order needs more fighting men, the boldest serf is taken into paid service.
         int fighters = members.Values.Count(m => m.IsFighter);
-        double want = DesiredFighterShare(threat) * members.Count;
-        if (fighters < want)
+        double want = DesiredFighterShare(threat) * members.Values.Count(m => m.Adult); // children don't count
+        // Only with arms to give him (bench0898: serfs taken into lances in the middle of a bear attack fought it with a
+        // hoe). A man-at-arms with nothing in his hands is a serf who will die standing in the line.
+        if (fighters < want && armouryCanEquip)
         {
             var serf = members.Values.Where(m => m.Estate == Estate.Serf && m.IsAdult)
                 .OrderByDescending(m => m.Traits.Courage + m.Traits.Zeal + m.Traits.Discipline * 0.5 + m.Kills * 0.3).FirstOrDefault();
@@ -169,7 +171,33 @@ public static class Society
         bool priests = members.Values.Any(x => x.Clergy >= ClergyRank.Priest);
         Fill(Office.Chaplain, m => priests ? m.Clergy >= ClergyRank.Priest : m.Estate != Estate.Serf && m.Adult, m => m.Traits.Piety * 4 + (int)m.Clergy, "{0} is named Chaplain and keeps the hours.");
         Fill(Office.Reeve, m => m.Estate == Estate.Serf, m => m.Traits.Diligence * 3 + m.PracticeIn("farm") * 0.05, "The serfs choose {0} as their reeve.");
+        // The lesser household offices, once the Order is big enough to need them.
+        int adults = members.Values.Count(m => m.Adult);
+        if (adults < 24) return; // a small Order makes do with four officers
+        bool Lord(KnightProfile m) => m.Estate is Estate.Knight or Estate.Noble && m.Adult && m.Clergy == ClergyRank.None && !m.Ranger;
+        Fill(Office.Seneschal, m => m.Estate == Estate.Noble && Lord(m), m => m.Traits.Discipline * 3 + m.Traits.Diligence * 2 + m.Renown * 0.02, "{0} is named Seneschal: he keeps the household and sits in the Grand Master's place.");
+        Fill(Office.Constable, Lord, m => m.Traits.Discipline * 3 + m.Traits.Courage + m.BattlesSurvived, "{0} is named Constable and holds the gate and the garrison.");
+        Fill(Office.Chamberlain, m => (Lord(m) || m.Estate == Estate.Squire) && m.Adult, m => m.Traits.Diligence * 3 + m.Traits.Piety, "{0} is named Chamberlain and keeps the stores.");
+        if (adults < 40) return;
+        Fill(Office.Almoner, m => m.Adult && m.Estate != Estate.Serf && (m.Clergy != ClergyRank.None || m.Traits.Piety > 0.6), m => m.Traits.Piety * 4 + (int)m.Clergy, "{0} is named Almoner: the hungry and the poor are his charge.");
+        Fill(Office.Herald, m => m.Adult && m.Estate.Rank() >= Estate.Squire.Rank() && m.Clergy == ClergyRank.None, m => m.Traits.Curiosity * 2 + m.Traits.Discipline + m.PracticeIn("ride") * 0.05, "{0} is named Herald and carries word between the lords.");
+        Fill(Office.MasterOfHorse, m => m.Adult && m.Estate != Estate.Serf && m.Clergy == ClergyRank.None, m => m.PracticeIn("ride") * 0.1 + m.PracticeIn("herd") * 0.1 + m.Traits.Diligence, "{0} is named Master of the Horse and keeps the stables.");
     }
+
+    /// <summary>What each office is for: its holder is drawn to that work above others.</summary>
+    public static double OfficeAffinity(Office o, string label) => o switch
+    {
+        Office.Reeve when label.StartsWith("Farm") => 1.4,
+        Office.Steward when label.Contains("craft") || label.StartsWith("Build") || label.StartsWith("Works") => 1.4,
+        Office.Seneschal when label.StartsWith("Build") || label.StartsWith("Works") || label.StartsWith("Materials") => 1.3,
+        Office.Constable when label == "Castle guard" || label.StartsWith("Patrol") => 1.6,
+        Office.Chamberlain when label.Contains("craft") || label.StartsWith("Make") || label.Contains("stockpile") => 1.35,
+        Office.Almoner when label == "Forage" || label.Contains("gather food") || label.StartsWith("Hunt") => 1.5,
+        Office.Herald when label.StartsWith("Ride with a letter") => 1.8,
+        Office.MasterOfHorse when label.StartsWith("Bring in") || label.Contains("herd") || label.Contains("mount") => 1.8,
+        _ => 1
+    };
+
 
     public static bool IsLabour(string jobLabel) =>
         jobLabel.StartsWith("Farm") || jobLabel.StartsWith("Forage") || jobLabel.Contains("gather") || jobLabel.StartsWith("Build")
@@ -201,6 +229,7 @@ public static class Society
         {
             Estate.Serf => labour ? 1.5 : craft ? 1.1 : martial ? (jobLabel.StartsWith("Hunt") ? 0.6 : 0.15) : 1,
             Estate.ManAtArms => labour ? 0.8 : craft ? 0.9 : martial ? 1.4 : 1,
+            Estate.Burgher => labour ? 0.6 : craft ? 1.6 : martial ? 0.2 : jobLabel.StartsWith("Trade") || jobLabel.StartsWith("Carry") ? 1.4 : 1,
             Estate.Sergeant => labour ? 0.6 : craft ? 0.8 : martial ? 1.5 : 1,
             Estate.Squire => labour ? 1.0 : craft ? 1.0 : martial ? 1.1 : 1,
             Estate.Knight => labour ? 0.45 : craft ? 0.8 : martial ? 1.6 : 1,

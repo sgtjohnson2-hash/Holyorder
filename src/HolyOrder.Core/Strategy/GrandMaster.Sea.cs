@@ -28,13 +28,16 @@ public sealed partial class GrandMaster
         }
 
         // Fishing: a quiet job that feeds the Order without risk. Needs a rod and bait.
-        V3? fishingSpot = state.Dock?.Center ?? (snap.WaterSeen.Count > 0 ? snap.WaterSeen.OrderBy(w => w.HorizontalDistanceTo(home.Center)).First() : null);
+        // Where a shoal was seen lately, else the dock, else the nearest water.
+        V3? shoal = state.Resources.Where(r => r.Kind == "fish" && snap.TotalDays - r.SeenDays < 1 && r.Failures < 3 && r.Pos.Center.HorizontalDistanceTo(home.Center) < 120)
+            .OrderBy(r => r.Pos.Center.HorizontalDistanceTo(home.Center)).Select(r => (V3?)r.Pos.Center).FirstOrDefault();
+        V3? fishingSpot = shoal ?? state.Dock?.Center ?? (snap.WaterSeen.Count > 0 ? snap.WaterSeen.OrderBy(w => w.HorizontalDistanceTo(home.Center)).First() : null);
         if (fishingSpot is V3 spot && spot.HorizontalDistanceTo(home.Center) < 120 && foodDays < 8)
         {
             bool rod = Have(snap.Stockpile, equipment.FishingRodPatterns) > 0;
             if (!rod)
             {
-                var plan = equipment.FishingRodPatterns.Select(p => planner.Plan(p, 1, snap.Stockpile)).FirstOrDefault(p => p != null);
+                var plan = equipment.FishingRodPatterns.Select(p => CachedPlan(snap, p, 1)).FirstOrDefault(p => p != null);
                 if (plan != null) AddPlanJobs(plan, foodDays < 3 ? 3.5 : 2, "Fishing rod", jobs);
             }
             else if (Have(snap.Stockpile, equipment.BaitPatterns) > 0)
@@ -51,7 +54,7 @@ public sealed partial class GrandMaster
         bool wantShip = state.Dock != null && state.CompletedStage >= 3 && alive.Count >= 5 && fleet.Count < 1 + alive.Count / 10;
         if (wantShip)
         {
-            var plan = planner.Plan(ShipKey, 1, snap.Stockpile);
+            var plan = CachedPlan(snap, ShipKey, 1);
             if (plan != null) AddPlanJobs(plan, 2.2 + (unreachable.Count > 0 ? 1.5 : 0), "Shipwright", jobs);
         }
 

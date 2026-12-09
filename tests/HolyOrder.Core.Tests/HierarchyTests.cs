@@ -16,7 +16,7 @@ public class HierarchyTests
         var m = new Dictionary<long, KnightProfile> { [1] = P(1, Estate.Noble), [2] = P(2, Estate.Knight) };
         for (long i = 3; i <= 14; i++) m[i] = P(i, Estate.Serf);
         var d = new Doctrine();
-        for (int t = 0; t < 10; t++) Society.Update(m, 1, threat: 2, armouryCanEquip: false, new List<string>(), t, d);
+        for (int t = 0; t < 10; t++) Society.Update(m, 1, threat: 2, armouryCanEquip: true, new List<string>(), t, d);
 
         var men = m.Values.Where(p => p.Estate is Estate.ManAtArms or Estate.Sergeant).ToList();
         Assert.NotEmpty(men);
@@ -64,7 +64,7 @@ public class HierarchyTests
     [Fact]
     public void AManFollowsHisLordsBannerBeyondShoutingRange()
     {
-        var bc = new BattleCommander(new Rng(2));
+        var bc = new BattleCommander(new Rng(2)) { ResponseOvermatch = double.PositiveInfinity };
         var profiles = new Dictionary<long, KnightProfile> { [1] = P(1, Estate.Noble), [2] = P(2, Estate.Knight), [3] = P(3, Estate.ManAtArms), [4] = P(4, Estate.ManAtArms) };
         profiles[3].ServesKnightId = 2;
         // 1 commands at 0; his knight 2 is 15 off; 3 (sworn to 2) and 4 (sworn to nobody nearby) stand 45 off, 30 from knight 2.

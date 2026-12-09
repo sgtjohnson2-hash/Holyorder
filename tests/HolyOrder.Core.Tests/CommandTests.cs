@@ -66,7 +66,7 @@ public class CommandTests
     [Fact]
     public void TheMarshalCommandsFromBehindTheLineAndShoutsThePlan()
     {
-        var bc = new BattleCommander(new Rng(4));
+        var bc = new BattleCommander(new Rng(4)) { ResponseOvermatch = double.PositiveInfinity };
         var profiles = new Dictionary<long, KnightProfile>
         {
             [1] = P(1, Estate.Noble), [2] = P(2, Estate.Knight, Office.Marshal), [3] = P(3, Estate.Squire), [4] = P(4, Estate.Squire), [5] = P(5, Estate.Squire)
@@ -80,9 +80,36 @@ public class CommandTests
     }
 
     [Fact]
-    public void OrdersTravelByVoiceAndRelay()
+    public void ABearThatOnlyStandsAboutIsWatchedNotFoughtForEverButAnOrcIs()
     {
         var bc = new BattleCommander(new Rng(4));
+        var profiles = Enumerable.Range(1, 5).ToDictionary(i => (long)i, i => P(i, Estate.Squire));
+        var knights = Enumerable.Range(1, 5).Select(i => Armed(i, i, 0)).ToList();
+        Sighting Bear(long? t = null) => new() { EntityId = 77, Code = "game:bear-male-brown", Pos = new V3(30, 100, 0), Health = 40, MaxHealth = 40,
+            WeaponClass = WeaponClass.Melee, WeaponDamage = 6, GroupKey = "bear", TargetingEntityId = t, Stance = Stance.Unclean };
+        var d = new Doctrine();
+        bc.Tick(new WorldSnapshot { RealSeconds = 0, Knights = knights, Sightings = new() { Bear() } }, profiles, d, null, false, null, _ => { });
+        Assert.NotNull(bc.Current);
+        // A minute and more of it standing there, going for nobody: the men stand down.
+        for (double t = 10; t <= 70; t += 10) bc.Tick(new WorldSnapshot { RealSeconds = t, Knights = knights, Sightings = new() { Bear() } }, profiles, d, null, false, null, _ => { });
+        Assert.Empty(bc.Tick(new WorldSnapshot { RealSeconds = 90, Knights = knights, Sightings = new() { Bear() } }, profiles, d, null, false, null, _ => { }));
+        Assert.Null(bc.Current);
+        // It turns on one of them: a fight again.
+        bc.Tick(new WorldSnapshot { RealSeconds = 95, Knights = knights, Sightings = new() { Bear(t: 2) } }, profiles, d, null, false, null, _ => { });
+        Assert.NotNull(bc.Current);
+        // Orcs are never let be.
+        var bc2 = new BattleCommander(new Rng(4));
+        for (double t = 0; t <= 90; t += 10)
+        {
+            bc2.Tick(new WorldSnapshot { RealSeconds = t, Knights = knights, Sightings = Orcs(1, 30) }, profiles, d, null, false, null, _ => { });
+            Assert.NotNull(bc2.Current);
+        }
+    }
+
+    [Fact]
+    public void OrdersTravelByVoiceAndRelay()
+    {
+        var bc = new BattleCommander(new Rng(4)) { ResponseOvermatch = double.PositiveInfinity };
         var profiles = new Dictionary<long, KnightProfile>
         {
             [1] = P(1, Estate.Knight, Office.Marshal), [2] = P(2, Estate.Knight), [3] = P(3, Estate.Squire), [4] = P(4, Estate.Squire), [5] = P(5, Estate.Squire)
@@ -103,7 +130,7 @@ public class CommandTests
     [Fact]
     public void ManOutOfTouchKeepsLastOrdersThenRalliesOnTheCommander()
     {
-        var bc = new BattleCommander(new Rng(4));
+        var bc = new BattleCommander(new Rng(4)) { ResponseOvermatch = double.PositiveInfinity };
         var profiles = new Dictionary<long, KnightProfile> { [1] = P(1, Estate.Knight, Office.Marshal), [2] = P(2, Estate.Squire), [3] = P(3, Estate.Squire) };
         var d = new Doctrine();
         var orcs = Orcs(2, 30);
@@ -120,7 +147,7 @@ public class CommandTests
     [Fact]
     public void WhenTheCommanderFallsTheNextSeniorTakesOverAfterAPause()
     {
-        var bc = new BattleCommander(new Rng(4));
+        var bc = new BattleCommander(new Rng(4)) { ResponseOvermatch = double.PositiveInfinity };
         var profiles = new Dictionary<long, KnightProfile>
         {
             [1] = P(1, Estate.Knight, Office.Marshal), [2] = P(2, Estate.Knight), [3] = P(3, Estate.Squire), [4] = P(4, Estate.Squire)
@@ -145,7 +172,7 @@ public class CommandTests
     [Fact]
     public void TheGrandMasterTakesCommandWhenTheMarshalFalls()
     {
-        var bc = new BattleCommander(new Rng(4));
+        var bc = new BattleCommander(new Rng(4)) { ResponseOvermatch = double.PositiveInfinity };
         var profiles = new Dictionary<long, KnightProfile>
         {
             [1] = P(1, Estate.Noble), [2] = P(2, Estate.Knight, Office.Marshal), [3] = P(3, Estate.Noble), [4] = P(4, Estate.Noble), [5] = P(5, Estate.Knight)
@@ -184,7 +211,7 @@ public class BattleSimulationTests
     private static (BattleOutcome? outcome, BattleCommander bc, int ticks, int kills) Run(List<Man> ours, int orcs, Dictionary<long, KnightProfile> profiles, int seed, long? killCommanderAt = null)
     {
         var rng = new Random(seed);
-        var bc = new BattleCommander(new Rng(seed));
+        var bc = new BattleCommander(new Rng(seed)) { ResponseOvermatch = double.PositiveInfinity };
         var d = new Doctrine();
         var enemy = Enumerable.Range(0, orcs).Select(i => new Man { Id = 100 + i, Pos = new V3(30 + i % 4, 100, (i / 4) * 2 - 2), W = WeaponProfile.Unarmed }).ToList();
         BattleOutcome? outcome = null;

@@ -28,8 +28,8 @@ public sealed class Fief
 /// <summary>Fief settings (the mod copies them from its config).</summary>
 public sealed class FiefRules
 {
-    /// <summary>Most fiefs the Order will grant. Each is more men working and pathing far from home: CPU on a small server.</summary>
-    public int MaxFiefs = 3;
+    /// <summary>Most fiefs the Order will grant; below 0 = no limit (Bill: no caps; the load governor's headroom gates new grants instead). 0 = none.</summary>
+    public int MaxFiefs = -1;
     /// <summary>The Order must be at least this big before it grants land.</summary>
     public int MinPopulation = 12;
     /// <summary>Knights and nobles who must remain at the motherhouse after a grant.</summary>
@@ -82,16 +82,17 @@ public sealed partial class GrandMaster
     {
         var r = FiefSettings;
         if (state.Home == null || lastTerrain == null || marshal.Current != null) return;
-        if (state.CompletedStage < 2 || alive.Count < r.MinPopulation || state.Fiefs.Count >= r.MaxFiefs) return;
+        if (state.CompletedStage < 2 || alive.Count < r.MinPopulation || r.MaxFiefs >= 0 && state.Fiefs.Count >= r.MaxFiefs || Headroom < 0.5) return;
         if (snap.TotalDays - lastGrantDays < r.DaysBetweenGrants) return;
         var aliveIds = alive.Select(k => k.EntityId).ToHashSet();
         var homeLords = state.Knights.Values.Where(p => p.Estate.IsLord() && p.FiefName == null && aliveIds.Contains(p.EntityId)).ToList();
         if (homeLords.Count <= r.LordsKeptHome) return;
-        var knight = homeLords.Where(p => p.Estate == Estate.Knight && p.Office == Office.None && p.EntityId != state.GrandMasterId && p.Adult)
-            // The Grand Master balances the houses: a knight whose house already holds land counts for less.
-            .OrderByDescending(p => p.BattlesSurvived * 3 + p.Kills + p.Renown * 0.5 + p.Traits.Zeal + p.Traits.Courage
-                                    - 6 * state.Fiefs.Count(f => f.House == p.Surname)).FirstOrDefault();
-        if (knight == null) return;
+        // Landless lords without an office. The Grand Master balances the houses: one whose house already holds land counts for less.
+        double Merit(KnightProfile p) => p.BattlesSurvived * 3 + p.Kills + p.Renown * 0.5 + p.Traits.Zeal + p.Traits.Courage - 6 * state.Fiefs.Count(f => f.House == p.Surname);
+        var candidates = homeLords.Where(p => p.Title == null && p.Office == Office.None && p.EntityId != state.GrandMasterId && p.Adult && !p.Female && !p.Ranger)
+            .OrderByDescending(Merit).Take(3).ToList();
+        if (candidates.Count == 0) return;
+        var knight = CouncilChooses("the grant of new land", candidates, Merit, snap.TotalDays);
 
         // Where: an unlorded counter-castle, else open ground away from danger, home and other fiefs.
         BlockPos3 site; V3 gate;
@@ -137,8 +138,11 @@ public sealed partial class GrandMaster
         knight.Estate = Estate.Noble;
         knight.Title = "Lord of " + name;
         knight.EstateSinceDays = snap.TotalDays;
+        MaybeFoundCadet(knight, name, snap.TotalDays);
+        fief.House = knight.Surname;
         var house = HouseFor(knight, snap.TotalDays);
         house.Fiefs.Add(name);
+        CastlePlanner.AddBanner(fief.Layout, 1, site, gate, lastTerrain.GroundY, Heraldry.HouseTag(house.Arms) ?? "order");
 
         // His household: wife and children, his squire, a few of his men-at-arms, and serf families to work the land.
         var going = new List<KnightProfile> { knight };
@@ -192,7 +196,7 @@ public sealed partial class GrandMaster
                 var fc = f.Center.Center; var fname = f.Name;
                 jobs.Add(new Job { Label = $"Forage at {f.Name}", Priority = 2.6, Slots = 2, Fief = f.Name, PracticeKey = "gather:food", Where = fc,
                     Affinity = t => 0.5 + t.Diligence * 0.5,
-                    Make = _ => { gatherOrigin = fc; var o = new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 8, Target = NearestKnown("food") ?? fc, Reason = $"food for {fname}" }; gatherOrigin = null; return o; } });
+                    Make = _ => { gatherOrigin = fc; var o = new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 8, Target = GatherTarget("food") ?? fc, Reason = $"food for {fname}" }; gatherOrigin = null; return o; } });
             }
             // A man of the fief guards it.
             var fiefName = f.Name; var c = f.Center.Center;

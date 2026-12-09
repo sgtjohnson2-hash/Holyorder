@@ -146,7 +146,8 @@ public class HerdAndSeaTests
         for (int t = 0; t < 3; t++)
         {
             var r = gm.Think(Snap(), new FlatTerrain());
-            if (r.Orders.Values.Any(o => o.Kind == OrderKind.Tend && o.Animal == AnimalTask.Lead && o.TargetEntityId == 500)) return;
+            // (The order may have been given on the first day already: what counts is that someone is on it.)
+            if (r.Orders.Values.Concat(gm.CurrentOrders.Values).Any(o => o.Kind == OrderKind.Tend && o.Animal == AnimalTask.Lead && o.TargetEntityId == 500)) return;
         }
         Assert.Fail("nobody went to lead the elk in");
     }
@@ -205,7 +206,7 @@ public class CombinedArmsTests
     [Fact]
     public void MixedHostGetsCombinedArmsAndCavalryWaitsThenCharges()
     {
-        var bc = new BattleCommander(new Rng(1));
+        var bc = new BattleCommander(new Rng(1)) { ResponseOvermatch = double.PositiveInfinity };
         var d = new Doctrine();
         var knights = new List<KnightState> { Make.Knight(1, 0), Make.Knight(2, 1), Make.Knight(3, 2), Archer(4, 0), Archer(5, 1), Horse(6, -3), Horse(7, -4) };
         var orcs = Enumerable.Range(0, 4).Select(i => Make.Orc(100 + i, 30 + i, 0)).ToList();
@@ -239,7 +240,7 @@ public class CombinedArmsTests
         // Run many seeds until pike-and-shot is chosen, then check the volley rotation.
         for (int seed = 0; seed < 40; seed++)
         {
-            var bc = new BattleCommander(new Rng(seed));
+            var bc = new BattleCommander(new Rng(seed)) { ResponseOvermatch = double.PositiveInfinity };
             var d = new Doctrine();
             var enemies = Enumerable.Range(0, 5).Select(i => Make.Orc(200 + i, 25, i)).ToList();
             foreach (var e in enemies) e.Stance = Stance.Unclean;

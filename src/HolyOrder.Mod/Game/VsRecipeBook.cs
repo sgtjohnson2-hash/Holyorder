@@ -21,6 +21,10 @@ public class VsRecipeBook : IRecipeBook
     private readonly List<RecipeOption> options = new();
     public readonly Dictionary<string, GridRecipe> GridById = new();
     public readonly Dictionary<string, KnappingRecipe> KnapById = new();
+    /// <summary>Clay forming recipes by option id, worked voxel by voxel on a real clay form.</summary>
+    public readonly Dictionary<string, ClayFormingRecipe> ClayById = new();
+    /// <summary>Smithing recipes by option id, worked on a real anvil.</summary>
+    public readonly Dictionary<string, SmithingRecipe> SmithById = new();
     /// <summary>Workshop recipes (everything that is not grid or knapping), by id.</summary>
     public readonly Dictionary<string, WorkRecipe> WorkById = new();
     /// <summary>Codes of liquids (anything stored in a barrel/bucket rather than a chest slot).</summary>
@@ -37,13 +41,18 @@ public class VsRecipeBook : IRecipeBook
 
     private void Build()
     {
+        int traitSkipped = 0, tagSkipped = 0;
         foreach (var r in api.World.GridRecipes)
         {
             if (!r.Enabled || r.Output?.ResolvedItemStack == null || r.ResolvedIngredients == null) continue;
+            // Class-locked recipes (crude bow and arrows need the hunter's "bowyer" trait): a knight has no class.
+            if (!string.IsNullOrEmpty(r.RequiresTrait) && !cfg.CraftTraits.Contains(r.RequiresTrait)) { traitSkipped++; continue; }
             string id = "grid:" + (r.Name?.ToString() ?? r.Output.ResolvedItemStack.Collectible.Code.ToString()) + "#" + GridById.Count;
-            var inputs = r.ResolvedIngredients.Where(i => i != null)
-                .GroupBy(i => (key: i.Code.ToString(), tool: i.IsTool))
-                .Select(g => new Ingredient(g.Key.key, g.Sum(i => i.Quantity), g.Key.tool))
+            var keyed = r.ResolvedIngredients.Where(i => i != null).Select(i => (ing: i, key: KeyOf(i))).ToList();
+            if (keyed.Any(x => x.key == null)) { tagSkipped++; continue; }
+            var inputs = keyed
+                .GroupBy(x => (x.key, tool: x.ing.IsTool))
+                .Select(g => new Ingredient(g.Key.key, g.Sum(x => x.ing.Quantity), g.Key.tool))
                 .ToList();
             GridById[id] = r;
             options.Add(new RecipeOption(id, r.Output.ResolvedItemStack.Collectible.Code.ToString(), r.Output.ResolvedItemStack.StackSize, "grid", inputs));
@@ -57,8 +66,13 @@ public class VsRecipeBook : IRecipeBook
             string id = "knap:" + outStack.Collectible.Code + "#" + k++;
             KnapById[id] = r;
             options.Add(new RecipeOption(id, outStack.Collectible.Code.ToString(), outStack.StackSize, "knap",
-                new List<Ingredient> { new(r.Ingredient.Code.ToString(), Math.Max(1, r.Ingredient.Quantity)) }));
+                // Rock is knapped on a second stone of the kind (ItemStone: a stone in hand onto loose stones), so the
+                // knapper needs two; flint is knapped on any ground (ItemFlint), one is enough. With one stone planned,
+                // the knapper failed "needs two stones to knap" x68 in five minutes (fresh-world 0.8.48).
+                new List<Ingredient> { new(r.Ingredient.Code.ToString(), Math.Max(r.Ingredient.Code.Path.StartsWith("stone") ? 2 : 1, r.Ingredient.Quantity)) }));
         }
+        api.Logger.Notification("[HolyOrder] Tool tags read as: {0}. Skipped {1} class-locked and {2} unreadable grid recipes.",
+            string.Join(", ", tagPatterns.Select(kv => $"{kv.Key} -> {kv.Value ?? "none"}")), traitSkipped, tagSkipped);
         try { BuildWorkshops(); }
         catch (Exception e) { api.Logger.Error("[HolyOrder] Reading workshop recipes failed, workshops disabled: {0}", e); }
         api.Logger.Notification("[HolyOrder] Recipe book: {0} grid, {1} knapping, {2} workshop recipes known ({3}).",
@@ -75,6 +89,37 @@ public class VsRecipeBook : IRecipeBook
 
     private static string K(CollectibleObject c) => c.Code.ToString();
 
+    // Tag -> item pattern ("tool-axe" -> "game:axe-*"), worked out once from what the registry actually tags.
+    private readonly Dictionary<string, string> tagPatterns = new();
+
+    /// <summary>
+    /// The planner's key for a recipe ingredient. 1.22 names most tools by tag ({ tags: ["tool-axe"], isTool: true })
+    /// and leaves the code at its default "*:*". Read as a code, that is "any item at all": the planner then thought a
+    /// log or a stick was an axe, planned firewood with no axe, and the craft failed at the grid (0.8.35 and before).
+    /// A tag becomes the code pattern shared by the items that carry it; null if there is none (the recipe is skipped).
+    /// </summary>
+    private string KeyOf(CraftingRecipeIngredient i)
+    {
+        bool anyCode = i.Code == null || i.Code.Path == "*";
+        if (!anyCode || i.Tags.IsEmpty) return anyCode && i.Tags.IsEmpty ? null : i.Code.ToString();
+        string tagKey = i.Type + ":" + i.Tags.ToString();
+        if (tagPatterns.TryGetValue(tagKey, out var known)) return known;
+        var codes = new List<AssetLocation>();
+        foreach (var c in api.World.Collectibles)
+        {
+            if (c?.Code == null || c.ItemClass != i.Type) continue;
+            try { if (CraftingRecipeIngredient.CheckTags(i.Tags, new ItemStack(c), c)) codes.Add(c.Code); }
+            catch { /* odd collectibles that can't make a plain stack */ }
+        }
+        // Group by the first code part (knife, shears for "tool-trimming"); the biggest family stands for the tag.
+        var family = codes.GroupBy(c => (c.Domain, head: c.Path.Split('-')[0])).OrderByDescending(g => g.Count()).FirstOrDefault();
+        string pattern = family == null ? null
+            : family.Count() == 1 && !family.First().Path.Contains('-') ? family.First().ToString()
+            : $"{family.Key.Domain}:{family.Key.head}-*";
+        tagPatterns[tagKey] = pattern;
+        return pattern;
+    }
+
     /// <summary>
     /// Every workshop process the game has, turned into planner options: clay forming, pit-kiln firing, roasting,
     /// smelting and casting (pure metals and alloys), bloomery iron, smithing, barrels, querns, charcoal and ships.
@@ -86,7 +131,7 @@ public class VsRecipeBook : IRecipeBook
         var all = world.Collectibles.Where(c => c?.Code != null).ToList();
         foreach (var c in all) if (c.Attributes?["waterTightContainerProps"].Exists == true) Liquids.Add(K(c));
 
-        // ---- Clay forming: clay voxels, 25 per clay item, about 0.12 s per voxel by hand (GUESS from play).
+        // ---- Clay forming: clay voxels, 25 per clay item. The labour estimate is only for planning; the knight shapes each voxel on a real clay form.
         foreach (var r in api.GetClayformingRecipes())
         {
             var outStack = r.Output?.ResolvedItemstack;
@@ -95,6 +140,7 @@ public class VsRecipeBook : IRecipeBook
             int voxels = CountVoxels(r.Voxels);
             int clay = Math.Max(1, (int)Math.Ceiling(voxels / 25.0));
             string clayKey = ing.Code.ToString();
+            ClayById["clay:" + K(outStack.Collectible) + ":" + r.RecipeId] = r;
             AddWork(new RecipeOption("clay:" + K(outStack.Collectible) + ":" + r.RecipeId, K(outStack.Collectible), outStack.StackSize, "clayform",
                 new() { new Ingredient(clayKey, clay) }) { LabourSeconds = voxels * 0.12 }, new() { outStack });
         }
@@ -122,7 +168,9 @@ public class VsRecipeBook : IRecipeBook
                 case EnumSmeltType.Fire:
                     // A pit kiln holds 4 items (fuel is paid per firing, so planning charges it per item: a cautious overestimate).
                     var inputs = new List<Ingredient> { new(K(c), ratio) };
+                    // Fuel is laid per firing (a whole kiln's worth); planning charges it per item, a cautious overestimate.
                     inputs.AddRange(kilnFuel.Select(f => f with { Quantity = Math.Max(1, (int)Math.Ceiling(f.Quantity / 4.0)) }));
+                    inputs.Add(new("game:firestarter", 1, IsTool: true));
                     AddWork(new RecipeOption("kiln:" + K(c), K(outStack.Collectible), outStack.StackSize, "kiln", inputs)
                         { Station = StationKind.Kiln, WaitHours = 20, MaxBatch = 4 }, new() { outStack });
                     break;
@@ -131,7 +179,7 @@ public class VsRecipeBook : IRecipeBook
                 case EnumSmeltType.Convert:
                     if (cp.RequiresContainer || cp.MeltingPoint > 900) break; // needs a pot or an oven
                     AddWork(new RecipeOption("roast:" + K(c), K(outStack.Collectible), outStack.StackSize, "roast",
-                        new() { new(K(c), ratio), new("game:firewood", 1) })
+                        new() { new(K(c), ratio), new("game:firewood", 2), new("game:firestarter", 1, IsTool: true) })
                         { Station = StationKind.Firepit, LabourSeconds = Math.Clamp(cp.MeltingDuration, 5, 60), MaxBatch = 6 }, new() { outStack });
                     break;
             }
@@ -169,7 +217,8 @@ public class VsRecipeBook : IRecipeBook
                 int qty = (int)Math.Ceiling(required / src.Units);
                 AddWork(new RecipeOption($"cast:{K(mold)}:{metal}", K(outStack.Collectible), outStack.StackSize, "foundry", new()
                     {
-                        new(src.Item, qty), new(crucible, 1, IsTool: true), new(K(mold), 1, IsTool: true), new("game:charcoal", Math.Max(1, required / 50))
+                        new(src.Item, qty), new(crucible, 1, IsTool: true), new(K(mold), 1, IsTool: true), new("game:charcoal", Math.Max(4, required / 25)),
+                        new("game:firestarter", 1, IsTool: true)
                     }) { Station = StationKind.Firepit, LabourSeconds = 40 + required / 10.0, MaxBatch = 1 }, new() { outStack });
             }
             // Alloys: mix the cheapest sources at the middle of each allowed ratio.
@@ -190,7 +239,8 @@ public class VsRecipeBook : IRecipeBook
                 if (outStack == null) continue;
                 inputs.Add(new(crucible, 1, IsTool: true));
                 inputs.Add(new(K(mold), 1, IsTool: true));
-                inputs.Add(new("game:charcoal", Math.Max(1, required / 50)));
+                inputs.Add(new("game:charcoal", Math.Max(4, required / 25)));
+                inputs.Add(new("game:firestarter", 1, IsTool: true));
                 AddWork(new RecipeOption($"alloy:{K(mold)}:{metal}", K(outStack.Collectible), outStack.StackSize, "foundry", inputs)
                     { Station = StationKind.Firepit, LabourSeconds = 50 + required / 10.0, MaxBatch = 1 }, new() { outStack });
             }
@@ -201,8 +251,9 @@ public class VsRecipeBook : IRecipeBook
         if (bloom != null && metalSources.TryGetValue("iron", out var ironSrc))
         {
             var src = ironSrc.OrderBy(s => s.Item.Contains("nugget") ? 0 : 1).First();
+            int oreQ = (int)Math.Ceiling(100 / src.Units);
             AddWork(new RecipeOption("bloomery:" + src.Item, K(bloom), 1, "bloomery",
-                new() { new(src.Item, (int)Math.Ceiling(100 / src.Units)), new("game:charcoal", 8) })
+                new() { new(src.Item, oreQ), new("game:charcoal", Math.Clamp((oreQ + 1) / 2, 1, 6)), new("game:firestarter", 1, IsTool: true) })
                 { Station = StationKind.Bloomery, WaitHours = 10, MaxBatch = 1 }, new() { new ItemStack(bloom) });
         }
 
@@ -214,8 +265,9 @@ public class VsRecipeBook : IRecipeBook
             if (!r.Enabled || outStack == null || ing == null) continue;
             int voxels = CountVoxels(r.Voxels);
             int work = Math.Max(1, (int)Math.Ceiling(voxels / 42.0));
+            SmithById["smith:" + K(outStack.Collectible) + ":" + r.RecipeId] = r;
             AddWork(new RecipeOption("smith:" + K(outStack.Collectible) + ":" + r.RecipeId, K(outStack.Collectible), outStack.StackSize, "smith",
-                new() { new(ing.Code.ToString(), work), new("game:hammer-*", 1, IsTool: true), new("game:charcoal", 1) })
+                new() { new(ing.Code.ToString(), work), new("game:hammer-*", 1, IsTool: true), new("game:charcoal", 2 + work), new("game:firestarter", 1, IsTool: true) })
                 { Station = StationKind.Anvil, LabourSeconds = voxels * 0.4, MaxBatch = 1 }, new() { outStack });
         }
 
@@ -248,8 +300,14 @@ public class VsRecipeBook : IRecipeBook
             if (water > 0) inputs.Add(new("game:woodbucket*", 1, IsTool: true));
             if (liquidOut && r.Output.Litres > 0)
                 outStack.StackSize = (int)Math.Ceiling(r.Output.Litres * (outStack.Collectible.Attributes?["waterTightContainerProps"]["itemsPerLitre"].AsFloat(100) ?? 100));
+            // Solids only (salting meat: 2 salt and 1 raw meat, 20 days sealed): a barrel takes as many at once as its slots
+            // hold, as a player fills it, not one cut a run. Anything with water or another liquid stays at one batch (the
+            // water poured is for one batch).
+            int batch = 1;
+            if (water == 0 && !r.Ingredients.Any(i => i.Litres > 0 || Liquids.Contains(K(i.ResolvedItemStack.Collectible))))
+                batch = Math.Max(1, r.Ingredients.Min(i => i.ResolvedItemStack.Collectible.MaxStackSize / Math.Max(1, i.ConsumeQuantity ?? i.Quantity)));
             AddWork(new RecipeOption("barrel:" + (r.Code ?? K(outStack.Collectible)) + ":" + r.RecipeId, K(outStack.Collectible), outStack.StackSize, "barrel", inputs)
-                { Station = StationKind.Barrel, WaitHours = Math.Max(0.1, r.SealHours), MaxBatch = 1 }, new() { outStack }, liquidOut ? K(outStack.Collectible) : null, water, perLitre);
+                { Station = StationKind.Barrel, WaitHours = Math.Max(0.1, r.SealHours), MaxBatch = batch }, new() { outStack }, liquidOut ? K(outStack.Collectible) : null, water, perLitre);
         }
 
         // ---- Quern: grinding (grain to flour and the like).
@@ -262,11 +320,19 @@ public class VsRecipeBook : IRecipeBook
                 { Station = StationKind.Quern, LabourSeconds = 4, MaxBatch = 16 }, new() { outStack });
         }
 
+        // ---- Pot meals: the game's cooking recipes (porridge, meaty and vegetable stew, scrambled eggs) cooked in a fired
+        // clay pot on the firepit. Each required ingredient fills its own cooking slot with one portion per serving; the
+        // game's firepit decides whether it matches and how many servings come out. In a meal raw meat counts 420
+        // satiety a portion where roasted it is 280, and grain is no food at all outside a meal or bread (1.22.7 assets).
+        AddMeals(all);
+
         // ---- Charcoal pit: firewood stacked, covered, burned. About 1 charcoal per firewood at good efficiency (game: firewood/4*efficiency per column-height, GUESS).
         var charcoal = world.GetItem(new AssetLocation("charcoal"));
         if (charcoal != null)
-            AddWork(new RecipeOption("charcoal", K(charcoal), 6, "charcoal", new() { new("game:firewood", 8), new("game:soil-*", 4) })
-                { Station = StationKind.Charcoal, WaitHours = 18, MaxBatch = 4 }, new() { new ItemStack(charcoal, 6) });
+            // A pile of firewood in a pit two deep, a firepit over it (dry grass + 4 firewood) turned into the pit with one more,
+            // lit and sealed with the spoil. The game decides the yield (about firewood / 4 x 0.5-1); 6 is the planning estimate.
+            AddWork(new RecipeOption("charcoal", K(charcoal), 6, "charcoal", new() { new("game:firewood", 37), new("game:drygrass", 1), new("game:firestarter", 1, IsTool: true) })
+                { Station = StationKind.Charcoal, WaitHours = 19, MaxBatch = 1 }, new() { new ItemStack(charcoal, 6) });
 
         // ---- Ships: the sailed boat's construction stages, plus 5 rollers to build it on.
         foreach (var et in world.EntityTypes.Where(e => e.Code.Path.StartsWith("boatconstruction-")))
@@ -287,6 +353,53 @@ public class VsRecipeBook : IRecipeBook
             AddWork(new RecipeOption("ship:" + et.Code, "holyorder:ship-" + kind, 1, "ship", inputs)
                 { Station = StationKind.Dock, LabourSeconds = 120, MaxBatch = 1 }, new());
             break; // one ship design is enough
+        }
+    }
+
+    /// <summary>Pot meal options by id: one entry per cooking slot to fill (item code, portions per serving).</summary>
+    public readonly Dictionary<string, List<(string Code, int PerServing)>> MealSlots = new();
+
+    private void AddMeals(List<CollectibleObject> all)
+    {
+        var potBlock = all.OfType<BlockCookingContainer>().FirstOrDefault(b => b.Code.Path.StartsWith("claypot-") && b.Code.Path.EndsWith("-fired"));
+        var recipes = api.GetCookingRecipes();
+        if (potBlock == null || recipes == null) return;
+        int potSlots = potBlock.Attributes?["cookingContainerSlots"].AsInt(4) ?? 4;
+        int slotMax = potBlock.Attributes?["maxContainerSlotStackSize"].AsInt(6) ?? 6;
+        string potKey = "game:claypot-*-fired";
+        var foods = all.OfType<Item>().Where(c => c.NutritionProps != null || c.Attributes?["nutritionPropsWhenInMeal"].Exists == true)
+            .Where(c => !(c.NutritionProps?.Health < 0) && !(c.Attributes?["nutritionPropsWhenInMeal"]["health"].AsFloat(0) < 0)).ToList();
+        foreach (var r in recipes)
+        {
+            if (!r.Enabled || !r.IsFood || r.CooksInto != null || r.Ingredients == null || r.Code == null) continue;
+            var req = r.Ingredients.Where(i => i.MinQuantity > 0).ToList();
+            if (req.Count == 0 || req.Sum(i => i.MinQuantity) > potSlots) continue;
+            // The game's own matcher decides what fits each ingredient; liquids (soup's water, jam's honey) are left out.
+            var fits = req.Select(i => foods.Where(c =>
+            {
+                var st = new ItemStack(c);
+                return i.GetMatchingStack(st) != null && BlockLiquidContainerBase.GetContainableProps(st) == null;
+            }).ToList()).ToList();
+            if (fits.Any(l => l.Count == 0)) continue;
+            foreach (var lead in fits[0])
+            {
+                var slots = new List<(string Code, int PerServing)>();
+                for (int j = 0; j < req.Count; j++)
+                {
+                    var c = fits[j].Contains(lead) ? lead : fits[j][0];
+                    int per = Math.Max(1, req[j].GetMatchingStack(new ItemStack(c))?.StackSize ?? 1);
+                    for (int q = 0; q < req[j].MinQuantity; q++) slots.Add((K(c), per));
+                }
+                var inputs = slots.GroupBy(sl => sl.Code).Select(g => new Ingredient(g.Key, g.Sum(sl => sl.PerServing))).ToList();
+                inputs.Add(new(potKey, 1, IsTool: true));
+                inputs.Add(new("game:firewood", 1));
+                inputs.Add(new("game:firestarter", 1, IsTool: true));
+                int batch = Math.Max(1, Math.Min(potBlock.MaxServingSize, slots.Min(sl => slotMax / sl.PerServing)));
+                string id = "meal:" + r.Code + ":" + K(lead);
+                AddWork(new RecipeOption(id, "meal:" + r.Code, 1, "meal", inputs)
+                    { Station = StationKind.Firepit, LabourSeconds = 10, MaxBatch = batch }, new());
+                MealSlots[id] = slots;
+            }
         }
     }
 
@@ -321,8 +434,13 @@ public class VsRecipeBook : IRecipeBook
 
     public string GatherKindFor(string matchKey)
     {
+        // A concrete item first ("game:stone-basalt" is knapstone), then a wildcard want ("game:stone-*" is any stones).
         foreach (var (pattern, kind) in cfg.GatherableItems)
-            if (Glob.Match(pattern, matchKey) || Glob.Match(matchKey, pattern)) return kind;
+            if (pattern == matchKey) return kind; // the exact item wins over an earlier wildcard ("game:stone-halite")
+        foreach (var (pattern, kind) in cfg.GatherableItems)
+            if (Glob.Match(pattern, matchKey)) return kind;
+        foreach (var (pattern, kind) in cfg.GatherableItems)
+            if (Glob.Match(matchKey, pattern)) return kind;
         return null;
     }
 
@@ -342,6 +460,8 @@ public class VsMaterialCatalog : IMaterialCatalog
 {
     private readonly HolyOrderConfig cfg;
     public Func<Dictionary<string, int>> Stock = () => new();
+    /// <summary>Whether a block exists on this server (the house banners only exist with ashenregalia 0.3+).</summary>
+    public System.Func<string, bool> BlockExists = _ => false;
     public VsMaterialCatalog(HolyOrderConfig cfg) { this.cfg = cfg; }
 
     /// <summary>Picks the first acceptable item the Order already has, else the first (preferred) option.</summary>
@@ -349,8 +469,40 @@ public class VsMaterialCatalog : IMaterialCatalog
     {
         if (p.Material == Material.Station && p.StationKind != null)
             return cfg.Stations.TryGetValue(StationKind.Family(p.StationKind), out var st) && st.Item != null ? (st.Item, st.Quantity) : null;
+        if (p.Material == Material.Banner && p.Tag != null && cfg.Materials.ContainsKey("Banner"))
+        {
+            // A seat's colours (ashenregalia): the lord's house, the commoners' flails, or the Order's sun.
+            string code = p.Tag.StartsWith("house:") ? $"ashenregalia:housebanner-{p.Tag[6..]}-ground-north"
+                : p.Tag is "rising" or "outlaws" ? $"ashenregalia:housebanner-{p.Tag}-ground-north"
+                : "ashenregalia:orderbanner-sun-ground-north";
+            if (BlockExists(code)) return (code, 1);
+        }
+        // A door is hung only when the Order has one in hand; otherwise the doorway is left open, as before 0.8.141, so no
+        // building waits on planks and a saw.
+        if (p.Material == Material.Door)
+            return ItemFor(p.Material) is (string dk, int dq) && Stock().Where(kv => Glob.Match(dk, kv.Key)).Sum(kv => kv.Value) >= dq ? (dk, dq) : null;
+        // The cellar's stores: a storage vessel keeps food as a player keeps it down there; any other chest if the Order
+        // has one in hand and no vessel.
+        if (p.Material == Material.Chest && p.Tag == "cellar" && cfg.Materials.TryGetValue("Chest", out var chests)
+            && chests.FirstOrDefault(o => o.Item.Contains("storagevessel")) is { } vessel)
+        {
+            var have = Stock();
+            if (have.Keys.Any(k => Glob.Match(vessel.Item, k))) return (vessel.Item, vessel.Quantity);
+            var other = ItemFor(p.Material);
+            if (other is (string ok, _) && have.Keys.Any(k => Glob.Match(ok, k))) return other;
+            return (vessel.Item, vessel.Quantity);
+        }
         return ItemFor(p.Material);
     }
+
+    public IReadOnlyList<(string MatchKey, int Quantity)> ExtrasForPlacement(Placement p) =>
+        p.Material == Material.Station && StationKind.Family(p.StationKind ?? "") == StationKind.Firepit
+            ? new[] { ("game:drygrass", 1) }
+            : p.Material == Material.Station && StationKind.Family(p.StationKind ?? "") == StationKind.Bloomery
+            ? new[] { ("game:bloomerychimney", 1) } : Array.Empty<(string, int)>();
+
+    public IReadOnlyList<(string MatchKey, int Quantity)> OptionsFor(Material m) =>
+        cfg.Materials.TryGetValue(m.ToString(), out var opts) ? opts.Select(o => (o.Item, o.Quantity)).ToList() : new List<(string, int)>();
 
     public (string MatchKey, int Quantity)? ItemFor(Material m)
     {

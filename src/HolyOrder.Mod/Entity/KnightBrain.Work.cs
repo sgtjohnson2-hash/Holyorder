@@ -50,7 +50,7 @@ public partial class EntityBehaviorKnightBrain
             return true;
         }
         if (K.MountedOn != null || mountTries > 3) return true;
-        if (Sys.Master.MountOf(K.EntityId) is not long mid || entity.World.GetEntityById(mid) is not EntityAgent mount || !mount.Alive) return true;
+        if (Master.MountOf(K.EntityId) is not long mid || entity.World.GetEntityById(mid) is not EntityAgent mount || !mount.Alive) return true;
         double d = K.Pos.XYZ.DistanceTo(mount.Pos.XYZ);
         if (d > (Order.Kind == OrderKind.Fight ? 12 : 40)) return true; // the horse is too far: go on foot rather than fetch it
         if (d > 2.5) { MoveTo(WorldSense.V(mount.Pos), Cfg.WalkSpeed, 1.5f); return false; }
@@ -135,7 +135,7 @@ public partial class EntityBehaviorKnightBrain
     private readonly List<ItemStack> consumed = new();
 
     private HashSet<string> LiquidCodes => Sys.Recipes.Liquids;
-    private Dictionary<string, int> Cellar => Sys.Master.State.Cellar;
+    private Dictionary<string, int> Cellar => Master.State.Cellar;
     private IEnumerable<ItemSlot> Pack => Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry);
 
     private bool IsLiquid(string key) => LiquidCodes.Contains(key) || LiquidCodes.Any(l => Glob.Match(key, l));
@@ -176,8 +176,53 @@ public partial class EntityBehaviorKnightBrain
                 stationPos = null;
                 if (station != null && Cfg.Stations.TryGetValue(StationKind.Family(station), out var sc) && sc.Block != null)
                 {
-                    stationPos = FindBlockNear(K.Pos.AsBlockPos, 4, b => Glob.Match(sc.Block, b.Code.ToString()));
+                    stationPos = FindBlockNear(K.Pos.AsBlockPos, 4, b => Glob.Match(sc.Block, b.Code.ToString()) && !(b is BlockFirepit fpc && fpc.Stage < 5));
                     if (stationPos == null) { Fail("no " + station); return; }
+                }
+                if (o.Method == "ship")
+                {
+                    StartShip();
+                    phase = 12;
+                    return;
+                }
+                if (o.Method == "quern")
+                {
+                    quernWork = 0;
+                    phase = 11;
+                    return;
+                }
+                if (o.Method == "barrel")
+                {
+                    StartBarrel();
+                    phase = 10;
+                    return;
+                }
+                if (o.Method == "smith" && Sys.Recipes.SmithById.ContainsKey(o.Id))
+                {
+                    StartSmithy();
+                    phase = 9;
+                    return;
+                }
+                if (o.Method is "kiln" or "charcoal" or "bloomery")
+                {
+                    // Built and lit at the real pit or furnace; the game's block burns it; someone collects later.
+                    StartFurnace();
+                    phase = 8;
+                    return;
+                }
+                if (o.Method is "roast" or "foundry" or "meal")
+                {
+                    // Done at the real firepit: the game's hearth cooks and melts, the knight feeds it, lights it, pours.
+                    StartHearth();
+                    phase = 7;
+                    return;
+                }
+                if (Sys.Recipes.ClayById.ContainsKey(o.Id))
+                {
+                    // Clay is shaped by hand on a clay form beside him, voxel by voxel; the clay comes out of his pack as he presses it on.
+                    clayMade = 0;
+                    phase = 6;
+                    return;
                 }
                 // Check everything is there before taking anything.
                 foreach (var ing in o.Inputs)
@@ -196,30 +241,44 @@ public partial class EntityBehaviorKnightBrain
                         continue;
                     }
                     int need = ing.Quantity * workTimes;
-                    if (IsLiquid(ing.MatchKey))
-                    {
-                        foreach (var key in Cellar.Keys.Where(k => Glob.Match(ing.MatchKey, k)).ToList())
-                        {
-                            int n = Math.Min(need, Cellar[key]);
-                            Cellar[key] -= n; need -= n;
-                            if (Cellar[key] <= 0) Cellar.Remove(key);
-                            if (need <= 0) break;
-                        }
-                        continue;
-                    }
+                    if (IsLiquid(ing.MatchKey)) { Fail("liquids are only worked in a barrel"); return; }
                     consumed.AddRange(Items.Take(Pack, ing.MatchKey, need));
                 }
                 timer = (float)Math.Max(3, o.LabourSeconds * workTimes);
-                if (stationPos != null && entity.World.BlockAccessor.GetBlockEntity(stationPos) is BlockEntityFirepit fp && !fp.IsBurning)
-                {
-                    // The fuel that was paid for burns in the hearth.
-                    var fuel = consumed.FirstOrDefault(s => s.Collectible.CombustibleProps?.BurnDuration > 0);
-                    if (fuel != null) fp.igniteWithFuel(fuel);
-                }
                 Face(stationPos?.ToVec3d().Add(0.5, 0.5, 0.5) ?? K.Pos.XYZ.AheadCopy(1, 0, K.Pos.Yaw));
                 phase = 3;
                 return;
             }
+            case 12:
+                if (Shipwright(w, dt) && !Finished) phase = 4;
+                return;
+            case 11:
+                StopMoving();
+                if (Quern(w, dt) && !Finished) phase = 4;
+                return;
+            case 10:
+                if (Barrel(w, dt) && !Finished) phase = 4;
+                return;
+            case 9:
+                StopMoving();
+                if (Smith(w, dt) && !Finished) phase = 4;
+                return;
+            case 8:
+            {
+                bool done = o.Method switch { "kiln" => PitKiln(w, dt), "charcoal" => CharcoalPit(w, dt), _ => Bloomery(w, dt) };
+                if (done && !Finished) phase = 4;
+                return;
+            }
+            case 7:
+                StopMoving();
+                if (o.Method switch { "roast" => Roast(w, dt), "meal" => Pot(w, dt), _ => Cast(w, dt) }) { if (!Finished) phase = 4; }
+                return;
+            case 6:
+                StopMoving();
+                if (!ClayForm(Sys.Recipes.ClayById[o.Id], dt, out var shaped)) return;
+                Deliver(new[] { shaped });
+                if (++clayMade >= workTimes) phase = 4;
+                return;
             case 3:
                 timer -= dt;
                 if ((int)(timer * 2) % 3 == 0) K.AnimManager.StartAnimation("hit");
@@ -228,27 +287,23 @@ public partial class EntityBehaviorKnightBrain
                 return;
             default:
                 if (Pack.Any(s => !s.Empty && !Weapons.IsWeapon(s.Itemstack) && s.Itemstack.Collectible.Tool == null) && ChestInv != null)
-                    AtChest(() => { DepositAll(); Done(); });
+                    StoreAndDone();
                 else Done();
                 return;
         }
     }
 
+    private int clayMade;
+
     private void Finish(WorkRecipe w)
     {
         var o = w.Option;
-        if (o.Method == "ship")
-        {
-            SpawnShip();
-            phase = 4;
-            return;
-        }
         var outputs = new List<ItemStack>();
         for (int i = 0; i < workTimes; i++) outputs.AddRange(w.Outputs.Select(s => s.Clone()));
         if (o.WaitHours > 0)
         {
             // Left to fire / soak / burn; someone collects it later.
-            var state = Sys.Master.State;
+            var state = Master.State;
             string spotKey = state.StationSpots.Where(kv => StationKind.Family(kv.Key) == StationKind.Family(o.Station ?? ""))
                 .OrderBy(kv => K.Pos.XYZ.SquareDistanceTo(kv.Value.X, kv.Value.Y, kv.Value.Z)).Select(kv => kv.Key).FirstOrDefault() ?? o.Station ?? "";
             var spot = state.StationSpots.TryGetValue(spotKey, out var sp) ? sp : WorldSense.B3(K.Pos.AsBlockPos);
@@ -258,7 +313,7 @@ public partial class EntityBehaviorKnightBrain
                 RecipeId = o.Id, Station = spotKey, Pos = spot, StartDays = now, ReadyDays = now + o.WaitHours / 24.0, Times = workTimes,
                 Outputs = outputs.Select(Store).ToList()
             });
-            if (Cfg.DebugChat) Sys.Say(K, $"Left {o.OutputKey} at the {spotKey}; ready in {o.WaitHours:0.#} h.");
+            Sys.Debug(K, $"Left {o.OutputKey} at the {spotKey}; ready in {o.WaitHours:0.#} h.");
         }
         else Deliver(outputs);
         phase = 4;
@@ -269,7 +324,7 @@ public partial class EntityBehaviorKnightBrain
         foreach (var st in outputs)
         {
             string key = Items.Key(st);
-            if (LiquidCodes.Contains(key)) Cellar[key] = (Cellar.TryGetValue(key, out int v) ? v : 0) + st.StackSize;
+            if (LiquidCodes.Contains(key)) continue; // liquids only live in barrels now
             else GiveOrDrop(st);
         }
     }
@@ -299,7 +354,7 @@ public partial class EntityBehaviorKnightBrain
     private void Collect(float dt)
     {
         if (Order.ResourceKind == "tithe") { CollectTithe(); return; }
-        var proc = Sys.Master.State.Processes.FirstOrDefault(p => p.Id == Order.RecipeId);
+        var proc = Master.State.Processes.FirstOrDefault(p => p.Id == Order.RecipeId);
         if (phase == 0)
         {
             if (proc == null || proc.Collected) { Done(); return; }
@@ -308,13 +363,20 @@ public partial class EntityBehaviorKnightBrain
             if (!Reached(at, 3)) { MoveTo(at, Cfg.WalkSpeed, 2); return; }
             StopMoving();
             K.AnimManager.StartAnimation("hit");
-            Deliver(proc.Outputs.Select(Restore).Where(s => s != null));
+            if (proc.Outputs.Count == 0)
+            {
+                // A real fire: take what the game's kiln, pit or bloomery made, once it has finished.
+                var r = CollectFromFire(proc, dt);
+                if (r == null) return;
+                if (r == false) { proc.ReadyDays = entity.World.Calendar.TotalDays + 2 / 24.0; Fail("not finished yet"); return; }
+            }
+            else Deliver(proc.Outputs.Select(Restore).Where(s => s != null)); // older saves: what was recorded then
             proc.Collected = true;
             phase = 1;
             return;
         }
         if (ChestInv == null) { Done(); return; }
-        AtChest(() => { DepositAll(); Done(); });
+        StoreAndDone();
     }
 
     /// <summary>Empty the tithe chest into his pack (as far as it holds), then into the stores.</summary>
@@ -328,8 +390,22 @@ public partial class EntityBehaviorKnightBrain
             var inv = Items.ContainerAt(entity.World, new BlockPos((int)Math.Floor(at.X), (int)Math.Floor(at.Y), (int)Math.Floor(at.Z), 0));
             if (inv == null) { Fail("no tithe chest"); return; }
             K.AnimManager.StartAnimation("hit");
+            // Coin laid out for depositors to collect stays where it is (Order.Quantity pennies of the Order's silver).
+            int leave = Order.Quantity;
+            string penny = Master?.MoneySettings.SilverCoin;
             foreach (var s in Items.Slots(inv).Where(s => !s.Empty))
             {
+                if (leave > 0 && penny != null && HolyOrder.Core.Knowledge.Glob.Match(penny, Items.Key(s.Itemstack)))
+                {
+                    int keep = Math.Min(leave, s.StackSize);
+                    leave -= keep;
+                    if (keep == s.StackSize) continue;
+                    var part = s.TakeOut(s.StackSize - keep);
+                    var rest = Items.Give(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry), part, entity.World);
+                    if (rest != null) { s.Itemstack.StackSize += rest.StackSize; }
+                    s.MarkDirty();
+                    continue;
+                }
                 var left = Items.Give(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry), s.Itemstack, entity.World);
                 s.Itemstack = left;
                 s.MarkDirty();
@@ -338,7 +414,7 @@ public partial class EntityBehaviorKnightBrain
             return;
         }
         if (ChestInv == null) { Done(); return; }
-        AtChest(() => { DepositAll(); Done(); });
+        StoreAndDone();
     }
 
     private BlockPos FindBlockNear(BlockPos around, int r, System.Func<Block, bool> match)
@@ -361,25 +437,6 @@ public partial class EntityBehaviorKnightBrain
     }
 
     // ------------------------------------------------------------------ ships
-
-    /// <summary>
-    /// The ship's materials have been paid at the dock and the labour spent; the finished sailing boat goes into the
-    /// water. (The game's stage-by-stage construction only accepts players' hotbars, so it is not used.)
-    /// </summary>
-    private void SpawnShip()
-    {
-        string wood = consumed.Select(s => s.Collectible.Variant?["wood"]).FirstOrDefault(v => v != null) ?? "oak";
-        var type = entity.World.GetEntityType(new AssetLocation("boat-sailed-" + wood)) ?? entity.World.GetEntityType(new AssetLocation("boat-sailed-oak"));
-        if (type == null) { Fail("no boat type"); return; }
-        var water = FindBlockNear(K.Pos.AsBlockPos, 8, b => b.IsLiquid() && b.LiquidCode == "water");
-        if (water == null) { Fail("no water at the dock"); return; }
-        while (entity.World.BlockAccessor.GetBlock(water.UpCopy()).IsLiquid()) water.Up();
-        var boat = entity.World.ClassRegistry.CreateEntity(type);
-        boat.Pos.SetPos(water.X + 0.5, water.Y + 1, water.Z + 0.5);
-        boat.Pos.Yaw = K.Pos.Yaw;
-        entity.World.SpawnEntity(boat);
-        if (Cfg.DebugChat) Sys.Say(K, $"A {wood} ship is in the water.");
-    }
 
     private float sailTimer;
     private int sailLeg;
@@ -426,7 +483,7 @@ public partial class EntityBehaviorKnightBrain
         if (boat.WatchedAttributes.GetInt("sailPosition") != sail) boat.WatchedAttributes.SetInt("sailPosition", sail);
         seat.Controls.Forward = sail == 0;
         Steer(seat.Controls, boat, Math.Atan2(dx, dz));
-        Sys.Master.State.Explored[$"{Math.Floor(boat.Pos.X / 64)},{Math.Floor(boat.Pos.Z / 64)}"] = entity.World.Calendar.TotalDays;
+        Master.State.Explored[$"{Math.Floor(boat.Pos.X / 64)},{Math.Floor(boat.Pos.Z / 64)}"] = entity.World.Calendar.TotalDays;
     }
 
     /// <summary>Ride or walk a list of waypoints. What is seen along the way reaches the Grand Master through perception.</summary>
@@ -536,7 +593,7 @@ public partial class EntityBehaviorKnightBrain
             default:
                 K.AnimManager.StopAnimation("fishingpole-idle");
                 if (ChestInv == null) { Done(); return; }
-                AtChest(() => { DepositAll(); Done(); });
+                StoreAndDone();
                 return;
         }
     }
@@ -548,6 +605,7 @@ public partial class EntityBehaviorKnightBrain
 
     private void Tend(float dt)
     {
+        CloseGateBehind();
         var animal = Order.TargetEntityId is long id ? entity.World.GetEntityById(id) as EntityAgent : null;
         var eq = Cfg.Equipment;
         switch (Order.Animal)
@@ -564,7 +622,12 @@ public partial class EntityBehaviorKnightBrain
                 return;
             case AnimalTask.Dismount:
                 RideStop(); K.TryUnmount(); Done(); return;
-            default: Done(); return; // milking: not yet
+            case AnimalTask.Milk: Milk(animal, dt); return;
+            case AnimalTask.CollectEggs: CollectEggs(dt); return;
+            case AnimalTask.SetTrap: SetTrap(dt); return;
+            case AnimalTask.CheckTrap: CheckTrap(dt); return;
+            case AnimalTask.Watch: Watch(dt); return;
+            default: Done(); return;
         }
     }
 
@@ -593,9 +656,9 @@ public partial class EntityBehaviorKnightBrain
     private bool fetchedA, fetchedB;
 
     /// <summary>
-    /// Lead an animal on a rope to the paddock, like a player does. The game's rope refuses non-players for animals
-    /// that can be owned (horses); for those, the knight walks the animal by the halter: it is steered with its own
-    /// pathfinder towards him. A rope is required either way.
+    /// Lead an animal on a rope to the paddock, like a player does (the game's rope works for a knight: its ownership
+    /// check only applies to players). If the rope won't hold it and it can be ridden, he rides it in. Nothing is
+    /// steered without a rope or a rider.
     /// </summary>
     private void Lead(EntityAgent animal, float dt)
     {
@@ -615,7 +678,23 @@ public partial class EntityBehaviorKnightBrain
             StopMoving();
             SwapIntoHand(s => Items.Matches(s, rope));
             ropeAttached = TryRope(animal);
+            if (!ropeAttached)
+            {
+                // No rope will hold it: if it can be ridden (tame, saddled), he rides it in instead.
+                if (animal.GetBehavior<EntityBehaviorRideable>() != null && MountOn(animal)) { phase = 3; return; }
+                Fail("the rope won't take on that animal");
+                return;
+            }
             phase = 2;
+            return;
+        }
+        if (phase == 3)
+        {
+            var pen3 = Order.Target ?? WorldSense.V(K.Pos);
+            if (!Riding) { Fail("thrown off"); return; }
+            var target = new Vec3d(pen3.X, pen3.Y, pen3.Z);
+            if (K.Pos.XYZ.HorizontalSquareDistanceTo(target.X, target.Z) < 3 * 3) { RideStop(); K.TryUnmount(); Done(); return; }
+            RideTo(target, 2.5f);
             return;
         }
         var pen = Order.Target ?? WorldSense.V(K.Pos);
@@ -629,16 +708,6 @@ public partial class EntityBehaviorKnightBrain
         // Walk slowly so the animal keeps up.
         if (animal.Pos.XYZ.DistanceTo(K.Pos.XYZ) > 5) StopMoving();
         else MoveTo(pen, Cfg.WalkSpeed * 0.7f, 1.5f);
-        if (!ropeAttached)
-        {
-            leadTimer -= dt;
-            if (leadTimer <= 0)
-            {
-                leadTimer = 1;
-                var apath = animal.GetBehavior<EntityBehaviorTaskAI>()?.PathTraverser;
-                apath?.WalkTowards(K.Pos.XYZ, 0.03f, 1.5f, () => { }, () => { });
-            }
-        }
     }
 
     private bool TryRope(EntityAgent animal)
@@ -773,7 +842,43 @@ public partial class EntityBehaviorKnightBrain
         if (fromItem) ba.SetBlock(block.Id, pos, placed); else ba.SetBlock(block.Id, pos);
         ba.TriggerNeighbourBlockUpdate(pos);
         if (block.Sounds != null) entity.World.PlaySoundAt(block.Sounds.Place, pos, 0);
+        if (block is BlockBloomery && Items.Find(pack, "game:bloomerychimney*") is ItemSlot ch && ba.GetBlock(pos.UpCopy()).Replaceable >= 6000)
+        {
+            // Its chimney on top, as a player sets it.
+            var chimney = ch.TakeOut(1); ch.MarkDirty();
+            ba.SetBlock(chimney.Block.Id, pos.UpCopy());
+        }
         return true;
+    }
+
+    /// <summary>
+    /// One step of building a firepit: dry grass makes firepit-construct1, each firewood moves it one stage on,
+    /// the fourth makes it a cold firepit (the game's own stages). Returns the stage now reached (5 = done), or null.
+    /// </summary>
+    private int? LayFirepit(BlockPos pos, List<ItemSlot> pack)
+    {
+        var ba = entity.World.BlockAccessor;
+        var here = ba.GetBlock(pos);
+        if (here is BlockFirepit fp)
+        {
+            if (fp.Stage >= 5) return 5;
+            var wood = Items.Find(pack, "game:firewood");
+            if (wood == null) return null;
+            var next = entity.World.GetBlock(fp.CodeWithParts(fp.NextStageCodePart));
+            if (next == null) return null;
+            wood.TakeOut(1); wood.MarkDirty();
+            ba.ExchangeBlock(next.Id, pos);
+            ba.MarkBlockDirty(pos);
+            if (next.Sounds != null) entity.World.PlaySoundAt(next.Sounds.Place, pos, 0);
+            return (next as BlockFirepit)?.Stage ?? 5;
+        }
+        var grass = Items.Find(pack, "game:drygrass");
+        var first = entity.World.GetBlock(new AssetLocation("firepit-construct1"));
+        if (grass == null || first == null) return null;
+        grass.TakeOut(1); grass.MarkDirty();
+        ba.SetBlock(first.Id, pos);
+        if (first.Sounds != null) entity.World.PlaySoundAt(first.Sounds.Place, pos, 0);
+        return 1;
     }
 
     /// <summary>The right tool for a block: pickaxe for stone, axe for wood, shovel for earth.</summary>
@@ -797,6 +902,8 @@ public partial class EntityBehaviorKnightBrain
     /// Light an extinct torch from a burning hearth, as a player does by touching it to the fire. Needs a lit firepit
     /// (or any fire) within reach. Returns true if a lit torch is now in the pack.
     /// </summary>
+    private float smoulderWait;
+
     private bool LightTorchAt(BlockPos firePos)
     {
         var be = entity.World.BlockAccessor.GetBlockEntity(firePos) as BlockEntityFirepit;
@@ -830,7 +937,13 @@ public partial class EntityBehaviorKnightBrain
                 AtChest(() =>
                 {
                     var got = Items.Take(Items.Slots(ChestInv), LitTorch, 1);
-                    if (got.Count == 0) got = Items.Take(Items.Slots(ChestInv), "game:torch-*-extinct-*", 1);
+                    if (got.Count == 0)
+                    {
+                        // An extinct torch, and what it takes to light a hearth for it if none is burning.
+                        got = Items.Take(Items.Slots(ChestInv), "game:torch-*-extinct-*", 1);
+                        if (Items.Find(Pack, "game:firewood") == null) got.AddRange(Items.Take(Items.Slots(ChestInv), "game:firewood", 2));
+                        if (Items.Find(Pack, Firestarter) == null) got.AddRange(Items.Take(Items.Slots(ChestInv), Firestarter, 1));
+                    }
                     foreach (var st in got) GiveOrDrop(st);
                     phase = 1;
                 });
@@ -840,19 +953,35 @@ public partial class EntityBehaviorKnightBrain
             {
                 // An extinct torch is lit at the nearest burning hearth.
                 if (Items.Slots(K.KnightInv.Inventory).Any(s => IsLitTorch(s.Itemstack))) { phase = 2; return; }
-                var spot = Sys.Master.State.StationSpots.Where(kv => StationKind.Family(kv.Key) == StationKind.Firepit).Select(kv => kv.Value).Cast<BlockPos3?>().FirstOrDefault();
+                var spot = Master.State.StationSpots.Where(kv => StationKind.Family(kv.Key) == StationKind.Firepit).Select(kv => kv.Value).Cast<BlockPos3?>().FirstOrDefault();
                 if (spot is not BlockPos3 sp) { Fail("no lit torch"); return; }
                 if (!Reached(sp.Center, 3)) { MoveTo(sp.Center, Cfg.WalkSpeed, 2); return; }
                 StopMoving();
                 var fp = FindBlockNear(K.Pos.AsBlockPos, 4, b => b.Code.Path.StartsWith("firepit") || b.Code.Path == "fire");
-                if (fp != null && entity.World.BlockAccessor.GetBlockEntity(fp) is BlockEntityFirepit f && !f.IsBurning)
+                if (fp == null) { Fail("no firepit built at the hearth"); return; }
+                // A smouldering hearth catches again on its own: wait by it a while rather than give up.
+                if (entity.World.BlockAccessor.GetBlockEntity(fp) is BlockEntityFirepit sm && sm.IsSmoldering && !sm.IsBurning)
                 {
-                    // Light the hearth with a piece of the Order's own firewood.
-                    var wood = Items.Take(Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry), "game:firewood", 1);
-                    if (wood.Count == 0 && ChestInv != null) wood = Items.Take(Items.Slots(ChestInv), "game:firewood", 1);
-                    if (wood.Count > 0) f.igniteWithFuel(wood[0]);
+                    smoulderWait += dt;
+                    if (smoulderWait > 30) { smoulderWait = 0; Fail("the hearth only smoulders"); }
+                    return;
                 }
-                if (fp == null || !LightTorchAt(fp)) { Fail("no fire to light a torch"); return; }
+                smoulderWait = 0;
+                if (entity.World.BlockAccessor.GetBlockEntity(fp) is BlockEntityFirepit f && !f.IsBurning && !f.IsSmoldering)
+                {
+                    // Light the hearth as a player does: firewood laid in, a firestarter held to it.
+                    if (f.fuelSlot.Empty)
+                    {
+                        var wood = Items.Find(Pack, "game:firewood");
+                        if (wood == null) { Fail("no firewood for the hearth"); return; }
+                        Move(wood, f.fuelSlot, 2, entity.World);
+                    }
+                    var lit = HoldFirestarter(fp, dt);
+                    if (lit == null) return;
+                    if (lit == false) { Fail("can't light the hearth"); return; }
+                    return; // the game lights the fuel on its next tick
+                }
+                if (!LightTorchAt(fp)) { Fail(Items.Slots(K.KnightInv.Inventory).Any(s => !s.Empty && s.Itemstack.Block is BlockTorch) ? "the torch won't take the fire" : "no torch to light"); return; }
                 phase = 2;
                 return;
             }

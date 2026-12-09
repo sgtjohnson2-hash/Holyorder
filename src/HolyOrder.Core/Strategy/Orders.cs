@@ -27,12 +27,23 @@ public enum OrderKind
     Explore,    // ride/walk/sail a list of waypoints and report what is there
     Burn,       // set Murmur blight alight with a lit torch at Target (ResourceKind: heart, pod or rot)
     Haul,       // carry goods (ResourceKind pattern, Quantity) from the chest at Waypoints[0] to the chest at Target
-    Trade       // TargetEntityId = trader; RecipeId "sell" or "buy"; ResourceKind = item code; Quantity
+    Trade,      // TargetEntityId = trader; RecipeId "sell" or "buy"; ResourceKind = item code; Quantity
+    Mine        // cut a stairway down from Target (one forward, one down a step), Quantity steps, taking ore in its walls
 }
 
-public enum CombatStance { HoldSlot, Engage, Shoot, FallBack, Pursue, Charge, Rally, Reload }
+/// <summary>Skirmish (Rangers): shoot, give ground to a better spot (higher, sideways by SlotOffset.X), shoot again; blade only
+/// when the foe is on him. With FallBackTo set: shoot while falling back toward it (from an overmatch, or drawing raiders onto the line).</summary>
+public enum CombatStance { HoldSlot, Engage, Shoot, FallBack, Pursue, Charge, Rally, Reload, Skirmish }
 
-public enum AnimalTask { Lead, Release, Feed, SaddleBreak, Saddle, Mount, Dismount, Milk, Slaughter }
+public enum AnimalTask { Lead, Release, Feed, SaddleBreak, Saddle, Mount, Dismount, Milk, Slaughter,
+    /// <summary>Take eggs from the hen boxes (Target = paddock).</summary>
+    CollectEggs,
+    /// <summary>Place a baited animal trap at Target (wild animals below generation 2 won't take a rope).</summary>
+    SetTrap,
+    /// <summary>Go to the trap at Target: a caught animal is carried to the paddock (Waypoints[0]) and let out.</summary>
+    CheckTrap,
+    /// <summary>Stand by the herd: bring strays back, keep watch.</summary>
+    Watch }
 
 public sealed class CombatOrder
 {
