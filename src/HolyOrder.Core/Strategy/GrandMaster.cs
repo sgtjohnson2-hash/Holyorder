@@ -436,7 +436,7 @@ public sealed partial class GrandMaster
                 // bench08108: "serfs flee the fight" x78 over a fox and a piglet, "stuck" x165 a window: men who could not get
                 // away stood in Fight for the whole battle and the camp stopped. A small beast not close to him is no reason
                 // to drop his work; and one whose flight keeps failing goes back to work for two minutes.
-                void BackToWork() { if (current.TryGetValue(serf.EntityId, out var co) && co.Kind == OrderKind.Fight) current.Remove(serf.EntityId); result.Orders.Remove(serf.EntityId); }
+                void BackToWork() { if (current.TryGetValue(serf.EntityId, out var co) && co.Kind == OrderKind.Fight) { current.Remove(serf.EntityId); result.Orders[serf.EntityId] = StandDown(); } else result.Orders.Remove(serf.EntityId); }
                 if (smallBeasts && beastPos!.All(b => b.HorizontalDistanceTo(serf.Pos) > 10)) { BackToWork(); continue; }
                 string fleeReason = haveKeep ? "serfs to the keep" : "serfs flee the fight";
                 if (fleeBarred.TryGetValue(serf.EntityId, out var fb) && snap.TotalDays < fb.Until && fb.Fails >= 3) { BackToWork(); continue; }
@@ -459,7 +459,7 @@ public sealed partial class GrandMaster
                 if (!result.Orders.ContainsKey(k.EntityId) && current.TryGetValue(k.EntityId, out var fo) && fo.Kind == OrderKind.Fight
                     && fo.Combat?.BattleId != "ranger"
                     && (bt.StoodDown || fo.Reason is "serfs flee the fight" or "serfs to the keep" or "serfs close up behind the line" or "only his tools: he gets away from it"))
-                    current.Remove(k.EntityId);
+                { current.Remove(k.EntityId); result.Orders[k.EntityId] = StandDown(); }
         using (Phase("DragonComing")) DragonComing(snap, alive, result);
         using (Phase("StandByOurOwn")) StandByOurOwn(snap, alive, result);
         using (Phase("NoteAttacks")) NoteAttacks(snap);
@@ -485,7 +485,12 @@ public sealed partial class GrandMaster
         result.Notices.AddRange(notices); notices.Clear();
         if (marshal.Current == null)
             foreach (var k in alive.Where(k => current.TryGetValue(k.EntityId, out var o) && o.Kind == OrderKind.Fight))
+            {
                 current.Remove(k.EntityId); // battle over, back to work
+                // ...and the man is told so: dropping it here alone left his body on the old Fight order whenever no job
+                // came his way (bench08114: 78 "fighting" and 29 "fleeing" unchanged for 14 min after the fight).
+                if (!result.Orders.ContainsKey(k.EntityId)) result.Orders[k.EntityId] = StandDown();
+            }
 
         // Hours, holy days and rites (the faith of the Ashen Sun). War comes first: none of it runs during a battle.
         if (marshal.Current == null) MusterOrders(free, result); // a call to arms goes before prayers and feasts
@@ -1282,6 +1287,9 @@ public sealed partial class GrandMaster
 
     /// <summary>Serfs whose flight from a fight keeps failing: count, and until when (days) they are left to their work.</summary>
     private readonly Dictionary<long, (int Fails, double Until)> fleeBarred = new();
+
+    /// <summary>Told to leave the fight; any job given out later this think replaces it.</summary>
+    private static Order StandDown() => new Order { Kind = OrderKind.Idle, Reason = "stands down from the fight" };
 
     private void Assign(ThinkResult r, long id, Order o, bool force = false)
     {
