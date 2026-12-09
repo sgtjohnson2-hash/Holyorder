@@ -180,6 +180,15 @@ public sealed partial class GrandMaster
                     Assign(result, id, PatrolOrder("no one to range with: he keeps near the camp", center: home), force: true);
                 continue;
             }
+            // One of them carries word of the chest's makings (Bill 12-09: vital at the start): the whole team goes home with him.
+            if (!thinkSnap!.HomeChestExists && state.CompletedStage < 1 && HomeV is V3 hw
+                && here.Any(id => !TeamFighting(id, result) && state.UntoldFinds.TryGetValue(id, out var uf) && uf.Any(x => x.Kind is "reeds" or "clay" && !Known(x.Kind))))
+            {
+                foreach (var id in here)
+                    if (!TeamFighting(id, result) && !(current.TryGetValue(id, out var co) && co.Reason == "bring word of the chest's makings" && !at[id].JobFinishedOrFailed))
+                        Assign(result, id, new Order { Kind = OrderKind.MoveTo, Target = hw + Offset(id), Reason = "bring word of the chest's makings" }, force: true);
+                continue;
+            }
             long leader = here[0];
             if (!current.TryGetValue(leader, out var lead)) continue;
             var lk = at[leader];

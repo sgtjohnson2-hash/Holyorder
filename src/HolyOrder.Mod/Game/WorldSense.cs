@@ -261,7 +261,9 @@ public class WorldSense : ITerrain
     }
 
     /// <summary>What a Ranger looks for over open country.</summary>
-    public static readonly HashSet<string> RangerKinds = new() { "flint", "knapstone", "clay", "reeds", "peat", "copper", "tin", "ore", "ruin" };
+    /// Bill (12-09): Rangers report every resource they find, not only the prospector's kinds.
+    public static readonly HashSet<string> RangerKinds = new() { "flint", "knapstone", "clay", "reeds", "peat", "copper", "tin", "ore", "ruin",
+        "food", "sedge", "fiber", "roots", "stones", "sticks", "wood" };
 
     /// <summary>
     /// The block a knight would stand in to work pos: the first open space above solid, non-leaf ground under (or at)

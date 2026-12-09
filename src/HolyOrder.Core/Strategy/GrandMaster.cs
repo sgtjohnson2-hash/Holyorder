@@ -830,7 +830,8 @@ public sealed partial class GrandMaster
         double pri = next switch { 0 => 6, 1 => 4 + threat, 2 => 3.5 + threat * 0.5, 3 => 3.2, 4 => 3 + threat * 0.7, 5 => 2.5 + threat, 6 => 2.2, _ => 2 } * D.FortifyUrgency;
         LastPlacementWhy = "";
         bool more = PlanPlacements(stage.Placements, stage.Name, pri, snap, jobs, label: $"Build {stage.Name}");
-        StageWhy = $"{stage.Name} (pri {pri:0.0}): {(LastPlacementWhy.Length > 0 ? LastPlacementWhy : more ? "?" : "done")}";
+        StageWhy = $"{stage.Name} (pri {pri:0.0}): {(LastPlacementWhy.Length > 0 ? LastPlacementWhy : more ? "?" : "done")}"
+                   + (ChestHunt(snap) is { Length: > 0 } ch ? "\n  " + ch : "");
         if (!more)
         {
             state.CompletedStage = next;

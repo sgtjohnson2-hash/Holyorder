@@ -38,7 +38,7 @@ public sealed partial class GrandMaster
                 if (existing != null) existing.SeenDays = Math.Max(existing.SeenDays, f.SeenDays);
                 else state.Resources.Add(f);
             }
-            var told = finds.GroupBy(f => f.Kind).Where(g => ProspectKinds.Contains(g.Key) || g.Key is "wood" or "game" or "fish").ToList();
+            var told = finds.GroupBy(f => f.Kind).ToList(); // Bill (12-09): every resource is reported
             if (told.Count == 0) continue;
             FindsReported += told.Count;
             // Reeds or clay found: a chest given up for want of them is worth trying again at once.
@@ -56,6 +56,12 @@ public sealed partial class GrandMaster
                 "peat" => $"peat in the bog at {Where(g.First())}",
                 "game" => $"game ({string.Join(", ", g.Select(x => x.Note).Where(n => n != null).Distinct().Take(3).DefaultIfEmpty("tracks"))}) at {Where(g.First())}",
                 "fish" => $"fish in the water at {Where(g.First())}",
+                "food" => $"berries and wild food at {Where(g.First())}",
+                "sedge" or "fiber" => $"grass and sedge for fibre at {Where(g.First())}",
+                "roots" => $"roots to dig at {Where(g.First())}",
+                "stones" => $"loose stones at {Where(g.First())}",
+                "sticks" => $"fallen sticks at {Where(g.First())}",
+                "wood" => $"timber at {Where(g.First())}",
                 _ => $"{g.Key} at {Where(g.First())}"
             })) + ".");
         }
@@ -65,15 +71,39 @@ public sealed partial class GrandMaster
     /// While the Order is young (or still lacks something it needs), the Rangers prospect: each takes a quarter and
     /// ranges further out each day, then comes home with what he saw.
     /// </summary>
+    /// <summary>For /holyorder jobs: where the chest's makings stand (known at home, carried by Rangers, looked for).</summary>
+    public string ChestHunt(WorldSnapshot? snap = null)
+    {
+        snap ??= thinkSnap;
+        if (snap == null || snap.HomeChestExists) return "";
+        string K(string kind)
+        {
+            int carried = state.UntoldFinds.Values.Count(l => l.Any(x => x.Kind == kind));
+            int looking = current.Values.Count(o => o.Reason == $"find {kind} for the chest");
+            return $"{kind} {(Known(kind) ? "known" : "unknown")}{(carried > 0 ? $", {carried} Ranger(s) bringing word" : "")}{(looking > 0 ? $", {looking} looking" : "")}";
+        }
+        return $"chest makings: {K("reeds")}; {K("clay")}";
+    }
+
     private void PlanProspectingRangers(WorldSnapshot snap, List<KnightState> rangers, V3 home, List<Job> jobs)
     {
         bool lacking = ProspectKinds.Where(k => k != "ruin" && k != "cave").Any(k => !Known(k));
         if (!Founding && !lacking) return;
         // Someone carrying finds goes home with them first.
         // Someone carrying finds goes home with them first: a full head (6), or anything at all once his round is done.
-        foreach (var k in rangers.Where(k => state.UntoldFinds.TryGetValue(k.EntityId, out var f) && (f.Count >= 6 || f.Count > 0 && k.JobFinishedOrFailed)))
+        bool chestWanted = !snap.HomeChestExists && state.CompletedStage < 1;
+        foreach (var k in rangers.Where(k => state.UntoldFinds.TryGetValue(k.EntityId, out var f) && (f.Count(x => ProspectKinds.Contains(x.Kind)) >= 6 || f.Count > 0 && k.JobFinishedOrFailed
+                                                 || chestWanted && f.Any(x => x.Kind is "reeds" or "clay" && !Known(x.Kind)))))
         {
             long id = k.EntityId;
+            // Bill (12-09): the makings of the chest are vital at the start. A Ranger who has seen reeds or clay before
+            // the Order knows of any turns for home at once with the word, ahead of anything else he might do.
+            if (chestWanted && state.UntoldFinds[id].Any(x => x.Kind is "reeds" or "clay" && !Known(x.Kind)))
+            {
+                jobs.Add(new Job { Label = $"Ranger's finds for the chest ({state.Knights[id].FirstName})", Priority = 9.5, Slots = 1, CanDo = kk => kk.EntityId == id,
+                    Make = _ => new Order { Kind = OrderKind.MoveTo, Target = home, Reason = "bring word of the chest's makings" } });
+                continue;
+            }
             // News outranks more ranging (bench0881: finds carried about for an hour, never told, while the same men
             // went on looking for reeds at the same water).
             jobs.Add(new Job { Label = $"Ranger's finds ({state.Knights[id].FirstName})", Priority = 7, Slots = 1, CanDo = kk => kk.EntityId == id,
@@ -96,7 +126,7 @@ public sealed partial class GrandMaster
                 double ang = (n++ * 2.4 + snap.TotalDays * 3.1) % (Math.PI * 2);
                 V3 to = water ?? home + new V3(Math.Cos(ang), 0, Math.Sin(ang)) * far;
                 string k2 = kind;
-                jobs.Add(new Job { Label = $"Rangers: find {kind} for the chest", Priority = 6.5, Slots = 1,
+                jobs.Add(new Job { Label = $"Rangers: find {kind} for the chest", Priority = 8.5, Slots = 1,
                     CanDo = k => state.Knights[k.EntityId].Ranger, PracticeKey = "scout", Affinity = t => 0.5 + t.Curiosity * 0.5,
                     Make = _ => new Order { Kind = OrderKind.Patrol, Waypoints = Ring(to, 30, 6), Target = to, Reason = $"find {k2} for the chest" } });
             }
