@@ -121,7 +121,7 @@ public sealed partial class GrandMaster
             {
                 if (Known(kind)) continue;
                 double tries = fruitless.TryGetValue(kind, out var fr) ? fr.Count : 0;
-                double far = Math.Min(320, 120 + 40 * tries);
+                double far = Math.Min(200, 120 + 40 * tries);
                 var water = snap.WaterSeen.Where(w => w.HorizontalDistanceTo(home) > 70 && w.HorizontalDistanceTo(home) < far + 100 && D.Danger.At(w, snap.TotalDays) <= 1.5)
                     .OrderBy(w => w.HorizontalDistanceTo(home)).Cast<V3?>().FirstOrDefault();
                 double ang = (n++ * 2.4 + snap.TotalDays * 3.1) % (Math.PI * 2);
@@ -135,6 +135,9 @@ public sealed partial class GrandMaster
         double age = state.FoundedDays >= 0 ? snap.TotalDays - state.FoundedDays : 0;
         // Out to a few hundred blocks (Bill): 150 at first, further each day, rounds alternating near and far.
         double reach = Math.Min(420, 150 + 60 * age) * ((int)(age * 3) % 2 == 0 ? 1 : 0.6);
+        // Until the chest stands, the land near home matters most and word has to come back quickly (bench08114: Rangers
+        // 300-600 out and the word of reeds never reached the camp): they keep within 160.
+        if (!snap.HomeChestExists && state.CompletedStage < 1) reach = Math.Min(reach, 160);
         string[] dirs = { "east", "south", "west", "north" };
         for (int q = 0; q < 4; q++)
         {

@@ -182,8 +182,24 @@ public sealed partial class GrandMaster
                 && here.Any(id => !TeamFighting(id, result) && state.UntoldFinds.TryGetValue(id, out var uf) && uf.Any(x => x.Kind is "reeds" or "clay" && !Known(x.Kind))))
             {
                 foreach (var id in here)
-                    if (!TeamFighting(id, result) && !(current.TryGetValue(id, out var co) && co.Reason == "bring word of the chest's makings" && !at[id].JobFinishedOrFailed))
-                        Assign(result, id, new Order { Kind = OrderKind.MoveTo, Target = hw + Offset(id), Reason = "bring word of the chest's makings" }, force: true);
+                {
+                    if (TeamFighting(id, result)) continue;
+                    var k = at[id];
+                    bool going = current.TryGetValue(id, out var co) && co.Reason.StartsWith("bring word of the chest's makings");
+                    if (going && !k.JobFinishedOrFailed) continue;
+                    // The long way home (bench08114: Rangers 300-600 out, 10 stuck on "bring word" at the end): he goes in
+                    // legs of 48 toward home; a leg that fails is tried again bent 50 degrees to one side, then the other,
+                    // then straight on a fresh line, so a cliff or a lake is walked round instead of walked into.
+                    int fails = going && k.LastJobFailure != null ? (wordFails.TryGetValue(id, out var wf) ? wf : 0) + 1 : 0;
+                    wordFails[id] = fails;
+                    var dir = (hw - k.Pos).HorizontalNormalized();
+                    double dist = k.Pos.HorizontalDistanceTo(hw);
+                    if (double.IsNaN(dir.X)) dir = new V3(1, 0, 0);
+                    double ang = (fails % 4) switch { 1 => 50, 2 => -50, 3 => 90, _ => 0 } * Math.PI / 180;
+                    var leg = new V3(dir.X * Math.Cos(ang) - dir.Z * Math.Sin(ang), 0, dir.X * Math.Sin(ang) + dir.Z * Math.Cos(ang));
+                    V3 to = dist <= 56 ? hw + Offset(id) : k.Pos + leg * 48;
+                    Assign(result, id, new Order { Kind = OrderKind.MoveTo, Target = to, Reason = fails > 0 ? "bring word of the chest's makings (another way)" : "bring word of the chest's makings" }, force: true);
+                }
                 continue;
             }
             if (team.Count == 1)
@@ -255,6 +271,8 @@ public sealed partial class GrandMaster
             }
         }
     }
+
+    private readonly Dictionary<long, int> wordFails = new();
 
     private static V3 Offset(long id) => new V3((id % 3) * 2 - 2, 0, (id / 3 % 3) * 2 - 2);
 }
