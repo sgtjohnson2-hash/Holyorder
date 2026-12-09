@@ -109,7 +109,9 @@ public sealed partial class GrandMaster
             double odds = foe / Math.Max(1, us);
             bool arrows = men.Any(m => m.Weapon.CanShoot);
             bool great = threats.Any(x => x.GroupKey.Contains("dragon") || x.Code.Contains("dragon") || x.MaxHealth >= 25 * men.Count);
-            bool hatedRaid = D.IsHated(threats[0].GroupKey) && HomeV is V3 hv0 && centre.HorizontalDistanceTo(hv0) < 200;
+            // Drawing raiders onto the line only makes sense for raiders. A lone beast (a wild warboar) harried toward the
+            // camp just brings it home (bench08111: 9 Rangers "harry the warboar back toward the camp").
+            bool hatedRaid = D.IsHated(threats[0].GroupKey) && ThreatKind(threats[0].GroupKey) != "creatures" && HomeV is V3 hv0 && centre.HorizontalDistanceTo(hv0) < 200;
             double caution = lostLately ? 0.5 : 1;
             string what = threats.GroupBy(x => x.GroupKey).OrderByDescending(g => g.Count()).First().Key;
             // Small beasts (a raccoon, a fox, a wolf: no bigger than half again a man) are faster than a man: running
@@ -132,7 +134,11 @@ public sealed partial class GrandMaster
             if (double.IsNaN(away.X) || away.HorizontalLength < 0.5) away = HomeV is V3 h1 ? (h1 - centre).HorizontalNormalized() : new V3(1, 0, 0);
             if (double.IsNaN(away.X)) away = new V3(1, 0, 0);
             // Falling back: toward the camp if that is not toward the foe.
-            V3 back = HomeV is V3 hv && (hv - centre).HorizontalLength > 10 && Dot(((hv - centre).HorizontalNormalized()), away) > -0.2 ? hv : centre + away * 50;
+            // Falling back from a beast near home: away from the camp too, so it is not led in.
+            bool beastNearHome = !hatedRaid && HomeV is V3 hb && foeAt.HorizontalDistanceTo(hb) < 120;
+            V3 back = !beastNearHome && HomeV is V3 hv && (hv - centre).HorizontalLength > 10 && Dot(((hv - centre).HorizontalNormalized()), away) > -0.2 ? hv
+                    : beastNearHome && HomeV is V3 hb2 && (centre - hb2).HorizontalLength > 1 && Dot((centre - hb2).HorizontalNormalized(), away) > -0.2 ? centre + (centre - hb2).HorizontalNormalized() * 50
+                    : centre + away * 50;
             for (int i = 0; i < men.Count; i++)
             {
                 var k = men[i];

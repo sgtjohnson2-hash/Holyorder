@@ -828,6 +828,10 @@ public sealed partial class GrandMaster
         var stage = state.Layout[next];
         double threat = state.Intel.Values.Count(i => snap.TotalDays - i.LastSeenDays < 3);
         double pri = next switch { 0 => 6, 1 => 4 + threat, 2 => 3.5 + threat * 0.5, 3 => 3.2, 4 => 3 + threat * 0.7, 5 => 2.5 + threat, 6 => 2.2, _ => 2 } * D.FortifyUrgency;
+        // The first camp is the Order's life at the start, however the fighting has gone (bench08111: with only 2 dead the
+        // urgency stayed at 1, Build Camp ranked 9 and sat at 28/301 for 30 min). At least 12: above the calls (7.8) and the larder (9). The jobs around it
+        // (store keepers 18.4, bring food 18.5) were set against 18.
+        if (next == 0) pri = Math.Max(pri, 12);
         LastPlacementWhy = "";
         bool more = PlanPlacements(stage.Placements, stage.Name, pri, snap, jobs, label: $"Build {stage.Name}");
         StageWhy = $"{stage.Name} (pri {pri:0.0}): {(LastPlacementWhy.Length > 0 ? LastPlacementWhy : more ? "?" : "done")}"

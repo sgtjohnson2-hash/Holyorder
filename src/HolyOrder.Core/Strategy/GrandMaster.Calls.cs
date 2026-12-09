@@ -80,7 +80,10 @@ public sealed partial class GrandMaster
         string g = group.ToLowerInvariant();
         // The young of the orks' war beasts are just animals (bench08108: 18 men answered a call against a warboar piglet).
         if (g.Contains("piglet") || g.Contains("pup") || g.Contains("cub") || g.Contains("calf") || g.Contains("foal")) return "creatures";
-        if (g.Contains("orc") || g.Contains("ork") || g.Contains("goblin") || g.Contains("warg") || g.Contains("warboar")) return "orcs"; // warbeasts: the orks' mounts
+        // A warg or warboar on its own (no ork with it: then the group is the ork band's) is a beast, hated as the orks'
+        // mount but answered like any big beast (bench08111: one wild warboar held 17 men on a call and 55 in Fight for 20 min).
+        if (g.Contains("orc") || g.Contains("ork") || g.Contains("goblin")) return "orcs";
+        if (g.Contains("warg") || g.Contains("warboar")) return "creatures";
         if (g.Contains("dragon") || g.Contains("wyvern") || g.Contains("drake") || g.Contains("wyrm") || g.Contains("troll") || g.Contains("giant")) return "beast";
         if (g.Contains("mage") || g.Contains("wizard") || g.Contains("sorcer") || g.Contains("necro") || g.Contains("warlock") || g.Contains("witch") || g.Contains("cultist")) return "mages";
         if (g.Contains("brigand") || g.Contains("outlaw") || g.Contains("bandit") || g.Contains("highwaymen") || g.Contains("wolfshead") || g.Contains("exile") || g.Contains("follower")) return "outlaws";
