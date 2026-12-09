@@ -1262,6 +1262,21 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         var w = Weapons.Profile(K, K.RightHandItemSlot);
         double dist = K.Pos.XYZ.DistanceTo(target.Pos.XYZ);
         double reach = w.Reach + target.SelectionBox.XSize / 2;
+        // A big beast (a bear: one swipe took Godfrey and Walter from 15 hp to dead, bench08116/08119) is not stood toe to
+        // toe with: strike at full reach, then give ground while the arm comes back, so it has to come on to reach him and
+        // the next man takes it in the flank. A spear's length is the point of it here.
+        double now0 = entity.World.ElapsedMilliseconds / 1000.0;
+        var myHp = K.GetBehavior<EntityBehaviorHealth>();
+        var itsHp = target.GetBehavior<EntityBehaviorHealth>();
+        bool bigBeast = target is not EntityPlayer && target is not EntityKnight && itsHp != null && myHp != null && itsHp.MaxHealth > myHp.MaxHealth * 1.5f;
+        if (bigBeast && now0 < giveGroundUntil)
+        {
+            var away = K.Pos.XYZ.SubCopy(target.Pos.XYZ); away.Y = 0;
+            if (away.Length() < 0.01) away.Set(1, 0, 0);
+            away.Normalize();
+            StepTo(K.Pos.XYZ.AddCopy(away.X * 3, 0, away.Z * 3), Cfg.RunSpeed, 0.6f);
+            return;
+        }
         if (dist > reach)
         {
             if (chase) StepTo(target.Pos.XYZ, Cfg.RunSpeed, (float)reach * 0.8f);
@@ -1274,7 +1289,10 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         K.AnimManager.StartAnimation(w.Class == WeaponClass.Polearm ? "spear-attack" : "hit");
         float dealt = MeleeAdapter.Strike(K, target);
         Sys.OnDamageDealt(K, target, dealt);
+        if (bigBeast) giveGroundUntil = now0 + w.CooldownSeconds * 0.7;
     }
+
+    private double giveGroundUntil;
 
     private void Shoot(Entity target, float dt, bool fromHere = false)
     {
