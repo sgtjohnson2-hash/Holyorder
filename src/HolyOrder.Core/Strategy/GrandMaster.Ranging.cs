@@ -23,9 +23,31 @@ public sealed partial class GrandMaster
     /// <summary>Finds carried by Rangers not yet home, and by how many men.</summary>
     public (int Finds, int Men) FindsUntold => (state.UntoldFinds.Values.Sum(l => l.Count), state.UntoldFinds.Count(kv => kv.Value.Count > 0));
 
+    private double chestSpotsRevivedAt = -1;
+
+    /// <summary>
+    /// No chest yet and every reed (or clay) spot known has been given up: the three nearest home get one more try, once
+    /// every 0.2 day (bench08135: 27 reed and 31 clay spots known, all given up after failures since fixed, and nobody
+    /// went for either in the last 30 minutes while the chest waited on reeds).
+    /// </summary>
+    private void ReviveChestSpots(WorldSnapshot snap, V3 home)
+    {
+        if (state.CompletedStage >= 1 || snap.TotalDays - chestSpotsRevivedAt < 0.2) return;
+        bool any = false;
+        foreach (var kind in new[] { "reeds", "clay" })
+        {
+            if (Known(kind)) continue;
+            var dead = state.Resources.Where(r => KindIs(r.Kind, kind) && r.Failures >= 3).OrderBy(r => r.Pos.Center.HorizontalDistanceTo(home)).Take(3).ToList();
+            foreach (var r in dead) { r.Failures = 2; any = true; }
+            if (dead.Count > 0) D.Note($"The {kind} beds were given up, but the chest waits on them: we try the nearest {dead.Count} again.");
+        }
+        if (any) { chestSpotsRevivedAt = snap.TotalDays; staleUntil.Clear(); pursuedSince.Clear(); itemFor.Clear(); planEpoch++; }
+    }
+
     private void TellFinds(WorldSnapshot snap, Dictionary<long, V3> where)
     {
         if (Hearth is not V3 home) return;
+        ReviveChestSpots(snap, home);
         foreach (var id in state.UntoldFinds.Keys.ToList())
         {
             if (!state.Knights.ContainsKey(id)) { state.UntoldFinds.Remove(id); continue; } // died (or left) with it

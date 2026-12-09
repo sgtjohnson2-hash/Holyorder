@@ -193,6 +193,38 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     }
     private long lipCheckAt, lipLoggedAt;
 
+    /// <summary>Does the straight line to there (its first 48 blocks) cross a column where a man has fallen?</summary>
+    private bool CrossesKnownDrop(Vec3d to)
+    {
+        double dx = to.X - K.Pos.X, dz = to.Z - K.Pos.Z, len = Math.Sqrt(dx * dx + dz * dz);
+        if (len < 1) return false;
+        for (double d = 1; d <= Math.Min(len, 48); d += 0.7)
+            if (Sys.KnownDrop((int)Math.Floor(K.Pos.X + dx / len * d), (int)Math.Floor(K.Pos.Z + dz / len * d))) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// The way to his mark runs over a known drop: aim to one side of it first, bent 40 then 80 degrees either way at
+    /// up to 24 blocks, so the route search goes round (bench08135: a marked shaft stopped 12 men, all routed along the
+    /// same line into it). Null if the line is clear or no bend is.
+    /// </summary>
+    private Vec3d DropDetour(Vec3d target)
+    {
+        if (!Sys.HasKnownDrops || !CrossesKnownDrop(target)) return null;
+        double dx = target.X - K.Pos.X, dz = target.Z - K.Pos.Z, len = Math.Sqrt(dx * dx + dz * dz);
+        double leg = Math.Min(len, 24), a0 = Math.Atan2(dz, dx);
+        foreach (double deg in new[] { 40.0, -40.0, 80.0, -80.0 })
+        {
+            double a = a0 + deg * Math.PI / 180;
+            double x = K.Pos.X + Math.Cos(a) * leg, z = K.Pos.Z + Math.Sin(a) * leg;
+            int gy = Sys.Sense.GroundY((int)Math.Floor(x), (int)Math.Floor(z));
+            if (gy <= 1) continue;
+            var bend = new Vec3d(x, gy, z);
+            if (!CrossesKnownDrop(bend) && !Sys.KnownDrop((int)Math.Floor(x), (int)Math.Floor(z))) return bend;
+        }
+        return null;
+    }
+
     public override void OnGameTick(float dt)
     {
         if (entity.World.Side != EnumAppSide.Server || !entity.Alive || Sys == null || path == null || released) return;
@@ -351,6 +383,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (Riding) { RideTo(target, Math.Max(1.5f, targetDist)); return; }
         if (InBoat) return;
         if (PenDetour(target) is Vec3d gate) { target = gate; targetDist = 1.5f; }
+        if (DropDetour(target) is Vec3d round) { target = round; targetDist = Math.Max(targetDist, 2); }
         // Long trips go in legs: the game's route search looks at a limited number of steps, so a route of 100+
         // blocks over rough ground often came back "no path" though a man could walk it. He heads for a spot on the
         // ground about LegLength along the way, and from there searches the next leg (as a player picks a landmark).
