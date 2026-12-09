@@ -39,6 +39,7 @@ public sealed partial class GrandMaster
                 else state.Resources.Add(f);
             }
             var told = finds.GroupBy(f => f.Kind).ToList(); // Bill (12-09): every resource is reported
+            foreach (var g in told) toldKinds[g.Key] = (toldKinds.TryGetValue(g.Key, out var tk) ? tk : 0) + g.Count();
             if (told.Count == 0) continue;
             FindsReported += told.Count;
             // Reeds or clay found: a chest given up for want of them is worth trying again at once.
@@ -71,6 +72,8 @@ public sealed partial class GrandMaster
     /// While the Order is young (or still lacks something it needs), the Rangers prospect: each takes a quarter and
     /// ranges further out each day, then comes home with what he saw.
     /// </summary>
+    private readonly Dictionary<string, int> toldKinds = new();
+
     /// <summary>For /holyorder jobs: where the chest's makings stand (known at home, carried by Rangers, looked for).</summary>
     public string ChestHunt(WorldSnapshot? snap = null)
     {
@@ -81,7 +84,7 @@ public sealed partial class GrandMaster
             int carried = state.UntoldFinds.Values.Count(l => l.Any(x => x.Kind == kind));
             int looking = current.Values.Count(o => o.Reason == $"find {kind} for the chest");
             int spots = state.Resources.Count(r => r.Kind == kind && r.Failures < 3), lost = state.Resources.Count(r => r.Kind == kind && r.Failures >= 3);
-            return $"{kind} {(Known(kind) ? "known" : "unknown")} ({spots} spots, {lost} given up){(carried > 0 ? $", {carried} Ranger(s) bringing word" : "")}{(looking > 0 ? $", {looking} looking" : "")}";
+            return $"{kind} {(Known(kind) ? "known" : "unknown")} ({spots} spots, {lost} given up, {(toldKinds.TryGetValue(kind, out var tk) ? tk : 0)} told so far){(carried > 0 ? $", {carried} Ranger(s) bringing word" : "")}{(looking > 0 ? $", {looking} looking" : "")}";
         }
         return $"chest makings: {K("reeds")}; {K("clay")}";
     }

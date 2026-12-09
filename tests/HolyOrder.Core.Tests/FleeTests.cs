@@ -675,6 +675,20 @@ public class TradeAndMiningTests
     }
 
     [Fact]
+    public void AReedBedARangerReportsIsNotCrowdedOutByCommonFinds()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = 1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 4; i++) gm.RegisterKnight(i, 0, estate: Estate.Serf);
+        gm.RegisterKnight(9, 0, estate: Estate.ManAtArms); s.Knights[9].Ranger = true;
+        var finds = new List<ResourceMemory> { new() { Kind = "reeds", Pos = new BlockPos3(150, 100, 0), SeenDays = 0 } };
+        for (int i = 0; i < 450; i++) finds.Add(new ResourceMemory { Kind = "wood", Pos = new BlockPos3(100 + i, 100, 50), SeenDays = 0.5 });
+        s.UntoldFinds[9] = finds;
+        gm.Think(Snap(s, 1, pos: id => id == 9 ? new V3(5, 100, 0) : new V3(id, 100, 2)), new FlatTerrain());
+        Assert.Contains(s.Resources, r => r.Kind == "reeds");
+    }
+
+    [Fact]
     public void ARangerNotesTheGameHeSeesAndBringsWordOfItHome()
     {
         var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = 1 };

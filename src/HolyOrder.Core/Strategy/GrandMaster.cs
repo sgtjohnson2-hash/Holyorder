@@ -1478,8 +1478,16 @@ public sealed partial class GrandMaster
         }
         RangersReadGame(snap);
         TellFinds(snap, where);
+        // Trim the common finds only (wood, sticks, stones, game...). Since every find is told (0.8.113) the list filled with
+        // them and the reed beds and clay banks the Rangers reported were dropped with the rest (bench08116: "reeds unknown
+        // (0 spots)" all run with Rangers bringing word home).
         if (state.Resources.Count > 400)
-            state.Resources = state.Resources.OrderByDescending(m => m.SeenDays - m.Failures * 5).Take(300).ToList();
+        {
+            var keep = state.Resources.Where(m => ProspectKinds.Contains(m.Kind) && m.Failures < 3).ToList();
+            var rest = state.Resources.Where(m => !(ProspectKinds.Contains(m.Kind) && m.Failures < 3))
+                .OrderByDescending(m => m.SeenDays - m.Failures * 5).Take(Math.Max(100, 300 - keep.Count));
+            state.Resources = keep.Concat(rest).ToList();
+        }
 
         if (snap.TotalDays % 1 < 0.01) D.Danger.Prune(snap.TotalDays);
     }
