@@ -23,6 +23,10 @@ public sealed class Battle
     public bool Avoiding { get; set; }
     /// <summary>The fight went so badly that we broke it off: no turning back to it this battle, and every man makes off his own way.</summary>
     public bool Broken { get; set; }
+    /// <summary>A beast fight that dragged on with nothing killed: the line stands down and goes back to work; only those
+    /// it goes for fight it (bench08111: one warboar kept up to 132 of 144 in Fight for 50 min, never killed, never gone).</summary>
+    public bool StoodDown { get; set; }
+    public double StartSeconds { get; set; }
     public double StartRatio { get; set; }
     public double StartDays { get; set; }
     public double LastContactSeconds { get; set; }
@@ -56,6 +60,8 @@ public sealed partial class BattleCommander
 {
     public const double DetectRadius = 40;
     public const double BattleEndQuietSeconds = 12;
+    /// <summary>Real seconds a fight with beasts may go on with none of them killed before the men stand down.</summary>
+    public double BeastStalemateSeconds { get; set; } = 180;
     /// <summary>Real seconds a wild (not hated) beast may stand in view doing nothing before the men stand down.</summary>
     public double StandDownSeconds { get; set; } = 60;
     private readonly Dictionary<long, double> firstSeen = new(), lastThreat = new();
@@ -268,6 +274,25 @@ public sealed partial class BattleCommander
         }
 
         var b = Current;
+        if (b.StartSeconds <= 0) b.StartSeconds = snap.RealSeconds;
+        bool beastsOnly = hostiles.All(h => !h.IsPlayer && h.WeaponClass is not (WeaponClass.Ranged or WeaponClass.Firearm) && !h.GroupKey.Contains("orc") && !h.GroupKey.Contains("ork") && !h.GroupKey.Contains("goblin"));
+        if (!b.StoodDown && beastsOnly && b.EnemyDeaths == 0 && snap.RealSeconds - b.StartSeconds > BeastStalemateSeconds)
+        {
+            b.StoodDown = true;
+            doctrine.Note($"Three minutes and the {group} is neither killed nor gone. The men stand down and go back to work; whoever it goes for fights it off.");
+        }
+        if (b.StoodDown)
+        {
+            fighters = fighters.Where(k => hostiles.Any(s => s.TargetingEntityId == k.EntityId || s.Pos.HorizontalDistanceTo(k.Pos) < 4)).ToList();
+            b.LastContactSeconds = snap.RealSeconds;
+            foreach (var k in fighters)
+            {
+                var foe = hostiles.Where(s => s.TargetingEntityId == k.EntityId || s.Pos.HorizontalDistanceTo(k.Pos) < 4).OrderBy(s => s.Pos.HorizontalDistanceTo(k.Pos)).First();
+                orders[k.EntityId] = Make(b, k.Weapon.CanShoot && foe.Pos.HorizontalDistanceTo(k.Pos) > 4 ? CombatStance.Shoot : CombatStance.Engage, k, foe.EntityId, null, V3.Zero,
+                    k.Weapon.Class == WeaponClass.None ? "the line stood down: it went for him, he fights it off" : "the line stood down: it went for him, he fights it");
+            }
+            return orders;
+        }
         b.LastContactSeconds = snap.RealSeconds;
         foreach (var f in fighters) b.OurFighters.Add(f.EntityId);
         foreach (var h in hostiles) b.EnemiesSeen.Add(h.EntityId);

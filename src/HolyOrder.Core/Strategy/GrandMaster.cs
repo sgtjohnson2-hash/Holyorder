@@ -393,7 +393,7 @@ public sealed partial class GrandMaster
             // Against beasts (wolves, bears), running is what gets a man pulled down: bench0868, four wolves killed 26 as
             // 44 serfs "fled the fight" one by one across open ground. The unarmed close up behind the armed men
             // instead, and one a beast is on fights back with whatever he has, beside the others.
-            bool beasts = !D.IsHated(battle.EnemyGroup) && !snap.Sightings.Any(x => x.GroupKey == battle.EnemyGroup && (x.IsPlayer || x.WeaponClass is WeaponClass.Ranged or WeaponClass.Firearm));
+            bool beasts = (!D.IsHated(battle.EnemyGroup) || ThreatKind(battle.EnemyGroup) == "creatures") && !snap.Sightings.Any(x => x.GroupKey == battle.EnemyGroup && (x.IsPlayer || x.WeaponClass is WeaponClass.Ranged or WeaponClass.Firearm));
             var armedHere = alive.Where(k => fighterIds.Contains(k.EntityId) && k.Weapon.Class != WeaponClass.None && k.Pos.HorizontalDistanceTo(battle.Anchor) < 40).ToList();
             // Close up only against small beasts (wolves): against a bear the crowd behind the line is just more to kill (bench0898: 82 serfs closed up behind the line as two bears took the camp).
             bool smallBeasts = beasts && snap.Sightings.Where(x => x.GroupKey == battle.EnemyGroup).All(x => x.MaxHealth <= 22.5);
@@ -401,7 +401,9 @@ public sealed partial class GrandMaster
             // Against beasts only those near them need to move; the rest of the camp works on (bench0868: 87 of 91 in
             // Fight for twenty minutes over four wolves).
             var beastPos = beasts ? snap.Sightings.Where(x => x.GroupKey == battle.EnemyGroup).Select(x => x.Pos).ToList() : null;
+            // The line stood down (a beast fight that went nowhere): serfs go back to work too, but one it goes for gets clear.
             foreach (var serf in alive.Where(k => !fighterIds.Contains(k.EntityId) && !levied.Contains(k.EntityId)
+                                                  && (!battle.StoodDown || snap.Sightings.Any(x => x.TargetingEntityId == k.EntityId))
                                                   && !(state.Knights.TryGetValue(k.EntityId, out var sp) && sp.Ranger) && k.Pos.HorizontalDistanceTo(battle.Anchor) < 60
                                                   && (beastPos == null || beastPos.Any(b => b.HorizontalDistanceTo(k.Pos) < 25))))
             {
@@ -450,6 +452,14 @@ public sealed partial class GrandMaster
                     Combat = new CombatOrder { BattleId = battle.Id, Stance = CombatStance.FallBack, FallBackTo = refuge, Anchor = refuge, Facing = battle.Facing } }, force: true);
             }
         }
+        // Back to work: a serf whose flight order is not renewed this think (he is clear of it: bench08111, 79 serfs on
+        // "serfs flee the fight" for 50 min), and, once the line has stood down, any man it no longer needs.
+        if (marshal.Current is Battle bt && !levy)
+            foreach (var k in alive)
+                if (!result.Orders.ContainsKey(k.EntityId) && current.TryGetValue(k.EntityId, out var fo) && fo.Kind == OrderKind.Fight
+                    && fo.Combat?.BattleId != "ranger"
+                    && (bt.StoodDown || fo.Reason is "serfs flee the fight" or "serfs to the keep" or "serfs close up behind the line" or "only his tools: he gets away from it"))
+                    current.Remove(k.EntityId);
         using (Phase("DragonComing")) DragonComing(snap, alive, result);
         using (Phase("StandByOurOwn")) StandByOurOwn(snap, alive, result);
         using (Phase("NoteAttacks")) NoteAttacks(snap);
