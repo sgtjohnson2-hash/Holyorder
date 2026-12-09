@@ -934,6 +934,10 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             case CombatStance.Engage:
             case CombatStance.Pursue:
                 if (target == null || !target.Alive) { StopMoving(); break; }
+                // A bowman with arrows and no sword or spear (a Ranger) shoots while it is still coming and takes his
+                // blade, even a knife, only when it is on him (bench0887: six Rangers killed by raccoons and wargs, hitting
+                // them with their bows at arm's length).
+                if (BowFirst() && K.Pos.XYZ.DistanceTo(target.Pos.XYZ) > CloseQuarters + 1.5) { Shoot(target, dt, fromHere: true); break; }
                 Attack(target, dt, chase: true);
                 break;
             case CombatStance.Shoot:
@@ -974,18 +978,32 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         }
     }
 
+    /// <summary>Anything he can cut or stab with: a weapon that is not a bow or gun, or at worst his knife.</summary>
+    private static bool Blade(ItemStack st) => st != null && (Weapons.IsWeapon(st) && st.Collectible is not ItemBow && !Weapons.IsFirearm(st) || st.Collectible.Tool == EnumTool.Knife);
+
+    /// <summary>He fights with the bow first: a bow and arrows, and no sword or spear.</summary>
+    private bool BowFirst()
+    {
+        var slots = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry).Concat(new[] { K.RightHandItemSlot }).Where(s => s != null && !s.Empty).ToList();
+        return slots.Any(s => s.Itemstack.Collectible is ItemBow) && slots.Any(s => s.Itemstack.Collectible.Code.Path.StartsWith("arrow-"))
+               && !slots.Any(s => s.Itemstack.Collectible.Tool is EnumTool.Sword or EnumTool.Spear);
+    }
+
     private void Attack(Entity target, float dt, bool chase)
     {
         // Melee needs a melee weapon in hand: put the bow away if needed, and take up a sword or spear carried in the
         // pack (bench0868: the founding weapons sat in packs while their owners fought wolves bare-handed or with a
         // shovel in hand). The best melee weapon he has, by attack power.
         var inHand = K.RightHandItemSlot?.Itemstack;
-        bool meleeInHand = inHand != null && Weapons.IsWeapon(inHand) && inHand.Collectible is not ItemBow && !Weapons.IsFirearm(inHand)
+        bool meleeInHand = inHand != null && Blade(inHand)
                            && inHand.Collectible.Tool is not (EnumTool.Axe or EnumTool.Shovel or EnumTool.Pickaxe or EnumTool.Hoe);
-        if (!meleeInHand)
+        // A knife in hand is kept only if there is nothing better to swap for.
+        if (!meleeInHand || inHand.Collectible.Tool == EnumTool.Knife)
         {
-            var best = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry).Where(s => !s.Empty && Weapons.IsWeapon(s.Itemstack) && s.Itemstack.Collectible is not ItemBow && !Weapons.IsFirearm(s.Itemstack))
-                .OrderByDescending(s => s.Itemstack.Collectible.Tool is EnumTool.Sword or EnumTool.Spear ? 1 : 0).ThenByDescending(s => s.Itemstack.Collectible.GetAttackPower(s.Itemstack)).FirstOrDefault();
+            var best = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry).Where(s => !s.Empty && Blade(s.Itemstack))
+                .OrderByDescending(s => s.Itemstack.Collectible.Tool is EnumTool.Sword or EnumTool.Spear ? 2 : s.Itemstack.Collectible.Tool == EnumTool.Knife ? 0 : 1)
+                .ThenByDescending(s => s.Itemstack.Collectible.GetAttackPower(s.Itemstack)).FirstOrDefault();
+            if (best != null && meleeInHand && best.Itemstack.Collectible.Tool == EnumTool.Knife) best = null;
             if (best != null) { var code = best.Itemstack.Collectible.Code; SwapIntoHand(st => st.Collectible.Code == code); }
         }
         PreferFireAgainst(target);
@@ -1006,13 +1024,13 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         Sys.OnDamageDealt(K, target, dealt);
     }
 
-    private void Shoot(Entity target, float dt)
+    private void Shoot(Entity target, float dt, bool fromHere = false)
     {
-        // The enemy at arm's length: no time to draw. Sidearm out and fight him (Attack swaps the bow away).
-        // With no sidearm, keep shooting point-blank rather than punching with a bow.
+        // The enemy at arm's length: no time to draw. Sidearm (even a knife) out and fight him (Attack swaps the bow away).
+        // With no blade at all, keep shooting point-blank rather than punching with a bow.
         if (K.Pos.XYZ.DistanceTo(target.Pos.XYZ) < CloseQuarters
             && Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry).Concat(new[] { K.RightHandItemSlot })
-                .Any(s => s != null && !s.Empty && Weapons.IsWeapon(s.Itemstack) && s.Itemstack.Collectible is not ItemBow && !Weapons.IsFirearm(s.Itemstack)))
+                .Any(s => s != null && !s.Empty && Blade(s.Itemstack)))
         {
             drawTimer = 0;
             Attack(target, dt, chase: false);
@@ -1026,7 +1044,9 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (!w.CanShoot) { Attack(target, dt, true); return; }
         var c = Order.Combat;
         var stand = WorldSense.Vd(c.SlotWorld);
-        if (K.Pos.XYZ.HorizontalSquareDistanceTo(stand.X, stand.Z) > 1.5 * 1.5) { StepTo(stand, Cfg.RunSpeed, 0.6f); drawTimer = 0; return; }
+        if (!fromHere && K.Pos.XYZ.HorizontalSquareDistanceTo(stand.X, stand.Z) > 1.5 * 1.5) { StepTo(stand, Cfg.RunSpeed, 0.6f); drawTimer = 0; return; }
+        // Out of sight or beyond bow range: close in to shoot.
+        if (fromHere && (!Sys.Sense.CanSee(K, target) || K.Pos.XYZ.DistanceTo(target.Pos.XYZ) > 24)) { StepTo(target.Pos.XYZ, Cfg.RunSpeed, 12); drawTimer = 0; return; }
         StopMoving();
         Face(target.Pos.XYZ);
         if (!Sys.Sense.CanSee(K, target)) { drawTimer = 0; return; }
