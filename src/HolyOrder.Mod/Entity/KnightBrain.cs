@@ -1143,11 +1143,31 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
 
     // ------------------------------------------------------------------ combat
 
+    private long nextFightBite;
+
     private void Fight(float dt)
     {
         var c = Order.Combat;
         if (c == null) { Done(); return; }
         var target = c.TargetId is long id ? entity.World.GetEntityById(id) : null;
+        // bench08108: 92 hungry while carrying 274,120 food, because a Fight order outranks eating. Hungry and nothing
+        // within 10 blocks (his target farther, nothing has hurt him in 8 s): he eats a bite from his own pack where he stands (one item every 5 s, real food out of a real pack).
+        if (Satiety < Cfg.MaxSatiety * 0.3f && entity.World.ElapsedMilliseconds > nextFightBite
+            && (target == null || !target.Alive || target.Pos.DistanceTo(K.Pos) > 10)
+            && entity.World.ElapsedMilliseconds - K.LastBittenMs > 8000)
+        {
+            nextFightBite = entity.World.ElapsedMilliseconds + 5000;
+            foreach (var s in Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry))
+            {
+                if (s.Empty) continue;
+                float sat = Items.Satiety(s.Itemstack, entity.World, entity);
+                if (sat <= 0) continue;
+                s.TakeOut(1); s.MarkDirty();
+                Satiety += sat;
+                entity.World.PlaySoundAt(new AssetLocation("sounds/player/eat"), K, null);
+                break;
+            }
+        }
         switch (c.Stance)
         {
             case CombatStance.HoldSlot:
