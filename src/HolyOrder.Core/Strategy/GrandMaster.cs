@@ -1428,9 +1428,10 @@ public sealed partial class GrandMaster
             D.Note($"{p.Name} has fallen ({d.Cause}{(d.KillerGroup != null ? ", by the " + d.KillerGroup : "")}). Requiescat.");
             // Falls at the camp: the ground itself is the danger (a shaft under the camp).
             if (d.Cause == "fall" && state.Home is BlockPos3 fh && d.Pos.HorizontalDistanceTo(fh.Center) < 40) campFalls++;
-            // Killed by a beast that keeps a lair near our home.
+            // Killed by the beast that keeps a lair near our home: the lair's owner itself, not any creature that happens
+            // to be near a lair (bench0887: three raccoon kills near a dragon's lair 80 out were counted, and the camp fled).
             if (state.Home is BlockPos3 hh && d.Pos.HorizontalDistanceTo(hh.Center) < LairKeepAway && d.KillerId is long kid
-                && snap.Sightings.Any(x => x.EntityId == kid && x.Lair != null || x.EntityId == kid && state.Lairs.Any(l => l.HorizontalDistanceTo(x.Pos) < 60)))
+                && snap.Sightings.Any(x => x.EntityId == kid && x.Lair != null))
                 lairKills++;
             if (d.KillerGroup != null && !d.KillerGroup.StartsWith("player:") && d.KillerGroup != "the Murmur")
             {

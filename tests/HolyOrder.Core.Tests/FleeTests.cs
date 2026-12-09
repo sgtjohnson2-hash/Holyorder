@@ -257,6 +257,23 @@ public class LairTests
         Assert.Contains(new BlockPos3(0, 100, 0), s.AbandonedSites);
     }
 
+    [Fact]
+    public void RaccoonsNearALairAreNotTheLairsBeast()
+    {
+        // bench0887: three Rangers killed by raccoons near a dragon's lair 80 out; the camp fled from "the beast of the lair".
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        s.Layout = Building.CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
+        foreach (var pl in s.Layout.SelectMany(st => st.Placements).Take(20)) s.Placed.Add(FactionState.Key(pl.Pos));
+        s.Lairs.Add(new V3(80, 100, 0));
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 10; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        var raccoon = new Sighting { EntityId = 901, Code = "game:raccoon-male", Pos = new V3(70, 100, 0), Health = 6, MaxHealth = 6, WeaponDamage = 2, GroupKey = "raccoon", Stance = Stance.Unclean };
+        gm.Think(Snap(s, new(), raccoon), new FlatTerrain());
+        var deaths = Enumerable.Range(1, 3).Select(i => new DeathReport(i, new V3(60 + i, 100, 0), raccoon.Code, "raccoon", "battle", 901)).ToList();
+        gm.Think(Snap(s, deaths, raccoon), new FlatTerrain());
+        Assert.NotNull(s.Home);
+    }
+
     private static WorldSnapshot Snap(FactionState s, List<DeathReport> deaths, Sighting d) => new()
     {
         TotalDays = 1, DayOfYear = 20, HourOfDay = 10, RealSeconds = 500, Deaths = deaths,
