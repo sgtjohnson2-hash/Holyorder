@@ -51,7 +51,8 @@ public sealed class EquipmentPolicy
         [GearSlot.Shovel] = ByMetal("game:shovel-{m}").Append("game:shovel-*").ToList(),
         [GearSlot.Knife] = ByMetal("game:knife-generic-{m}").Append("game:knife-*").ToList(),
         [GearSlot.Hoe] = ByMetal("game:hoe-{m}").Append("game:hoe-*").ToList(),
-        [GearSlot.Shield] = ByMetal("game:shield-*-{m}*").Append("game:shield-*").ToList(),
+        // 1.22.7 shields (variants are itemstack attributes, not codes); the crude one is sticks and reed tops, a young Order's shield.
+        [GearSlot.Shield] = new() { "game:shield-metal", "game:shield-woodmetalleather", "game:shield-woodmetal", "game:shield-crude", "game:shield-*" },
         [GearSlot.Head] = ByMetal("game:armor-head-plate-{m}", "game:armor-head-scale-{m}", "game:armor-head-chain-{m}", "game:armor-head-brigandine-{m}", "game:armor-head-lamellar-{m}")
             // Cheap kinds a young Order can make without a smithy, best first (1.22.7 codes from the real assets; kinds a slot lacks, or that can't be planned, are skipped).
             .Concat(new[] { "game:armor-head-sewn-linen", "game:armor-head-lamellar-wood", "game:armor-head-sewn-leather", "game:armor-head-hide-bear-*", "game:armor-head-improvised-wood", "game:armor-head-jerkin-leather", "game:armor-head-*" }).ToList(),

@@ -24,6 +24,8 @@ public class ArmsItem
 {
     public List<string> Patterns = new();
     public int Count = 1;
+    /// <summary>Itemstack attributes (1.22 round shields take metal/wood/deco from these, not from the code).</summary>
+    public Dictionary<string, string> Attributes;
 }
 
 public class RationConfig
@@ -89,9 +91,13 @@ public class HolyOrderConfig
     // There is no "plate" in vanilla; iron scale (then iron brigandine, then any scale or brigandine) is the nearest.
     private static List<ArmsItem> Set(params string[] kinds) => new[] { "head", "body", "legs" }
         .Select(part => new ArmsItem { Patterns = kinds.Select(k => $"game:armor-{part}-{k}").ToList() }).ToList();
-    /// <summary>Bill (12-09): shields in the kit for nobles and men-at-arms, carried in the left hand. Codes are globs until the
-    /// tester confirms the 1.22.7 names (first that exists wins; unmatched are logged).</summary>
-    public static ArmsItem Shield() => new() { Patterns = new() { "game:shield-woodmetal-*", "game:shield-metal-*", "game:shield-*metal*", "game:shield-wood*", "game:shield-*" } };
+    /// <summary>Bill (12-09): shields in the kit, on the left arm. 1.22.7 (tester, shield.json/roundshield.json): all block 0.2 passive,
+    /// 0.9 active; variants are itemstack attributes. Nobles an iron metal shield (absorbs 5), men-at-arms an iron-rimmed
+    /// wood shield (4); a crude shield if the round ones are missing.</summary>
+    public static ArmsItem NobleShield() => new() { Patterns = new() { "game:shield-metal", "game:shield-woodmetal", "game:shield-crude" },
+        Attributes = new() { ["metal"] = "iron", ["wood"] = "generic", ["deco"] = "none" } };
+    public static ArmsItem ManShield() => new() { Patterns = new() { "game:shield-woodmetal", "game:shield-crude" },
+        Attributes = new() { ["metal"] = "iron", ["wood"] = "generic", ["deco"] = "none" } };
     /// <summary>Lords: the best the game has short of steel.</summary>
     public static List<ArmsItem> PlateArmour() => Set("scale-iron", "brigandine-iron", "scale-*", "brigandine-*", "sewn-linen");
     /// <summary>Men-at-arms: the gambeson (sewn linen).</summary>
@@ -100,8 +106,8 @@ public class HolyOrderConfig
     public static List<ArmsItem> LeatherArmour() => Set("sewn-leather", "jerkin-leather");
     public List<ArmsConfig> FoundingArms = new()
     {
-        new() { Role = "lord", Items = new List<ArmsItem> { new() { Patterns = new() { "game:blade-longsword-iron", "game:blade-falx-iron", "game:blade-longsword-*", "game:blade-falx-copper", "game:blade-falx-*", "game:spear-generic-copper", "game:spear-generic-flint" }, Count = 1 } }.Concat(PlateArmour()).Append(Shield()).ToList() },
-        new() { Role = "man", Items = new List<ArmsItem> { new() { Patterns = new() { "game:spear-generic-copper", "game:spear-generic-iron", "game:spear-generic-flint", "game:spear-generic-*" }, Count = 1 } }.Concat(PaddedArmour()).Append(Shield()).ToList() },
+        new() { Role = "lord", Items = new List<ArmsItem> { new() { Patterns = new() { "game:blade-longsword-iron", "game:blade-falx-iron", "game:blade-longsword-*", "game:blade-falx-copper", "game:blade-falx-*", "game:spear-generic-copper", "game:spear-generic-flint" }, Count = 1 } }.Concat(PlateArmour()).Append(NobleShield()).ToList() },
+        new() { Role = "man", Items = new List<ArmsItem> { new() { Patterns = new() { "game:spear-generic-copper", "game:spear-generic-iron", "game:spear-generic-flint", "game:spear-generic-*" }, Count = 1 } }.Concat(PaddedArmour()).Append(ManShield()).ToList() },
         new() { Role = "ranger", Items = new List<ArmsItem>
         {
             new() { Patterns = new() { "game:bow-recurve", "game:bow-long", "game:bow-simple", "game:bow-*" }, Count = 1 },

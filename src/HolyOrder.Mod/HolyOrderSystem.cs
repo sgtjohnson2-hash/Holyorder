@@ -350,12 +350,17 @@ public class HolyOrderSystem : ModSystem
             }
             cfg.KeepLoadedSince = 9;
         }
-        // 0.8.129 (Bill 12-09): shields in the founding kit for nobles and men-at-arms.
-        if (cfg.KeepLoadedSince < 10)
+        // 0.8.129/0.8.130 (Bill 12-09): shields in the founding kit for nobles and men-at-arms (0.8.130: the real 1.22.7 codes
+        // and attributes replace 0.8.129's guesses).
+        if (cfg.KeepLoadedSince < 11)
         {
             foreach (var a in cfg.FoundingArms ?? new())
-                if (a.Role is "lord" or "man" && !a.Items.Any(i => i.Patterns.Any(p => p.Contains("shield-")))) a.Items.Add(HolyOrderConfig.Shield());
-            cfg.KeepLoadedSince = 10;
+            {
+                if (a.Role is not ("lord" or "man")) continue;
+                a.Items.RemoveAll(i => i.Patterns.Any(p => p.Contains("shield-")) && i.Attributes == null);
+                if (!a.Items.Any(i => i.Patterns.Any(p => p.Contains("shield-")))) a.Items.Add(a.Role == "lord" ? HolyOrderConfig.NobleShield() : HolyOrderConfig.ManShield());
+            }
+            cfg.KeepLoadedSince = 11;
         }
         if (cfg.KeepLoadedSince < 5) cfg.KeepLoadedSince = 5; // also marks the 0.8.26 sticks, 0.8.33 reeds, 0.8.34 chest and 0.8.40 kinds migrations done
         if (cfg.PolicyMigrated < 3) cfg.PolicyMigrated = 3; // 0.8.45 equipment lists, 0.8.48 food blocks, 0.8.73 founding animal codes (own counter, so it can't clash with KeepLoadedSince numbers in other branches)
@@ -2019,7 +2024,9 @@ public class HolyOrderSystem : ModSystem
                 // A shield goes on the left arm.
                 if (item.Code.Path.StartsWith("shield") && k.LeftHandItemSlot is { Empty: true } lh)
                 {
-                    lh.Itemstack = new ItemStack(item, 1); lh.MarkDirty(); given++;
+                    var sh = new ItemStack(item, 1);
+                    if (it.Attributes != null) foreach (var (ak, av) in it.Attributes) sh.Attributes.SetString(ak, av);
+                    lh.Itemstack = sh; lh.MarkDirty(); given++;
                     continue;
                 }
                 var hand = k.RightHandItemSlot;
