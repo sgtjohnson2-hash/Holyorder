@@ -1274,6 +1274,15 @@ public class HolyOrderSystem : ModSystem
             var last = fa0.Attackers.Where(a => a.Value.knightId == k.EntityId && now0 - a.Value.at < 15).OrderByDescending(a => a.Value.at).FirstOrDefault();
             if (last.Key != 0) killer = sapi.World.GetEntityById(last.Key);
         }
+        // bench08108: a lord's death was put on a Ranger who was already dead, 107 blocks off. A brother as killer only
+        // counts if he is alive and within bowshot; otherwise the killer is not known (and no one is blamed).
+        if (killer is EntityKnight bro && bro != k && FactionOf(bro.EntityId) == FactionOf(k.EntityId)
+            && (!bro.Alive || bro.Pos.DistanceTo(k.Pos) > 40))
+        {
+            sapi.Logger.Notification("[HolyOrder] death of {0}: stale killer {1} ({2}, alive {3}, {4:0.0} away) ignored; source {5}",
+                k.EntityId, bro.GetName(), bro.EntityId, bro.Alive, bro.Pos.DistanceTo(k.Pos), src?.SourceEntity?.Code?.ToString() ?? src?.Source.ToString() ?? "?");
+            killer = null;
+        }
         string cause = src?.Type switch
         {
             EnumDamageType.Gravity => "fall",

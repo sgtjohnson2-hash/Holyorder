@@ -67,10 +67,19 @@ public sealed partial class GrandMaster
         if (n.Kind is "enemy" or "captive" or "killing" || n.Kind == "summons" && n.Place == seat) pendingCalls.Add((seat, n.Id));
     }
 
+    /// <summary>Every one of the group we see is no bigger than 1.5x a man (fox, raccoon, piglet, wolf pup).</summary>
+    private bool SmallGroup(string group)
+    {
+        var seen = thinkSnap?.Sightings.Where(x => x.GroupKey == group).ToList();
+        return seen != null && seen.Count > 0 && seen.All(x => x.MaxHealth > 0 && x.MaxHealth <= 22.5);
+    }
+
     /// <summary>What a group is, for the purpose of answering it.</summary>
     private static string ThreatKind(string group)
     {
         string g = group.ToLowerInvariant();
+        // The young of the orks' war beasts are just animals (bench08108: 18 men answered a call against a warboar piglet).
+        if (g.Contains("piglet") || g.Contains("pup") || g.Contains("cub") || g.Contains("calf") || g.Contains("foal")) return "creatures";
         if (g.Contains("orc") || g.Contains("ork") || g.Contains("goblin") || g.Contains("warg") || g.Contains("warboar")) return "orcs"; // warbeasts: the orks' mounts
         if (g.Contains("dragon") || g.Contains("wyvern") || g.Contains("drake") || g.Contains("wyrm") || g.Contains("troll") || g.Contains("giant")) return "beast";
         if (g.Contains("mage") || g.Contains("wizard") || g.Contains("sorcer") || g.Contains("necro") || g.Contains("warlock") || g.Contains("witch") || g.Contains("cultist")) return "mages";
@@ -165,7 +174,8 @@ public sealed partial class GrandMaster
             if (enemyNear && m.ArrivedDays >= 0) m.ArrivedDays = now; // still fighting: keep the field
             int wins = state.Intel.TryGetValue(m.Group, out var intel) ? intel.TimesWeBeatThem : 0;
             string? end = m.Men.Count == 0 ? "none of them came back"
-                : m.ArrivedDays >= 0 && !enemyNear && now - m.ArrivedDays > 0.25 ? (wins > m.WinsBefore ? "the enemy is beaten" : "the enemy is gone from there")
+                : ThreatKind(m.Group) == "creatures" && SmallGroup(m.Group) ? "it was only a small beast; those on hand will deal with it"
+                : m.ArrivedDays >= 0 && !enemyNear && now - m.ArrivedDays > (ThreatKind(m.Group) == "creatures" ? 0.04 : 0.25) ? (wins > m.WinsBefore ? "the enemy is beaten" : "the enemy is gone from there")
                 : now - m.DepartDays > CallSettings.FieldDays ? "they turned for home, the enemy not found" : null;
             if (end == null) continue;
             m.Done = true; m.Outcome = end;
@@ -195,6 +205,9 @@ public sealed partial class GrandMaster
         {
             var intel = state.Intel.TryGetValue(group, out var iv) ? iv : null;
             if (count < 3 && (intel?.RaidsOnUs ?? 0) == 0 && D.ThreatOf(group) <= 1.5) return;
+            // Small beasts (fox, raccoon, piglet) never call the banners, even after a killing: those on hand deal with
+            // them (bench08108: open calls against a fox x17 and a piglet x18 kept 129 of 140 in Fight and the camp stopped).
+            if (SmallGroup(group) && count < 4) return;
         }
         // Already answered by this seat, or men already on their way there.
         if (state.Musters.Any(m => !m.Done && m.Group == group && m.Target.HorizontalDistanceTo(at) < 60 && (m.Seat == seat || !summoned && m.Men.Count >= 3))) return;

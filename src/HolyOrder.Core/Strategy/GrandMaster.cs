@@ -431,8 +431,22 @@ public sealed partial class GrandMaster
                         Combat = new CombatOrder { BattleId = battle.Id, Stance = CombatStance.FallBack, FallBackTo = spot, Anchor = spot, Facing = battle.Facing } }, force: true);
                     continue;
                 }
+                // bench08108: "serfs flee the fight" x78 over a fox and a piglet, "stuck" x165 a window: men who could not get
+                // away stood in Fight for the whole battle and the camp stopped. A small beast not close to him is no reason
+                // to drop his work; and one whose flight keeps failing goes back to work for two minutes.
+                void BackToWork() { if (current.TryGetValue(serf.EntityId, out var co) && co.Kind == OrderKind.Fight) current.Remove(serf.EntityId); result.Orders.Remove(serf.EntityId); }
+                if (smallBeasts && beastPos!.All(b => b.HorizontalDistanceTo(serf.Pos) > 10)) { BackToWork(); continue; }
+                string fleeReason = haveKeep ? "serfs to the keep" : "serfs flee the fight";
+                if (fleeBarred.TryGetValue(serf.EntityId, out var fb) && snap.TotalDays < fb.Until && fb.Fails >= 3) { BackToWork(); continue; }
+                if (current.TryGetValue(serf.EntityId, out var prevFlee) && prevFlee.Reason == fleeReason && serf.JobFinishedOrFailed
+                    && serf.Pos.HorizontalDistanceTo(RefugeFor(serf)) > 8)
+                {
+                    int fails = (fleeBarred.TryGetValue(serf.EntityId, out var f0) && snap.TotalDays < f0.Until ? f0.Fails : 0) + 1;
+                    fleeBarred[serf.EntityId] = (fails, snap.TotalDays + 0.04);
+                    if (fails >= 3) { BackToWork(); continue; }
+                }
                 V3 refuge = RefugeFor(serf);
-                Assign(result, serf.EntityId, new Order { Kind = OrderKind.Fight, Reason = haveKeep ? "serfs to the keep" : "serfs flee the fight",
+                Assign(result, serf.EntityId, new Order { Kind = OrderKind.Fight, Reason = fleeReason,
                     Combat = new CombatOrder { BattleId = battle.Id, Stance = CombatStance.FallBack, FallBackTo = refuge, Anchor = refuge, Facing = battle.Facing } }, force: true);
             }
         }
@@ -1225,6 +1239,9 @@ public sealed partial class GrandMaster
                     Assign(result, k.EntityId, state.Home != null ? (MindsEnabled ? OwnTime(k, p) : PatrolOrder("nothing better to do", center: SeatOf(p))) : new Order { Kind = OrderKind.Idle, Reason = "awaiting orders" });
             }
     }
+
+    /// <summary>Serfs whose flight from a fight keeps failing: count, and until when (days) they are left to their work.</summary>
+    private readonly Dictionary<long, (int Fails, double Until)> fleeBarred = new();
 
     private void Assign(ThinkResult r, long id, Order o, bool force = false)
     {

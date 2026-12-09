@@ -968,7 +968,11 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         // he keeps backing off and lets the team's arrows do it; only once it has its teeth in him does the blade come out.
         bool smallFoe = (target.GetBehavior<EntityBehaviorHealth>()?.MaxHealth ?? 99) <= 22.5f;
         bool bitten = entity.World.ElapsedMilliseconds - K.LastBittenMs < 4000 && K.LastBittenMs > 0;
-        if (d < CloseQuarters && bow && smallFoe && !bitten)
+        // bench08108: 6 of 9 dead Rangers died knife in hand against a fox or wolf at ~3 hp. Below half health he keeps
+        // giving ground even when bitten and leaves the kill to his team's arrows (guess: better odds than a knife at 3 hp).
+        var hpB = K.GetBehavior<EntityBehaviorHealth>();
+        bool low = hpB != null && hpB.MaxHealth > 0 && hpB.Health / hpB.MaxHealth < 0.5f;
+        if (d < CloseQuarters && bow && smallFoe && (!bitten || low))
         {
             if (kiteSpot == null || now > kiteUntil || K.Pos.XYZ.HorizontalSquareDistanceTo(kiteSpot.X, kiteSpot.Z) < 1.5 * 1.5)
             { kiteSpot = KiteSpot(target, c.SlotOffset.X); kiteUntil = now + 2.5; }
