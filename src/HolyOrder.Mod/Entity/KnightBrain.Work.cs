@@ -210,7 +210,7 @@ public partial class EntityBehaviorKnightBrain
                     phase = 8;
                     return;
                 }
-                if (o.Method is "roast" or "foundry")
+                if (o.Method is "roast" or "foundry" or "meal")
                 {
                     // Done at the real firepit: the game's hearth cooks and melts, the knight feeds it, lights it, pours.
                     StartHearth();
@@ -271,7 +271,7 @@ public partial class EntityBehaviorKnightBrain
             }
             case 7:
                 StopMoving();
-                if (o.Method == "roast" ? Roast(w, dt) : Cast(w, dt)) { if (!Finished) phase = 4; }
+                if (o.Method switch { "roast" => Roast(w, dt), "meal" => Pot(w, dt), _ => Cast(w, dt) }) { if (!Finished) phase = 4; }
                 return;
             case 6:
                 StopMoving();

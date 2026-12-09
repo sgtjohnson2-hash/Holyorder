@@ -115,3 +115,63 @@ public class SaltTests
         Assert.Contains(gm.LastJobs, j => j.Label.StartsWith("Salt for the barrel"));
     }
 }
+
+public class MealTests
+{
+    private static (GrandMaster gm, Func<double, Dictionary<string, int>, ThinkResult> think) Setup()
+    {
+        var book = new FakeRecipeBook();
+        book.Recipes.Add(new RecipeOption("meal:porridge:game:grain-spelt", "meal:porridge", 1, "meal",
+            new() { new("game:grain-spelt", 2), new("game:claypot-*-fired", 1, IsTool: true), new("game:firewood", 1) })
+            { Station = StationKind.Firepit, MaxBatch = 6 });
+        book.Recipes.Add(new RecipeOption("roast:game:redmeat-raw", "game:redmeat-cooked", 1, "roast",
+            new() { new("game:redmeat-raw", 1), new("game:firewood", 2) }) { Station = StationKind.Firepit, MaxBatch = 6 });
+        book.Recipes.Add(new RecipeOption("grid:pot", "game:claypot-blue-fired", 1, "grid", new() { new("game:clay-blue", 20) }));
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0 };
+        s.Layout = CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
+        s.CompletedStage = 3;
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), book, new[] { "grid", "knap", "meal", "roast" }, new FakeMaterials(), new Rng(9));
+        for (int i = 1; i <= 8; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        ThinkResult T(double day, Dictionary<string, int> stock)
+        {
+            var snap = new WorldSnapshot
+            {
+                TotalDays = day, DayOfYear = 40, HourOfDay = 10, HomeChestExists = true, Season = 1,
+                StationsBuilt = { StationKind.Firepit },
+                Knights = Enumerable.Range(1, 8).Select(i => new KnightState { EntityId = i, Pos = new V3(i, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1,
+                    FreeSlots = 8, JobFinishedOrFailed = true, Weapon = WeaponProfile.Unarmed }).ToList(),
+            };
+            snap.Stockpile[EquipmentPolicy.FoodKey] = 10_000;
+            foreach (var (k, v) in stock) snap.Stockpile[k] = v;
+            return gm.Think(snap, new FlatTerrain());
+        }
+        return (gm, T);
+    }
+
+    [Fact]
+    public void WithAPotTheHearthCooksAMealBeforeRoasting()
+    {
+        var (gm, T) = Setup();
+        T(1, new() { ["game:grain-spelt"] = 12, ["game:redmeat-raw"] = 6, ["game:claypot-blue-fired"] = 1, ["game:firewood"] = 20 });
+        Assert.Contains(gm.LastJobs, j => j.Label.StartsWith("Cook a meal"));
+        Assert.DoesNotContain(gm.LastJobs, j => j.Label.StartsWith("Cook:")); // one dish at a time
+    }
+
+    [Fact]
+    public void WithoutAPotOneIsMadeAndTheMeatIsRoasted()
+    {
+        var (gm, T) = Setup();
+        T(1, new() { ["game:grain-spelt"] = 12, ["game:redmeat-raw"] = 6, ["game:clay-blue"] = 40, ["game:firewood"] = 20 });
+        Assert.DoesNotContain(gm.LastJobs, j => j.Label.StartsWith("Cook a meal"));
+        Assert.Contains(gm.LastJobs, j => j.Label.StartsWith("A cooking pot"));
+        Assert.Contains(gm.LastJobs, j => j.Label.StartsWith("Cook:"));
+    }
+
+    [Fact]
+    public void TooLittleForTwoServingsIsNotCookedWhileThereIsFood()
+    {
+        var (gm, T) = Setup();
+        T(1, new() { [EquipmentPolicy.FoodKey] = 200_000, ["game:grain-spelt"] = 3, ["game:claypot-blue-fired"] = 1, ["game:firewood"] = 20 });
+        Assert.DoesNotContain(gm.LastJobs, j => j.Label.StartsWith("Cook a meal"));
+    }
+}

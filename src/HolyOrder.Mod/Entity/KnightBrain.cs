@@ -1371,9 +1371,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             foreach (var s in Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry))
             {
                 if (s.Empty) continue;
-                float sat = Items.Satiety(s.Itemstack, entity.World, entity);
+                float sat = Items.Bite(s, entity.World, entity);
                 if (sat <= 0) continue;
-                s.TakeOut(1); s.MarkDirty();
                 Satiety += sat;
                 entity.World.PlaySoundAt(new AssetLocation("sounds/player/eat"), K, null);
                 break;
@@ -1776,10 +1775,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             foreach (var s in slots)
             {
                 if (s.Empty) continue;
-                float sat = Items.Satiety(s.Itemstack, entity.World, entity);
+                float sat = Items.Bite(s, entity.World, entity);
                 if (sat <= 0) continue;
-                s.TakeOut(1);
-                s.MarkDirty();
                 Satiety += sat;
                 entity.World.PlaySoundAt(new AssetLocation("sounds/player/eat"), K, null);
                 return true;

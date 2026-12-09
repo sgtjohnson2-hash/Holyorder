@@ -85,7 +85,7 @@ public sealed partial class GrandMaster
                 planCache.Remove(old);
         return plan;
     }
-    private List<RecipeOption>? roastRecipes;
+    private List<RecipeOption>? roastRecipes, mealRecipes;
     private HashSet<string> stationsBuilt = new();
 
     private static string CraftVerb(string method) => method switch
@@ -199,8 +199,35 @@ public sealed partial class GrandMaster
             int want = Math.Max(16, meat * equipment.SaltPerCut) - salt;
             if (want > 0 && CachedPlan(snap, equipment.SaltItem, Math.Min(want, 32)) is { } saltPlan) AddPlanJobs(saltPlan, 2.4, "Salt for the barrel", jobs);
         }
-        // Cooking: raw meat rots and is not edible raw; the firepit turns it into food.
+        // Meals: with a fired pot at home the hearth cooks a pot of porridge or stew from what is in store (most
+        // servings first), before any roasting: a meal feeds more from the same food, and grain feeds no one otherwise.
+        // No pot yet: one is made (shaped and fired) while the roasting goes on.
+        bool cookedMeal = false;
         if (stationsBuilt.Contains(StationKind.Firepit) && !StationBusy(StationKind.Firepit))
+        {
+            mealRecipes ??= recipes.ByMethod("meal").ToList();
+            RecipeOption? best = null;
+            int bestServings = 0;
+            foreach (var r in mealRecipes)
+            {
+                var food = r.Inputs.Where(i => !i.IsTool && !i.MatchKey.Contains("firewood")).ToList();
+                if (food.Count == 0) continue;
+                if (curing != null && food.Any(i => Glob.Match(i.MatchKey, curing) || Glob.Match(curing, i.MatchKey))) continue; // going to the barrel
+                int servings = Math.Min(r.MaxBatch, food.Min(i => CountMatching(snap.Stockpile, i.MatchKey) / Math.Max(1, i.Quantity)));
+                if (servings > bestServings) { best = r; bestServings = servings; }
+            }
+            if (best != null && bestServings >= (foodDays < 2 ? 1 : 2))
+            {
+                if (CountMatching(snap.Stockpile, equipment.PotItem) > 0)
+                {
+                    var plan = CachedPlan(snap, best.OutputKey, bestServings);
+                    if (plan != null) { AddPlanJobs(plan, foodDays < 2 ? 6.2 : 4.2, "Cook a meal", jobs); cookedMeal = true; }
+                }
+                else if (CachedPlan(snap, equipment.PotItem, 1) is { } potPlan) AddPlanJobs(potPlan, foodDays < 2 ? 3.0 : 2.2, "A cooking pot", jobs);
+            }
+        }
+        // Cooking: raw meat rots and is not edible raw; the firepit turns it into food.
+        if (!cookedMeal && stationsBuilt.Contains(StationKind.Firepit) && !StationBusy(StationKind.Firepit))
         {
             roastRecipes ??= recipes.ByMethod("roast").Where(r =>
             {

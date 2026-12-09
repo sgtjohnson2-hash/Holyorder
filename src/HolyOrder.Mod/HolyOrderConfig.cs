@@ -548,7 +548,7 @@ public class HolyOrderConfig
     /// from flax twine like any other player).
     /// </summary>
     public List<string> CraftTraits = new();
-    public List<string> CraftMethods = new() { "grid", "knap", "clayform", "kiln", "roast", "foundry", "bloomery", "smith", "barrel", "quern", "charcoal", "ship" };
+    public List<string> CraftMethods = new() { "grid", "knap", "clayform", "kiln", "roast", "foundry", "bloomery", "smith", "barrel", "quern", "charcoal", "ship", "meal" };
 
     /// <summary>Workshop blocks: the item consumed to set one up (null item = a dug spot), and the block that marks it built.</summary>
     public Dictionary<string, StationConfig> Stations = new()

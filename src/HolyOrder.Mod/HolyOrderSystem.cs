@@ -324,6 +324,8 @@ public class HolyOrderSystem : ModSystem
             cfg.ResourceBlocks = rebuilt;
             if (cfg.GatherableItems != null) cfg.GatherableItems["game:stone-halite"] = "halite";
         }
+        // 0.8.146: pot meals are a craft method (porridge, stews at the firepit).
+        if (cfg.PolicyMigrated < 5 && cfg.CraftMethods != null && !cfg.CraftMethods.Contains("meal")) cfg.CraftMethods.Add("meal");
         // 0.8.26: plain leaves give sticks too (sites with no loose sticks starved the camp).
         if (cfg.ResourceBlocks != null && cfg.ResourceBlocks.TryGetValue("sticks", out var sticks) && !sticks.Contains("game:leaves-grown-*") && cfg.KeepLoadedSince < 2)
             sticks.Add("game:leaves-grown-*");
@@ -372,6 +374,7 @@ public class HolyOrderSystem : ModSystem
             cfg.KeepLoadedSince = 11;
         }
         if (cfg.KeepLoadedSince < 5) cfg.KeepLoadedSince = 5; // also marks the 0.8.26 sticks, 0.8.33 reeds, 0.8.34 chest and 0.8.40 kinds migrations done
+        if (cfg.PolicyMigrated < 5) cfg.PolicyMigrated = 5; // 0.8.146 "meal" craft method
         if (cfg.PolicyMigrated < 4) cfg.PolicyMigrated = 4; // 0.8.145 halite first among the resource kinds
         if (cfg.PolicyMigrated < 3) cfg.PolicyMigrated = 3; // 0.8.45 equipment lists, 0.8.48 food blocks, 0.8.73 founding animal codes (own counter, so it can't clash with KeepLoadedSince numbers in other branches)
         if (!cfg.CapsLifted)
@@ -1669,7 +1672,7 @@ public class HolyOrderSystem : ModSystem
         foreach (var s in Items.Slots(chest))
         {
             if (paid >= cost) break;
-            if (s.Empty) continue;
+            if (s.Empty || Items.IsMeal(s.Itemstack)) continue; // a pot of stew is not paid out whole (the pot would go with it)
             float sat = Items.Satiety(s.Itemstack, sapi.World, knights.FirstOrDefault());
             if (sat <= 0) continue;
             int n = Math.Min(s.StackSize, (int)Math.Ceiling((cost - paid) / sat));

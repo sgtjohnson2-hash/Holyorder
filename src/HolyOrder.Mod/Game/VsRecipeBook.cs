@@ -320,6 +320,12 @@ public class VsRecipeBook : IRecipeBook
                 { Station = StationKind.Quern, LabourSeconds = 4, MaxBatch = 16 }, new() { outStack });
         }
 
+        // ---- Pot meals: the game's cooking recipes (porridge, meaty and vegetable stew, scrambled eggs) cooked in a fired
+        // clay pot on the firepit. Each required ingredient fills its own cooking slot with one portion per serving; the
+        // game's firepit decides whether it matches and how many servings come out. In a meal raw meat counts 420
+        // satiety a portion where roasted it is 280, and grain is no food at all outside a meal or bread (1.22.7 assets).
+        AddMeals(all);
+
         // ---- Charcoal pit: firewood stacked, covered, burned. About 1 charcoal per firewood at good efficiency (game: firewood/4*efficiency per column-height, GUESS).
         var charcoal = world.GetItem(new AssetLocation("charcoal"));
         if (charcoal != null)
@@ -347,6 +353,53 @@ public class VsRecipeBook : IRecipeBook
             AddWork(new RecipeOption("ship:" + et.Code, "holyorder:ship-" + kind, 1, "ship", inputs)
                 { Station = StationKind.Dock, LabourSeconds = 120, MaxBatch = 1 }, new());
             break; // one ship design is enough
+        }
+    }
+
+    /// <summary>Pot meal options by id: one entry per cooking slot to fill (item code, portions per serving).</summary>
+    public readonly Dictionary<string, List<(string Code, int PerServing)>> MealSlots = new();
+
+    private void AddMeals(List<CollectibleObject> all)
+    {
+        var potBlock = all.OfType<BlockCookingContainer>().FirstOrDefault(b => b.Code.Path.StartsWith("claypot-") && b.Code.Path.EndsWith("-fired"));
+        var recipes = api.GetCookingRecipes();
+        if (potBlock == null || recipes == null) return;
+        int potSlots = potBlock.Attributes?["cookingContainerSlots"].AsInt(4) ?? 4;
+        int slotMax = potBlock.Attributes?["maxContainerSlotStackSize"].AsInt(6) ?? 6;
+        string potKey = "game:claypot-*-fired";
+        var foods = all.OfType<Item>().Where(c => c.NutritionProps != null || c.Attributes?["nutritionPropsWhenInMeal"].Exists == true)
+            .Where(c => !(c.NutritionProps?.Health < 0) && !(c.Attributes?["nutritionPropsWhenInMeal"]["health"].AsFloat(0) < 0)).ToList();
+        foreach (var r in recipes)
+        {
+            if (!r.Enabled || !r.IsFood || r.CooksInto != null || r.Ingredients == null || r.Code == null) continue;
+            var req = r.Ingredients.Where(i => i.MinQuantity > 0).ToList();
+            if (req.Count == 0 || req.Sum(i => i.MinQuantity) > potSlots) continue;
+            // The game's own matcher decides what fits each ingredient; liquids (soup's water, jam's honey) are left out.
+            var fits = req.Select(i => foods.Where(c =>
+            {
+                var st = new ItemStack(c);
+                return i.GetMatchingStack(st) != null && BlockLiquidContainerBase.GetContainableProps(st) == null;
+            }).ToList()).ToList();
+            if (fits.Any(l => l.Count == 0)) continue;
+            foreach (var lead in fits[0])
+            {
+                var slots = new List<(string Code, int PerServing)>();
+                for (int j = 0; j < req.Count; j++)
+                {
+                    var c = fits[j].Contains(lead) ? lead : fits[j][0];
+                    int per = Math.Max(1, req[j].GetMatchingStack(new ItemStack(c))?.StackSize ?? 1);
+                    for (int q = 0; q < req[j].MinQuantity; q++) slots.Add((K(c), per));
+                }
+                var inputs = slots.GroupBy(sl => sl.Code).Select(g => new Ingredient(g.Key, g.Sum(sl => sl.PerServing))).ToList();
+                inputs.Add(new(potKey, 1, IsTool: true));
+                inputs.Add(new("game:firewood", 1));
+                inputs.Add(new("game:firestarter", 1, IsTool: true));
+                int batch = Math.Max(1, Math.Min(potBlock.MaxServingSize, slots.Min(sl => slotMax / sl.PerServing)));
+                string id = "meal:" + r.Code + ":" + K(lead);
+                AddWork(new RecipeOption(id, "meal:" + r.Code, 1, "meal", inputs)
+                    { Station = StationKind.Firepit, LabourSeconds = 10, MaxBatch = batch }, new());
+                MealSlots[id] = slots;
+            }
         }
     }
 

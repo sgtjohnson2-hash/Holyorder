@@ -143,6 +143,12 @@ public sealed class EquipmentPolicy
     public string SaltKind { get; set; } = "halite";
     /// <summary>Salt this much at least per meat cut (the recipe's ratio).</summary>
     public int SaltPerCut { get; set; } = 2;
+    /// <summary>
+    /// The fired clay pot meals are cooked in (porridge, meaty and vegetable stew, scrambled eggs). A meal is worth more
+    /// than the same food roasted (raw red meat 420 satiety a portion in a stew, 280 roasted) and grain is food only in
+    /// a meal or bread, so with a pot at home the hearth cooks meals first.
+    /// </summary>
+    public string PotItem { get; set; } = "game:claypot-*-fired";
     public List<string> RawFoodPatterns { get; set; } = new() { "game:redmeat-raw", "game:poultry-raw", "game:bushmeat-raw", "game:fish-raw*", "game:cattailroot", "game:papyrusroot", "game:dough-*" };
     public List<string> HidePatterns { get; set; } = new() { "game:hide-raw-*" };
     public string LeatherItem { get; set; } = "game:leather-normal-plain";

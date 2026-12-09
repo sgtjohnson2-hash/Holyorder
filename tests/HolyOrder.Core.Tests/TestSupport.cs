@@ -26,6 +26,7 @@ public sealed class FakeRecipeBook : IRecipeBook
     };
 
     public IEnumerable<RecipeOption> WaysToMake(string matchKey) => Recipes.Where(r => Glob.Match(matchKey, r.OutputKey));
+    public IEnumerable<RecipeOption> ByMethod(string method) => Recipes.Where(r => r.Method == method);
 
     public string? GatherKindFor(string matchKey) => matchKey switch
     {
