@@ -29,7 +29,7 @@ public sealed partial class GrandMaster
         foreach (var id in state.UntoldFinds.Keys.ToList())
         {
             if (!state.Knights.ContainsKey(id)) { state.UntoldFinds.Remove(id); continue; } // died (or left) with it
-            if (!where.TryGetValue(id, out var at) || at.HorizontalDistanceTo(home) > 24) continue;
+            if (!where.TryGetValue(id, out var at) || at.HorizontalDistanceTo(home) > 40) continue;
             var finds = state.UntoldFinds[id];
             state.UntoldFinds.Remove(id);
             foreach (var f in finds)
@@ -80,7 +80,8 @@ public sealed partial class GrandMaster
         {
             int carried = state.UntoldFinds.Values.Count(l => l.Any(x => x.Kind == kind));
             int looking = current.Values.Count(o => o.Reason == $"find {kind} for the chest");
-            return $"{kind} {(Known(kind) ? "known" : "unknown")}{(carried > 0 ? $", {carried} Ranger(s) bringing word" : "")}{(looking > 0 ? $", {looking} looking" : "")}";
+            int spots = state.Resources.Count(r => r.Kind == kind && r.Failures < 3), lost = state.Resources.Count(r => r.Kind == kind && r.Failures >= 3);
+            return $"{kind} {(Known(kind) ? "known" : "unknown")} ({spots} spots, {lost} given up){(carried > 0 ? $", {carried} Ranger(s) bringing word" : "")}{(looking > 0 ? $", {looking} looking" : "")}";
         }
         return $"chest makings: {K("reeds")}; {K("clay")}";
     }

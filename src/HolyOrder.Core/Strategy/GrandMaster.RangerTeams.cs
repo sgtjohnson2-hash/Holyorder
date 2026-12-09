@@ -177,15 +177,6 @@ public sealed partial class GrandMaster
         {
             var here = team.Where(at.ContainsKey).ToList();
             if (here.Count == 0) continue;
-            if (team.Count == 1)
-            {
-                // The last Ranger does not range alone: he keeps within reach of the camp until there are others.
-                long id = team[0];
-                if (HomeV is V3 home && !TeamFighting(id, result) && current.TryGetValue(id, out var o) && o.Target is V3 t && t.HorizontalDistanceTo(home) > 70
-                    && o.Kind is not (OrderKind.Eat or OrderKind.Rest))
-                    Assign(result, id, PatrolOrder("no one to range with: he keeps near the camp", center: home), force: true);
-                continue;
-            }
             // One of them carries word of the chest's makings (Bill 12-09: vital at the start): the whole team goes home with him.
             if (!thinkSnap!.HomeChestExists && state.CompletedStage < 1 && HomeV is V3 hw
                 && here.Any(id => !TeamFighting(id, result) && state.UntoldFinds.TryGetValue(id, out var uf) && uf.Any(x => x.Kind is "reeds" or "clay" && !Known(x.Kind))))
@@ -193,6 +184,15 @@ public sealed partial class GrandMaster
                 foreach (var id in here)
                     if (!TeamFighting(id, result) && !(current.TryGetValue(id, out var co) && co.Reason == "bring word of the chest's makings" && !at[id].JobFinishedOrFailed))
                         Assign(result, id, new Order { Kind = OrderKind.MoveTo, Target = hw + Offset(id), Reason = "bring word of the chest's makings" }, force: true);
+                continue;
+            }
+            if (team.Count == 1)
+            {
+                // The last Ranger does not range alone: he keeps within reach of the camp until there are others.
+                long id = team[0];
+                if (HomeV is V3 home && !TeamFighting(id, result) && current.TryGetValue(id, out var o) && o.Target is V3 t && t.HorizontalDistanceTo(home) > 70
+                    && o.Kind is not (OrderKind.Eat or OrderKind.Rest))
+                    Assign(result, id, PatrolOrder("no one to range with: he keeps near the camp", center: home), force: true);
                 continue;
             }
             long leader = here[0];

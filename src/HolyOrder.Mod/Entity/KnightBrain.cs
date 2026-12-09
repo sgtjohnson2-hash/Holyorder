@@ -85,7 +85,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (o.Kind != OrderKind.Fight) fleeDirect = false;
         Finished = false;
         Failure = null;
-        phase = 0;
+        phase = 0; buildFetchUntil = 0; buildCarrier = 0;
         handworkPos = null; // a half-knapped stone or half-formed pot is left where it lies, as a player would leave it
         timer = 0;
         gathered = 0;
@@ -1638,6 +1638,56 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
 
     // ------------------------------------------------------------------ building
 
+    private long buildCarrier, buildFetchUntil;
+
+    /// <summary>True when he has what he can get (or gives up looking); false while he walks to a brother who has it.</summary>
+    private bool FetchFromBrothers(List<Placement> list, IEnumerable<ItemSlot> pack)
+    {
+        long nowMs = entity.World.ElapsedMilliseconds;
+        if (buildFetchUntil == 0) buildFetchUntil = nowMs + 60_000;
+        if (nowMs > buildFetchUntil) { buildFetchUntil = 0; buildCarrier = 0; return true; }
+        var wants = new Dictionary<string, int>();
+        foreach (var p in list.Skip(placementIndex).Take(16))
+            if (!MaterialRules.IsDig(p.Material) && Sys.Materials.ItemForPlacement(p) is (string key, int q))
+                wants[key] = (wants.TryGetValue(key, out int w) ? w : 0) + q;
+        bool Short(out string key)
+        {
+            foreach (var (k0, n) in wants) if (Items.Count(pack, k0) < n) { key = k0; return true; }
+            key = null; return false;
+        }
+        if (!Short(out _)) { buildFetchUntil = 0; buildCarrier = 0; return true; }
+        // Those beside him hand it over.
+        foreach (var other in Sys.MembersNear(K, 5))
+        {
+            if (other == K) continue;
+            var theirs = Items.Slots(other.KnightInv.Inventory, KnightSlots.FirstCarry).ToList();
+            foreach (var (k0, n) in wants)
+            {
+                int need = n - Items.Count(pack, k0);
+                if (need <= 0) continue;
+                foreach (var st in Items.Take(theirs, k0, need))
+                {
+                    var left = Items.Give(pack, st, entity.World);
+                    if (left != null) { Items.Give(theirs, left, entity.World); break; }
+                }
+            }
+        }
+        if (!Short(out var missing)) { buildFetchUntil = 0; buildCarrier = 0; return true; }
+        if (Items.Count(pack, missing) > 0 && K.KnightInv.FreeCarrySlots() == 0) { buildFetchUntil = 0; return true; } // pack full: build with what he has
+        // The nearest brother who carries it.
+        var carrier = buildCarrier != 0 ? entity.World.GetEntityById(buildCarrier) as EntityKnight : null;
+        if (carrier == null || !carrier.Alive || Items.Count(Items.Slots(carrier.KnightInv.Inventory, KnightSlots.FirstCarry), missing) == 0)
+        {
+            carrier = Sys.MembersNear(K, 96).Where(o => o != K && !(noWayTo.TryGetValue(o.EntityId, out var until) && until > nowMs)
+                    && !Sys.Sense.InPit(o.Pos.AsBlockPos) && Items.Count(Items.Slots(o.KnightInv.Inventory, KnightSlots.FirstCarry), missing) > 0)
+                .OrderBy(o => o.Pos.SquareDistanceTo(K.Pos.XYZ)).FirstOrDefault();
+            buildCarrier = carrier?.EntityId ?? 0;
+        }
+        if (carrier == null) { buildFetchUntil = 0; return true; } // nobody near has it: he places what he can
+        MoveTo(WorldSense.V(carrier.Pos), Cfg.WalkSpeed, 3f);
+        return false;
+    }
+
     private void Build(float dt)
     {
         var list = Order.Placements;
@@ -1645,7 +1695,11 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         var pack = Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry);
 
         bool digOnly = list.All(p => MaterialRules.IsDig(p.Material));
-        if (phase == 0 && (digOnly || Sys.ChestFor(K) == null)) phase = 1;
+        if (phase == 0 && digOnly) phase = 1;
+        // No chest yet: the camp's stock is in the others' packs (bench08114: "buildable from stock" 78 while nothing was
+        // placed, because the builder's own pack was empty and he gave up at once). He gets the material from brothers
+        // beside him, or walks to the nearest one carrying it (real items, handed over, as the eaters do).
+        if (phase == 0 && Sys.ChestFor(K) == null) { if (FetchFromBrothers(list, pack)) phase = 1; return; }
         if (phase == 0)
         {
             // Fetch materials from the chest for as many placements as fit in the pack.
