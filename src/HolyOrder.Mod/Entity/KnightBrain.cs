@@ -32,7 +32,13 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
 
     public Order Order { get; private set; }
     private const float CloseQuarters = 3.5f;
-    public bool ShieldUp => Order?.Kind == OrderKind.Fight && Order.Combat?.Stance == CombatStance.HoldSlot;
+    /// <summary>
+    /// Shield raised (the game's active block chance instead of the passive one), as a player holds it up between blows:
+    /// in the line, and (Bill 12-09: blocking) in any melee while his arm is coming back from a strike and he is facing
+    /// the foe, not while he turns to give ground. He cannot strike and block at once.
+    /// </summary>
+    public bool ShieldUp => Order?.Kind == OrderKind.Fight && (Order.Combat?.Stance == CombatStance.HoldSlot
+        || attackCooldown > 0.25f && entity.World.ElapsedMilliseconds / 1000.0 >= giveGroundUntil);
     public bool Finished { get; private set; }
     public string Failure { get; private set; }
 
@@ -1300,6 +1306,28 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         var myHp = K.GetBehavior<EntityBehaviorHealth>();
         var itsHp = target.GetBehavior<EntityBehaviorHealth>();
         bool bigBeast = target is not EntityPlayer && target is not EntityKnight && itsHp != null && myHp != null && itsHp.MaxHealth > myHp.MaxHealth * 1.5f;
+        // Dodging (Bill 12-09): with a big beast in reach and his own arm still coming back, he does not stand square to it
+        // but steps aside across its line, a different side each time, as a player strafes round a bear's swipe. Its next
+        // blow has to turn to find him, and the men beside him get its flank.
+        if (bigBeast && now0 >= giveGroundUntil && attackCooldown > 0.2f && dist < reach + 1.5 && now0 >= nextDodge)
+        {
+            nextDodge = now0 + 1.2;
+            dodgeLeft = !dodgeLeft;
+            var toIt = target.Pos.XYZ.SubCopy(K.Pos.XYZ); toIt.Y = 0;
+            if (toIt.Length() > 0.01)
+            {
+                toIt.Normalize();
+                double sx = dodgeLeft ? -toIt.Z : toIt.Z, sz = dodgeLeft ? toIt.X : -toIt.X;
+                var spot = K.Pos.XYZ.AddCopy(sx * 2.2, 0, sz * 2.2);
+                // Not off a ledge or into water (the same footing check as the run-aways).
+                if (Sys.Sense.GroundY((int)Math.Floor(spot.X), (int)Math.Floor(spot.Z)) is int gy && gy >= 0 && Math.Abs(gy + 1 - K.Pos.Y) <= 1.5
+                    && !Sys.Sense.WaterAt((int)Math.Floor(spot.X), (int)Math.Floor(spot.Z)))
+                {
+                    StepTo(spot, Cfg.RunSpeed, 0.4f);
+                    return;
+                }
+            }
+        }
         if (bigBeast && now0 < giveGroundUntil)
         {
             var away = K.Pos.XYZ.SubCopy(target.Pos.XYZ); away.Y = 0;
@@ -1323,7 +1351,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (bigBeast) giveGroundUntil = now0 + w.CooldownSeconds * 0.7;
     }
 
-    private double giveGroundUntil;
+    private double giveGroundUntil, nextDodge;
+    private bool dodgeLeft;
 
     private void Shoot(Entity target, float dt, bool fromHere = false)
     {
