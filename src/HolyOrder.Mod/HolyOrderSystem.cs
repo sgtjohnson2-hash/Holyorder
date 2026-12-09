@@ -334,6 +334,18 @@ public class HolyOrderSystem : ModSystem
             if (cfg.ResourceBlocks != null && !cfg.ResourceBlocks.ContainsKey("peat")) cfg.ResourceBlocks["peat"] = new() { "game:peat-*" };
             cfg.KeepLoadedSince = 7;
         }
+        // 0.8.126 (Bill 12-09): armour in the founding kit, plate for the nobles, padded for men-at-arms, leather for Rangers. Saved configs replace the default lists, so it is added to them once.
+        if (cfg.KeepLoadedSince < 8)
+        {
+            foreach (var a in cfg.FoundingArms ?? new())
+                if (!a.Items.Any(i => i.Patterns.Any(p => p.Contains("armor-"))))
+                {
+                    if (a.Role == "lord") a.Items.AddRange(HolyOrderConfig.PlateArmour());
+                    else if (a.Role == "man") a.Items.AddRange(HolyOrderConfig.PaddedArmour());
+                    else if (a.Role == "ranger") a.Items.AddRange(HolyOrderConfig.LeatherArmour());
+                }
+            cfg.KeepLoadedSince = 8;
+        }
         if (cfg.KeepLoadedSince < 5) cfg.KeepLoadedSince = 5; // also marks the 0.8.26 sticks, 0.8.33 reeds, 0.8.34 chest and 0.8.40 kinds migrations done
         if (cfg.PolicyMigrated < 3) cfg.PolicyMigrated = 3; // 0.8.45 equipment lists, 0.8.48 food blocks, 0.8.73 founding animal codes (own counter, so it can't clash with KeepLoadedSince numbers in other branches)
         if (!cfg.CapsLifted)
@@ -1985,6 +1997,14 @@ public class HolyOrderSystem : ModSystem
                 if (item == null) continue;
                 int n = Math.Max(1, it.Count);
                 // A fighting man's weapon goes in his hand, not his pack (bench0868: kit carried, never wielded).
+                // Armour is worn, not carried.
+                int wearAt = item.Code.Path.StartsWith("armor-head") ? KnightSlots.Head : item.Code.Path.StartsWith("armor-body") ? KnightSlots.Body
+                           : item.Code.Path.StartsWith("armor-legs") ? KnightSlots.Legs : -1;
+                if (wearAt >= 0 && k.KnightInv.Inventory[wearAt].Empty)
+                {
+                    k.KnightInv.Inventory[wearAt].Itemstack = new ItemStack(item, 1); k.KnightInv.Inventory[wearAt].MarkDirty(); given++;
+                    continue;
+                }
                 var hand = k.RightHandItemSlot;
                 if (role != "serf" && it == arms.Items[0] && hand != null && hand.Empty && n == 1)
                 {

@@ -53,11 +53,14 @@ public sealed class EquipmentPolicy
         [GearSlot.Hoe] = ByMetal("game:hoe-{m}").Append("game:hoe-*").ToList(),
         [GearSlot.Shield] = ByMetal("game:shield-*-{m}*").Append("game:shield-*").ToList(),
         [GearSlot.Head] = ByMetal("game:armor-head-plate-{m}", "game:armor-head-scale-{m}", "game:armor-head-chain-{m}", "game:armor-head-brigandine-{m}")
-            .Concat(new[] { "game:armor-head-*" }).ToList(),
+            // Cheap kinds a young Order can make without a smithy (codes are guesses for 1.22.7; unplannable ones are skipped).
+            .Concat(new[] { "game:armor-head-gambeson-*", "game:armor-head-jerkin-*", "game:armor-head-improvised-*", "game:armor-head-*" }).ToList(),
         [GearSlot.Body] = ByMetal("game:armor-body-plate-{m}", "game:armor-body-scale-{m}", "game:armor-body-chain-{m}", "game:armor-body-brigandine-{m}")
-            .Concat(new[] { "game:armor-body-*" }).ToList(),
+            // Cheap kinds a young Order can make without a smithy (codes are guesses for 1.22.7; unplannable ones are skipped).
+            .Concat(new[] { "game:armor-body-gambeson-*", "game:armor-body-jerkin-*", "game:armor-body-improvised-*", "game:armor-body-*" }).ToList(),
         [GearSlot.Legs] = ByMetal("game:armor-legs-plate-{m}", "game:armor-legs-scale-{m}", "game:armor-legs-chain-{m}", "game:armor-legs-brigandine-{m}")
-            .Concat(new[] { "game:armor-legs-*" }).ToList(),
+            // Cheap kinds a young Order can make without a smithy (codes are guesses for 1.22.7; unplannable ones are skipped).
+            .Concat(new[] { "game:armor-legs-gambeson-*", "game:armor-legs-jerkin-*", "game:armor-legs-improvised-*", "game:armor-legs-*" }).ToList(),
         // Guns from the server's gun mod are put at the top of this list by the mod from its Firearms config.
         // Gearlock Firearms 2.0.0 guns first (they only come from traders or loot: the rifle needs a bought schematic).
         [GearSlot.Bow] = new() {

@@ -85,16 +85,37 @@ public class HolyOrderConfig
     /// first item code that exists on the server is given (codes are guesses for 1.22.7; check with /holyorder items).
     /// </summary>
     public bool FoundingWeapons = true;
+    /// <summary>Light armour in the founding kit (Bill 12-09, card): padded for lords and men-at-arms, leather for Rangers.
+    /// Codes are guesses for 1.22.7 (first that exists wins; unmatched are logged). Goes on, not in the pack.</summary>
+    public static List<ArmsItem> PaddedArmour() => new()
+    {
+        new() { Patterns = new() { "game:armor-head-gambeson-*", "game:armor-head-jerkin-*", "game:armor-head-improvised-*" } },
+        new() { Patterns = new() { "game:armor-body-gambeson-*", "game:armor-body-jerkin-*", "game:armor-body-improvised-*" } },
+        new() { Patterns = new() { "game:armor-legs-gambeson-*", "game:armor-legs-jerkin-*", "game:armor-legs-improvised-*" } },
+    };
+    /// <summary>Bill (12-09): the nobles start in good armour, plate (iron first; padded if no plate exists on the server).</summary>
+    public static List<ArmsItem> PlateArmour() => new()
+    {
+        new() { Patterns = new() { "game:armor-head-plate-iron", "game:armor-head-plate-*", "game:armor-head-gambeson-*", "game:armor-head-jerkin-*" } },
+        new() { Patterns = new() { "game:armor-body-plate-iron", "game:armor-body-plate-*", "game:armor-body-gambeson-*", "game:armor-body-jerkin-*" } },
+        new() { Patterns = new() { "game:armor-legs-plate-iron", "game:armor-legs-plate-*", "game:armor-legs-gambeson-*", "game:armor-legs-jerkin-*" } },
+    };
+    public static List<ArmsItem> LeatherArmour() => new()
+    {
+        new() { Patterns = new() { "game:armor-head-jerkin-*", "game:armor-head-gambeson-*", "game:armor-head-improvised-*" } },
+        new() { Patterns = new() { "game:armor-body-jerkin-*", "game:armor-body-gambeson-*", "game:armor-body-improvised-*" } },
+        new() { Patterns = new() { "game:armor-legs-jerkin-*", "game:armor-legs-gambeson-*", "game:armor-legs-improvised-*" } },
+    };
     public List<ArmsConfig> FoundingArms = new()
     {
-        new() { Role = "lord", Items = new() { new() { Patterns = new() { "game:blade-longsword-iron", "game:blade-falx-iron", "game:blade-longsword-*", "game:blade-falx-copper", "game:blade-falx-*", "game:spear-generic-copper", "game:spear-generic-flint" }, Count = 1 } } },
-        new() { Role = "man", Items = new() { new() { Patterns = new() { "game:spear-generic-copper", "game:spear-generic-iron", "game:spear-generic-flint", "game:spear-generic-*" }, Count = 1 } } },
-        new() { Role = "ranger", Items = new()
+        new() { Role = "lord", Items = new List<ArmsItem> { new() { Patterns = new() { "game:blade-longsword-iron", "game:blade-falx-iron", "game:blade-longsword-*", "game:blade-falx-copper", "game:blade-falx-*", "game:spear-generic-copper", "game:spear-generic-flint" }, Count = 1 } }.Concat(PlateArmour()).ToList() },
+        new() { Role = "man", Items = new List<ArmsItem> { new() { Patterns = new() { "game:spear-generic-copper", "game:spear-generic-iron", "game:spear-generic-flint", "game:spear-generic-*" }, Count = 1 } }.Concat(PaddedArmour()).ToList() },
+        new() { Role = "ranger", Items = new List<ArmsItem>
         {
             new() { Patterns = new() { "game:bow-recurve", "game:bow-long", "game:bow-simple", "game:bow-*" }, Count = 1 },
             new() { Patterns = new() { "game:arrow-copper", "game:arrow-flint", "game:arrow-*" }, Count = 24 },
             new() { Patterns = new() { "game:knife-generic-flint", "game:knife-generic-*" }, Count = 1 },
-        } },
+        }.Concat(LeatherArmour()).ToList() },
         // Serfs (Bill 12-08): each adult serf (and each wife who is no fighter) is given a trade, dealt out in turn, and
         // its tool. The trade also starts them practised in that work, so they take it up first.
         new() { Role = "serf", Trade = "woodcutter", Practice = "gather:wood", Items = new() { new() { Patterns = new() { "game:axe-felling-copper", "game:axe-felling-flint", "game:axe-felling-*" } } } },
