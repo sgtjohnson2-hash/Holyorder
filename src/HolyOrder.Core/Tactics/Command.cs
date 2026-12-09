@@ -12,6 +12,8 @@ namespace HolyOrder.Core.Tactics;
 public sealed class CommandState
 {
     public long? CommanderId { get; set; }
+    /// <summary>The commander was reported dead this tick.</summary>
+    public bool CommanderDied { get; set; }
     public string CommanderName { get; set; } = "";
     /// <summary>After the commander falls, nobody gives orders until this time (men act on their last orders).</summary>
     public double LeaderlessUntil { get; set; }
@@ -81,7 +83,8 @@ public sealed partial class BattleCommander
         if (current != null) return current;
         // He fell only if he is dead. A commander who is alive but has left the field (gone off after a straggler,
         // or the fight moved away from him) hands over without the leaderless pause.
-        bool fell = c.CommanderId is long gone && !alive.Any(k => k.EntityId == gone);
+        bool fell = c.CommanderId is long gone && (c.CommanderDied || !alive.Any(k => k.EntityId == gone && k.Alive));
+        c.CommanderDied = false;
         bool handover = c.CommanderId != null && !fell;
         var next = fighters.OrderByDescending(f => Seniority(profiles.GetValueOrDefault(f.EntityId), f.EntityId, grandMasterId)).FirstOrDefault();
         if (next == null) return null;

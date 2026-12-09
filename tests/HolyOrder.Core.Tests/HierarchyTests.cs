@@ -16,7 +16,7 @@ public class HierarchyTests
         var m = new Dictionary<long, KnightProfile> { [1] = P(1, Estate.Noble), [2] = P(2, Estate.Knight) };
         for (long i = 3; i <= 14; i++) m[i] = P(i, Estate.Serf);
         var d = new Doctrine();
-        for (int t = 0; t < 10; t++) Society.Update(m, 1, threat: 2, armouryCanEquip: false, new List<string>(), t, d);
+        for (int t = 0; t < 10; t++) Society.Update(m, 1, threat: 2, armouryCanEquip: true, new List<string>(), t, d);
 
         var men = m.Values.Where(p => p.Estate is Estate.ManAtArms or Estate.Sergeant).ToList();
         Assert.NotEmpty(men);

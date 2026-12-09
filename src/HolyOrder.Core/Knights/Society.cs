@@ -41,7 +41,9 @@ public static class Society
         // Serf -> Man-at-arms: when the Order needs more fighting men, the boldest serf is taken into paid service.
         int fighters = members.Values.Count(m => m.IsFighter);
         double want = DesiredFighterShare(threat) * members.Values.Count(m => m.Adult); // children don't count
-        if (fighters < want)
+        // Only with arms to give him (bench0898: serfs taken into lances in the middle of a bear attack fought it with a
+        // hoe). A man-at-arms with nothing in his hands is a serf who will die standing in the line.
+        if (fighters < want && armouryCanEquip)
         {
             var serf = members.Values.Where(m => m.Estate == Estate.Serf && m.IsAdult)
                 .OrderByDescending(m => m.Traits.Courage + m.Traits.Zeal + m.Traits.Discipline * 0.5 + m.Kills * 0.3).FirstOrDefault();

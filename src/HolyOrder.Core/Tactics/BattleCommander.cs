@@ -169,7 +169,12 @@ public sealed partial class BattleCommander
 
         if (Current != null)
         {
-            foreach (var d in snap.Deaths) if (Current.OurFighters.Contains(d.KnightId)) Current.OurDeaths++;
+            // Every one of ours killed at the fight counts, serfs closing up behind the line too (bench0898: 28 dead
+            // to two bears at home before the break, the serfs' deaths not counted).
+            foreach (var d in snap.Deaths)
+                if (Current.OurFighters.Contains(d.KnightId) || d.Pos.HorizontalDistanceTo(Current.Anchor) < 40 && d.KillerGroup == Current.EnemyGroup) Current.OurDeaths++;
+            // The commander's death is seen as his death (bench0898: two commanders died and only "away from the fight" handovers were logged).
+            if (Current.Command.CommanderId is long cmd && snap.Deaths.Any(d => d.KnightId == cmd)) Current.Command.CommanderDied = true;
             foreach (var k in snap.Kills) if (Current.EnemiesSeen.Contains(k.VictimId)) Current.EnemyDeaths++;
             Current.DamageTaken += snap.DamageTaken;
             Current.DamageDealt += snap.DamageDealt;
@@ -279,7 +284,10 @@ public sealed partial class BattleCommander
         // Losses and nothing to show for them: break it off (bench0894: one brown bear killed 34 in two and a half minutes,
         // one every few seconds, while the line kept feeding men into it). Four dead, or a sixth of those who fought,
         // for fewer than a third as many of theirs.
-        if (!b.Broken && b.OurDeaths >= Math.Max(4, b.OurFighters.Count / 6) && b.EnemyDeaths * 3 < b.OurDeaths)
+        // Against big beasts (a bear) the bar is lower: three dead, or a tenth.
+        bool bigBeasts = hostiles.All(h => !h.IsPlayer && h.MaxHealth > 22);
+        int breakAt = bigBeasts ? Math.Max(3, b.OurFighters.Count / 10) : Math.Max(4, b.OurFighters.Count / 6);
+        if (!b.Broken && b.OurDeaths >= breakAt && b.EnemyDeaths * 3 < b.OurDeaths)
         {
             b.Broken = true; b.Avoiding = true;
             doctrine.Note($"{b.OurDeaths} of ours dead and {b.EnemyDeaths} of the {group}: we break off the fight and scatter.");
@@ -389,6 +397,15 @@ public sealed partial class BattleCommander
                 orders[k.EntityId] = Make(b, CombatStance.Engage, k, onHim.EntityId, null, V3.Zero, "wounded, but it is on him: he fights it");
                 continue;
             }
+            // A big beast after a wounded man follows him to the rear and into the crowd (bench0898: lords killed on
+            // "rotating to the rear"). He runs well clear his own way; the line goes at the beast from behind.
+            if (k.HealthFraction < retreatAt && hostiles.FirstOrDefault(h => h.TargetingEntityId == k.EntityId && h.MaxHealth > Math.Max(1, k.MaxHealth) * 1.5) is { } after)
+            {
+                var away = (k.Pos - after.Pos).HorizontalNormalized();
+                if (double.IsNaN(away.X) || away.HorizontalLength < 0.5) away = b.Facing * -1;
+                orders[k.EntityId] = Make(b, CombatStance.FallBack, k, null, k.Pos + away * 45, V3.Zero, $"wounded, the {after.GroupKey} after him: he runs clear");
+                continue;
+            }
             if (k.HealthFraction < retreatAt)
             {
                 b.RotatedToRear.Add(k.EntityId);
@@ -425,6 +442,16 @@ public sealed partial class BattleCommander
                 continue;
             }
 
+            // Bare hands or a tool against a big beast is no fight (bench0898: noble ladies, a constable and a sergeant
+            // with weapon=none killed on "strike" by bears). They keep well back of the line, out of its reach.
+            if (k.Weapon.Class == WeaponClass.None && target != null && target.MaxHealth > Math.Max(1, k.MaxHealth) * 1.5)
+            {
+                var away = (k.Pos - target.Pos).HorizontalNormalized();
+                if (double.IsNaN(away.X) || away.HorizontalLength < 0.5) away = b.Facing * -1;
+                var back = target.Pos.HorizontalDistanceTo(k.Pos) < 12 ? k.Pos + away * 25 : b.Anchor - b.Facing * 14;
+                orders[k.EntityId] = Make(b, CombatStance.FallBack, k, null, back, V3.Zero, $"no weapon against the {target.GroupKey}: he keeps back");
+                continue;
+            }
             // Melee: hold the slot until the enemy reaches the line. Undisciplined knights break ranks earlier.
             double engageDistance = b.Plan == BattlePlan.WedgeCharge ? 8 : 2.5 + (1 - discipline) * 3;
             double slotToTarget = target != null ? FormationGeometry.ToWorld(b.Anchor, b.Facing, slot.Offset).HorizontalDistanceTo(target.Pos) : 999;

@@ -749,6 +749,29 @@ public class BearTests
     }
 
     [Fact]
+    public void NoBareHandsAgainstABearAndTheSerfsKeepClear()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 12; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        for (int i = 13; i <= 20; i++) gm.RegisterKnight(i, 0, estate: Estate.Serf);
+        s.GrandMasterId = 1;
+        var bear = new Sighting { EntityId = 900, Code = "game:bear-brown-adult-male", Pos = new V3(6, 100, 3), Health = 40, MaxHealth = 40,
+            WeaponClass = WeaponClass.Melee, WeaponDamage = 8, GroupKey = "bear", Stance = Stance.Unclean, TargetingEntityId = 5 };
+        ThinkResult r = null!;
+        for (int t = 0; t < 3; t++)
+            r = gm.Think(new WorldSnapshot
+            {
+                TotalDays = 1 + t * 0.0005, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100 + t,
+                Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = new V3(id % 5, 100, id / 5), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8,
+                    Weapon = id == 4 || id > 12 ? WeaponProfile.Unarmed : new WeaponProfile(WeaponClass.Polearm, "game:spear-generic-flint", 4, 3f, 0, 1, false, 0) }).ToList(),
+                Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }, Sightings = new() { bear }
+            }, new FlatTerrain());
+        Assert.False(r.Orders.TryGetValue(4, out var o4) && o4.Combat?.Stance == CombatStance.Engage, o4?.Reason);
+        Assert.DoesNotContain(r.Orders, kv => kv.Value.Reason == "serfs close up behind the line");
+    }
+
+    [Fact]
     public void FourDeadToABearAndNoneOfItsTheyBreakOffAndScatter()
     {
         var (gm, s, bear) = Setup();
