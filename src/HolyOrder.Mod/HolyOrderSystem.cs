@@ -2053,6 +2053,15 @@ public class HolyOrderSystem : ModSystem
         return given;
     }
 
+    /// <summary>
+    /// Columns where a man fell more than 6 blocks (an open shaft, a cliff): every straight walk stops short of them after
+    /// that, as a man who saw a brother go down a hole keeps clear of it (bench08130: Hildegard fell 29 into a shaft 50 W of
+    /// home, the third fatal fall). Not saved: the next fall marks it again.
+    /// </summary>
+    private readonly HashSet<(int, int)> knownDrops = new();
+    public void NoteDrop(int x, int z) { if (knownDrops.Count < 2000) knownDrops.Add((x, z)); }
+    public bool KnownDrop(int x, int z) => knownDrops.Count > 0 && knownDrops.Contains((x, z));
+
     private readonly Dictionary<string, long> searchLogged = new();
     public bool ShouldLogSearch(string kind)
     {

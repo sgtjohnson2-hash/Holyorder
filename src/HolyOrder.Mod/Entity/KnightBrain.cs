@@ -138,6 +138,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             fallLogged = true;
             var ba = entity.World.BlockAccessor;
             var at = K.Pos.AsBlockPos;
+            // The hole he went down: his column and the ones round it (he fell from somewhere along his line in).
+            if (!K.Swimming) for (int ox = -1; ox <= 1; ox++) for (int oz = -1; oz <= 1; oz++) Sys?.NoteDrop(at.X + ox, at.Z + oz);
             var under = at.DownCopy();
             string below = "";
             for (int i = 0; i < 4 && under.Y > 0; i++, under.Y--) below += (ba.GetChunkAtBlockPos(under) == null ? "unloaded" : ba.GetBlock(under).Code?.ToString() ?? "?") + (i < 3 ? ", " : "");
@@ -240,7 +242,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 {
                     if (Reached(t, 3)) Done();
                     // A scout with no route walks straight out and looks at what he passes; he stops where the land stops him.
-                    else if (fleeDirect) { if (!moving) { if (directTries++ > 0) Done(); else StepTo(WorldSense.Vd(t), Cfg.WalkSpeed, 2); } }
+                    else if (fleeDirect) { if (!moving) { if (directTries++ > 4) Done(); else StepTo(WorldSense.Vd(t), Cfg.WalkSpeed, 2); } } // 48-block looks, up to 5
                     else MoveTo(t, Cfg.WalkSpeed, 2);
                 }
                 else Done();
@@ -669,15 +671,18 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         int prev = (int)Math.Floor(K.Pos.Y) - 1;
         // Half-block steps, and the width of his body either side of the line (bench0868: Rangers still fell into a
         // one-block shaft the whole-block samples stepped over). He stops a block and a half short of the lip.
-        int steps = (int)Math.Min(len * 2, 96);
         double ux = dx / len, uz = dz / len;
+        // Only the first 48 blocks are looked at, so he walks no farther than that on one look (bench08130: a scout's
+        // straight walk past the checked stretch ended 29 blocks down a shaft). The caller re-issues the walk from there.
+        if (len > 48) { target = new Vec3d(K.Pos.X + ux * 48, target.Y, K.Pos.Z + uz * 48); len = 48; }
+        int steps = (int)(len * 2);
         for (int i = 1; i <= steps; i++)
         {
             double d = i * 0.5, px = K.Pos.X + ux * d, pz = K.Pos.Z + uz * d;
             int h = int.MaxValue;
             foreach (var (ox, oz) in new[] { (0.0, 0.0), (-uz * 0.4, ux * 0.4), (uz * 0.4, -ux * 0.4) })
                 h = Math.Min(h, Sys.Sense.FloorBelow((int)Math.Floor(px + ox), prev + 2, (int)Math.Floor(pz + oz), 8));
-            if (prev - h > 3)
+            if (prev - h > 3 || Sys.KnownDrop((int)Math.Floor(px), (int)Math.Floor(pz)))
             {
                 double back = Math.Max(0, d - 1.5);
                 if (back < 0.5) return K.Pos.XYZ.Clone(); // he stands at the lip: don't step off
