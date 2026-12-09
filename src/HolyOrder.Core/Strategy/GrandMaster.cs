@@ -198,7 +198,7 @@ public sealed partial class GrandMaster
                                        .OrderByDescending(k => k.PackFood).ThenBy(k => k.Pos.HorizontalDistanceTo(camp)).Take(2 - StoreKeepers.Count).ToList())
                 StoreKeepers.Add(k.EntityId);
         var keepers = StoreKeepers.ToHashSet();
-        jobs.Add(new Job { Label = "Keep the camp's stores", Priority = 8.5, Slots = keepers.Count, Where = camp, CanDo = k => keepers.Contains(k.EntityId),
+        jobs.Add(new Job { Label = "Keep the camp's stores", Priority = 18.4, Slots = keepers.Count, Where = camp, CanDo = k => keepers.Contains(k.EntityId),
             Make = k => new Order { Kind = OrderKind.MoveTo, Target = camp + new V3(k.EntityId % 2 == 0 ? 2 : -2, 0, 1), Reason = "keep the camp's stores" } });
     }
 
@@ -211,7 +211,7 @@ public sealed partial class GrandMaster
                                             && k.Pos.HorizontalDistanceTo(camp) < 160 && !(state.Knights.TryGetValue(k.EntityId, out var p) && p.Ranger))
             .OrderByDescending(k => k.PackFood).Take(Math.Max(1, (hungryNear + 3) / 4)).Select(k => k.EntityId).ToHashSet();
         if (carriers.Count == 0) return;
-        jobs.Add(new Job { Label = "Bring food to the camp", Priority = 9, Slots = carriers.Count, Where = camp, CanDo = k => carriers.Contains(k.EntityId),
+        jobs.Add(new Job { Label = "Bring food to the camp", Priority = 18.5, /* hungry men come before the camp's building (it is a short walk)*/ Slots = carriers.Count, Where = camp, CanDo = k => carriers.Contains(k.EntityId),
             Make = _ => new Order { Kind = OrderKind.MoveTo, Target = camp + new V3(rng.NextDouble() * 3 - 1.5, 0, rng.NextDouble() * 3 - 1.5), Reason = "bring food: men at the camp are hungry" } });
     }
     /// <summary>Satiety a man must carry before he is sent in with it (a little over a day's eating for one).</summary>
@@ -716,7 +716,9 @@ public sealed partial class GrandMaster
                 CanDo = k => k.Weapon.Class != WeaponClass.None && (k.HasKnife || !alivePeopleHaveKnives),
                 Make = _ => { game.Failures++; return new Order { Kind = OrderKind.Scout, Target = game.Pos.Center, Reason = "track the game" }; } });
 
-        jobs.Add(new Job { Label = "Forage", Priority = pri - 0.5, Slots = Math.Max(1, n / 3), PracticeKey = "gather:food",
+        // A third of everyone only when it is truly short (under a day); else a sixth (bench08102: 53 of 133 foraging with
+        // nearly two days' food in hand while the camp stood at 46 of 310 blocks).
+        jobs.Add(new Job { Label = "Forage", Priority = pri - 0.5, Slots = Math.Max(1, days < 1 ? n / 3 : n / 6), PracticeKey = "gather:food",
             Affinity = t => 0.6 + t.Diligence * 0.6,
             Make = _ => new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 8, Target = GatherTarget("food"), Reason = "the larder is thin" } });
 
@@ -948,6 +950,8 @@ public sealed partial class GrandMaster
         int serfs = state.Knights.Values.Count(k => k.Estate == Estate.Serf && k.Adult);
         // Before the ringwork, cottages only for serfs who came with the founders (they need roofs from the start).
         if (state.CompletedStage < 1 && serfs == 0) return;
+        // Not before the camp itself stands: its builders and materials come first (bench08102: 12 men on cottages at 46/310).
+        if (state.CompletedStage < 0) return;
         int commonCouples = state.Knights.Values.Count(k => !k.Female && k.SpouseId != null && !k.Estate.IsLord());
         // A cottage per household, one spare for the next wedding, and room for unmarried serfs: the village grows
         // with the Order, without a cap. Houses go up one at a time, so growth is limited by the builders and materials.
@@ -1056,7 +1060,8 @@ public sealed partial class GrandMaster
             {
                 case GatherStep g:
                     string kind = g.Kind;
-                    jobs.Add(new Job { Label = $"{label}: gather {kind}", Priority = pri, Slots = Math.Clamp(g.Quantity / 8, 1, 3),
+                    // The camp's own materials are the one thing holding everything up: more hands on them (bench08102: 4 on fibre).
+                    jobs.Add(new Job { Label = $"{label}: gather {kind}", Priority = pri, Slots = Math.Clamp(g.Quantity / 8, 1, state.CompletedStage < 0 && label.StartsWith("Materials for") ? 8 : 3),
                         PracticeKey = "gather:" + kind, Where = NearestKnown(kind),
                         Affinity = t => 0.5 + t.Diligence * 0.7,
                         CanDo = k => ToolOk(kind, k) && k.FreeSlots > 0,
@@ -1218,7 +1223,11 @@ public sealed partial class GrandMaster
     {
         if (fleeingDragon.Contains(id) && o.Reason != "flee the dragon") return; // nothing else matters until he is clear
         // He has failed this over and over: he does something useful where he stands instead of standing about.
-        if (!force && Stuck(id, o))
+        // A man who can't get to his bed lies down where he is: rest is never "stuck" (bench08102: Rest (night) stuck x41,
+        // each turned into foraging in the dark).
+        if (!force && o.Kind == OrderKind.Rest && Stuck(id, o) && posOf.TryGetValue(id, out var restHere))
+            o = new Order { Kind = OrderKind.Rest, Target = restHere, Reason = o.Reason.StartsWith("night") ? "night: sleeps where he is" : "rests where he is" };
+        else if (!force && Stuck(id, o))
         {
             var instead = new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 4, Target = posOf.TryGetValue(id, out var at) ? at : null, Reason = "stuck: forage here instead" };
             if (Stuck(id, instead) || current.TryGetValue(id, out var c0) && SameIntent(c0, instead))

@@ -1288,7 +1288,11 @@ public class HolyOrderSystem : ModSystem
         if (infection >= 0.9) cause = "the Murmur";
         string playerName = (killer as EntityPlayer)?.Player?.PlayerName;
         var f = FactionOf(k.EntityId);
-        string group = killer is EntityKnight kk && FactionOf(kk.EntityId) is var kf && kf != f ? kf.State.Name
+        // Killed by one of his own (a stray arrow, his own arrow): an accident, not an enemy. No call to arms against
+        // "knight" (bench08102: 18 men answering the call against our own knights after friendly arrows).
+        bool ownSide = killer is EntityKnight ok0 && FactionOf(ok0.EntityId) == f;
+        if (ownSide && cause == "battle") cause = "accident";
+        string group = ownSide ? null : killer is EntityKnight kk && FactionOf(kk.EntityId) is var kf && kf != f ? kf.State.Name
             : killer != null ? Relations.GroupKeyFor(killer.Code.ToString(), playerName) : null;
         f.Deaths.Add(new DeathReport(k.EntityId, WorldSense.V(k.Pos), killer?.Code.ToString(), group, cause, killer?.EntityId));
         if (f.State != null) { string key = cause == "battle" && group != null ? "battle: " + group : cause; f.State.DeathCauses[key] = f.State.DeathCauses.GetValueOrDefault(key) + 1; }
