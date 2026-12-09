@@ -487,11 +487,33 @@ public class WolfTests
                     Weapon = id <= 6 ? new WeaponProfile(WeaponClass.Polearm, "game:spear-generic-flint", 4, 3f, 0, 1, false, 0) : WeaponProfile.Unarmed }).ToList(),
                 Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }, Sightings = wolves
             }, new FlatTerrain());
-        Assert.Equal("a beast is on him: he fights back", gm.CurrentOrders[7].Reason);
+        Assert.Contains("he fights back", gm.CurrentOrders[7].Reason); // cornered (the wolf is on him): no outrunning it
         var closing = gm.CurrentOrders.Where(kv => kv.Key >= 8 && kv.Value.Reason == "serfs close up behind the line").ToList();
         Assert.NotEmpty(closing);
         Assert.DoesNotContain(gm.CurrentOrders, kv => kv.Key >= 7 && kv.Value.Reason == "serfs flee the fight");
         foreach (var (_, o) in closing) Assert.True(o.Combat!.FallBackTo!.Value.HorizontalDistanceTo(new V3(3, 100, 0)) < 15, "stays near the armed men");
+    }
+
+    [Fact]
+    public void ASerfWithOnlyToolsGetsAwayFromAWolfThatIsNotYetOnHim()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 6; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        for (int i = 7; i <= 12; i++) gm.RegisterKnight(i, 0, estate: Estate.Serf);
+        s.GrandMasterId = 1;
+        var wolves = Enumerable.Range(0, 4).Select(i => new Sighting { EntityId = 900 + i, Code = "game:wolf-male", Pos = new V3(10 + i, 100, 8), Health = 12, MaxHealth = 12,
+            WeaponClass = WeaponClass.Melee, WeaponDamage = 5, GroupKey = "wolf", Stance = Stance.Unclean, TargetingEntityId = i == 0 ? 7 : null }).ToList();
+        for (int t = 0; t < 3; t++)
+            gm.Think(new WorldSnapshot
+            {
+                TotalDays = 1 + t * 0.001, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100 + t,
+                Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = id == 7 ? new V3(11, 100, 4) : new V3(id - 5, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8,
+                    Weapon = id <= 6 ? new WeaponProfile(WeaponClass.Polearm, "game:spear-generic-flint", 4, 3f, 0, 1, false, 0) : WeaponProfile.Unarmed }).ToList(),
+                Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }, Sightings = wolves
+            }, new FlatTerrain());
+        Assert.Equal("only his tools: he gets away from it", gm.CurrentOrders[7].Reason);
+        Assert.Equal(CombatStance.FallBack, gm.CurrentOrders[7].Combat!.Stance);
     }
 }
 

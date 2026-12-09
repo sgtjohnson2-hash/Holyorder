@@ -403,9 +403,22 @@ public sealed partial class GrandMaster
                                                   && !(state.Knights.TryGetValue(k.EntityId, out var sp) && sp.Ranger) && k.Pos.HorizontalDistanceTo(battle.Anchor) < 60
                                                   && (beastPos == null || beastPos.Any(b => b.HorizontalDistanceTo(k.Pos) < 25))))
             {
+                // A serf with only his tools is no fighter: one a beast is going for gets away from it, and fights back only
+                // when cornered (it is on him: no outrunning it then). One with a real weapon stands, as before.
+                if (beasts && snap.Sightings.FirstOrDefault(x => x.TargetingEntityId == serf.EntityId && x.Pos.HorizontalDistanceTo(serf.Pos) < 6) is Sighting chasing
+                    && serf.Weapon.Class == WeaponClass.None && chasing.Pos.HorizontalDistanceTo(serf.Pos) >= 2.5)
+                {
+                    var away = (serf.Pos - chasing.Pos).HorizontalNormalized();
+                    if (double.IsNaN(away.X) || away.HorizontalLength < 0.5) away = battle.Facing * -1;
+                    // Toward the armed men if they are not past the beast, else straight away.
+                    V3 to = behindLine is V3 bl0 && ((bl0 - serf.Pos).HorizontalNormalized().X * away.X + (bl0 - serf.Pos).HorizontalNormalized().Z * away.Z) > 0 ? bl0 : serf.Pos + away * 30;
+                    Assign(result, serf.EntityId, new Order { Kind = OrderKind.Fight, Reason = "only his tools: he gets away from it",
+                        Combat = new CombatOrder { BattleId = battle.Id, Stance = CombatStance.FallBack, FallBackTo = to, Anchor = to, Facing = battle.Facing } }, force: true);
+                    continue;
+                }
                 if (beasts && snap.Sightings.FirstOrDefault(x => x.TargetingEntityId == serf.EntityId && x.Pos.HorizontalDistanceTo(serf.Pos) < 6) is Sighting onHim)
                 {
-                    Assign(result, serf.EntityId, new Order { Kind = OrderKind.Fight, Reason = "a beast is on him: he fights back", TargetEntityId = onHim.EntityId,
+                    Assign(result, serf.EntityId, new Order { Kind = OrderKind.Fight, Reason = serf.Weapon.Class == WeaponClass.None ? "cornered: he fights back with what he has" : "a beast is on him: he fights back", TargetEntityId = onHim.EntityId,
                         Combat = new CombatOrder { BattleId = battle.Id, Stance = CombatStance.Engage, TargetId = onHim.EntityId, Anchor = serf.Pos, Facing = battle.Facing } }, force: true);
                     continue;
                 }

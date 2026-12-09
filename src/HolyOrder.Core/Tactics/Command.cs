@@ -180,10 +180,30 @@ public sealed partial class BattleCommander
                 result[f.EntityId] = heard;
                 continue;
             }
-            var lord = tickProfiles.GetValueOrDefault(f.EntityId)?.ServesKnightId is long lid ? fighters.FirstOrDefault(x => x.EntityId == lid) : null;
-            result[f.EntityId] = OwnJudgement(b, f, commander, hostiles, now, lord);
+            result[f.EntityId] = OwnJudgement(b, f, commander, hostiles, now, BannerOf(f, fighters, commander));
         }
         return result;
+    }
+
+    /// <summary>
+    /// The banner a man out of touch rallies on (chain of command; bench0894: five lords dead, and their men went on
+    /// "rallying on my lord's banner" with no lord, or walked across the field to a far commander). His own lord if he
+    /// is still on the field; else the senior man left of his lord's lance; else the nearest officer (knight, noble,
+    /// sergeant) within earshot; else the commander. The senior man of a fallen lord's lance takes up its banner.
+    /// </summary>
+    private KnightState? BannerOf(KnightState f, List<KnightState> fighters, KnightState commander)
+    {
+        var p = tickProfiles.GetValueOrDefault(f.EntityId);
+        if (p?.ServesKnightId is long lid)
+        {
+            if (fighters.FirstOrDefault(x => x.EntityId == lid) is { } lord) return lord;
+            var heir = fighters.Where(x => x.EntityId == f.EntityId || tickProfiles.GetValueOrDefault(x.EntityId)?.ServesKnightId == lid)
+                .OrderByDescending(x => Seniority(tickProfiles.GetValueOrDefault(x.EntityId), x.EntityId, null)).ThenBy(x => x.EntityId).First();
+            if (heir.EntityId != f.EntityId) return heir; // the lance's senior man has its banner; he himself looks to an officer
+        }
+        var officer = fighters.Where(x => x.EntityId != f.EntityId && IsOfficer(tickProfiles.GetValueOrDefault(x.EntityId)) && x.Pos.HorizontalDistanceTo(f.Pos) < VoiceRange * 1.5)
+            .OrderBy(x => x.Pos.HorizontalDistanceTo(f.Pos)).FirstOrDefault();
+        return officer;
     }
 
     /// <summary>Out of touch: keep the last order for a while (fight back if struck at), then fight the nearest or rally on his own lord (else the commander).</summary>
@@ -207,7 +227,13 @@ public sealed partial class BattleCommander
             return last;
         if (nearest != null && d < 10)
             return Make(b, f.Weapon.CanShoot ? CombatStance.Shoot : CombatStance.Engage, f, nearest.EntityId, null, V3.Zero, "no orders: engaging the nearest");
-        if (lord != null) return Make(b, CombatStance.FallBack, f, null, lord.Pos, V3.Zero, "out of touch: rallying on my lord's banner");
+        if (lord != null)
+        {
+            bool own = tickProfiles.GetValueOrDefault(f.EntityId)?.ServesKnightId == lord.EntityId;
+            bool lanceHeir = !own && tickProfiles.GetValueOrDefault(lord.EntityId)?.ServesKnightId is long ll && ll == tickProfiles.GetValueOrDefault(f.EntityId)?.ServesKnightId;
+            string whose = own ? "my lord's banner" : lanceHeir ? $"{tickProfiles.GetValueOrDefault(lord.EntityId)?.FirstName ?? "the senior man"}, who has taken up our fallen lord's banner" : $"the nearest officer, {tickProfiles.GetValueOrDefault(lord.EntityId)?.FirstName ?? "a brother"}";
+            return Make(b, CombatStance.FallBack, f, null, lord.Pos, V3.Zero, "out of touch: rallying on " + whose);
+        }
         return Make(b, CombatStance.FallBack, f, null, commander.Pos, V3.Zero, "out of touch: rallying on the commander");
     }
 
