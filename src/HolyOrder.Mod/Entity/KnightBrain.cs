@@ -1268,6 +1268,14 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         Face(target.Pos.XYZ);
         if (!Sys.Sense.CanSee(K, target)) { drawTimer = 0; return; }
         if (attackCooldown > 0) return;
+        // Never shoot into a melee (bench08100: three Rangers shot by their own team while a raccoon was on them; a
+        // small beast tangled with a man is a miss into the man). He goes in with his blade instead, or, out hunting, waits.
+        if (FriendNear(target, 3.5))
+        {
+            drawTimer = 0;
+            if (Order?.Combat?.Stance == CombatStance.Skirmish) Attack(target, dt, chase: true); else StopMoving();
+            return;
+        }
         // Never loose with a man in the line (bench0894: six Rangers hunting the same game shot dead by their own
         // teammates). Someone in the way: he steps aside to clear the line instead.
         if (InLineOfFire(target) is Entity inWay)
@@ -1285,6 +1293,9 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         bool fired = Weapons.For(slot.Itemstack)?.Fire(K, slot, target) ?? false;
         if (!fired && w.Class == WeaponClass.Firearm) attackCooldown = 0.5f; // still loading: check again shortly
     }
+
+    private bool FriendNear(Entity target, double r) =>
+        entity.World.GetEntitiesAround(target.Pos.XYZ, (float)r, 3, e => e.Alive && e != entity && e != target && (e is EntityKnight || e is EntityPlayer)).Length > 0;
 
     /// <summary>A man (ours, anyone's, or a player) within 1.6 of the line from his eyes to the target, short of it; null if the line is clear.</summary>
     private Entity InLineOfFire(Entity target)

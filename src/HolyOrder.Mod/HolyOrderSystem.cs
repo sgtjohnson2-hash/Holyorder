@@ -1302,8 +1302,17 @@ public class HolyOrderSystem : ModSystem
         var p = f.State != null && f.State.Knights.TryGetValue(k.EntityId, out var prof) ? prof : null;
         string role = p == null ? "?" : p.Ranger ? "Ranger" : p.Estate.ToString();
         string ord = brainD?.Order is Order o ? $"{o.Kind}:{o.Reason}" : "none";
-        sapi.Logger.Notification("[HolyOrder] death-state: {0} ({1}) role={2} weapon={3} hungry={4} satiety={5:0.00} health-before={6} order={7}",
-            k.GetName(), k.EntityId, role, held, satD < 0.3 ? "yes" : "no", satD, before, ord);
+        // Who killed him, if one of ours (bench08100: three Rangers killed by "holyorder:knight-male" and no telling which).
+        string by = "";
+        if (killer is EntityKnight kk2)
+        {
+            var kfac = FactionOf(kk2.EntityId);
+            var kp = kfac.State != null && kfac.State.Knights.TryGetValue(kk2.EntityId, out var kprof) ? kprof : null;
+            var ko = kk2.GetBehavior<EntityBehaviorKnightBrain>()?.Order;
+            by = $" killer={kk2.GetName()} ({kk2.EntityId}) killer-role={(kp == null ? "?" : kp.Ranger ? "Ranger" : kp.Estate.ToString())} killer-weapon={kk2.RightHandItemSlot?.Itemstack?.Collectible?.Code?.ToString() ?? "none"} killer-order={(ko == null ? "none" : ko.Kind + ":" + ko.Reason)} killer-distance={kk2.Pos.DistanceTo(k.Pos):0.0}";
+        }
+        sapi.Logger.Notification("[HolyOrder] death-state: {0} ({1}) role={2} weapon={3} hungry={4} satiety={5:0.00} health-before={6} order={7}{8}",
+            k.GetName(), k.EntityId, role, held, satD < 0.3 ? "yes" : "no", satD, before, ord, by);
         lastHealth.Remove(k.EntityId);
     }
 
