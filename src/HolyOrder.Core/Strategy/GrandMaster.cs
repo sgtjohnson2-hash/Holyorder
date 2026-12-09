@@ -718,7 +718,12 @@ public sealed partial class GrandMaster
 
         // A third of everyone only when it is truly short (under a day); else a sixth (bench08102: 53 of 133 foraging with
         // nearly two days' food in hand while the camp stood at 46 of 310 blocks).
-        jobs.Add(new Job { Label = "Forage", Priority = pri - 0.5, Slots = Math.Max(1, days < 1 ? n / 3 : n / 6), PracticeKey = "gather:food",
+        // Slots are places still open: those already out foraging count against them (bench08104: 46 foraging with a cap
+        // of 23, as each think's slots were handed out afresh while the men on it kept going).
+        int foraging = snap.Knights.Count(k => !k.JobFinishedOrFailed && current.TryGetValue(k.EntityId, out var fo) && fo.Reason == "the larder is thin");
+        int forageOpen = Math.Max(1, days < 1 ? n / 3 : n / 6) - foraging;
+        if (forageOpen > 0)
+        jobs.Add(new Job { Label = "Forage", Priority = pri - 0.5, Slots = forageOpen, PracticeKey = "gather:food",
             Affinity = t => 0.6 + t.Diligence * 0.6,
             Make = _ => new Order { Kind = OrderKind.Gather, ResourceKind = "food", Quantity = 8, Target = GatherTarget("food"), Reason = "the larder is thin" } });
 

@@ -109,8 +109,13 @@ public sealed partial class GrandMaster
             // Small beasts (a raccoon, a fox, a wolf: no bigger than half again a man) are faster than a man: running
             // from one only gets him bitten in the back (bench0894: Odo and Konrad cut down running from raccoons). Against
             // those the team stands and shoots, and the one it is on uses his blade.
-            bool smallOnly = threats.All(x => x.MaxHealth <= 15 * 1.5);
-            int mode = smallOnly ? 0
+            // ...one or two of them against a team. A pack (as many as the team, or more) is not small (bench08104: seven
+            // Rangers killed by wolves, four with knives in hand, standing to fight packs): fall back shooting toward the
+            // camp, together (never scattered: a pack runs down a man alone).
+            bool allSmall = threats.All(x => x.MaxHealth <= 15 * 1.5);
+            bool pack = allSmall && threats.Count >= Math.Max(2, men.Count);
+            bool smallOnly = allSmall && !pack;
+            int mode = smallOnly ? 0 : pack ? 1
                      : great || !arrows && odds > 0.8 || odds > 3 * caution ? 2      // run
                      : odds > 1.2 * caution || hatedRaid ? 1                          // fall back shooting
                      : 0;                                                             // skirmish
@@ -127,7 +132,7 @@ public sealed partial class GrandMaster
                 var k = men[i];
                 double lateral = men.Count == 1 ? 0 : -1 + 2.0 * i / (men.Count - 1);
                 // Hurt: he gets out early (half his blood gone) from anything big; from a small beast he cannot outrun, he fights on.
-                bool hurt = !smallOnly && k.MaxHealth > 0 && k.Health / k.MaxHealth < RangerRunHealth;
+                bool hurt = !allSmall && k.MaxHealth > 0 && k.Health / k.MaxHealth < RangerRunHealth;
                 Order o;
                 if (mode == 2 || hurt)
                 {

@@ -934,6 +934,20 @@ public class RangerSkirmishTests
     }
 
     [Fact]
+    public void AWolfPackIsNotSmallTheTeamFallsBackShootingTogether()
+    {
+        var (gm, s) = Team(3);
+        var wolves = Enumerable.Range(0, 3).Select(i => new Sighting { EntityId = 910 + i, Code = "game:wolf-male", Pos = new V3(165 + i, 100, 2), Health = 12, MaxHealth = 12,
+            WeaponDamage = 5, GroupKey = "wolf", Stance = Stance.Unclean, TargetingEntityId = i == 0 ? 22 : null }).ToList();
+        var orders0 = Run(gm, s, wolves);
+        foreach (var id in new long[] { 20, 21, 22 })
+        {
+            Assert.Equal(CombatStance.Skirmish, orders0[id].Combat!.Stance);
+            Assert.NotNull(orders0[id].Combat!.FallBackTo); // falling back toward the camp, shooting
+        }
+    }
+
+    [Fact]
     public void ABearIsTooMuchForTwoTheyScatterAndRun()
     {
         var (gm, s) = Team(2);
