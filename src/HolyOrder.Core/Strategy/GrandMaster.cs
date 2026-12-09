@@ -1634,14 +1634,21 @@ public sealed partial class GrandMaster
         }
     }
 
+    /// <summary>Last reason a gather of each kind failed (for /holyorder jobs).</summary>
+    private readonly Dictionary<string, string> lastGatherFailure = new();
+
     private void LearnFromJobFailure(KnightState k)
     {
         MindJobOutcome(k.EntityId, false, k.LastJobFailure);
         if (!current.TryGetValue(k.EntityId, out var o)) return;
         if (o.Kind == OrderKind.Gather && o.Target is V3 t)
         {
-            var mem = state.Resources.Where(r => r.Kind == o.ResourceKind).OrderBy(r => r.Pos.Center.HorizontalDistanceTo(t)).FirstOrDefault();
-            if (mem != null && ++mem.Failures >= 3) state.Resources.Remove(mem); // depleted or unreachable
+            // The spot he was sent to (not merely the nearest one anywhere), marked given up after three failures but kept
+            // in memory as such (bench08119: reed beds the Rangers reported vanished from "spots" without ever showing as
+            // "given up", removed here after gatherers failed at or near them).
+            var mem = state.Resources.Where(r => r.Kind == o.ResourceKind && r.Pos.Center.HorizontalDistanceTo(t) < 16).OrderBy(r => r.Pos.Center.HorizontalDistanceTo(t)).FirstOrDefault();
+            if (mem != null) mem.Failures++;
+            if (o.ResourceKind is string rk && k.LastJobFailure is string why) lastGatherFailure[rk] = why;
         }
         current.Remove(k.EntityId);
     }

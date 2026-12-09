@@ -84,7 +84,7 @@ public sealed partial class GrandMaster
             int carried = state.UntoldFinds.Values.Count(l => l.Any(x => x.Kind == kind));
             int looking = current.Values.Count(o => o.Reason == $"find {kind} for the chest");
             int spots = state.Resources.Count(r => r.Kind == kind && r.Failures < 3), lost = state.Resources.Count(r => r.Kind == kind && r.Failures >= 3);
-            return $"{kind} {(Known(kind) ? "known" : "unknown")} ({spots} spots, {lost} given up, {(toldKinds.TryGetValue(kind, out var tk) ? tk : 0)} told so far){(carried > 0 ? $", {carried} Ranger(s) bringing word" : "")}{(looking > 0 ? $", {looking} looking" : "")}";
+            return $"{kind} {(Known(kind) ? "known" : "unknown")} ({spots} spots, {lost} given up, {(toldKinds.TryGetValue(kind, out var tk) ? tk : 0)} told so far{(lastGatherFailure.TryGetValue(kind, out var gf) ? $"; last gather failed: {gf}" : "")}){(carried > 0 ? $", {carried} Ranger(s) bringing word" : "")}{(looking > 0 ? $", {looking} looking" : "")}";
         }
         return $"chest makings: {K("reeds")}; {K("clay")}";
     }
