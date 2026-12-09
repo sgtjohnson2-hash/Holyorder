@@ -300,8 +300,14 @@ public class VsRecipeBook : IRecipeBook
             if (water > 0) inputs.Add(new("game:woodbucket*", 1, IsTool: true));
             if (liquidOut && r.Output.Litres > 0)
                 outStack.StackSize = (int)Math.Ceiling(r.Output.Litres * (outStack.Collectible.Attributes?["waterTightContainerProps"]["itemsPerLitre"].AsFloat(100) ?? 100));
+            // Solids only (salting meat: 2 salt and 1 raw meat, 20 days sealed): a barrel takes as many at once as its slots
+            // hold, as a player fills it, not one cut a run. Anything with water or another liquid stays at one batch (the
+            // water poured is for one batch).
+            int batch = 1;
+            if (water == 0 && !r.Ingredients.Any(i => i.Litres > 0 || Liquids.Contains(K(i.ResolvedItemStack.Collectible))))
+                batch = Math.Max(1, r.Ingredients.Min(i => i.ResolvedItemStack.Collectible.MaxStackSize / Math.Max(1, i.ConsumeQuantity ?? i.Quantity)));
             AddWork(new RecipeOption("barrel:" + (r.Code ?? K(outStack.Collectible)) + ":" + r.RecipeId, K(outStack.Collectible), outStack.StackSize, "barrel", inputs)
-                { Station = StationKind.Barrel, WaitHours = Math.Max(0.1, r.SealHours), MaxBatch = 1 }, new() { outStack }, liquidOut ? K(outStack.Collectible) : null, water, perLitre);
+                { Station = StationKind.Barrel, WaitHours = Math.Max(0.1, r.SealHours), MaxBatch = batch }, new() { outStack }, liquidOut ? K(outStack.Collectible) : null, water, perLitre);
         }
 
         // ---- Quern: grinding (grain to flour and the like).

@@ -1,5 +1,6 @@
 using HolyOrder.Core;
 using HolyOrder.Core.Building;
+using HolyOrder.Core.Economy;
 using HolyOrder.Core.Knights;
 using HolyOrder.Core.Knowledge;
 using HolyOrder.Core.Strategy;
@@ -58,5 +59,33 @@ public class SeasonsTests
         var (gm2, _) = Order();
         var r2 = Tick(gm2, 1, At, storm: 5);
         Assert.DoesNotContain(r2.Orders.Values, o => o.Reason.Contains("storm"));
+    }
+}
+
+public class PreservingTests
+{
+    [Fact]
+    public void InAutumnRawMeatIsSaltedWhenThereIsSalt()
+    {
+        var book = new FakeRecipeBook();
+        book.Recipes.Add(new RecipeOption("barrel:curedmeat", "game:redmeat-cured", 1, "grid", new() { new("game:salt", 2), new("game:redmeat-raw", 1) }) { MaxBatch = 32 });
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0 };
+        s.Layout = CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
+        s.CompletedStage = 3;
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), book, new[] { "grid", "knap" }, new FakeMaterials(), new Rng(9));
+        for (int i = 1; i <= 8; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        ThinkResult T(double day, int? season, int salt) => gm.Think(new WorldSnapshot
+        {
+            TotalDays = day, DayOfYear = 40, HourOfDay = 10, HomeChestExists = true, Season = season,
+            Knights = Enumerable.Range(1, 8).Select(i => new KnightState { EntityId = i, Pos = new V3(i, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1,
+                FreeSlots = 8, JobFinishedOrFailed = true, Weapon = WeaponProfile.Unarmed }).ToList(),
+            Stockpile = { [EquipmentPolicy.FoodKey] = 10_000, ["game:redmeat-raw"] = 12, ["game:salt"] = salt }
+        }, new FlatTerrain());
+        T(1, season: 1, salt: 30);
+        Assert.DoesNotContain(gm.LastJobs, j => j.Label.StartsWith("Salt the meat")); // summer, little food in store: eat it
+        T(1.01, season: 2, salt: 0);
+        Assert.DoesNotContain(gm.LastJobs, j => j.Label.StartsWith("Salt the meat")); // no salt
+        T(1.02, season: 2, salt: 30);
+        Assert.Contains(gm.LastJobs, j => j.Label.StartsWith("Salt the meat"));
     }
 }

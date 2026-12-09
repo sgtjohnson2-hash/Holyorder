@@ -104,7 +104,9 @@ public partial class EntityBehaviorKnightBrain
                 if (!Reached(WorldSense.V(stationPos.ToVec3d().Add(0.5, 0.5, 0.5)), 2.5)) { MoveTo(WorldSense.V(stationPos.ToVec3d().Add(0.5, 0.5, 0.5)), Cfg.WalkSpeed, 2); return false; }
                 StopMoving();
                 if (!be.Inventory[0].Empty && !solidIns.Any(si => Items.Matches(be.Inventory[0].Itemstack, si.MatchKey))) { Fail("the barrel has something in it"); return true; }
-                foreach (var si in solidIns)
+                // Salt and the like (barrelMoveToLiquidSlot) go in first: the barrel moves them to its second slot, then the
+                // meat takes the first. The other way round the salt can't join the meat's slot and nothing matches.
+                foreach (var si in solidIns.OrderBy(si => Items.Find(Pack, si.MatchKey)?.Itemstack?.Collectible?.Attributes?.IsTrue("barrelMoveToLiquidSlot") == true ? 0 : 1))
                 {
                     var src = Items.Find(Pack, si.MatchKey);
                     if (src == null) { Fail("missing " + si.MatchKey); return true; }

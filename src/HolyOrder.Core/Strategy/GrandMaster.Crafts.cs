@@ -174,6 +174,22 @@ public sealed partial class GrandMaster
     private void PlanUseStock(WorldSnapshot snap, int population, double foodDays, List<Job> jobs)
     {
         if (state.Home == null) return;
+        // Salting: raw meat cooked keeps five days, salted in a barrel it keeps a year. Players salt what they can't eat
+        // soon, and everything they lay in for the winter (wiki Barrel, Guide:Prepare for Winter). Only with salt in
+        // hand: salt is ground halite, which is found, not planned for.
+        string? curing = null;
+        int salt = CountMatching(snap.Stockpile, equipment.SaltItem);
+        if (salt >= equipment.SaltPerCut && (snap.Season is 2 or 3 || foodDays > 10))
+            foreach (var (raw, cured) in equipment.CureTargets)
+            {
+                int have = CountMatching(snap.Stockpile, raw);
+                if (have < 2) continue;
+                var plan = CachedPlan(snap, cured, Math.Min(have, salt / equipment.SaltPerCut));
+                if (plan == null) continue;
+                AddPlanJobs(plan, 3.2, "Salt the meat", jobs);
+                curing = raw;
+                break;
+            }
         // Cooking: raw meat rots and is not edible raw; the firepit turns it into food.
         if (stationsBuilt.Contains(StationKind.Firepit) && !StationBusy(StationKind.Firepit))
         {
@@ -185,6 +201,7 @@ public sealed partial class GrandMaster
             foreach (var r in roastRecipes)
             {
                 var input = r.Inputs.First(i => !i.IsTool);
+                if (curing != null && (Glob.Match(input.MatchKey, curing) || Glob.Match(curing, input.MatchKey))) continue; // going to the barrel
                 int have = CountMatching(snap.Stockpile, input.MatchKey);
                 if (have < input.Quantity) continue;
                 var plan = CachedPlan(snap, r.OutputKey, Math.Min(have / Math.Max(1, input.Quantity), r.MaxBatch) * r.OutputQuantity);

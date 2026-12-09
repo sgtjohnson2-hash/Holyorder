@@ -128,6 +128,18 @@ public sealed class EquipmentPolicy
     /// Cattail and papyrus roots are not food raw but roast at the firepit into vegetable-cookedcattailroot /
     /// -cookedpapyrusroot: the staple of a new camp before the first harvest.
     /// </summary>
+    /// <summary>
+    /// Salting (1.22.7 barrel recipe curedmeat: 2 salt and 1 raw meat sealed 480 h). Cured meat keeps a year fresh where
+    /// cooked meat keeps five days. Salt is ground halite (quern). Raw item -> cured item.
+    /// </summary>
+    public Dictionary<string, string> CureTargets { get; set; } = new()
+    {
+        ["game:redmeat-raw"] = "game:redmeat-cured", ["game:poultry-raw"] = "game:poultry-cured",
+        ["game:bushmeat-raw"] = "game:bushmeat-cured", ["game:fish-raw"] = "game:fish-cured"
+    };
+    public string SaltItem { get; set; } = "game:salt";
+    /// <summary>Salt this much at least per meat cut (the recipe's ratio).</summary>
+    public int SaltPerCut { get; set; } = 2;
     public List<string> RawFoodPatterns { get; set; } = new() { "game:redmeat-raw", "game:poultry-raw", "game:bushmeat-raw", "game:fish-raw*", "game:cattailroot", "game:papyrusroot", "game:dough-*" };
     public List<string> HidePatterns { get; set; } = new() { "game:hide-raw-*" };
     public string LeatherItem { get; set; } = "game:leather-normal-plain";
