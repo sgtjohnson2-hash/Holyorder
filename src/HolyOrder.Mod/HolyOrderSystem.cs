@@ -630,11 +630,18 @@ public class HolyOrderSystem : ModSystem
         if (knights.Count == 0 && state.Knights.Count == 0) return;
         if (Config.KeepLoadedRadius > 0)
         {
-            foreach (var (rx, rz) in reloadAt)
+            // Asked for again 5 s after the unload, not on the next think: reloaded at once, the column's saved men came back
+            // while their old bodies were still on the books ("duplicate entityid" for knight 117, bench08116) and the game
+            // dropped them, so they never returned (notloaded=9 at the end).
+            long nowR = sapi.World.ElapsedMilliseconds;
+            foreach (var ((rx, rz), at) in reloadAt.ToList())
+            {
+                if (nowR - at < 5000) continue;
+                reloadAt.Remove((rx, rz));
                 for (int dx = -1; dx <= 1; dx++)
                     for (int dz = -1; dz <= 1; dz++)
                         Hold(rx + dx, rz + dz);
-            reloadAt.Clear();
+            }
             foreach (var k in knights)
             {
                 // A man on the move gets a wider ring: a column asked for is loaded a moment later, not at once, and a
@@ -976,7 +983,7 @@ public class HolyOrderSystem : ModSystem
     private readonly Dictionary<long, double> forcedColumns = new();
     private readonly Dictionary<long, Vec3d> lastSeenAt = new();
     /// <summary>Columns a member was unloaded from, to be asked for again on the next think (not inside the unload).</summary>
-    private readonly HashSet<(int, int)> reloadAt = new();
+    private readonly Dictionary<(int, int), long> reloadAt = new();
     private long lastRecall;
     private double lastRelease;
 
@@ -1250,12 +1257,11 @@ public class HolyOrderSystem : ModSystem
         if (d?.Reason == EnumDespawnReason.Unload)
         {
             Unloaded++;
-            // His column went anyway: forget we "held" it and ask for it again, so he is back as soon as it loads.
+            // His column went anyway: ask for it again (a little later, see ThinkFaction), so he is back once it loads. The
+            // held keys stay: dropping them here made every other man unloaded in the same column log "held: False"
+            // (bench08116: 8 of 9), which was only this, not columns we failed to hold.
             int cs = GlobalConstants.ChunkSize, cx = (int)k.Pos.X / cs, cz = (int)k.Pos.Z / cs;
-            for (int dx = -1; dx <= 1; dx++)
-                for (int dz = -1; dz <= 1; dz++)
-                    forcedColumns.Remove(((long)(cx + dx) << 32) | (uint)(cz + dz));
-            reloadAt.Add((cx, cz));
+            reloadAt.TryAdd((cx, cz), sapi.World.ElapsedMilliseconds);
         }
         if (despawnLogged++ < 40 || despawnLogged % 10 == 0)
             sapi.Logger.Notification("[HolyOrder] despawn: {0} {1} at {2:0},{3:0},{4:0} (column held: {5}; {6} so far)", k.EntityId, d?.Reason,
