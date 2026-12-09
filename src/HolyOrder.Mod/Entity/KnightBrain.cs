@@ -614,9 +614,9 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     {
         double dx = target.X - K.Pos.X, dz = target.Z - K.Pos.Z, len = Math.Sqrt(dx * dx + dz * dz);
         if (len < 2) return target;
-        int x0 = (int)Math.Floor(K.Pos.X), z0 = (int)Math.Floor(K.Pos.Z);
-        int prev = Sys.Sense.GroundY(x0, z0);
-        if (K.Pos.Y < prev - 2) return target;
+        // The floor is found by looking down from his own level (bench0894: two Rangers walked off ledges; the height
+        // map reads the top of a tree canopy or an overhang, not the ground he walks on, so the old check was off there).
+        int prev = (int)Math.Floor(K.Pos.Y) - 1;
         // Half-block steps, and the width of his body either side of the line (bench0868: Rangers still fell into a
         // one-block shaft the whole-block samples stepped over). He stops a block and a half short of the lip.
         int steps = (int)Math.Min(len * 2, 96);
@@ -626,7 +626,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             double d = i * 0.5, px = K.Pos.X + ux * d, pz = K.Pos.Z + uz * d;
             int h = int.MaxValue;
             foreach (var (ox, oz) in new[] { (0.0, 0.0), (-uz * 0.4, ux * 0.4), (uz * 0.4, -ux * 0.4) })
-                h = Math.Min(h, Sys.Sense.GroundY((int)Math.Floor(px + ox), (int)Math.Floor(pz + oz)));
+                h = Math.Min(h, Sys.Sense.FloorBelow((int)Math.Floor(px + ox), prev + 2, (int)Math.Floor(pz + oz), 8));
             if (prev - h > 3)
             {
                 double back = Math.Max(0, d - 1.5);
@@ -1058,7 +1058,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             runUntil = now + (runSwim ? 12 : 3);
         }
         // Across water there is no road: he swims straight for the far bank.
-        if (runSwim) { moveTarget = runSpot; moving = true; path.WalkTowards(runSpot, Cfg.RunSpeed, 1.5f, () => moving = false, () => moving = false); }
+        if (runSwim) StepTo(runSpot, Cfg.RunSpeed, 1.5f); // straight, with the drop check (a bank can be a cliff)
         else MoveTo(WorldSense.V(runSpot), Cfg.RunSpeed, 1.5f);
     }
 
@@ -1268,12 +1268,42 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         Face(target.Pos.XYZ);
         if (!Sys.Sense.CanSee(K, target)) { drawTimer = 0; return; }
         if (attackCooldown > 0) return;
+        // Never loose with a man in the line (bench0894: six Rangers hunting the same game shot dead by their own
+        // teammates). Someone in the way: he steps aside to clear the line instead.
+        if (InLineOfFire(target) is Entity inWay)
+        {
+            drawTimer = 0;
+            double fx = target.Pos.X - K.Pos.X, fz = target.Pos.Z - K.Pos.Z, fl = Math.Max(0.01, Math.Sqrt(fx * fx + fz * fz));
+            double side = ((inWay.Pos.X - K.Pos.X) * -fz + (inWay.Pos.Z - K.Pos.Z) * fx) / fl >= 0 ? -1 : 1; // away from the man in the way
+            StepTo(new Vec3d(K.Pos.X - fz / fl * 3 * side, K.Pos.Y, K.Pos.Z + fx / fl * 3 * side), Cfg.RunSpeed, 0.5f);
+            return;
+        }
         drawTimer += dt;
         if (drawTimer < (w.Class == WeaponClass.Firearm ? 0.4f : Cfg.BowDrawSeconds)) return;
         drawTimer = 0;
         attackCooldown = w.CooldownSeconds;
         bool fired = Weapons.For(slot.Itemstack)?.Fire(K, slot, target) ?? false;
         if (!fired && w.Class == WeaponClass.Firearm) attackCooldown = 0.5f; // still loading: check again shortly
+    }
+
+    /// <summary>A man (ours, anyone's, or a player) within 1.6 of the line from his eyes to the target, short of it; null if the line is clear.</summary>
+    private Entity InLineOfFire(Entity target)
+    {
+        var a = K.Pos.XYZ.Add(0, K.LocalEyePos.Y, 0);
+        var b = target.Pos.XYZ.Add(0, (target.LocalEyePos?.Y ?? 1) * 0.6, 0);
+        var ab = b - a;
+        double len = ab.Length();
+        if (len < 1) return null;
+        var mid = (a + b) / 2;
+        foreach (var e in entity.World.GetEntitiesAround(mid, (float)(len / 2 + 2), (float)(len / 2 + 3), e => e.Alive && e != entity && e != target && (e is EntityKnight || e is EntityPlayer)))
+        {
+            var p = e.Pos.XYZ.Add(0, 0.9, 0);
+            double t = ((p.X - a.X) * ab.X + (p.Y - a.Y) * ab.Y + (p.Z - a.Z) * ab.Z) / (len * len);
+            if (t < 0.02 || t > 1.05) continue; // behind him, or well past the target
+            double cx = a.X + ab.X * t - p.X, cy = a.Y + ab.Y * t - p.Y, cz = a.Z + ab.Z * t - p.Z;
+            if (cx * cx + cy * cy + cz * cz < 1.6 * 1.6) return e;
+        }
+        return null;
     }
 
     /// <summary>Swap the first pack item matching into the right hand. Returns true if the hand holds a match afterwards.</summary>

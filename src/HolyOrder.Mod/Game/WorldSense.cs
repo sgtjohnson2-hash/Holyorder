@@ -69,6 +69,24 @@ public class WorldSense : ITerrain
         return true;
     }
 
+    /// <summary>
+    /// The block a man would stand on at column (x, z), looking down from fromY: the first solid block or water surface
+    /// at or below it, within depth; fromY - depth if none (a drop at least that deep).
+    /// </summary>
+    public int FloorBelow(int x, int fromY, int z, int depth)
+    {
+        var ba = api.World.BlockAccessor;
+        var bp = new BlockPos(x, fromY, z);
+        for (int y = fromY; y >= fromY - depth; y--)
+        {
+            bp.Y = y;
+            var b = ba.GetBlock(bp);
+            if (b.Id != 0 && b.CollisionBoxes != null && b.CollisionBoxes.Length > 0) return y;
+            if (ba.GetBlock(bp, BlockLayersAccess.Fluid) is { } f && f.IsLiquid()) return y; // he swims, he doesn't fall
+        }
+        return fromY - depth;
+    }
+
     /// <summary>A block a man can hide behind at chest height: solid, opaque (a trunk, a rock, a wall).</summary>
     public bool Cover(int x, int y, int z)
     {
