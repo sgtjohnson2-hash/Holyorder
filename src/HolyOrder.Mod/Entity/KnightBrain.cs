@@ -113,9 +113,40 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private float throttledDt;
     private int throttleCount;
 
+    private double fallCheckAt, fallFromY = double.NaN;
+    private bool fallLogged;
+
+    /// <summary>
+    /// bench08119: Sgt Cedric dropped 40 blocks straight down in 4 s, 213 out from home, nothing else logged about him. Once a
+    /// second: if he has dropped more than 6 since the last look, say where, what he was doing and what is under him (and
+    /// whether the chunks there are loaded), so the next such death can be told apart: a shaft, a mount, or unloaded ground.
+    /// </summary>
+    private void WatchForFall()
+    {
+        double now = entity.World.ElapsedMilliseconds / 1000.0;
+        if (now < fallCheckAt) return;
+        fallCheckAt = now + 1;
+        double y = K.Pos.Y;
+        if (!double.IsNaN(fallFromY) && fallFromY - y > 6 && !fallLogged)
+        {
+            fallLogged = true;
+            var ba = entity.World.BlockAccessor;
+            var at = K.Pos.AsBlockPos;
+            var under = at.DownCopy();
+            string below = "";
+            for (int i = 0; i < 4 && under.Y > 0; i++, under.Y--) below += (ba.GetChunkAtBlockPos(under) == null ? "unloaded" : ba.GetBlock(under).Code?.ToString() ?? "?") + (i < 3 ? ", " : "");
+            entity.World.Logger.Notification("[HolyOrder] fall: {0} ({1}) dropped {2:0.0} in 1 s to {3:0.0},{4:0.0},{5:0.0}; order {6}; mounted {7}; under him: {8}; ground map y {9}",
+                K.GetName(), K.EntityId, fallFromY - y, K.Pos.X, y, K.Pos.Z, Order == null ? "none" : Order.Kind + ":" + Order.Reason,
+                K.MountedOn != null, below, ba.GetTerrainMapheightAt(at));
+        }
+        else if (!double.IsNaN(fallFromY) && fallFromY - y <= 1) fallLogged = false;
+        fallFromY = y;
+    }
+
     public override void OnGameTick(float dt)
     {
         if (entity.World.Side != EnumAppSide.Server || !entity.Alive || Sys == null || path == null || released) return;
+        WatchForFall();
         // Load valve: on a struggling server, members far from players and not fighting act every Nth tick.
         int every = Sys.ThinkEvery(K, Finished ? null : Order);
         if (every > 1)
