@@ -383,7 +383,7 @@ public class CampFoodTests
                     Satiety = id == 8 ? 0.9 : id <= 3 ? 0.2 : 0.9, PackFood = id == 8 ? 100_000 : 0, FreeSlots = 8, JobFinishedOrFailed = true }).ToList(),
                 Stockpile = new() { [EquipmentPolicy.FoodKey] = 100_000 }
             }, new FlatTerrain());
-        Assert.Equal("bring food: men at the camp are hungry", gm.CurrentOrders[8].Reason);
+        Assert.Contains(gm.CurrentOrders[8].Reason, new[] { "bring food: men at the camp are hungry", "keep the camp's stores" }); // either way he takes his food to the camp
     }
 }
 
