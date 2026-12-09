@@ -97,7 +97,7 @@ public sealed partial class GrandMaster
                 return false;
             }
             var near = snap.SiteCandidates.Where(c => c.Center.Center.HorizontalDistanceTo(sh.Center) < 48).ToList();
-            var site = CastlePlanner.ChooseSite(near.Count > 0 ? near : snap.SiteCandidates, D)!;
+            var site = CastlePlanner.ChooseSite(near.Count > 0 ? near : snap.SiteCandidates, D, KnownSpots("reeds"), KnownSpots("clay"))!;
             Found(site, lastTerrain!, Math.Max(1, alive.Count(k => state.Knights[k.EntityId].Estate != Estate.Serf)), snap.TotalDays);
             return false;
         }

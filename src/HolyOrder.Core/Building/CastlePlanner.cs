@@ -48,9 +48,14 @@ public static class CastlePlanner
     public static readonly string[] StageNames = { "Camp", "Ringwork", "Motte", "Hall", "Shell keep", "Stone curtain", "Chapel", "Concentric wall" };
 
     /// <summary>Choose the best site among surveyed candidates, using learned weights.</summary>
-    public static SiteSurvey? ChooseSite(IEnumerable<SiteSurvey> candidates, Doctrine d)
+    /// <param name="reeds">Known reed beds (cattail, papyrus) and <paramref name="clay"/> clay banks. The players' day one
+    /// (wiki Starter Guide, forum "first 5 days"): camp by a lake with cattails, because the first chest, baskets and
+    /// the clay pots all come from the shore. A site within 48 blocks of both is worth about as much as a flat one.</param>
+    public static SiteSurvey? ChooseSite(IEnumerable<SiteSurvey> candidates, Doctrine d, IReadOnlyCollection<V3>? reeds = null, IReadOnlyCollection<V3>? clay = null)
     {
-        double W(string k) => d.SiteWeights.TryGetValue(k, out var v) ? v : 1;
+        double W(string k) => d.SiteWeights.TryGetValue(k, out var v) ? v : k switch { "reeds" => 0.9, "clay" => 0.6, _ => 1 };
+        static double Near(BlockPos3 c, IReadOnlyCollection<V3>? spots) =>
+            spots == null || spots.Count == 0 ? 0 : 1 - Math.Clamp(spots.Min(s => s.HorizontalDistanceTo(c.Center)) / 48.0, 0, 1);
         return candidates
             .Select(s => (s, score:
                 W("flatness") * s.Flatness
@@ -58,6 +63,8 @@ public static class CastlePlanner
                 + W("water") * (1 - Math.Clamp(s.WaterDistance / 40.0, 0, 1))
                 + W("wood") * s.WoodDensity
                 + W("stone") * s.StoneAccess
+                + W("reeds") * Near(s.Center, reeds)
+                + W("clay") * Near(s.Center, clay)
                 - W("danger") * Math.Min(2, s.DangerNearby)))
             .OrderByDescending(x => x.score)
             .Select(x => x.s)
@@ -207,6 +214,12 @@ public static class CastlePlanner
         stages.Add(new CastleStage(7, StageNames[7], outer));
 
         // Later placements win where shapes overlap.
+        {
+            // The hall's cellar, kept clear of everything else in the bailey (camp, barracks, motte, keep, chapel, workshops).
+            var taken = stages.Where(st => st.Index != 1).SelectMany(st => st.Placements).Select(p => (p.Pos.X, p.Pos.Z))
+                .Concat(Workshop(center, groundY, gateDir, brothers).Values.Select(v => (v.X, v.Z))).ToHashSet();
+            hall.AddRange(Cellar(hx, hz, center, r, groundY, 3, taken));
+        }
         return stages.Select(st => st with { Placements = st.Placements.GroupBy(p => p.Pos).Select(g => g.Last()).ToList() }).ToList();
     }
 
@@ -568,6 +581,67 @@ public static class CastlePlanner
             }
         }
         list.Add(new(new BlockPos3(bx - gx * halfLen, y0, bz - gz * halfLen), Material.Torch, 0)); // on the floor at the far end of the aisle
+        return list;
+    }
+
+    /// <summary>
+    /// A food cellar beside the hall, on the bailey side: a 3x3 room two high, dug out under the turf so the natural
+    /// soil is its walls and roof, with a stepped trench down to its opening. This is how players keep food in 1.22
+    /// (wiki Guide:Cellar): a room no bigger than 7x7x7 whose walls are mostly stone, soil or ceramic and that lets in
+    /// no sky is cooler than outside, down to about a quarter of the spoil rate with storage vessels in it. A room only
+    /// counts once a real door closes it (a crude door does not); the Order leaves door cells open for now, so the
+    /// cellar is only cool once a door is hung. Its chest is placed after the dig, tagged "cellar": food goes there.
+    /// Digs are within the reach of a man standing on the turf (3 down), so nothing here needs tunnelling.
+    /// </summary>
+    public const string CellarChestTag = "cellar-chest", CellarTag = "cellar";
+
+    public static List<Placement> Cellar(int hx, int hz, BlockPos3 center, int r, Func<int, int, int> groundY, int stage, ISet<(int, int)> taken)
+    {
+        // Room cells a = 0..2 out from the hall, b = -1..1 across, starting 4 out from the hall's centre (clear of its
+        // wall), then the steps at a = 3..5. The first side that fits inside the palisade and clear of everything else:
+        // toward the middle of the bailey first, then either flank, then behind.
+        int dxc = center.X - hx, dzc = center.Z - hz;
+        (int, int) main = Math.Abs(dxc) >= Math.Abs(dzc) ? (Math.Sign(dxc) == 0 ? 1 : Math.Sign(dxc), 0) : (0, Math.Sign(dzc));
+        var sides = new[] { main, (-main.Item2, main.Item1), (main.Item2, -main.Item1), (-main.Item1, -main.Item2) };
+        foreach (var (ax, az) in sides)
+        foreach (int shift in new[] { 0, -2, 2, -4, 4 }) // slid along the hall's side if something is in the way
+        {
+            (int bx, int bz) = (-az, ax);
+            int ox = hx + ax * 4 + bx * shift, oz = hz + az * 4 + bz * shift;
+            (int x, int z) C(int a, int b) => (ox + ax * a + bx * b, oz + az * a + bz * b);
+            bool fits = true;
+            for (int a = 0; a <= 5 && fits; a++)
+                for (int b = -1; b <= 1 && fits; b++)
+                {
+                    if (a >= 3 && b != 0) continue;
+                    var (x, z) = C(a, b);
+                    fits = Math.Abs(x - center.X) <= r - 1 && Math.Abs(z - center.Z) <= r - 1 && !taken.Contains((x, z));
+                }
+            if (fits) return CellarAt(C, groundY(C(1, 0).x, C(1, 0).z), stage);
+        }
+        return new List<Placement>(); // no room in this bailey
+    }
+
+    private static List<Placement> CellarAt(Func<int, int, (int x, int z)> C, int g, int stage)
+    {
+        // g: first air above the turf at the room's middle.
+        var list = new List<Placement>();
+        for (int a = 0; a <= 2; a++)
+            for (int b = -1; b <= 1; b++)
+            {
+                var (x, z) = C(a, b);
+                list.Add(new(new BlockPos3(x, g - 2, z), Material.Ditch, stage));
+                // The corner where the cellar's chest will stand once the hole is dug (a placement holds one block, so
+                // the chest is planned after the stage is done, on this spot: see GrandMaster.PlanCellar).
+                list.Add(new(new BlockPos3(x, g - 3, z), Material.Ditch, stage) { Tag = a == 0 && b == -1 ? CellarChestTag : null });
+            }
+        // The way in, from the far side (toward the yard): steps of one block down to the room's floor.
+        // a=3 opening (3 deep under open sky so a man can walk in upright), a=4 two deep, a=5 one deep, then the yard.
+        foreach (var (a, depth) in new[] { (3, 3), (4, 2), (5, 1) })
+        {
+            var (x, z) = C(a, 0);
+            for (int d = 1; d <= depth; d++) list.Add(new(new BlockPos3(x, g - d, z), Material.Ditch, stage));
+        }
         return list;
     }
 

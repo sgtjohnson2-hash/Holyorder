@@ -600,7 +600,7 @@ public sealed partial class GrandMaster
             }
             else
             {
-                var site = CastlePlanner.ChooseSite(snap.SiteCandidates, D)!;
+                var site = CastlePlanner.ChooseSite(snap.SiteCandidates, D, KnownSpots("reeds"), KnownSpots("clay"))!;
                 using (Phase("Found")) Found(site, terrain, Math.Max(1, alive.Count(k => state.Knights[k.EntityId].Estate != Estate.Serf)), snap.TotalDays); // the castle is sized for the fighting men; serfs get cottages
             }
         }
@@ -842,7 +842,7 @@ public sealed partial class GrandMaster
     {
         StageWhy = "not planned (no home, no layout, or stage gated)";
         if (state.Home == null || state.Layout.Count == 0) return;
-        if (state.CompletedStage >= 3) PlanRepairs(snap, jobs);
+        if (state.CompletedStage >= 3) { PlanRepairs(snap, jobs); PlanCellar(snap, jobs); }
         int next = state.CompletedStage + 1;
         if (next >= state.Layout.Count) return;
 
@@ -850,6 +850,25 @@ public sealed partial class GrandMaster
         if (next == 7 && state.Knights.Count < 14 && D.FortifyUrgency < 2) return;
 
         var stage = state.Layout[next];
+        // The stores are their own goal, not a gate on the camp (research 12-09: players carry everything for the first
+        // days, eat from the pack, stack firewood and sticks on the ground, and make the reed chest when they reach a
+        // reed bed. bench08130-0.8.135: the camp sat at a third built, its barracks waiting on a basket whose reeds
+        // never came). The camp's chest is planned on its own until it stands, above the rest of the camp, and the
+        // stage is done without it; the Order pools what it carries meanwhile (CampPoolRange).
+        var placements = stage.Placements;
+        string storesWhy = "";
+        if (!snap.HomeChestExists && state.Layout[0].Placements.FirstOrDefault(p => p.Material == Material.Chest) is Placement campChest)
+        {
+            if (!ReferenceEquals(storesFor, campChest)) { storesFor = campChest; storesList = new List<Placement> { campChest }; }
+            LastPlacementWhy = "";
+            PlanPlacements(storesList!, "stores", Math.Max(12, 6 * D.FortifyUrgency) + 0.5, snap, jobs, label: "Build Camp: the stores");
+            storesWhy = LastPlacementWhy;
+            if (next == 0)
+            {
+                if (!ReferenceEquals(campRestOf, stage.Placements)) { campRestOf = stage.Placements; campRest = stage.Placements.Where(p => !ReferenceEquals(p, campChest)).ToList(); }
+                placements = campRest!;
+            }
+        }
         double threat = state.Intel.Values.Count(i => snap.TotalDays - i.LastSeenDays < 3);
         double pri = next switch { 0 => 6, 1 => 4 + threat, 2 => 3.5 + threat * 0.5, 3 => 3.2, 4 => 3 + threat * 0.7, 5 => 2.5 + threat, 6 => 2.2, _ => 2 } * D.FortifyUrgency;
         // The first camp is the Order's life at the start, however the fighting has gone (bench08111: with only 2 dead the
@@ -857,8 +876,9 @@ public sealed partial class GrandMaster
         // (store keepers 18.4, bring food 18.5) were set against 18.
         if (next == 0) pri = Math.Max(pri, 12);
         LastPlacementWhy = "";
-        bool more = PlanPlacements(stage.Placements, stage.Name, pri, snap, jobs, label: $"Build {stage.Name}");
+        bool more = PlanPlacements(placements, stage.Name, pri, snap, jobs, label: $"Build {stage.Name}");
         StageWhy = $"{stage.Name} (pri {pri:0.0}): {(LastPlacementWhy.Length > 0 ? LastPlacementWhy : more ? "?" : "done")}"
+                   + (storesWhy.Length > 0 ? $"\n  stores (no chest yet): {storesWhy}" : "")
                    + (ChestHunt(snap) is { Length: > 0 } ch ? "\n  " + ch : "");
         if (!more)
         {
@@ -873,6 +893,32 @@ public sealed partial class GrandMaster
                 _ => $"The {stage.Name} is complete."
             });
         }
+    }
+
+    /// <summary>Remembered spots of a kind that haven't failed us much (for siting the camp by its makings).</summary>
+    private List<V3> KnownSpots(string kind) => state.Resources.Where(r => KindIs(r.Kind, kind) && r.Failures < 3).Select(r => r.Pos.Center).ToList();
+
+    private Placement? storesFor;
+    private List<Placement>? storesList, campRest, campRestOf;
+    private List<Placement>? cellarChest;
+
+    /// <summary>
+    /// The cellar dug beside the hall (CastlePlanner.Cellar) gets its chest once the hole is there: the chest spot was
+    /// one of the dug cells, so it is handed back once and the chest planned on it. A storage vessel or crock is what
+    /// a player keeps food in down there; which container it is falls to the stock (Chest options).
+    /// </summary>
+    private void PlanCellar(WorldSnapshot snap, List<Job> jobs)
+    {
+        if (state.CompletedStage < 3 || state.Layout.Count <= 3) return;
+        var spot = state.Layout[3].Placements.FirstOrDefault(p => p.Material == Material.Ditch && p.Tag == CastlePlanner.CellarChestTag);
+        if (spot == null) return; // a layout from before 0.8.139: no cellar
+        if (!state.CellarChestPlanned)
+        {
+            state.Placed.Remove(FactionState.Key(spot.Pos));
+            state.CellarChestPlanned = true;
+        }
+        cellarChest ??= new List<Placement> { new(spot.Pos, Material.Chest, 3) { Tag = CastlePlanner.CellarTag } };
+        PlanPlacements(cellarChest, "cellar", 2.4, snap, jobs, label: "Build Hall: the cellar's stores");
     }
 
     /// <summary>
@@ -1467,6 +1513,9 @@ public sealed partial class GrandMaster
     {
         finishedLists.Clear();
         if (!state.Placed.Remove(FactionState.Key(pos))) return;
+        // The cellar's chest stands on a dug cell of the hall: losing it means a new chest, not a new hall.
+        if (state.CellarChestPlanned && state.Layout.Count > 3
+            && state.Layout[3].Placements.Any(p => p.Tag == CastlePlanner.CellarChestTag && p.Pos.Equals(pos))) return;
         int stage = state.Layout.FindIndex(s => s.Placements.Any(p => p.Pos.Equals(pos)));
         if (stage >= 0 && stage <= state.CompletedStage) state.CompletedStage = stage - 1; // rebuild from there
     }

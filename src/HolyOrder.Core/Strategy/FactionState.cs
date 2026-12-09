@@ -55,6 +55,8 @@ public sealed class FactionState
     public BlockPos3? Shelter { get; set; }
     /// <summary>Camp sites given up because nobody could reach them on foot. Never chosen again.</summary>
     public List<BlockPos3> AbandonedSites { get; set; } = new();
+    /// <summary>The hall's cellar is dug and its chest spot has been handed back for the chest (see GrandMaster.PlanCellar).</summary>
+    public bool CellarChestPlanned { get; set; }
     /// <summary>The Order fled its camp and is scattered in groups looking for each other (null when together).</summary>
     public RoutState? Rout { get; set; }
     /// <summary>Deaths since the founding by cause (battle, fall, starvation, drown, fire, the Murmur, unknown): /holyorder score.</summary>

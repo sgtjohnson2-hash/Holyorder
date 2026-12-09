@@ -156,6 +156,8 @@ public class StrifeTests
         serf.Estate = Estate.ManAtArms; // a serf who took up arms (fighters only)
         var mate = s.Knights[11]; // and a second, so neither ranges alone (Bill: teams of two or three)
         mate.Practice["bow"] = 4; mate.Practice["hunt"] = 5; mate.Practice["sword"] = 2; mate.Estate = Estate.ManAtArms;
+        // Pinned: a very curious Ranger rates "Scout" (survey the land) level with the hunt, and the 10% roll decides.
+        serf.Traits.Curiosity = 0.3; mate.Traits.Curiosity = 0.3;
         var knight = s.Knights[2]; // a knight with no woodcraft is not chosen
         knight.Practice["sword"] = 9;
         Tick(gm, 5);
