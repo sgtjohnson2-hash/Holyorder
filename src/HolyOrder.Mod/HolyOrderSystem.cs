@@ -1005,6 +1005,15 @@ public class HolyOrderSystem : ModSystem
     {
         if (now - lastTouch < 10 || forcedColumns.Count == 0) return;
         lastTouch = now;
+        // The decompiled 1.22.7 server (tester, 12-09): the only thing that keeps a column loaded with no player near is
+        // ServerMain.forceLoadedChunkColumns, which LoadChunkColumnPriority(..., KeepLoaded) adds to even when the column is
+        // already loaded. It is not saved across a restart, and any mod's UnloadChunkColumn takes the column out of it. So
+        // every 10 s each held column is put back in it (adding is idempotent; for a loaded column it only re-marks it).
+        foreach (long key in forcedColumns.Keys.ToList())
+        {
+            int cx0 = (int)(key >> 32), cz0 = (int)(uint)key;
+            try { sapi.WorldManager.LoadChunkColumnPriority(cx0, cz0, new ChunkLoadOptions { KeepLoaded = true }); } catch { }
+        }
         int cs = GlobalConstants.ChunkSize, height = sapi.WorldManager.MapSizeY / cs;
         long ms = sapi.World.ElapsedMilliseconds;
         const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
@@ -1065,6 +1074,12 @@ public class HolyOrderSystem : ModSystem
             if (others != null) { try { if (others.Contains(key)) { forcedColumns.Remove(key); continue; } } catch { } }
             int cx = (int)(key >> 32), cz = (int)(uint)key;
             if (players.Any(p => Math.Abs(p.Item1 - cx) <= 12 && Math.Abs(p.Item2 - cz) <= 12)) continue;
+            // UnloadChunkColumn also takes the column out of the server's force-loaded set, whoever put it there: another
+            // mod's people (wyrmbond's orks, the mages, our own men of another faction) standing in it would be unloaded with
+            // it. Not while any modded creature is in it; it stays held until they leave.
+            var mid = new Vec3d(cx * cs + cs / 2.0, sapi.WorldManager.MapSizeY / 2.0, cz * cs + cs / 2.0);
+            if (sapi.World.GetEntitiesAround(mid, cs * 0.75f, sapi.WorldManager.MapSizeY, e => e.Alive && e is not EntityPlayer && e.Code?.Domain != "game").Length > 0)
+            { forcedColumns[key] = now - 60; continue; }
             forcedColumns.Remove(key);
             MarkKeepLoaded(cx, cz, false);
             sapi.WorldManager.UnloadChunkColumn(cx, cz);
