@@ -138,6 +138,9 @@ public sealed class EquipmentPolicy
         ["game:bushmeat-raw"] = "game:bushmeat-cured", ["game:fish-raw"] = "game:fish-cured"
     };
     public string SaltItem { get; set; } = "game:salt";
+    /// <summary>What salt is ground from (one halite stone gives two salt in a quern) and the resource kind it is found as.</summary>
+    public string SaltSource { get; set; } = "game:stone-halite";
+    public string SaltKind { get; set; } = "halite";
     /// <summary>Salt this much at least per meat cut (the recipe's ratio).</summary>
     public int SaltPerCut { get; set; } = 2;
     public List<string> RawFoodPatterns { get; set; } = new() { "game:redmeat-raw", "game:poultry-raw", "game:bushmeat-raw", "game:fish-raw*", "game:cattailroot", "game:papyrusroot", "game:dough-*" };

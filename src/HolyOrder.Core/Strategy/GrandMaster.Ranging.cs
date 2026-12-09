@@ -16,7 +16,7 @@ public sealed partial class GrandMaster
     public double FarFromHome { get; set; } = 64;
     /// <summary>Kinds the Rangers look for while the Order is young.</summary>
     /// Reeds (the first chest, roots), surface copper and tin (the first metal) are what a new player hunts for too.
-    public static readonly string[] ProspectKinds = { "flint", "knapstone", "reeds", "clay", "copper", "tin", "ore", "peat", "ruin", "cave" };
+    public static readonly string[] ProspectKinds = { "flint", "knapstone", "reeds", "clay", "copper", "tin", "ore", "peat", "ruin", "cave", "halite" };
 
     /// <summary>Kinds of find brought home and told, since the start (for /holyorder score).</summary>
     public int FindsReported { get; private set; }
@@ -113,7 +113,7 @@ public sealed partial class GrandMaster
 
     private void PlanProspectingRangers(WorldSnapshot snap, List<KnightState> rangers, V3 home, List<Job> jobs)
     {
-        bool lacking = ProspectKinds.Where(k => k != "ruin" && k != "cave").Any(k => !Known(k));
+        bool lacking = ProspectKinds.Where(k => k != "ruin" && k != "cave" && k != "halite").Any(k => !Known(k));
         if (!Founding && !lacking) return;
         // Someone carrying finds goes home with them first.
         // Someone carrying finds goes home with them first: a full head (6), or anything at all once his round is done.

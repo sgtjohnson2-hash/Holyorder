@@ -262,7 +262,7 @@ public class WorldSense : ITerrain
 
     /// <summary>What a Ranger looks for over open country.</summary>
     /// Bill (12-09): Rangers report every resource they find, not only the prospector's kinds.
-    public static readonly HashSet<string> RangerKinds = new() { "flint", "knapstone", "clay", "reeds", "peat", "copper", "tin", "ore", "ruin",
+    public static readonly HashSet<string> RangerKinds = new() { "flint", "knapstone", "clay", "reeds", "halite", "peat", "copper", "tin", "ore", "ruin",
         "food", "sedge", "fiber", "roots", "stones", "sticks", "wood" };
 
     /// <summary>

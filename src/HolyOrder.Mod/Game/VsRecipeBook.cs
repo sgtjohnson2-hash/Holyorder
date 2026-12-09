@@ -383,7 +383,9 @@ public class VsRecipeBook : IRecipeBook
     {
         // A concrete item first ("game:stone-basalt" is knapstone), then a wildcard want ("game:stone-*" is any stones).
         foreach (var (pattern, kind) in cfg.GatherableItems)
-            if (pattern == matchKey || Glob.Match(pattern, matchKey)) return kind;
+            if (pattern == matchKey) return kind; // the exact item wins over an earlier wildcard ("game:stone-halite")
+        foreach (var (pattern, kind) in cfg.GatherableItems)
+            if (Glob.Match(pattern, matchKey)) return kind;
         foreach (var (pattern, kind) in cfg.GatherableItems)
             if (Glob.Match(matchKey, pattern)) return kind;
         return null;

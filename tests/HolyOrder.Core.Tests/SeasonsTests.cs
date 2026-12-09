@@ -89,3 +89,29 @@ public class PreservingTests
         Assert.Contains(gm.LastJobs, j => j.Label.StartsWith("Salt the meat"));
     }
 }
+
+public class SaltTests
+{
+    [Fact]
+    public void HaliteIsFetchedAndGroundOnlyWhenItIsKnown()
+    {
+        var book = new FakeRecipeBook();
+        book.Recipes.Add(new RecipeOption("quern:halite", "game:salt", 2, "grid", new() { new("game:stone-halite", 1) }) { MaxBatch = 16 });
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0 };
+        s.Layout = CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
+        s.CompletedStage = 3;
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), book, new[] { "grid", "knap" }, new FakeMaterials(), new Rng(9));
+        for (int i = 1; i <= 8; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        void T(double day, int halite) => gm.Think(new WorldSnapshot
+        {
+            TotalDays = day, DayOfYear = 40, HourOfDay = 10, HomeChestExists = true, Season = 2,
+            Knights = Enumerable.Range(1, 8).Select(i => new KnightState { EntityId = i, Pos = new V3(i, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1,
+                FreeSlots = 8, JobFinishedOrFailed = true, Weapon = WeaponProfile.Unarmed }).ToList(),
+            Stockpile = { [EquipmentPolicy.FoodKey] = 10_000, ["game:redmeat-raw"] = 12, ["game:stone-halite"] = halite }
+        }, new FlatTerrain());
+        T(1, halite: 0);
+        Assert.DoesNotContain(gm.LastJobs, j => j.Label.StartsWith("Salt for the barrel")); // nobody knows where salt is
+        T(1.01, halite: 16); // in hand (the test book has no gathering for it)
+        Assert.Contains(gm.LastJobs, j => j.Label.StartsWith("Salt for the barrel"));
+    }
+}

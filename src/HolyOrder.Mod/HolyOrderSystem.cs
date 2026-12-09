@@ -315,6 +315,15 @@ public class HolyOrderSystem : ModSystem
             if (cfg.FoundingAnimals.Any(a => a.Patterns.Any(p => p.EndsWith("-female-adult") || p.EndsWith("-male-adult") || p == "game:pig-wild-female" || p == "game:sheep-bighorn-female" || p == "game:elk-*")))
                 cfg.FoundingAnimals = defs;
         }
+        // 0.8.145: halite (salt) is a resource; it must come before "stones" and "rock", whose patterns also match it.
+        if (cfg.PolicyMigrated < 4 && cfg.ResourceBlocks != null)
+        {
+            var halite = new HolyOrderConfig().ResourceBlocks["halite"];
+            var rebuilt = new Dictionary<string, List<string>> { ["halite"] = cfg.ResourceBlocks.TryGetValue("halite", out var h) ? h : halite };
+            foreach (var (k, v) in cfg.ResourceBlocks) if (k != "halite") rebuilt[k] = v;
+            cfg.ResourceBlocks = rebuilt;
+            if (cfg.GatherableItems != null) cfg.GatherableItems["game:stone-halite"] = "halite";
+        }
         // 0.8.26: plain leaves give sticks too (sites with no loose sticks starved the camp).
         if (cfg.ResourceBlocks != null && cfg.ResourceBlocks.TryGetValue("sticks", out var sticks) && !sticks.Contains("game:leaves-grown-*") && cfg.KeepLoadedSince < 2)
             sticks.Add("game:leaves-grown-*");
@@ -363,6 +372,7 @@ public class HolyOrderSystem : ModSystem
             cfg.KeepLoadedSince = 11;
         }
         if (cfg.KeepLoadedSince < 5) cfg.KeepLoadedSince = 5; // also marks the 0.8.26 sticks, 0.8.33 reeds, 0.8.34 chest and 0.8.40 kinds migrations done
+        if (cfg.PolicyMigrated < 4) cfg.PolicyMigrated = 4; // 0.8.145 halite first among the resource kinds
         if (cfg.PolicyMigrated < 3) cfg.PolicyMigrated = 3; // 0.8.45 equipment lists, 0.8.48 food blocks, 0.8.73 founding animal codes (own counter, so it can't clash with KeepLoadedSince numbers in other branches)
         if (!cfg.CapsLifted)
         {

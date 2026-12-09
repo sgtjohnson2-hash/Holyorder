@@ -436,6 +436,9 @@ public class HolyOrderConfig
         ["sticks"] = new() { "game:loosestick*", "game:leavesbranchy-grown*", "game:leaves-grown-*" },
         // Loose stones of rock hard enough to knap (stone tools where there is no flint). Listed before "stones" so they
         // are known apart; a search for plain stones takes these too.
+        // Halite (1.22.7: rock-halite in salt domes and desert dry lake beds, loose halite stones on top): ground in a
+        // quern, one stone gives two salt, for salting meat and brine. Before "knapstone"/"stones"/"rock" (first match wins).
+        ["halite"] = new() { "game:rock-halite", "game:loosestones-halite-*" },
         ["knapstone"] = new() { "game:loosestones-granite-*", "game:loosestones-andesite-*", "game:loosestones-basalt-*", "game:loosestones-chert-*", "game:loosestones-peridotite-*", "game:loosestones-obsidian-*" },
         ["stones"] = new() { "game:loosestones-*" },
         ["flint"] = new() { "game:looseflints-*" },
@@ -478,6 +481,7 @@ public class HolyOrderConfig
         ["game:log-placed-*"] = "wood",
         ["game:log-*"] = "wood",
         ["game:stick"] = "sticks",
+        ["game:stone-halite"] = "halite",
         ["game:stone-granite"] = "knapstone",
         ["game:stone-andesite"] = "knapstone",
         ["game:stone-basalt"] = "knapstone",

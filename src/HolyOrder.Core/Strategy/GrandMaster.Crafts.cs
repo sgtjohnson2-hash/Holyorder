@@ -190,6 +190,15 @@ public sealed partial class GrandMaster
                 curing = raw;
                 break;
             }
+        // Salt for it: when meat waits on salt and halite is known (a Ranger saw a salt dome or a dry lake bed) or in hand,
+        // the halite is fetched and ground (wiki Halite: a dome never runs out; a dry lake bed lies a few blocks down).
+        if (curing == null && (snap.Season is 2 or 3 || foodDays > 10)
+            && (CountMatching(snap.Stockpile, equipment.SaltSource) > 0 || state.Resources.Any(r => r.Kind == equipment.SaltKind && r.Failures < 3)))
+        {
+            int meat = equipment.CureTargets.Keys.Sum(raw => CountMatching(snap.Stockpile, raw));
+            int want = Math.Max(16, meat * equipment.SaltPerCut) - salt;
+            if (want > 0 && CachedPlan(snap, equipment.SaltItem, Math.Min(want, 32)) is { } saltPlan) AddPlanJobs(saltPlan, 2.4, "Salt for the barrel", jobs);
+        }
         // Cooking: raw meat rots and is not edible raw; the firepit turns it into food.
         if (stationsBuilt.Contains(StationKind.Firepit) && !StationBusy(StationKind.Firepit))
         {
