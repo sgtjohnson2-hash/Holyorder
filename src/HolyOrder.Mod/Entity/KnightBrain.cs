@@ -963,7 +963,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         }
         double d = K.Pos.XYZ.DistanceTo(target.Pos.XYZ);
         // On him: no room to draw. Blade out (a knife will do) and fight it off; his team is shooting it meanwhile.
-        if (d < 2.2 || !bow && c.FallBackTo == null) { kiteSpot = null; Attack(target, dt, chase: !bow); return; }
+        // Within 3.5 he never shoots (bench08102: Rangers shot themselves at close, low raccoons): blade, or bow-butt if he has nothing else.
+        if (d < CloseQuarters || !bow && c.FallBackTo == null) { kiteSpot = null; Attack(target, dt, chase: !bow); return; }
         bool falling = c.FallBackTo is V3 fb && !Reached(fb, 6);
         // Too close to draw (or he is to fall back and it is not yet in bowshot): give ground.
         if (d < 8 || falling && (d > 24 || !Sys.Sense.CanSee(K, target)))
@@ -1243,9 +1244,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     {
         // The enemy at arm's length: no time to draw. Sidearm (even a knife) out and fight him (Attack swaps the bow away).
         // With no blade at all, keep shooting point-blank rather than punching with a bow.
-        if (K.Pos.XYZ.DistanceTo(target.Pos.XYZ) < CloseQuarters
-            && Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry).Concat(new[] { K.RightHandItemSlot })
-                .Any(s => s != null && !s.Empty && Blade(s.Itemstack)))
+        // At arm's length he never looses, blade or no blade (an arrow at a target that close went into his own body).
+        if (K.Pos.XYZ.DistanceTo(target.Pos.XYZ) < CloseQuarters)
         {
             drawTimer = 0;
             Attack(target, dt, chase: false);

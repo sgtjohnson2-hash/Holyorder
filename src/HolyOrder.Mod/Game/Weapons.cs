@@ -86,12 +86,17 @@ public static class Weapons
         double dist = from.DistanceTo(to);
         double yaw = Math.Atan2(to.X - from.X, to.Z - from.Z);
         double pitch = Math.Atan2(to.Y - from.Y, Math.Sqrt((to.X - from.X) * (to.X - from.X) + (to.Z - from.Z) * (to.Z - from.Z)));
+        // Nobody shoots almost straight down or at arm's length: it goes into his own feet.
+        if (dist < 3.5 || pitch < -50 * GameMath.DEG2RAD) return false;
         pitch += 0.0045 * dist / Math.Max(0.3, speed); // arc compensation, a rule of thumb not a solver. GUESS: tune in game.
         double err = cfg.AimErrorDegrees * GameMath.DEG2RAD;
         yaw += Gauss() * err;
         pitch += Gauss() * err;
         var dir = new Vec3d(Math.Sin(yaw) * Math.Cos(pitch), Math.Sin(pitch), Math.Cos(yaw) * Math.Cos(pitch));
 
+        // Out of his own body first (bench08102: four Rangers killed by their own arrows, killer = himself at distance 0:
+        // the arrow was born inside his own hitbox, and at a close, low target it struck him on the way out).
+        from = from.AddCopy(dir.X * 1.0, dir.Y * 1.0, dir.Z * 1.0);
         e.Pos.SetPosWithDimension(from);
         e.Pos.Motion.Set(dir.X * speed, dir.Y * speed, dir.Z * speed);
         e.World = k.World;
@@ -188,6 +193,7 @@ public class BowAdapter : IWeaponAdapter
     {
         var arrowSlot = NextArrow(k);
         if (arrowSlot == null) return false;
+        if (k.Pos.XYZ.DistanceTo(target.Pos.XYZ) < 3.5) return false; // never at arm's length (the arrow is kept)
         var bow = slot.Itemstack.Collectible;
         float damage = (bow.Attributes?["damage"].AsFloat(0) ?? 0) + (arrowSlot.Itemstack.Collectible.Attributes?["damage"].AsFloat(0) ?? 0);
         var stack = arrowSlot.TakeOut(1);
