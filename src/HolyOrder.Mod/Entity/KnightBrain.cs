@@ -1292,6 +1292,14 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         attackCooldown = w.CooldownSeconds;
         bool fired = Weapons.For(slot.Itemstack)?.Fire(K, slot, target) ?? false;
         if (!fired && w.Class == WeaponClass.Firearm) attackCooldown = 0.5f; // still loading: check again shortly
+        else if (!fired)
+        {
+            // No clear flight (something in the way): a couple of steps to the side for a clear shot.
+            attackCooldown = 0.6f;
+            double fx = target.Pos.X - K.Pos.X, fz = target.Pos.Z - K.Pos.Z, fl = Math.Max(0.01, Math.Sqrt(fx * fx + fz * fz));
+            double side = (K.EntityId & 1) == 0 ? 1 : -1;
+            StepTo(new Vec3d(K.Pos.X - fz / fl * 2.5 * side, K.Pos.Y, K.Pos.Z + fx / fl * 2.5 * side), Cfg.RunSpeed, 0.5f);
+        }
     }
 
     private bool FriendNear(Entity target, double r) =>

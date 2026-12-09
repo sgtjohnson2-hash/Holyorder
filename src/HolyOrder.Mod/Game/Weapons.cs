@@ -97,12 +97,33 @@ public static class Weapons
         // Out of his own body first (bench08102: four Rangers killed by their own arrows, killer = himself at distance 0:
         // the arrow was born inside his own hitbox, and at a close, low target it struck him on the way out).
         from = from.AddCopy(dir.X * 1.0, dir.Y * 1.0, dir.Z * 1.0);
+        // A block between him and the mark (he shoots from beside cover, a trunk, a rise): the arrow would strike it and
+        // can glance back into him (bench08104: one more Ranger killed by his own arrow, standing by cover against wolves).
+        if (!ClearFlight(k.World, from, to)) return false;
         e.Pos.SetPosWithDimension(from);
         e.Pos.Motion.Set(dir.X * speed, dir.Y * speed, dir.Z * speed);
         e.World = k.World;
         (e as IProjectile)?.PreInitialize();
         k.World.SpawnPriorityEntity(e);
         k.Pos.Yaw = (float)yaw;
+        return true;
+    }
+
+    /// <summary>No solid block on the straight line between the two points (half-block steps).</summary>
+    private static bool ClearFlight(IWorldAccessor world, Vec3d a, Vec3d b)
+    {
+        var ba = world.BlockAccessor;
+        double dist = a.DistanceTo(b);
+        var step = (b - a) / Math.Max(1, dist * 2);
+        var p = a.Clone();
+        var bp = new BlockPos(0);
+        for (int i = 0; i <= dist * 2; i++)
+        {
+            bp.Set((int)Math.Floor(p.X), (int)Math.Floor(p.Y), (int)Math.Floor(p.Z));
+            var block = ba.GetBlock(bp);
+            if (block.Id != 0 && block.CollisionBoxes != null && block.CollisionBoxes.Length > 0) return false;
+            p.Add(step);
+        }
         return true;
     }
 
@@ -204,6 +225,13 @@ public class BowAdapter : IWeaponAdapter
         if (strength <= 0) strength = 1;
         k.World.PlaySoundAt(new AssetLocation("sounds/bow-release"), k, null, false, 8);
         bool ok = Weapons.Launch(k, target, code, stack, damage, bow.Attributes?["damageTier"].AsInt(0) ?? 0, strength, 1 - breakChance, slot.Itemstack);
+        if (!ok)
+        {
+            // Not loosed: the arrow goes back in the quiver.
+            if (arrowSlot.Empty) arrowSlot.Itemstack = stack; else arrowSlot.Itemstack.StackSize += stack.StackSize;
+            arrowSlot.MarkDirty();
+            return false;
+        }
         bow.DamageItem(k.World, k, slot);
         slot.MarkDirty();
         return ok;
