@@ -17,6 +17,7 @@ public sealed partial class GrandMaster
     private readonly List<List<long>> rangerTeams = new();
     /// <summary>The leader's order each follower was last given a copy of (so a copy is not re-issued every think).</summary>
     private readonly Dictionary<long, string> followedOrder = new();
+    private readonly Dictionary<long, int> regroupFails = new();
     private bool teamsWary;
     private double rangerLostDays = double.NegativeInfinity;
 
@@ -171,6 +172,27 @@ public sealed partial class GrandMaster
             long leader = here[0];
             if (!current.TryGetValue(leader, out var lead)) continue;
             var lk = at[leader];
+            // Strung out (one more than 40 from the leader): they all make for where the team stands in the middle, the
+            // leader too, instead of the stragglers chasing a leader who keeps walking on (bench0898: "keeps up with his
+            // team" failed 302 times). One who cannot get there after three tries leaves the team; the teams re-form.
+            var far = here.Where(id => id != leader && !TeamFighting(id, result) && at[id].Pos.HorizontalDistanceTo(lk.Pos) > 40).ToList();
+            if (far.Count > 0 && !TeamFighting(leader, result))
+            {
+                var meet = new V3(here.Average(id => at[id].Pos.X), lk.Pos.Y, here.Average(id => at[id].Pos.Z));
+                foreach (long id in here)
+                {
+                    var k = at[id];
+                    if (TeamFighting(id, result)) continue;
+                    if (k.JobFinishedOrFailed && k.LastJobFailure != null && current.TryGetValue(id, out var was0) && was0.Reason == "the team meets up")
+                        regroupFails[id] = regroupFails.GetValueOrDefault(id) + 1;
+                    if (regroupFails.GetValueOrDefault(id) >= 3) { team.Remove(id); regroupFails.Remove(id); continue; }
+                    if (current.TryGetValue(id, out var cur) && cur.Reason == "the team meets up" && !k.JobFinishedOrFailed && cur.Target is V3 ct && ct.HorizontalDistanceTo(meet) < 16) continue;
+                    if (k.Pos.HorizontalDistanceTo(meet) < 8) { if (!(current.TryGetValue(id, out var c2) && c2.Kind == OrderKind.Rest)) Assign(result, id, new Order { Kind = OrderKind.Rest, Target = k.Pos, Reason = "waits for his team" }, force: true); continue; }
+                    Assign(result, id, new Order { Kind = OrderKind.MoveTo, Target = meet + Offset(id), Reason = "the team meets up" }, force: true);
+                }
+                continue;
+            }
+            foreach (long id in here) regroupFails.Remove(id);
             foreach (long id in here.Skip(1))
             {
                 var k = at[id];

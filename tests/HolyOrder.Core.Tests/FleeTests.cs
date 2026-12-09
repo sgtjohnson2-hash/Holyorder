@@ -848,6 +848,28 @@ public class RangerTeamTests
         Assert.Equal(expected, string.Join(",", GrandMaster.RangerTeamSizes(n, wary)));
 
     [Fact]
+    public void AStrungOutTeamMeetsInTheMiddleInsteadOfChasingItsLeader()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        s.Layout = Building.CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5)) { ShelterFirst = false };
+        for (int i = 1; i <= 10; i++) gm.RegisterKnight(i, 0, estate: i <= 3 ? Estate.ManAtArms : Estate.Serf);
+        for (int i = 11; i <= 13; i++) { gm.RegisterKnight(i, 0, estate: Estate.ManAtArms); s.Knights[i].Ranger = true; }
+        V3 Where(long id, int t) => id == 13 && t > 0 ? new V3(200, 100, 0) : new V3(id, 100, 0);
+        ThinkResult r = null!;
+        for (int t = 0; t < 3; t++)
+            r = gm.Think(new WorldSnapshot
+            {
+                TotalDays = 1 + t * 0.01, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100 + t * 10,
+                Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = Where(id, t), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8, JobFinishedOrFailed = t == 0 }).ToList(),
+                Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }
+            }, new FlatTerrain());
+        var team = Assert.Single(gm.RangerTeams);
+        Assert.All(team, id => Assert.Contains(gm.CurrentOrders[id].Reason, new[] { "the team meets up", "waits for his team" }));
+        Assert.All(team.Where(id => gm.CurrentOrders[id].Reason == "the team meets up"), id => Assert.InRange(gm.CurrentOrders[id].Target!.Value.X, 50, 100));
+    }
+
+    [Fact]
     public void FifteenRangersGoOutInFiveTeamsOfThreeAndKeepTogether()
     {
         var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };

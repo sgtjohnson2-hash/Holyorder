@@ -81,6 +81,11 @@ public sealed partial class BattleCommander
         var c = b.Command;
         var current = c.CommanderId is long cid ? fighters.FirstOrDefault(f => f.EntityId == cid) : null;
         if (current != null) return current;
+        // Still alive and still near the fight, though not among this moment's responders: he keeps command (bench0898:
+        // a sergeant and a squire handed it back and forth twelve times as each dropped in and out of the responders).
+        if (!c.CommanderDied && c.CommanderId is long cid2 && alive.FirstOrDefault(k => k.EntityId == cid2 && k.Alive) is { } near
+            && (near.Pos.HorizontalDistanceTo(b.Anchor) < 60 || fighters.Count > 0 && fighters.Min(f => f.Pos.HorizontalDistanceTo(near.Pos)) < 40))
+            return near;
         // He fell only if he is dead. A commander who is alive but has left the field (gone off after a straggler,
         // or the fight moved away from him) hands over without the leaderless pause.
         bool fell = c.CommanderId is long gone && (c.CommanderDied || !alive.Any(k => k.EntityId == gone && k.Alive));
