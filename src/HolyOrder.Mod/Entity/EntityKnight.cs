@@ -74,8 +74,13 @@ public class EntityKnight : EntityDressedHumanoid
         var shooter = src.CauseEntity ?? (src.SourceEntity as IProjectile)?.FiredBy ?? (src.SourceEntity as EntityProjectile)?.FiredBy;
         var by = shooter as EntityKnight ?? (src.SourceEntity as IProjectile)?.FiredBy as EntityKnight ?? (src.SourceEntity as EntityProjectile)?.FiredBy as EntityKnight;
         // Only a shot from his own side glances off: rebels and brigands are fair game, and so are we to them.
-        return by != null && by != this && (HolyOrderSystem.Instance?.SameSide(by.EntityId, EntityId) ?? true);
+        // His own arrow never hurts him either (bench0894-08105: every "friendly fire" death was a man killed by his own
+        // arrow, killer = himself at distance 0; his brothers' shots already glanced off).
+        return by != null && (by == this || (HolyOrderSystem.Instance?.SameSide(by.EntityId, EntityId) ?? true));
     }
+
+    /// <summary>World ms when he last took real damage (0 = never). Rangers use it: a small beast that has not bitten him is kited, not fought.</summary>
+    public long LastBittenMs;
 
     public override bool ReceiveDamage(DamageSource damageSource, float damage)
     {
@@ -89,6 +94,7 @@ public class EntityKnight : EntityDressedHumanoid
         if (World.Side == EnumAppSide.Server && Alive)
             damage = Armor.Apply(this, damage, damageSource, GetBehavior<EntityBehaviorKnightBrain>()?.ShieldUp ?? false);
         bool hurt = base.ReceiveDamage(damageSource, damage);
+        if (hurt && World.Side == EnumAppSide.Server && damage > 0) LastBittenMs = World.ElapsedMilliseconds;
         if (World.Side == EnumAppSide.Server && HolyOrderSystem.Instance?.Config?.DebugChat == true)
         {
             var by = damageSource.SourceEntity ?? damageSource.CauseEntity;

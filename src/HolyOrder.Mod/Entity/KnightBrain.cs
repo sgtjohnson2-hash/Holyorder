@@ -964,6 +964,18 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         double d = K.Pos.XYZ.DistanceTo(target.Pos.XYZ);
         // On him: no room to draw. Blade out (a knife will do) and fight it off; his team is shooting it meanwhile.
         // Within 3.5 he never shoots (bench08102: Rangers shot themselves at close, low raccoons): blade, or bow-butt if he has nothing else.
+        // bench08105: 4 Rangers died knifing a raccoon or fox. Against a small beast that has not bitten him in the last 4 s
+        // he keeps backing off and lets the team's arrows do it; only once it has its teeth in him does the blade come out.
+        bool smallFoe = (target.GetBehavior<EntityBehaviorHealth>()?.MaxHealth ?? 99) <= 22.5f;
+        bool bitten = entity.World.ElapsedMilliseconds - K.LastBittenMs < 4000 && K.LastBittenMs > 0;
+        if (d < CloseQuarters && bow && smallFoe && !bitten)
+        {
+            if (kiteSpot == null || now > kiteUntil || K.Pos.XYZ.HorizontalSquareDistanceTo(kiteSpot.X, kiteSpot.Z) < 1.5 * 1.5)
+            { kiteSpot = KiteSpot(target, c.SlotOffset.X); kiteUntil = now + 2.5; }
+            drawTimer = 0;
+            StepTo(kiteSpot, Cfg.RunSpeed, 0.8f);
+            return;
+        }
         if (d < CloseQuarters || !bow && c.FallBackTo == null) { kiteSpot = null; Attack(target, dt, chase: !bow); return; }
         bool falling = c.FallBackTo is V3 fb && !Reached(fb, 6);
         // Too close to draw (or he is to fall back and it is not yet in bowshot): give ground.
@@ -1270,7 +1282,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (attackCooldown > 0) return;
         // Never shoot into a melee (bench08100: three Rangers shot by their own team while a raccoon was on them; a
         // small beast tangled with a man is a miss into the man). He goes in with his blade instead, or, out hunting, waits.
-        if (FriendNear(target, 3.5))
+        // (Only where friendly fire is on in the config: by default a brother's arrow glances off, so it is no reason to hold.)
+        if (Sys.Config.FriendlyFire && FriendNear(target, 3.5))
         {
             drawTimer = 0;
             if (Order?.Combat?.Stance == CombatStance.Skirmish) Attack(target, dt, chase: true); else StopMoving();
@@ -1278,7 +1291,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         }
         // Never loose with a man in the line (bench0894: six Rangers hunting the same game shot dead by their own
         // teammates). Someone in the way: he steps aside to clear the line instead.
-        if (InLineOfFire(target) is Entity inWay)
+        if (Sys.Config.FriendlyFire && InLineOfFire(target) is Entity inWay)
         {
             drawTimer = 0;
             double fx = target.Pos.X - K.Pos.X, fz = target.Pos.Z - K.Pos.Z, fl = Math.Max(0.01, Math.Sqrt(fx * fx + fz * fz));
