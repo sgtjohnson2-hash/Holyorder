@@ -2007,7 +2007,12 @@ public class HolyOrderSystem : ModSystem
             }
             else arms = Config.FoundingArms?.FirstOrDefault(a => a.Role == role);
             if (arms == null) continue;
-            foreach (var it in arms.Items)
+            var kitItems = arms.Items.AsEnumerable();
+            // A lady is a noble too (Bill: "the Nobles should start in good armor, plate"): she takes up a trade like any
+            // wife who is no fighter, but wears her house's armour (bench08130: Lady Edith and Lady Gisela died unarmoured).
+            if (role == "serf" && p.Female && p.Estate.IsLord())
+                kitItems = kitItems.Concat(Config.FoundingArms?.FirstOrDefault(a => a.Role == "lord")?.Items.Where(i => i.Patterns.Any(x => x.StartsWith("game:armor-"))) ?? Enumerable.Empty<ArmsItem>());
+            foreach (var it in kitItems)
             {
                 var item = Resolve(it.Patterns);
                 if (item == null) continue;
@@ -2046,6 +2051,14 @@ public class HolyOrderSystem : ModSystem
         if (tradeCount.Count > 0)
             state.Doctrine.Note("The serfs come with the tools of their trades: " + string.Join(", ", tradeCount.Select(kv => $"{kv.Value} {kv.Key}{(kv.Value == 1 ? "" : "s")}")) + ".");
         return given;
+    }
+
+    private readonly Dictionary<string, long> searchLogged = new();
+    public bool ShouldLogSearch(string kind)
+    {
+        long now = sapi.World.ElapsedMilliseconds;
+        if (searchLogged.TryGetValue(kind, out var t) && now - t < 60_000) return false;
+        searchLogged[kind] = now; return true;
     }
 
     /// <summary>An item's code, with the attributes that make its variant (round shields: metal, wood, deco).</summary>

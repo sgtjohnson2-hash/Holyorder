@@ -355,13 +355,18 @@ public class WorldSense : ITerrain
         return true;
     }
 
+    /// <summary>What the last FindNearest saw (for the "none found" diagnostics).</summary>
+    public struct SearchStats { public int Matched, Excluded, Unreachable; public bool PitOnly, Cached; }
+    public SearchStats LastSearch;
+
     public BlockPos FindNearest(string kind, Vec3d near, int radius, HashSet<string> exclude)
     {
         var ba = api.World.BlockAccessor;
         var c = new BlockPos((int)near.X, (int)near.Y, (int)near.Z);
         var cell = (kind, c.X >> 4, c.Z >> 4, radius);
         long nowMs = api.World.ElapsedMilliseconds;
-        if (emptySearches.TryGetValue(cell, out var at) && nowMs - at < 60_000) return null;
+        LastSearch = default;
+        if (emptySearches.TryGetValue(cell, out var at) && nowMs - at < 60_000) { LastSearch.Cached = true; return null; }
         if (emptySearches.Count > 4096) emptySearches.Clear();
         var pos = new BlockPos(0);
         BlockPos best = null;
@@ -378,9 +383,10 @@ public class WorldSense : ITerrain
                     if (block.Id == 0) continue;
                     string bk = KindOf(block);
                     if (!KindFits(bk, kind)) continue; // any loose stone will do for walls
+                    LastSearch.Matched++;
                     if (kind == "food" && !FoodReady(pos, block)) continue;
-                    if (exclude.Contains($"{pos.X},{pos.Y},{pos.Z}")) continue;
-                    if (!ReachableFromGround(pos)) continue; // canopy leaves, cliff faces
+                    if (exclude.Contains($"{pos.X},{pos.Y},{pos.Z}")) { LastSearch.Excluded++; continue; }
+                    if (!ReachableFromGround(pos)) { LastSearch.Unreachable++; continue; } // canopy leaves, cliff faces
                     // Trees: cut from the bottom log, the axe fells the rest.
                     if (kind == "wood" && KindOf(ba.GetBlock(pos.DownCopy())) == "wood") continue;
                     double d = dx * dx + dz * dz + dy * dy * 2;
@@ -389,11 +395,14 @@ public class WorldSense : ITerrain
                 }
             }
         // The nearest that isn't down a pit he couldn't climb out of (checked only for the few best, it costs heights).
-        if (best != null && !InPit(c))
+        // Not for reeds: they grow at the water in the low ground, which the pit test reads as a pit (bench08130: every
+        // reed gather "none found" at beds the Rangers had reported; guess, the diagnostics below will say).
+        if (best != null && kind != "reeds" && !InPit(c))
         {
             best = null;
             foreach (var (_, p) in cands.OrderBy(x => x.D).Take(12))
                 if (!InPit(p)) { best = p; break; }
+            if (best == null) LastSearch.PitOnly = true;
         }
         if (best == null && (exclude == null || exclude.Count == 0)) emptySearches[cell] = nowMs;
         return best;

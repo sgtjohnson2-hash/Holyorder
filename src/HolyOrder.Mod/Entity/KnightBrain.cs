@@ -614,7 +614,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (Order?.Kind is OrderKind.Scout or OrderKind.MoveTo && !fleeDirect) { fleeDirect = true; directTries = 0; Sys?.NoteFail($"{Order.Kind}: no path, walking straight"); return; }
         // A watch or patrol point he can't get to (a tree, the water): skip it and walk the next one.
         if (Order?.Kind == OrderKind.Patrol) { waypointIndex++; if (Order.Waypoints == null || waypointIndex >= Order.Waypoints.Count) Done(); return; }
-        if (Order?.Kind == OrderKind.Fight) { fleeDirect = true; Sys?.NoteFail("Fight: no path, going straight"); return; }
+        if (Order?.Kind == OrderKind.Fight) { fleeDirect = true; fleeDirectUntil = entity.World.ElapsedMilliseconds + 20_000; Sys?.NoteFail("Fight: no path, going straight"); return; }
         // On the way to a gathering ground he can't reach: look for the stuff where he is instead of giving up
         // (local 0.8.22: "Gather: no path" was the top failure, 93 in 5 min).
         if (Order?.Kind == OrderKind.Gather && phase == 0 && !travelBlocked) { travelBlocked = true; scanWait = 0; Sys?.NoteFail("Gather: no path to the ground, searching here"); return; }
@@ -629,6 +629,19 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         phase = 0;
         return true;
     }
+
+    /// <summary>
+    /// A move inside a fight: by the road while there is one; once the road search has failed, straight for it for 20 s
+    /// before the pathfinder is tried again. Before, only the fall-back stance looked at that, and rally, skirmish and
+    /// Ranger runs searched again every second (bench08130: "Fight: no path, going straight" x2096 in 5 min).
+    /// </summary>
+    private void FightMoveTo(V3 t, float speed, float dist)
+    {
+        if (fleeDirect && entity.World.ElapsedMilliseconds > fleeDirectUntil) fleeDirect = false;
+        if (fleeDirect) StepTo(WorldSense.Vd(t), speed, dist);
+        else MoveTo(t, speed, dist);
+    }
+    private long fleeDirectUntil;
 
     /// <summary>Short-range direct movement for combat footwork.</summary>
     private void StepTo(Vec3d target, float speed, float dist)
@@ -751,6 +764,14 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                     // Look further before giving up, as a player would (local 0.8.25: "none found" for sticks, fibre
                     // and tool stone within 32 blocks stalled the camp for 40 minutes).
                     if (searchRing < 2) { searchRing++; scanWait = 0; return; }
+                    // bench08130: every reeds/clay gather "none found" at spots the Rangers reported. Say why, once a minute per kind.
+                    if (kind is "reeds" or "clay" && Sys.ShouldLogSearch(kind))
+                    {
+                        var st = Sys.Sense.LastSearch;
+                        entity.World.Logger.Notification("[HolyOrder] none found: {0} by {1} at {2:0},{3:0},{4:0}; sent to {5}; {6:0} from it; route blocked {7}; last search matched {8}, excluded {9}, unreachable {10}, all in pits {11}, cached empty {12}",
+                            kind, K.EntityId, K.Pos.X, K.Pos.Y, K.Pos.Z, Order.Target is V3 tg ? $"{tg.X:0},{tg.Y:0},{tg.Z:0}" : "nowhere",
+                            Order.Target is V3 tg2 ? K.Pos.XYZ.DistanceTo(WorldSense.Vd(tg2)) : -1, travelBlocked, st.Matched, st.Excluded, st.Unreachable, st.PitOnly, st.Cached);
+                    }
                     Fail("none found"); return;
                 }
                 EquipToolFor(kind);
@@ -995,7 +1016,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         bool bow = BowFirst() || Weapons.Profile(K, K.RightHandItemSlot).CanShoot;
         if (target == null || !target.Alive)
         {
-            if (c.FallBackTo is V3 home && !Reached(home, 4)) MoveTo(home, Cfg.RunSpeed, 3); else StopMoving();
+            if (c.FallBackTo is V3 home && !Reached(home, 4)) FightMoveTo(home, Cfg.RunSpeed, 3); else StopMoving();
             return;
         }
         double d = K.Pos.XYZ.DistanceTo(target.Pos.XYZ);
@@ -1032,7 +1053,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             return;
         }
         kiteSpot = null;
-        if (!bow) { if (falling) MoveTo(c.FallBackTo!.Value, Cfg.RunSpeed, 3); else StopMoving(); return; }
+        if (!bow) { if (falling) FightMoveTo(c.FallBackTo!.Value, Cfg.RunSpeed, 3); else StopMoving(); return; }
         // Time in hand (it is well off): to cover within a few steps if there is some and he is not in it, then shoot.
         if (!falling && d > 12)
         {
@@ -1113,7 +1134,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         }
         // Across water there is no road: he swims straight for the far bank.
         if (runSwim) StepTo(runSpot, Cfg.RunSpeed, 1.5f); // straight, with the drop check (a bank can be a cliff)
-        else MoveTo(WorldSense.V(runSpot), Cfg.RunSpeed, 1.5f);
+        else FightMoveTo(WorldSense.V(runSpot), Cfg.RunSpeed, 1.5f);
     }
 
     private (Vec3d spot, bool swim) EscapeSpot(Entity foe, Vec3d fallBack)
@@ -1239,7 +1260,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             {
                 // Ride clear, re-form at the rally point, then charge again (the commander decides when).
                 var at = c.FallBackTo ?? c.SlotWorld;
-                if (!Reached(at, 3)) MoveTo(at, Cfg.RunSpeed, 2); else { StopMoving(); Face(WorldSense.Vd(c.Anchor + c.Facing * 10)); }
+                if (!Reached(at, 3)) FightMoveTo(at, Cfg.RunSpeed, 2); else { StopMoving(); Face(WorldSense.Vd(c.Anchor + c.Facing * 10)); }
                 break;
             }
             case CombatStance.Reload:
@@ -1260,8 +1281,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 {
                     if (Reached(fb, 2)) StopMoving();
                     // No route there: run straight for it rather than stand (and re-search) in the fight.
-                    else if (fleeDirect) StepTo(WorldSense.Vd(fb), Cfg.RunSpeed, 1.5f);
-                    else MoveTo(fb, Cfg.RunSpeed, 1.5f);
+                    else FightMoveTo(fb, Cfg.RunSpeed, 1.5f);
                 }
                 break;
         }

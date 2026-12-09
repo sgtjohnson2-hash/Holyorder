@@ -458,7 +458,10 @@ public sealed partial class GrandMaster
             foreach (var k in alive)
                 if (!result.Orders.ContainsKey(k.EntityId) && current.TryGetValue(k.EntityId, out var fo) && fo.Kind == OrderKind.Fight
                     && fo.Combat?.BattleId != "ranger"
-                    && (bt.StoodDown || fo.Reason is "serfs flee the fight" or "serfs to the keep" or "serfs close up behind the line" or "only his tools: he gets away from it"))
+                    && (bt.StoodDown || fo.Reason is "serfs flee the fight" or "serfs to the keep" or "serfs close up behind the line" or "only his tools: he gets away from it")
+                    // Well clear only (a margin past the 25/60 blocks that put him in flight), or he flips between flight and
+                    // work every think, re-pathing each time (bench08130: "Fight: no path, going straight" x2096 in 5 min).
+                    && (bt.StoodDown || !snap.Sightings.Any(x => x.GroupKey == bt.EnemyGroup && x.Pos.HorizontalDistanceTo(k.Pos) < 35) && k.Pos.HorizontalDistanceTo(bt.Anchor) > 70))
                 { current.Remove(k.EntityId); result.Orders[k.EntityId] = StandDown(); }
         using (Phase("DragonComing")) DragonComing(snap, alive, result);
         using (Phase("StandByOurOwn")) StandByOurOwn(snap, alive, result);
