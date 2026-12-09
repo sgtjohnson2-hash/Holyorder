@@ -209,6 +209,10 @@ public sealed partial class BattleCommander
             // With no armed man among them, the bare-handed don't go looking for the beast; only those it is already on
             // fight back (local 0.8.28: bears killed 19 founders in the first 150 s as the whole band closed on them).
             bool anyArmed = fighters.Any(k => k.Weapon.Class != WeaponClass.None);
+            // Men with only a work tool stay out of the line while men with real arms are there to hold it; they fight
+            // only what is already on them, or if the armed are too few to make the odds (they make up the numbers last).
+            bool Kitted(KnightState k) => k.RealWeapon && k.Weapon.Class != WeaponClass.None;
+            bool anyKitted = fighters.Any(Kitted);
             // In the camp itself, though, a beast picks them off one by one if only its victim fights back (stall0859:
             // one brown bear killed six by Home). Enough bare hands together can bring it down: if all within 30 make
             // the odds, they all go at it. If they can't, nobody stands to be picked off (they withdraw, below).
@@ -220,11 +224,12 @@ public sealed partial class BattleCommander
                 if (mob) anyArmed = true;
             }
             // Armed men answer first; the empty-handed only make up the numbers (local 0.8.8: the lords stood in line bare-handed).
-            foreach (var k in fighters.OrderBy(k => k.Weapon.Class == WeaponClass.None ? 1 : 0).ThenBy(k => hostiles.Min(s => s.Pos.HorizontalDistanceTo(k.Pos))))
+            foreach (var k in fighters.OrderBy(k => k.Weapon.Class == WeaponClass.None ? 2 : Kitted(k) ? 0 : 1).ThenBy(k => hostiles.Min(s => s.Pos.HorizontalDistanceTo(k.Pos))))
             {
                 bool inContact = hostiles.Any(s => s.Pos.HorizontalDistanceTo(k.Pos) < 5 || s.TargetingEntityId == k.EntityId);
                 if (!inContact && have >= need && chosen.Count >= MinResponders) continue;
                 if (!inContact && !anyArmed) continue;
+                if (!inContact && anyKitted && !Kitted(k) && have >= need) continue;
                 chosen.Add(k); have += KnightStrength(k);
             }
             if (chosen.Count == 0) chosen.Add(fighters.OrderBy(k => hostiles.Min(s => s.Pos.HorizontalDistanceTo(k.Pos))).First()); // someone keeps an eye on it

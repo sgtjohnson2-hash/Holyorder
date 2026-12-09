@@ -291,7 +291,9 @@ public sealed partial class GrandMaster
 
         // 0. The estates: promotions, knighthood, nobility.
         double threatLevel = Math.Min(3, state.Intel.Values.Count(i => snap.TotalDays - i.LastSeenDays < 3) + state.Intel.Values.Sum(i => i.RaidsOnUs) * 0.2);
-        bool armoury = Have(snap.ChestStock, equipment.Preferences[GearSlot.Weapon]) > 0 || alive.Any(k => k.Sidearm != null && k.Weapon.Class != WeaponClass.None);
+        // Only a weapon in the chest arms a new man-at-arms: nothing hands one over from a brother's pack, and a Ranger's
+        // knife beside his bow counted as a "spare" (bench08132: serfs taken into the lances fought with picks and shovels).
+        bool armoury = Have(snap.ChestStock, equipment.Preferences[GearSlot.Weapon]) > 0;
         using (Phase("NoteBefore")) NoteBefore();
         Society.Update(state.Knights, state.GrandMasterId, threatLevel, armoury, HoldingsWithoutLord(), snap.TotalDays, D);
         Society.AssignOffices(state.Knights, state.GrandMasterId, D);

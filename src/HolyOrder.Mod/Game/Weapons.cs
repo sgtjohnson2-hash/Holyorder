@@ -183,8 +183,12 @@ public class MeleeAdapter : IWeaponAdapter
         if (target.ReceiveDamage(src, damage) && target is EntityAgent victim) k.DidAttack(src, victim);
         if (slot != null && !slot.Empty)
         {
+            string had = slot.Itemstack.Collectible.Code?.ToString();
             slot.Itemstack.Collectible.OnAttackingWith(k.World, k, target, slot);
             slot.MarkDirty();
+            // Worn out on that blow, as a player's would be (bench08132: a lord died with an empty hand; this tells a
+            // broken weapon apart from a lost one).
+            if (slot.Empty) k.World.Logger.Notification("[HolyOrder] weapon broke: {0} ({1}) {2}", k.GetName(), k.EntityId, had);
         }
         float after = target.WatchedAttributes.GetTreeAttribute("health")?.GetFloat("currenthealth") ?? 0;
         return Math.Max(0, before - after);

@@ -27,6 +27,12 @@ public sealed class KnightState
     /// <summary>Backup weapon (e.g. sword carried while holding a bow).</summary>
     public WeaponProfile? Sidearm { get; init; }
     public bool HasShield { get; init; }
+    /// <summary>
+    /// He carries a weapon made for fighting (sword, spear, club, bow, gun), not only a work tool. A pick or shovel has an
+    /// attack power and counts as a Melee weapon in Weapon, but a man who has only that is a labourer in the line
+    /// (bench08132: nearly every death was a squire or man-at-arms fighting with a pickaxe, shovel or knife).
+    /// </summary>
+    public bool RealWeapon { get; init; } = true;
     public double ArmorCoverage { get; init; }   // 0..1, fraction of head/body/legs slots filled
     public double Satiety { get; init; } = 1;     // 0..1
     public int FreeSlots { get; init; }

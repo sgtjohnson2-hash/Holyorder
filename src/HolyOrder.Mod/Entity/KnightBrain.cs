@@ -57,6 +57,9 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private float scanTimer;
     private float hungerTimer;
     private readonly HashSet<string> badBlocks = new();
+    private long badBlocksClearAt;
+    private bool gatherStraight, badRetried;
+    private int gatherStraightTries;
     private string currentAnim;
 
     public EntityBehaviorKnightBrain(Entity entity) : base(entity) { }
@@ -102,6 +105,10 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         mountTries = 0;
         goodsCheck = goodsWaited = 0;
         searchRing = 0;
+        gatherStraight = false; gatherStraightTries = 0; badRetried = false;
+        // Blocks he couldn't get at are forgotten after a while: the way may be open now, or he was somewhere else
+        // (bench08132: searches matched up to 52 reeds and every one was on his "can't reach" list from earlier jobs).
+        if (entity.World.ElapsedMilliseconds > badBlocksClearAt) { badBlocks.Clear(); badBlocksClearAt = entity.World.ElapsedMilliseconds + 300_000; }
         if (!sameRest) travelBlocked = false; // the same rest order again: he still can't get home
         fetchedA = fetchedB = false;
         ropeAttached = false;
@@ -619,6 +626,9 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (Order?.Kind == OrderKind.Fight) { fleeDirect = true; fleeDirectUntil = entity.World.ElapsedMilliseconds + 20_000; Sys?.NoteFail("Fight: no path, going straight"); return; }
         // On the way to a gathering ground he can't reach: look for the stuff where he is instead of giving up
         // (local 0.8.22: "Gather: no path" was the top failure, 93 in 5 min).
+        // No road to where the Ranger saw it: first walk straight for it, as a scout does, a checked 48 blocks at a time
+        // (bench08132: 27 of 32 reed/clay "none found" were men 40-312 blocks short of the spot, searching where they stood).
+        if (Order?.Kind == OrderKind.Gather && phase == 0 && !travelBlocked && !gatherStraight) { gatherStraight = true; gatherStraightTries = 0; Sys?.NoteFail("Gather: no path to the ground, walking straight"); return; }
         if (Order?.Kind == OrderKind.Gather && phase == 0 && !travelBlocked) { travelBlocked = true; scanWait = 0; Sys?.NoteFail("Gather: no path to the ground, searching here"); return; }
         if (Order?.Kind == OrderKind.Fight) NoteNoPath();
         if (!SkipUnreachableWork()) Fail("no path");
@@ -735,6 +745,16 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     // ------------------------------------------------------------------ gathering
 
     private float scanWait;
+    private WorldSense.SearchStats firstStats;
+
+    /// <summary>On his way to the gathering ground: by the road, or straight for it once the road search has failed.</summary>
+    private void GatherWalk(V3 to)
+    {
+        if (!gatherStraight) { MoveTo(to, Cfg.WalkSpeed, 3); return; }
+        if (moving) return;
+        if (gatherStraightTries++ > 6) { travelBlocked = true; scanWait = 0; Sys?.NoteFail("Gather: straight walk stopped short, searching here"); return; }
+        StepTo(WorldSense.Vd(to), Cfg.WalkSpeed, 3);
+    }
 
     private void Gather(float dt)
     {
@@ -754,18 +774,21 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             {
                 // On the way to where he was sent, look about him only every few seconds, not every tick.
                 var goal = travelBlocked ? null : Order.Target;
-                if (goal is V3 far && !Reached(far, 6) && (scanWait -= dt) > 0) { MoveTo(far, Cfg.WalkSpeed, 3); return; }
+                if (goal is V3 far && !Reached(far, 6) && (scanWait -= dt) > 0) { GatherWalk(far); return; }
                 // The searches of all the men share a budget each second; if it is spent he waits a moment.
                 if (!Sys.Sense.TakeScan()) { scanWait = 0.3f + (float)entity.World.Rand.NextDouble() * 0.7f; return; }
                 scanWait = 4;
                 var near = goal is V3 t ? WorldSense.Vd(t) : K.Pos.XYZ;
                 // Tall grass gives fibre only to a knife; without one he goes to the brown sedge, which gives it by hand.
                 if (kind == "fiber" && !HasToolInPack(EnumTool.Knife)) kind = "sedge";
-                workPos = Sys.Sense.FindNearest(kind, K.Pos.XYZ.SquareDistanceTo(near) < 24 * 24 ? K.Pos.XYZ : near, 20, badBlocks)
-                          ?? Sys.Sense.FindNearest(kind, K.Pos.XYZ, searchRing switch { 0 => 32, 1 => 48, _ => 64 }, badBlocks);
+                workPos = Sys.Sense.FindNearest(kind, K.Pos.XYZ.SquareDistanceTo(near) < 24 * 24 ? K.Pos.XYZ : near, 20, badBlocks);
+                firstStats = Sys.Sense.LastSearch;
+                workPos ??= Sys.Sense.FindNearest(kind, K.Pos.XYZ, searchRing switch { 0 => 32, 1 => 48, _ => 64 }, badBlocks);
                 if (workPos == null)
                 {
-                    if (goal is V3 tt && !Reached(tt, 6)) { MoveTo(tt, Cfg.WalkSpeed, 3); return; }
+                    if (goal is V3 tt && !Reached(tt, 6)) { GatherWalk(tt); return; }
+                    // Every block he found is one he failed at before: forget those once and look again.
+                    if (!badRetried && badBlocks.Count > 0 && (firstStats.Excluded > 0 || Sys.Sense.LastSearch.Excluded > 0)) { badRetried = true; badBlocks.Clear(); scanWait = 0; return; }
                     // Look further before giving up, as a player would (local 0.8.25: "none found" for sticks, fibre
                     // and tool stone within 32 blocks stalled the camp for 40 minutes).
                     if (searchRing < 2) { searchRing++; scanWait = 0; return; }
@@ -773,9 +796,10 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                     if (kind is "reeds" or "clay" && Sys.ShouldLogSearch(kind))
                     {
                         var st = Sys.Sense.LastSearch;
-                        entity.World.Logger.Notification("[HolyOrder] none found: {0} by {1} at {2:0},{3:0},{4:0}; sent to {5}; {6:0} from it; route blocked {7}; last search matched {8}, excluded {9}, unreachable {10}, all in pits {11}, cached empty {12}",
+                        entity.World.Logger.Notification("[HolyOrder] none found: {0} by {1} at {2:0},{3:0},{4:0}; sent to {5}; {6:0} from it; route blocked {7}; last search matched {8}, excluded {9}, unreachable {10}, all in pits {11}, cached empty {12}; near search matched {13}, excluded {14}, unreachable {15}, pits {16}, cached {17}; straight walk tried {18}",
                             kind, K.EntityId, K.Pos.X, K.Pos.Y, K.Pos.Z, Order.Target is V3 tg ? $"{tg.X:0},{tg.Y:0},{tg.Z:0}" : "nowhere",
-                            Order.Target is V3 tg2 ? K.Pos.XYZ.DistanceTo(WorldSense.Vd(tg2)) : -1, travelBlocked, st.Matched, st.Excluded, st.Unreachable, st.PitOnly, st.Cached);
+                            Order.Target is V3 tg2 ? K.Pos.XYZ.DistanceTo(WorldSense.Vd(tg2)) : -1, travelBlocked, st.Matched, st.Excluded, st.Unreachable, st.PitOnly, st.Cached,
+                            firstStats.Matched, firstStats.Excluded, firstStats.Unreachable, firstStats.PitOnly, firstStats.Cached, gatherStraight);
                     }
                     Fail("none found"); return;
                 }

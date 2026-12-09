@@ -366,7 +366,10 @@ public class WorldSense : ITerrain
         var cell = (kind, c.X >> 4, c.Z >> 4, radius);
         long nowMs = api.World.ElapsedMilliseconds;
         LastSearch = default;
-        if (emptySearches.TryGetValue(cell, out var at) && nowMs - at < 60_000) { LastSearch.Cached = true; return null; }
+        // Not for the chest's makings: few men look for them and a stale "nothing here" sends them all away (bench08132:
+        // men 4 blocks from a reported clay bank "matched 0").
+        bool rare = kind is "reeds" or "clay";
+        if (!rare && emptySearches.TryGetValue(cell, out var at) && nowMs - at < 60_000) { LastSearch.Cached = true; return null; }
         if (emptySearches.Count > 4096) emptySearches.Clear();
         var pos = new BlockPos(0);
         BlockPos best = null;

@@ -923,6 +923,9 @@ public class HolyOrderSystem : ModSystem
             Weapon = weapon.Class == WeaponClass.None && sidearmSlot != null ? Weapons.Profile(k, sidearmSlot) : weapon,
             Sidearm = sidearmSlot != null ? Weapons.Profile(k, sidearmSlot) : null,
             HasShield = k.LeftHandItemSlot?.Itemstack?.ItemAttributes?["shield"].Exists == true,
+            RealWeapon = all.Any(s => Weapons.IsWeapon(s.Itemstack) && (s.Itemstack.Collectible is ItemBow || Weapons.IsFirearm(s.Itemstack)
+                                      || s.Itemstack.Collectible.Tool is EnumTool.Sword or EnumTool.Spear or EnumTool.Club
+                                      || s.Itemstack.Collectible.Tool == null && s.Itemstack.Collectible.Code.Path.StartsWith("blade-"))),
             ArmorCoverage = armour / 3.0,
             Satiety = (brain?.Satiety ?? Config.MaxSatiety) / Config.MaxSatiety,
             FreeSlots = k.KnightInv.FreeCarrySlots(),
@@ -2085,7 +2088,11 @@ public class HolyOrderSystem : ModSystem
         var inv = k.KnightInv?.Inventory;
         if (inv == null) return "no inventory";
         string S(int i) => inv[i].Empty ? "none" : StackName(inv[i].Itemstack);
-        return $"hand {S(KnightSlots.RightHand)}, offhand {S(KnightSlots.LeftHand)}, head {S(KnightSlots.Head)}, body {S(KnightSlots.Body)}, legs {S(KnightSlots.Legs)}";
+        // Weapons and tools in the pack too (bench08132: Lord Reynald died with an empty hand; was his spear in the pack,
+        // or gone?).
+        var pack = Items.Slots(inv, KnightSlots.FirstCarry).Where(s => !s.Empty && (Weapons.IsWeapon(s.Itemstack) || s.Itemstack.Collectible.Tool != null))
+            .Select(s => StackName(s.Itemstack)).ToList();
+        return $"hand {S(KnightSlots.RightHand)}, offhand {S(KnightSlots.LeftHand)}, head {S(KnightSlots.Head)}, body {S(KnightSlots.Body)}, legs {S(KnightSlots.Legs)}, pack arms/tools [{string.Join(", ", pack)}]";
     }
 
     private (int Rations, int Beasts) FoundingProvisions(Vec3d at)
