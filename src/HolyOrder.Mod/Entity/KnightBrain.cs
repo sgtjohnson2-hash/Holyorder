@@ -1299,9 +1299,12 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         {
             var p = e.Pos.XYZ.Add(0, 0.9, 0);
             double t = ((p.X - a.X) * ab.X + (p.Y - a.Y) * ab.Y + (p.Z - a.Z) * ab.Z) / (len * len);
-            if (t < 0.02 || t > 1.05) continue; // behind him, or well past the target
+            // A miss flies on well past the target (bench0894: a seventh Ranger shot while hunting): the line counts out to
+            // twice the range, and it widens with distance, as aim errors do.
+            if (t < 0.02 || t > 2.0) continue;
             double cx = a.X + ab.X * t - p.X, cy = a.Y + ab.Y * t - p.Y, cz = a.Z + ab.Z * t - p.Z;
-            if (cx * cx + cy * cy + cz * cz < 1.6 * 1.6) return e;
+            double width = 1.6 + len * t * 0.06;
+            if (cx * cx + cy * cy + cz * cz < width * width) return e;
         }
         return null;
     }

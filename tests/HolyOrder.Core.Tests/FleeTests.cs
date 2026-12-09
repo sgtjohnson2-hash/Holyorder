@@ -904,13 +904,18 @@ public class RangerSkirmishTests
     }
 
     [Fact]
-    public void TheBadlyHurtManRunsWhileTheRestSkirmish()
+    public void TheBadlyHurtManRunsFromABigBeastButFightsOnAgainstASmallOne()
     {
         var (gm, s) = Team(3);
-        var raccoon = new Sighting { EntityId = 901, Code = "game:raccoon-male", Pos = new V3(165, 100, 0), Health = 6, MaxHealth = 6, WeaponDamage = 2, GroupKey = "raccoon", Stance = Stance.Unclean };
-        var orders0 = Run(gm, s, new() { raccoon }, id => id == 21 ? 4 : 15);
+        var boar = new Sighting { EntityId = 903, Code = "game:wolf-male", Pos = new V3(165, 100, 0), Health = 30, MaxHealth = 30, WeaponDamage = 3, GroupKey = "wolf", Stance = Stance.Unclean };
+        var orders0 = Run(gm, s, new() { boar }, id => id == 21 ? 6 : 15);
         Assert.Equal(CombatStance.FallBack, orders0[21].Combat!.Stance);
         Assert.StartsWith("hurt", orders0[21].Reason);
         Assert.Equal(CombatStance.Skirmish, orders0[20].Combat!.Stance);
+        // A raccoon outruns him: running only gets him bitten in the back (bench0894). He fights on with the team.
+        var (gm2, s2) = Team(3);
+        var raccoon = new Sighting { EntityId = 901, Code = "game:raccoon-male", Pos = new V3(165, 100, 0), Health = 6, MaxHealth = 6, WeaponDamage = 2, GroupKey = "raccoon", Stance = Stance.Unclean, TargetingEntityId = 21 };
+        var orders1 = Run(gm2, s2, new() { raccoon }, id => id == 21 ? 3 : 15);
+        Assert.Equal(CombatStance.Skirmish, orders1[21].Combat!.Stance);
     }
 }

@@ -72,7 +72,7 @@ public sealed partial class GrandMaster
         result.Orders.TryGetValue(id, out var o) ? o.Kind == OrderKind.Fight : current.TryGetValue(id, out var c) && c.Kind == OrderKind.Fight;
 
     /// <summary>Health below which a Ranger runs whatever the odds.</summary>
-    public double RangerRunHealth { get; set; } = 0.35;
+    public double RangerRunHealth { get; set; } = 0.5;
 
     /// <summary>
     /// Bill (12-09): Rangers are expert skirmishers and know when to run. Per team, against what is within 30 of them or
@@ -105,7 +105,12 @@ public sealed partial class GrandMaster
             bool hatedRaid = D.IsHated(threats[0].GroupKey) && HomeV is V3 hv0 && centre.HorizontalDistanceTo(hv0) < 200;
             double caution = lostLately ? 0.5 : 1;
             string what = threats.GroupBy(x => x.GroupKey).OrderByDescending(g => g.Count()).First().Key;
-            int mode = great || !arrows && odds > 0.8 || odds > 3 * caution ? 2      // run
+            // Small beasts (a raccoon, a fox, a wolf: no bigger than half again a man) are faster than a man: running
+            // from one only gets him bitten in the back (bench0894: Odo and Konrad cut down running from raccoons). Against
+            // those the team stands and shoots, and the one it is on uses his blade.
+            bool smallOnly = threats.All(x => x.MaxHealth <= 15 * 1.5);
+            int mode = smallOnly ? 0
+                     : great || !arrows && odds > 0.8 || odds > 3 * caution ? 2      // run
                      : odds > 1.2 * caution || hatedRaid ? 1                          // fall back shooting
                      : 0;                                                             // skirmish
             // The foe to shoot: whatever is on one of them, the weakest of those; else the weakest near.
@@ -120,7 +125,8 @@ public sealed partial class GrandMaster
             {
                 var k = men[i];
                 double lateral = men.Count == 1 ? 0 : -1 + 2.0 * i / (men.Count - 1);
-                bool hurt = k.MaxHealth > 0 && k.Health / k.MaxHealth < RangerRunHealth;
+                // Hurt: he gets out early (half his blood gone) from anything big; from a small beast he cannot outrun, he fights on.
+                bool hurt = !smallOnly && k.MaxHealth > 0 && k.Health / k.MaxHealth < RangerRunHealth;
                 Order o;
                 if (mode == 2 || hurt)
                 {

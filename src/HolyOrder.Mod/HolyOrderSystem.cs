@@ -1006,13 +1006,18 @@ public class HolyOrderSystem : ModSystem
             int cx = (int)(key >> 32), cz = (int)(uint)key;
             var mc = sapi.WorldManager.GetMapChunk(cx, cz);
             if (mc == null) continue;
+            // Looked up from the first column that has a chunk to look at (bench0898: the first column looked at had
+            // none loaded, and the lookup was never tried again: "no lastReadOrWrite").
             if (!touchLooked)
             {
-                touchLooked = true;
-                touchMap = mc.GetType().GetField("UnloadGeneration", all);
+                touchMap ??= FieldUp(mc.GetType(), "UnloadGeneration");
                 var c0 = Enumerable.Range(0, height).Select(cy => sapi.WorldManager.GetChunk(cx, cy, cz)).FirstOrDefault(c => c != null);
-                touchChunk = c0?.GetType().GetField("lastReadOrWrite", all);
-                sapi.Logger.Notification("[HolyOrder] held columns touched by: {0}, {1}", touchChunk?.Name ?? "no lastReadOrWrite", touchMap?.Name ?? "no UnloadGeneration");
+                if (c0 != null)
+                {
+                    touchLooked = true;
+                    touchChunk = FieldUp(c0.GetType(), "lastReadOrWrite");
+                    sapi.Logger.Notification("[HolyOrder] held columns touched by: {0} on {1}, {2}", touchChunk?.Name ?? "no lastReadOrWrite", c0.GetType().FullName, touchMap?.Name ?? "no UnloadGeneration");
+                }
             }
             try
             {
@@ -1024,6 +1029,15 @@ public class HolyOrderSystem : ModSystem
             }
             catch { }
         }
+    }
+
+    /// <summary>A field by name on the type or any of its bases, public or not.</summary>
+    private static System.Reflection.FieldInfo FieldUp(Type t, string name)
+    {
+        const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly;
+        for (; t != null; t = t.BaseType)
+            if (t.GetField(name, all) is { } f) return f;
+        return null;
     }
 
     private void ReleaseColumns()
@@ -1229,6 +1243,10 @@ public class HolyOrderSystem : ModSystem
     {
         if (e is not EntityKnight k || d?.Reason == EnumDespawnReason.Death) return;
         if (FactionOf(k.EntityId).State?.Knights.ContainsKey(k.EntityId) != true) return;
+        int cs0 = GlobalConstants.ChunkSize;
+        // Whether his column was held when he went (worked out before the keys below are dropped; bench0894's 42 lines of
+        // "held: False" were read after them, so they said nothing).
+        bool wasHeld = forcedColumns.ContainsKey(((long)((int)k.Pos.X / cs0) << 32) | (uint)((int)k.Pos.Z / cs0));
         if (d?.Reason == EnumDespawnReason.Unload)
         {
             Unloaded++;
@@ -1241,7 +1259,7 @@ public class HolyOrderSystem : ModSystem
         }
         if (despawnLogged++ < 40 || despawnLogged % 10 == 0)
             sapi.Logger.Notification("[HolyOrder] despawn: {0} {1} at {2:0},{3:0},{4:0} (column held: {5}; {6} so far)", k.EntityId, d?.Reason,
-                k.Pos.X, k.Pos.Y, k.Pos.Z, forcedColumns.ContainsKey(((long)((int)k.Pos.X / GlobalConstants.ChunkSize) << 32) | (uint)((int)k.Pos.Z / GlobalConstants.ChunkSize)), despawnLogged);
+                k.Pos.X, k.Pos.Y, k.Pos.Z, wasHeld, despawnLogged);
     }
 
     public void OnKnightDied(EntityKnight k, DamageSource src)
