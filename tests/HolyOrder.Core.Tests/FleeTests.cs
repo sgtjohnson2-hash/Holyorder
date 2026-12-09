@@ -693,6 +693,54 @@ public class WoundedTests
     }
 }
 
+public class BearTests
+{
+    private static (GrandMaster gm, FactionState s, Sighting bear) Setup()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 30; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        s.GrandMasterId = 1;
+        var bear = new Sighting { EntityId = 900, Code = "game:bear-brown-adult-female", Pos = new V3(5, 100, 2), Health = 40, MaxHealth = 40,
+            WeaponClass = WeaponClass.Melee, WeaponDamage = 8, GroupKey = "bear", Stance = Stance.Unclean, TargetingEntityId = 3 };
+        return (gm, s, bear);
+    }
+
+    private static ThinkResult Tick(GrandMaster gm, FactionState s, Sighting bear, int t, List<DeathReport>? deaths = null) =>
+        gm.Think(new WorldSnapshot
+        {
+            TotalDays = 1 + t * 0.0005, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100 + t,
+            Knights = s.Knights.Keys.Where(id => deaths == null || !deaths.Any(d => d.KnightId == id)).Select(id => new KnightState { EntityId = id,
+                Pos = id == 3 ? new V3(4, 100, 0) : new V3(id % 6, 100, id / 6), Health = id == 3 ? 3 : 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8,
+                Weapon = new WeaponProfile(WeaponClass.Polearm, "game:spear-generic-flint", 4, 3f, 0, 1, false, 0) }).ToList(),
+            Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }, Sightings = new() { bear }, Deaths = deaths ?? new()
+        }, new FlatTerrain());
+
+    [Fact]
+    public void AWoundedManDoesNotStandAgainstABear()
+    {
+        var (gm, s, bear) = Setup();
+        ThinkResult r = null!;
+        for (int t = 0; t < 3; t++) r = Tick(gm, s, bear, t);
+        var o = r.Orders.GetValueOrDefault(3) ?? gm.CurrentOrders[3];
+        Assert.False(o.Kind == OrderKind.Fight && o.Combat!.Stance == CombatStance.Engage && o.Combat.TargetId == 900, o.Reason);
+    }
+
+    [Fact]
+    public void FourDeadToABearAndNoneOfItsTheyBreakOffAndScatter()
+    {
+        var (gm, s, bear) = Setup();
+        for (int t = 0; t < 3; t++) Tick(gm, s, bear, t);
+        var dead = Enumerable.Range(10, 5).Select(id => new DeathReport(id, new V3(5, 100, 2), bear.Code, "bear", "battle", 900)).ToList();
+        Tick(gm, s, bear, 3, dead);
+        var r = Tick(gm, s, bear, 4);
+        var fb = r.Orders.Values.Where(o => o.Kind == OrderKind.Fight).ToList();
+        Assert.NotEmpty(fb);
+        Assert.All(fb, o => Assert.Equal(CombatStance.FallBack, o.Combat!.Stance));
+        Assert.True(fb.Select(o => o.Combat!.FallBackTo).Distinct().Count() > 3, "they scatter, not run as one crowd");
+    }
+}
+
 public class BesetTests
 {
     [Fact]

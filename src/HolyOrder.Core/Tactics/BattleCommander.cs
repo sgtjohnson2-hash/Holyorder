@@ -21,6 +21,8 @@ public sealed class Battle
     public bool WeInitiated { get; set; }
     public bool NearHome { get; set; }
     public bool Avoiding { get; set; }
+    /// <summary>The fight went so badly that we broke it off: no turning back to it this battle, and every man makes off his own way.</summary>
+    public bool Broken { get; set; }
     public double StartRatio { get; set; }
     public double StartDays { get; set; }
     public double LastContactSeconds { get; set; }
@@ -274,7 +276,16 @@ public sealed partial class BattleCommander
         // If we were avoiding but they come at us, we fight: unless we are bare-handed and outmatched, when standing
         // only feeds it one man at a time.
         bool hopelessBare = fighters.All(k => k.Weapon.Class == WeaponClass.None) && ratio < 1;
-        if (b.Avoiding && beingAttacked && !hopelessBare)
+        // Losses and nothing to show for them: break it off (bench0894: one brown bear killed 34 in two and a half minutes,
+        // one every few seconds, while the line kept feeding men into it). Four dead, or a sixth of those who fought,
+        // for fewer than a third as many of theirs.
+        if (!b.Broken && b.OurDeaths >= Math.Max(4, b.OurFighters.Count / 6) && b.EnemyDeaths * 3 < b.OurDeaths)
+        {
+            b.Broken = true; b.Avoiding = true;
+            doctrine.Note($"{b.OurDeaths} of ours dead and {b.EnemyDeaths} of the {group}: we break off the fight and scatter.");
+            Shout(b, commander.EntityId, "break", "Break off! Every man away, scatter!", now, 0);
+        }
+        if (b.Avoiding && beingAttacked && !hopelessBare && !b.Broken)
         {
             b.Avoiding = false;
             b.Plan = doctrine.ChoosePlan(rng, b.ContextKey, ratio, mix, nearHome, haveKeep);
@@ -288,8 +299,19 @@ public sealed partial class BattleCommander
             V3 safe = home is V3 hs && hs.HorizontalDistanceTo(enemyCentre) > 30 ? hs
                 : Centroid(fighters.Select(f => f.Pos)) - (enemyCentre - Centroid(fighters.Select(f => f.Pos))).HorizontalNormalized() * 40;
             foreach (var f in fighters)
-                orders[f.EntityId] = new Order { Kind = OrderKind.Fight, Reason = "withdraw from superior foe",
-                    Combat = new CombatOrder { BattleId = b.Id, Stance = CombatStance.FallBack, FallBackTo = safe, Anchor = safe, Facing = b.Facing } };
+            {
+                var to = safe;
+                if (b.Broken)
+                {
+                    // Scattered: each his own way out, all away from it, so it can run down one at most, not the crowd.
+                    var away = (f.Pos - enemyCentre).HorizontalNormalized();
+                    if (double.IsNaN(away.X) || away.HorizontalLength < 0.5) away = (safe - enemyCentre).HorizontalNormalized();
+                    double ang = ((f.EntityId * 37) % 100 / 100.0 - 0.5) * 1.6;
+                    to = f.Pos + new V3(away.X * Math.Cos(ang) - away.Z * Math.Sin(ang), 0, away.X * Math.Sin(ang) + away.Z * Math.Cos(ang)) * 45;
+                }
+                orders[f.EntityId] = new Order { Kind = OrderKind.Fight, Reason = b.Broken ? "break off and scatter" : "withdraw from superior foe",
+                    Combat = new CombatOrder { BattleId = b.Id, Stance = CombatStance.FallBack, FallBackTo = to, Anchor = to, Facing = b.Facing } };
+            }
             Shout(b, commander.EntityId, "withdraw", "Too many. Back, quietly. We watch them.", now, 30);
             return Deliver(b, orders, commander, fighters, hostiles, now);
         }
@@ -356,9 +378,11 @@ public sealed partial class BattleCommander
             double retreatAt = doctrine.RetreatHealth * (1.15 - 0.3 * zeal);
             // A beast already on a wounded man runs him down if he turns his back (bench0878: five armed men killed by
             // raccoons, one at a time, on their way to the rear). He stands and fights it, as a player would.
+            // Only a small beast (a raccoon, a fox, a wolf: no bigger than half again a man). A wounded man who stands
+            // against a bear dies (bench0894: 31 of a bear's 34 victims were wounded men told to stand and fight it).
             var onHim = k.HealthFraction < retreatAt
                 ? hostiles.FirstOrDefault(h => h.TargetingEntityId == k.EntityId && !h.IsPlayer && h.WeaponClass is not (WeaponClass.Ranged or WeaponClass.Firearm)
-                                               && h.Pos.HorizontalDistanceTo(k.Pos) < 4)
+                                               && h.Pos.HorizontalDistanceTo(k.Pos) < 4 && h.MaxHealth <= Math.Max(1, k.MaxHealth) * 1.5)
                 : null;
             if (onHim != null)
             {

@@ -192,6 +192,15 @@ public sealed partial class BattleCommander
         var c = b.Command;
         var nearest = hostiles.OrderBy(s => s.Pos.HorizontalDistanceTo(f.Pos)).FirstOrDefault();
         double d = nearest?.Pos.HorizontalDistanceTo(f.Pos) ?? 999;
+        // The fight is being given up, or he is badly hurt with something bigger than he is on him: he runs, his own way.
+        bool big = nearest != null && nearest.MaxHealth > Math.Max(1, f.MaxHealth) * 1.5;
+        if (nearest != null && d < 15 && (b.Avoiding || big && f.HealthFraction < 0.4))
+        {
+            var away = (f.Pos - nearest.Pos).HorizontalNormalized();
+            if (double.IsNaN(away.X) || away.HorizontalLength < 0.5) away = b.Facing * -1;
+            var to = f.Pos + away * 40;
+            return Make(b, CombatStance.FallBack, f, null, to, V3.Zero, b.Avoiding ? "no orders: everyone is falling back, so does he" : "no orders: hurt, he runs from it");
+        }
         if (nearest != null && d < 4)
             return Make(b, f.Weapon.CanShoot && d > 2 ? CombatStance.Shoot : CombatStance.Engage, f, nearest.EntityId, null, V3.Zero, "no orders: fighting for my life");
         if (c.LastHeard.TryGetValue(f.EntityId, out var last) && now - c.LastHeardAt.GetValueOrDefault(f.EntityId) < LastOrdersSeconds)

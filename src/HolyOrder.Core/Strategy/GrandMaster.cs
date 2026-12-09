@@ -395,7 +395,7 @@ public sealed partial class GrandMaster
             // instead, and one a beast is on fights back with whatever he has, beside the others.
             bool beasts = !D.IsHated(battle.EnemyGroup) && !snap.Sightings.Any(x => x.GroupKey == battle.EnemyGroup && (x.IsPlayer || x.WeaponClass is WeaponClass.Ranged or WeaponClass.Firearm));
             var armedHere = alive.Where(k => fighterIds.Contains(k.EntityId) && k.Weapon.Class != WeaponClass.None && k.Pos.HorizontalDistanceTo(battle.Anchor) < 40).ToList();
-            V3? behindLine = beasts && armedHere.Count > 0 ? BattleCommander.Centroid(armedHere.Select(k => k.Pos)) - battle.Facing * 4 : null;
+            V3? behindLine = beasts && !battle.Broken && armedHere.Count > 0 ? BattleCommander.Centroid(armedHere.Select(k => k.Pos)) - battle.Facing * 4 : null;
             // Against beasts only those near them need to move; the rest of the camp works on (bench0868: 87 of 91 in
             // Fight for twenty minutes over four wolves).
             var beastPos = beasts ? snap.Sightings.Where(x => x.GroupKey == battle.EnemyGroup).Select(x => x.Pos).ToList() : null;
