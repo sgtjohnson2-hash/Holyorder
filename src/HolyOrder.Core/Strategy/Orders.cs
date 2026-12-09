@@ -31,7 +31,9 @@ public enum OrderKind
     Mine        // cut a stairway down from Target (one forward, one down a step), Quantity steps, taking ore in its walls
 }
 
-public enum CombatStance { HoldSlot, Engage, Shoot, FallBack, Pursue, Charge, Rally, Reload }
+/// <summary>Skirmish (Rangers): shoot, give ground to a better spot (higher, sideways by SlotOffset.X), shoot again; blade only
+/// when the foe is on him. With FallBackTo set: shoot while falling back toward it (from an overmatch, or drawing raiders onto the line).</summary>
+public enum CombatStance { HoldSlot, Engage, Shoot, FallBack, Pursue, Charge, Rally, Reload, Skirmish }
 
 public enum AnimalTask { Lead, Release, Feed, SaddleBreak, Saddle, Mount, Dismount, Milk, Slaughter,
     /// <summary>Take eggs from the hen boxes (Target = paddock).</summary>

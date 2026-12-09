@@ -547,13 +547,17 @@ public class RangerFightTests
                     Weapon = id >= 20 ? bow : new WeaponProfile(WeaponClass.Polearm, "game:spear-generic-flint", 4, 3f, 0, 1, false, 0) }).ToList(),
                 Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }, Sightings = wolves
             }, new FlatTerrain());
-        // 20 is 21's teammate, 10 away: he fights the wolf on 21 with him, and nothing else (not the line).
+        // 20 and 21 are a team with four wolves on them: never the line; they work as skirmishers together
+        // (four wolves against two bowmen are worse than even: they fall back shooting, both at the same wolf, the one on 21).
+        foreach (var id in new long[] { 20, 21 })
+        {
+            var o = gm.CurrentOrders[id];
+            Assert.Equal(OrderKind.Fight, o.Kind);
+            Assert.True(o.Combat!.Stance is CombatStance.Skirmish or CombatStance.FallBack, $"{id}: {o.Combat.Stance} {o.Reason}");
+            Assert.Equal("ranger", o.Combat.BattleId);
+        }
         Assert.Equal(900, gm.CurrentOrders[20].Combat!.TargetId);
-        Assert.EndsWith("his team fights it", gm.CurrentOrders[20].Reason);
-        // 21 has a wolf on him: he fights that wolf, not the battle.
-        Assert.Equal(OrderKind.Fight, gm.CurrentOrders[21].Kind);
         Assert.Equal(900, gm.CurrentOrders[21].Combat!.TargetId);
-        Assert.StartsWith("the wolf is on him", gm.CurrentOrders[21].Reason);
     }
 }
 
@@ -772,5 +776,70 @@ public class RangerTeamTests
             var lead = gm.CurrentOrders[team[0]];
             Assert.All(team.Skip(1), id => Assert.Equal(lead.Reason + " (with his team)", gm.CurrentOrders[id].Reason));
         }
+    }
+}
+
+public class RangerSkirmishTests
+{
+    private static (GrandMaster gm, FactionState s) Team(int n)
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 4; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        for (int i = 20; i < 20 + n; i++) { gm.RegisterKnight(i, 0, estate: Estate.ManAtArms); s.Knights[i].Ranger = true; }
+        s.GrandMasterId = 1;
+        return (gm, s);
+    }
+
+    private const double RX = 150;
+    private static Dictionary<long, Order> Run(GrandMaster gm, FactionState s, List<Sighting> foes, Func<long, float>? health = null)
+    {
+        var bow = new WeaponProfile(WeaponClass.Ranged, "game:bow-recurve", 4, 20f, 0, 1, false, 0);
+        ThinkResult r = null!;
+        for (int t = 0; t < 2; t++)
+            r = gm.Think(new WorldSnapshot
+            {
+                TotalDays = 1 + t * 0.001, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100 + t,
+                Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = id >= 20 ? new V3(RX + (id - 20) * 3, 100, 0) : new V3(id, 100, 0),
+                    Health = health?.Invoke(id) ?? 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8, Weapon = id >= 20 ? bow : WeaponProfile.Unarmed }).ToList(),
+                Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }, Sightings = foes
+            }, new FlatTerrain());
+        return r.Orders; // a skirmish lives only in the think's orders (no battle: fights are not kept between thinks)
+    }
+
+    [Fact]
+    public void ARaccoonIsShotByTheWholeTeamWhileTheyGiveGroundSpreadOut()
+    {
+        var (gm, s) = Team(3);
+        var raccoon = new Sighting { EntityId = 901, Code = "game:raccoon-male", Pos = new V3(165, 100, 0), Health = 6, MaxHealth = 6, WeaponDamage = 2, GroupKey = "raccoon", Stance = Stance.Unclean, TargetingEntityId = 22 };
+        var orders0 = Run(gm, s, new() { raccoon });
+        var orders = Enumerable.Range(20, 3).Select(id => orders0[id]).ToList();
+        Assert.All(orders, o => { Assert.Equal(CombatStance.Skirmish, o.Combat!.Stance); Assert.Equal(901, o.Combat.TargetId); Assert.Null(o.Combat.FallBackTo); });
+        Assert.Equal(3, orders.Select(o => o.Combat!.SlotOffset.X).Distinct().Count()); // each gives ground to his own side
+    }
+
+    [Fact]
+    public void ABearIsTooMuchForTwoTheyScatterAndRun()
+    {
+        var (gm, s) = Team(2);
+        var bear = new Sighting { EntityId = 902, Code = "game:bear-male-brown", Pos = new V3(165, 100, 0), Health = 60, MaxHealth = 60, WeaponDamage = 8, GroupKey = "bear", Stance = Stance.Unclean, TargetingEntityId = 21 };
+        var orders0 = Run(gm, s, new() { bear });
+        var a = orders0[20].Combat!; var b = orders0[21].Combat!;
+        Assert.Equal(CombatStance.FallBack, a.Stance); Assert.Equal(CombatStance.FallBack, b.Stance);
+        Assert.StartsWith("runs from the bear", orders0[20].Reason);
+        // Away from it, and not the same way.
+        Assert.True(a.FallBackTo!.Value.X < 150 && b.FallBackTo!.Value.X < 160);
+        Assert.True(a.FallBackTo.Value.HorizontalDistanceTo(b.FallBackTo.Value) > 20);
+    }
+
+    [Fact]
+    public void TheBadlyHurtManRunsWhileTheRestSkirmish()
+    {
+        var (gm, s) = Team(3);
+        var raccoon = new Sighting { EntityId = 901, Code = "game:raccoon-male", Pos = new V3(165, 100, 0), Health = 6, MaxHealth = 6, WeaponDamage = 2, GroupKey = "raccoon", Stance = Stance.Unclean };
+        var orders0 = Run(gm, s, new() { raccoon }, id => id == 21 ? 4 : 15);
+        Assert.Equal(CombatStance.FallBack, orders0[21].Combat!.Stance);
+        Assert.StartsWith("hurt", orders0[21].Reason);
+        Assert.Equal(CombatStance.Skirmish, orders0[20].Combat!.Stance);
     }
 }

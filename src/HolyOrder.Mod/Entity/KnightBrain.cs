@@ -909,7 +909,91 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         // doesn't run down a deer; he waits for one that's grazing near, or a slow pig or hen).
         huntChase += dt;
         if (huntChase > 90 && K.Pos.XYZ.DistanceTo(target.Pos.XYZ) > 6) { Tally("prey got away"); Fail("it got away"); return; }
+        // A bowman stalks (at a walk, so as not to start it) to within a long bowshot and shoots from there, rather than
+        // running it down: game is taken from ambush. Once it is hit and bolts, or comes at him, it is as any fight.
+        if (BowFirst())
+        {
+            double hd = K.Pos.XYZ.DistanceTo(target.Pos.XYZ);
+            if (hd > 16 || !Sys.Sense.CanSee(K, target)) { StepTo(target.Pos.XYZ, Cfg.WalkSpeed, 14); drawTimer = 0; return; }
+            if (hd > CloseQuarters) { Shoot(target, dt, fromHere: true); return; }
+        }
         Attack(target, dt, chase: true);
+    }
+
+    // ------------------------------------------------------------------ skirmish (Rangers)
+
+    private Vec3d kiteSpot;
+    private double kiteUntil;
+
+    /// <summary>
+    /// Bill (12-09): Rangers are skirmishers. Keep range and shoot; when the foe closes, give ground to a better spot
+    /// (higher if there is one, a little to his own side so the team is spread and one beast can't pin them all) and shoot
+    /// again; a blade only when it is on him. With a fall-back point: shoot while falling back toward it.
+    /// </summary>
+    private void Skirmish(Entity target, CombatOrder c, float dt)
+    {
+        double now = entity.World.ElapsedMilliseconds / 1000.0;
+        bool bow = BowFirst() || Weapons.Profile(K, K.RightHandItemSlot).CanShoot;
+        if (target == null || !target.Alive)
+        {
+            if (c.FallBackTo is V3 home && !Reached(home, 4)) MoveTo(home, Cfg.RunSpeed, 3); else StopMoving();
+            return;
+        }
+        double d = K.Pos.XYZ.DistanceTo(target.Pos.XYZ);
+        // On him: no room to draw. Blade out (a knife will do) and fight it off; his team is shooting it meanwhile.
+        if (d < 2.2 || !bow && c.FallBackTo == null) { kiteSpot = null; Attack(target, dt, chase: !bow); return; }
+        bool falling = c.FallBackTo is V3 fb && !Reached(fb, 6);
+        // Too close to draw (or he is to fall back and it is not yet in bowshot): give ground.
+        if (d < 8 || falling && (d > 24 || !Sys.Sense.CanSee(K, target)))
+        {
+            if (kiteSpot == null || now > kiteUntil || K.Pos.XYZ.HorizontalSquareDistanceTo(kiteSpot.X, kiteSpot.Z) < 1.5 * 1.5)
+            {
+                kiteSpot = falling ? StepToward(WorldSense.Vd(c.FallBackTo!.Value), target, c.SlotOffset.X) : KiteSpot(target, c.SlotOffset.X);
+                kiteUntil = now + 2.5;
+            }
+            drawTimer = 0;
+            StepTo(kiteSpot, Cfg.RunSpeed, 0.8f);
+            return;
+        }
+        kiteSpot = null;
+        if (!bow) { if (falling) MoveTo(c.FallBackTo!.Value, Cfg.RunSpeed, 3); else StopMoving(); return; }
+        Shoot(target, dt, fromHere: true);
+    }
+
+    /// <summary>A spot about 7 blocks off, away from the foe, preferring higher ground and his own side (lateral: -1 left .. +1 right).</summary>
+    private Vec3d KiteSpot(Entity foe, double lateral)
+    {
+        var me = K.Pos.XYZ;
+        double ax = me.X - foe.Pos.X, az = me.Z - foe.Pos.Z, len = Math.Sqrt(ax * ax + az * az);
+        if (len < 0.01) { double r = entity.World.Rand.NextDouble() * Math.PI * 2; ax = Math.Cos(r); az = Math.Sin(r); len = 1; }
+        ax /= len; az /= len;
+        int myGround = Sys.Sense.GroundY((int)Math.Floor(me.X), (int)Math.Floor(me.Z));
+        Vec3d best = null; double bestScore = double.NegativeInfinity;
+        double bias = Math.Clamp(lateral, -1, 1) * 30;
+        for (int a = -75; a <= 75; a += 15)
+        {
+            double rad = (a + bias) * Math.PI / 180, dx = ax * Math.Cos(rad) - az * Math.Sin(rad), dz = ax * Math.Sin(rad) + az * Math.Cos(rad);
+            double x = me.X + dx * 7, z = me.Z + dz * 7;
+            int g = Sys.Sense.GroundY((int)Math.Floor(x), (int)Math.Floor(z));
+            if (g < 0) continue;
+            int dy = g - myGround;
+            if (dy > 3 || dy < -3) continue; // a cliff he can't climb or a drop that would hurt him
+            double score = Math.Sqrt((x - foe.Pos.X) * (x - foe.Pos.X) + (z - foe.Pos.Z) * (z - foe.Pos.Z)) + dy * 1.5 - Math.Abs(a) * 0.02;
+            if (score > bestScore) { bestScore = score; best = new Vec3d(x, me.Y + dy, z); }
+        }
+        return best ?? new Vec3d(me.X + ax * 6, me.Y, me.Z + az * 6);
+    }
+
+    /// <summary>The next bound toward where he falls back to, edged away from the foe and to his own side.</summary>
+    private Vec3d StepToward(Vec3d to, Entity foe, double lateral)
+    {
+        var me = K.Pos.XYZ;
+        double tx = to.X - me.X, tz = to.Z - me.Z, tl = Math.Max(0.01, Math.Sqrt(tx * tx + tz * tz));
+        double fx = me.X - foe.Pos.X, fz = me.Z - foe.Pos.Z, fl = Math.Max(0.01, Math.Sqrt(fx * fx + fz * fz));
+        double x = tx / tl * 0.75 + fx / fl * 0.25 - tz / tl * lateral * 0.2, z = tz / tl * 0.75 + fz / fl * 0.25 + tx / tl * lateral * 0.2;
+        double l = Math.Max(0.01, Math.Sqrt(x * x + z * z));
+        double step = Math.Min(10, tl);
+        return new Vec3d(me.X + x / l * step, me.Y, me.Z + z / l * step);
     }
 
     private float huntChase;
@@ -943,6 +1027,9 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             case CombatStance.Shoot:
                 if (target == null || !target.Alive) break;
                 Shoot(target, dt);
+                break;
+            case CombatStance.Skirmish:
+                Skirmish(target, c, dt);
                 break;
             case CombatStance.Charge:
                 // Knee to knee at the gallop into the pinned enemy; on foot it is a running charge.
@@ -1042,9 +1129,11 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         slot = K.RightHandItemSlot;
         var w = Weapons.Profile(K, slot);
         if (!w.CanShoot) { Attack(target, dt, true); return; }
-        var c = Order.Combat;
-        var stand = WorldSense.Vd(c.SlotWorld);
-        if (!fromHere && K.Pos.XYZ.HorizontalSquareDistanceTo(stand.X, stand.Z) > 1.5 * 1.5) { StepTo(stand, Cfg.RunSpeed, 0.6f); drawTimer = 0; return; }
+        if (!fromHere)
+        {
+            var stand = WorldSense.Vd(Order.Combat.SlotWorld);
+            if (K.Pos.XYZ.HorizontalSquareDistanceTo(stand.X, stand.Z) > 1.5 * 1.5) { StepTo(stand, Cfg.RunSpeed, 0.6f); drawTimer = 0; return; }
+        }
         // Out of sight or beyond bow range: close in to shoot.
         if (fromHere && (!Sys.Sense.CanSee(K, target) || K.Pos.XYZ.DistanceTo(target.Pos.XYZ) > 24)) { StepTo(target.Pos.XYZ, Cfg.RunSpeed, 12); drawTimer = 0; return; }
         StopMoving();

@@ -71,25 +71,77 @@ public sealed partial class GrandMaster
     private bool TeamFighting(long id, ThinkResult result) =>
         result.Orders.TryGetValue(id, out var o) ? o.Kind == OrderKind.Fight : current.TryGetValue(id, out var c) && c.Kind == OrderKind.Fight;
 
-    /// <summary>A beast going for one of a team: the others (armed, within 30) fight it with him.</summary>
-    private void GuardTheTeam(WorldSnapshot snap, List<KnightState> alive, ThinkResult result)
+    /// <summary>Health below which a Ranger runs whatever the odds.</summary>
+    public double RangerRunHealth { get; set; } = 0.35;
+
+    /// <summary>
+    /// Bill (12-09): Rangers are expert skirmishers and know when to run. Per team, against what is within 30 of them or
+    /// going for one of them:
+    /// - even odds or better: all shoot the same foe (the one on a teammate first, then the weakest), each giving ground
+    ///   to his own side so they stay spread; blade only when it is on him (the mod's Skirmish stance);
+    /// - worse odds, or raiders the Order hates near home: fall back shooting (toward the camp, drawing raiders onto the line);
+    /// - far worse, a great beast (a bear-sized foe against a small team, any dragon), no arrows, or a Ranger lost lately:
+    ///   run, scattered (each his own way, away from the foe), and the team gathers again after (KeepRangerTeams).
+    /// A man badly hurt runs whatever the rest do. The odds are what they can see: health and weapon of each side.
+    /// </summary>
+    private void RangerSkirmish(WorldSnapshot snap, List<KnightState> alive, ThinkResult result)
     {
-        if (rangerTeams.Count == 0) return;
         var at = alive.ToDictionary(k => k.EntityId);
-        foreach (var s in snap.Sightings)
+        bool lostLately = snap.TotalDays - rangerLostDays < 0.05;
+        foreach (var team in rangerTeams)
         {
-            if (s.Stance == Stance.Tolerated || s.TargetingEntityId is not long victim) continue;
-            var team = rangerTeams.FirstOrDefault(t => t.Contains(victim));
-            if (team == null || !at.TryGetValue(victim, out var vk)) continue;
-            foreach (long id in team)
+            var men = team.Where(at.ContainsKey).Select(id => at[id]).ToList();
+            if (men.Count == 0) continue;
+            var threats = snap.Sightings.Where(x => x.Stance == Stance.Unclean && !x.Tamed
+                    && (x.TargetingEntityId is long t && team.Contains(t) || men.Any(m => m.Pos.HorizontalDistanceTo(x.Pos) < 30))).ToList();
+            if (threats.Count == 0) continue;
+            var centre = new V3(men.Average(m => m.Pos.X), men.Average(m => m.Pos.Y), men.Average(m => m.Pos.Z));
+            var foeAt = new V3(threats.Average(x => x.Pos.X), threats.Average(x => x.Pos.Y), threats.Average(x => x.Pos.Z));
+            double foe = threats.Sum(x => Math.Max(1, x.Health) * Math.Max(1, x.WeaponDamage));
+            double us = men.Sum(m => Math.Max(1, m.Health) * Math.Max(1, m.Weapon.Damage) * (m.Weapon.CanShoot ? 2 : 1)); // a bow hits before it reaches them
+            double odds = foe / Math.Max(1, us);
+            bool arrows = men.Any(m => m.Weapon.CanShoot);
+            bool great = threats.Any(x => x.GroupKey.Contains("dragon") || x.Code.Contains("dragon") || x.MaxHealth >= 25 * men.Count);
+            bool hatedRaid = D.IsHated(threats[0].GroupKey) && HomeV is V3 hv0 && centre.HorizontalDistanceTo(hv0) < 200;
+            double caution = lostLately ? 0.5 : 1;
+            string what = threats.GroupBy(x => x.GroupKey).OrderByDescending(g => g.Count()).First().Key;
+            int mode = great || !arrows && odds > 0.8 || odds > 3 * caution ? 2      // run
+                     : odds > 1.2 * caution || hatedRaid ? 1                          // fall back shooting
+                     : 0;                                                             // skirmish
+            // The foe to shoot: whatever is on one of them, the weakest of those; else the weakest near.
+            var focus = threats.Where(x => x.TargetingEntityId is long t && team.Contains(t)).OrderBy(x => x.Health).FirstOrDefault()
+                        ?? threats.OrderBy(x => x.Health).ThenBy(x => x.Pos.HorizontalDistanceTo(centre)).First();
+            V3 away = (centre - foeAt).HorizontalNormalized();
+            if (double.IsNaN(away.X) || away.HorizontalLength < 0.5) away = HomeV is V3 h1 ? (h1 - centre).HorizontalNormalized() : new V3(1, 0, 0);
+            if (double.IsNaN(away.X)) away = new V3(1, 0, 0);
+            // Falling back: toward the camp if that is not toward the foe.
+            V3 back = HomeV is V3 hv && (hv - centre).HorizontalLength > 10 && Dot(((hv - centre).HorizontalNormalized()), away) > -0.2 ? hv : centre + away * 50;
+            for (int i = 0; i < men.Count; i++)
             {
-                if (id == victim || !at.TryGetValue(id, out var k) || k.Weapon.Class == WeaponClass.None || TeamFighting(id, result)) continue;
-                if (k.Pos.HorizontalDistanceTo(vk.Pos) > 30) continue;
-                Assign(result, id, new Order { Kind = OrderKind.Fight, Reason = $"the {s.GroupKey} is on {state.Knights[victim].FirstName}: his team fights it",
-                    Combat = new CombatOrder { BattleId = "team", Stance = CombatStance.Engage, TargetId = s.EntityId, Anchor = s.Pos, Facing = (s.Pos - k.Pos).HorizontalNormalized() } }, force: true);
+                var k = men[i];
+                double lateral = men.Count == 1 ? 0 : -1 + 2.0 * i / (men.Count - 1);
+                bool hurt = k.MaxHealth > 0 && k.Health / k.MaxHealth < RangerRunHealth;
+                Order o;
+                if (mode == 2 || hurt)
+                {
+                    // Scatter: each his own way, all away from it; they gather again once clear.
+                    double ang = lateral * 40 * Math.PI / 180;
+                    var dir = new V3(away.X * Math.Cos(ang) - away.Z * Math.Sin(ang), 0, away.X * Math.Sin(ang) + away.Z * Math.Cos(ang));
+                    var to = k.Pos + dir * 50;
+                    o = new Order { Kind = OrderKind.Fight, Reason = hurt && mode != 2 ? $"hurt: he runs from the {what}" : $"runs from the {what}: too much for them",
+                        Combat = new CombatOrder { BattleId = "ranger", Stance = CombatStance.FallBack, FallBackTo = to, Anchor = to, Facing = dir * -1 } };
+                }
+                else
+                    o = new Order { Kind = OrderKind.Fight, TargetEntityId = focus.EntityId,
+                        Reason = mode == 1 ? (hatedRaid ? $"harries the {what} back toward the camp" : $"falls back shooting from the {what}") : $"skirmishes with the {what}",
+                        Combat = new CombatOrder { BattleId = "ranger", Stance = CombatStance.Skirmish, TargetId = focus.EntityId, Anchor = k.Pos, Facing = (focus.Pos - k.Pos).HorizontalNormalized(),
+                            SlotOffset = new V3(lateral, 0, 0), FallBackTo = mode == 1 ? back : null } };
+                Assign(result, k.EntityId, o, force: true);
             }
         }
     }
+
+    private static double Dot(V3 a, V3 b) => a.X * b.X + a.Z * b.Z;
 
     /// <summary>After the jobs are given out: the followers go with their leader; a Ranger left alone stays by the camp.</summary>
     private void KeepRangerTeams(WorldSnapshot snap, List<KnightState> alive, ThinkResult result)

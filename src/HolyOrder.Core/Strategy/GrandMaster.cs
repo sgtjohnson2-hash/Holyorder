@@ -348,6 +348,7 @@ public sealed partial class GrandMaster
         int day = (int)Math.Floor(snap.TotalDays);
         guardRoster = GarrisonRoster(alive, day, threatLevel);
 
+        using (Phase("RangerTeams")) FormRangerTeams(snap);
         // 1. War comes first. Only squires, knights and nobles stand in the line; serfs run for the walls.
         V3? gate = state.Home is BlockPos3 h ? h.Center + state.GateDirection.HorizontalNormalized() * 9 : null;
         bool haveKeep = state.CompletedStage >= 3;
@@ -376,13 +377,9 @@ public sealed partial class GrandMaster
         var combat = marshal.Tick(warSnap, state.Knights, D, HomeV, haveKeep, gate, OnBattleFinished, state.GrandMasterId, beset);
         foreach (var shout in marshal.Shouts) result.Speech.Add(shout);
         foreach (var kv in combat) Assign(result, kv.Key, kv.Value, force: true);
-        // A Ranger fights his own fight: the one thing on him, at his own range, then back to his work.
-        foreach (var rk in alive.Where(k => !levy && state.Knights.TryGetValue(k.EntityId, out var rp) && rp.Ranger))
-        {
-            if (OnRanger(rk.EntityId) is not Sighting on) continue;
-            Assign(result, rk.EntityId, new Order { Kind = OrderKind.Fight, Reason = $"the {on.GroupKey} is on him: he fights it", TargetEntityId = on.EntityId,
-                Combat = new CombatOrder { BattleId = marshal.Current?.Id ?? "ranger", Stance = CombatStance.Engage, TargetId = on.EntityId, Anchor = rk.Pos, Facing = (on.Pos - rk.Pos).HorizontalNormalized() } }, force: true);
-        }
+        // A Ranger fights his own fight, as a skirmisher with his team (GrandMaster.RangerTeams.cs): shoot and give
+        // ground, fall back shooting, or run, as the odds are; never the line.
+        if (!levy) using (Phase("RangerSkirmish")) RangerSkirmish(snap, alive, result);
         if (marshal.Current is Battle battle && !levy)
         {
             // A keep to run to if there is one; else the shelter if the fight isn't at its mouth; else simply away from
@@ -425,9 +422,7 @@ public sealed partial class GrandMaster
             }
         }
         using (Phase("DragonComing")) DragonComing(snap, alive, result);
-        using (Phase("RangerTeams")) FormRangerTeams(snap);
         using (Phase("StandByOurOwn")) StandByOurOwn(snap, alive, result);
-        using (Phase("GuardTheTeam")) GuardTheTeam(snap, alive, result);
         using (Phase("NoteAttacks")) NoteAttacks(snap);
         var inCombat = new HashSet<long>(result.Orders.Where(o => o.Value.Kind == OrderKind.Fight).Select(o => o.Key));
 
