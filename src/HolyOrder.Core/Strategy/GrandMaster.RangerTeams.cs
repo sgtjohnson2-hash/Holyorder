@@ -94,8 +94,14 @@ public sealed partial class GrandMaster
             var men = team.Where(at.ContainsKey).Select(id => at[id]).ToList();
             if (men.Count == 0) continue;
             var threats = snap.Sightings.Where(x => x.Stance == Stance.Unclean && !x.Tamed
-                    && (x.TargetingEntityId is long t && team.Contains(t) || men.Any(m => m.Pos.HorizontalDistanceTo(x.Pos) < 30))).ToList();
+                    && (x.TargetingEntityId is long t && team.Contains(t)
+                        // bench08109: raccoons killed 7 Rangers who went to skirmish them. A small beast that is not going
+                        // for one of them is left alone; only one on them is fought.
+                        // (A pack is another matter: as many as the team, close, it is dealt with before it chooses.)
+                        || (x.MaxHealth > 15 * 1.5 || PackNear(men)) && men.Any(m => m.Pos.HorizontalDistanceTo(x.Pos) < 30))).ToList();
             if (threats.Count == 0) continue;
+            bool PackNear(List<KnightState> ms) => snap.Sightings.Count(y => y.Stance == Stance.Unclean && !y.Tamed && y.MaxHealth <= 15 * 1.5
+                                                   && ms.Any(m => m.Pos.HorizontalDistanceTo(y.Pos) < 30)) >= Math.Max(2, ms.Count);
             var centre = new V3(men.Average(m => m.Pos.X), men.Average(m => m.Pos.Y), men.Average(m => m.Pos.Z));
             var foeAt = new V3(threats.Average(x => x.Pos.X), threats.Average(x => x.Pos.Y), threats.Average(x => x.Pos.Z));
             double foe = threats.Sum(x => Math.Max(1, x.Health) * Math.Max(1, x.WeaponDamage));

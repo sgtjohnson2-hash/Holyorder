@@ -384,6 +384,8 @@ public sealed partial class BattleCommander
 
             // Wounded rotate out. Brave and zealous knights stay a little longer, as people do.
             double retreatAt = doctrine.RetreatHealth * (1.15 - 0.3 * zeal);
+            // A big beast (a bear) takes a man from 60% to dead in a few blows: against one he leaves the front early (bench08109).
+            if (hostiles.Any(h => h.MaxHealth > Math.Max(1, k.MaxHealth) * 1.5 && h.Pos.HorizontalDistanceTo(k.Pos) < 20)) retreatAt = Math.Max(retreatAt, 0.6);
             // A beast already on a wounded man runs him down if he turns his back (bench0878: five armed men killed by
             // raccoons, one at a time, on their way to the rear). He stands and fights it, as a player would.
             // Only a small beast (a raccoon, a fox, a wolf: no bigger than half again a man). A wounded man who stands
@@ -403,6 +405,22 @@ public sealed partial class BattleCommander
             {
                 var away = (k.Pos - after.Pos).HorizontalNormalized();
                 if (double.IsNaN(away.X) || away.HorizontalLength < 0.5) away = b.Facing * -1;
+                // A man cannot outrun a bear (bench08109: men died on "he runs clear"). If sound armed men are near and not
+                // past the beast, he gets behind them and they take it on the spears; else he runs clear as before.
+                var sound = fighters.Where(o => o.EntityId != k.EntityId && o.Weapon.Class != WeaponClass.None && o.HealthFraction >= 0.6
+                                                && o.Pos.HorizontalDistanceTo(k.Pos) < 30).ToList();
+                if (sound.Count >= 2)
+                {
+                    var c0 = Centroid(sound.Select(o => o.Pos));
+                    var toLine = (c0 - k.Pos).HorizontalNormalized();
+                    bool notPast = c0.HorizontalDistanceTo(after.Pos) > 3 && (double.IsNaN(toLine.X) || toLine.X * away.X + toLine.Z * away.Z > -0.3);
+                    var behind = (c0 - after.Pos).HorizontalNormalized();
+                    if (notPast && !double.IsNaN(behind.X))
+                    {
+                        orders[k.EntityId] = Make(b, CombatStance.FallBack, k, null, c0 + behind * 6, V3.Zero, $"wounded, the {after.GroupKey} after him: he gets behind the spears");
+                        continue;
+                    }
+                }
                 orders[k.EntityId] = Make(b, CombatStance.FallBack, k, null, k.Pos + away * 45, V3.Zero, $"wounded, the {after.GroupKey} after him: he runs clear");
                 continue;
             }

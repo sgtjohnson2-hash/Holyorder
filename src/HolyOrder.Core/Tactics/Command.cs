@@ -222,9 +222,10 @@ public sealed partial class BattleCommander
         double d = nearest?.Pos.HorizontalDistanceTo(f.Pos) ?? 999;
         // The fight is being given up, or he is badly hurt with something bigger than he is on him: he runs, his own way.
         bool big = nearest != null && nearest.MaxHealth > Math.Max(1, f.MaxHealth) * 1.5;
+        // bench08109: 3 lords killed by bears on "hurt, he runs from it" at ~3 hp: at 0.4 it was too late. Now 0.65.
         // bench0894: the Grand Master, hurt and holding a pickaxe, went "engaging the nearest" bear. Nobody without a weapon
         // walks up to a big beast; anyone badly hurt gets away from one.
-        if (nearest != null && d < 15 && (b.Avoiding || big && (f.HealthFraction < 0.4 || f.Weapon.Class == WeaponClass.None)))
+        if (nearest != null && d < 15 && (b.Avoiding || big && (f.HealthFraction < 0.65 || f.Weapon.Class == WeaponClass.None)))
         {
             var away = (f.Pos - nearest.Pos).HorizontalNormalized();
             if (double.IsNaN(away.X) || away.HorizontalLength < 0.5) away = b.Facing * -1;
