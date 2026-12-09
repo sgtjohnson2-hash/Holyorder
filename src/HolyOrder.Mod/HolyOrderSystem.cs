@@ -350,6 +350,13 @@ public class HolyOrderSystem : ModSystem
             }
             cfg.KeepLoadedSince = 9;
         }
+        // 0.8.129 (Bill 12-09): shields in the founding kit for nobles and men-at-arms.
+        if (cfg.KeepLoadedSince < 10)
+        {
+            foreach (var a in cfg.FoundingArms ?? new())
+                if (a.Role is "lord" or "man" && !a.Items.Any(i => i.Patterns.Any(p => p.Contains("shield-")))) a.Items.Add(HolyOrderConfig.Shield());
+            cfg.KeepLoadedSince = 10;
+        }
         if (cfg.KeepLoadedSince < 5) cfg.KeepLoadedSince = 5; // also marks the 0.8.26 sticks, 0.8.33 reeds, 0.8.34 chest and 0.8.40 kinds migrations done
         if (cfg.PolicyMigrated < 3) cfg.PolicyMigrated = 3; // 0.8.45 equipment lists, 0.8.48 food blocks, 0.8.73 founding animal codes (own counter, so it can't clash with KeepLoadedSince numbers in other branches)
         if (!cfg.CapsLifted)
@@ -2007,6 +2014,12 @@ public class HolyOrderSystem : ModSystem
                 if (wearAt >= 0 && k.KnightInv.Inventory[wearAt].Empty)
                 {
                     k.KnightInv.Inventory[wearAt].Itemstack = new ItemStack(item, 1); k.KnightInv.Inventory[wearAt].MarkDirty(); given++;
+                    continue;
+                }
+                // A shield goes on the left arm.
+                if (item.Code.Path.StartsWith("shield") && k.LeftHandItemSlot is { Empty: true } lh)
+                {
+                    lh.Itemstack = new ItemStack(item, 1); lh.MarkDirty(); given++;
                     continue;
                 }
                 var hand = k.RightHandItemSlot;
