@@ -782,6 +782,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
 
     private float scanWait;
     private WorldSense.SearchStats firstStats;
+    private BlockPos bankFor, bankStand;
 
     /// <summary>On his way to the gathering ground: by the road, or straight for it once the road search has failed.</summary>
     private void GatherWalk(V3 to)
@@ -852,7 +853,14 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 var c = workPos.ToVec3d().Add(0.5, 0, 0.5);
                 // Up to 3 blocks overhead counts as in reach (low branches); walk to the ground under it, not into the air.
                 var stand = Sys.Sense.StandBelow(workPos) ?? workPos;
-                double reach = workPos.Y > stand.Y ? 3.8 : 2.8;
+                // In the water (reeds): from the bank, at arm's length.
+                bool wet = entity.World.BlockAccessor.GetBlock(stand, BlockLayersAccess.Fluid) is { } fl && fl.IsLiquid();
+                if (wet)
+                {
+                    if (bankFor == null || !bankFor.Equals(workPos)) { bankFor = workPos.Copy(); bankStand = Sys.Sense.DryStandNear(workPos); }
+                    if (bankStand != null) stand = bankStand;
+                }
+                double reach = workPos.Y > stand.Y || wet ? 3.8 : 2.8;
                 if (K.Pos.XYZ.SquareDistanceTo(c) < reach * reach) { StopMoving(); ToolUpFor(entity.World.BlockAccessor.GetBlock(workPos), workPos); phase = 2; timer = BreakSeconds(workPos); Face(c); break; }
                 MoveTo(WorldSense.V(stand.ToVec3d().Add(0.5, 0, 0.5)), Cfg.WalkSpeed, 2f);
                 if (Failure != null) { badBlocks.Add($"{workPos.X},{workPos.Y},{workPos.Z}"); Finished = false; Failure = null; phase = 0; }
@@ -1407,6 +1415,15 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         PreferFireAgainst(target);
         var w = Weapons.Profile(K, K.RightHandItemSlot);
         double dist = K.Pos.XYZ.DistanceTo(target.Pos.XYZ);
+        // His weapon just broke and he has no other: he gets out of the line to the rear for a while rather than stand
+        // there bare-handed (bench08134: Osric's copper spear broke and he died empty-handed). Only if it is not on him
+        // right now; the Grand Master no longer counts him as armed, and his rearming is planned.
+        if (entity.World.ElapsedMilliseconds - weaponBrokeMs < 30_000 && K.RightHandItemSlot?.Empty != false
+            && entity.World.ElapsedMilliseconds - K.LastBittenMs > 1500)
+        {
+            var back = K.Pos.XYZ.SubCopy(target.Pos.XYZ); back.Y = 0;
+            if (back.Length() > 0.01) { back.Normalize(); StepTo(K.Pos.XYZ.AddCopy(back.X * 8, 0, back.Z * 8), Cfg.RunSpeed, 1f); return; }
+        }
         double reach = w.Reach + target.SelectionBox.XSize / 2;
         // A big beast (a bear: one swipe took Godfrey and Walter from 15 hp to dead, bench08116/08119) is not stood toe to
         // toe with: strike at full reach, then give ground while the arm comes back, so it has to come on to reach him and
@@ -1455,12 +1472,15 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (attackCooldown > 0 || !Sys.Sense.CanSee(K, target)) return;
         attackCooldown = w.CooldownSeconds;
         K.AnimManager.StartAnimation(w.Class == WeaponClass.Polearm ? "spear-attack" : "hit");
+        bool armedBefore = K.RightHandItemSlot?.Empty == false;
         float dealt = MeleeAdapter.Strike(K, target);
+        if (armedBefore && K.RightHandItemSlot?.Empty != false) weaponBrokeMs = entity.World.ElapsedMilliseconds;
         Sys.OnDamageDealt(K, target, dealt);
         if (bigBeast) giveGroundUntil = now0 + w.CooldownSeconds * 0.7;
     }
 
     private double giveGroundUntil, nextDodge;
+    private long weaponBrokeMs = -100_000;
     private bool dodgeLeft;
 
     private void Shoot(Entity target, float dt, bool fromHere = false)

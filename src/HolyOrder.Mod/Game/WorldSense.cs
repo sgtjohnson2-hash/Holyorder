@@ -283,6 +283,35 @@ public class WorldSense : ITerrain
         return null;
     }
 
+    /// <summary>
+    /// Dry footing within 3 blocks of a block that stands in water (a reed in the shallows): two free blocks, no water,
+    /// solid under, no more than 2 above or 3 below it. Nearest first. A reed's own cell is in the water, and the road
+    /// search into the water failed for every reed in a bed until the man had given each one up (bench08134: reed
+    /// searches "matched 50, excluded 50", every block on his can't-reach list).
+    /// </summary>
+    public BlockPos DryStandNear(BlockPos pos)
+    {
+        var ba = api.World.BlockAccessor;
+        var p = new BlockPos(0);
+        BlockPos best = null; int bestD = int.MaxValue;
+        bool Free(BlockPos q) { var b = ba.GetBlock(q); return (b.Id == 0 || b.CollisionBoxes == null || b.CollisionBoxes.Length == 0) && !(ba.GetBlock(q, BlockLayersAccess.Fluid) is { } f && f.IsLiquid()); }
+        for (int dx = -3; dx <= 3; dx++)
+            for (int dz = -3; dz <= 3; dz++)
+            {
+                int d = dx * dx + dz * dz;
+                if (d == 0 || d > 10 || d >= bestD) continue;
+                for (int dy = 2; dy >= -3; dy--)
+                {
+                    p.Set(pos.X + dx, pos.Y + dy, pos.Z + dz);
+                    var below = ba.GetBlock(p.DownCopy());
+                    if (below.Id == 0 || !below.SideSolid[BlockFacing.UP.Index] || below.BlockMaterial == EnumBlockMaterial.Leaves) continue;
+                    if (!Free(p) || !Free(p.UpCopy())) continue;
+                    best = p.Copy(); bestD = d; break;
+                }
+            }
+        return best;
+    }
+
     /// <summary>Can a man standing on the ground reach this block (eye ~1.4, reach ~3)?</summary>
     public bool ReachableFromGround(BlockPos pos) => StandBelow(pos) is BlockPos st && pos.Y - st.Y <= 3;
 

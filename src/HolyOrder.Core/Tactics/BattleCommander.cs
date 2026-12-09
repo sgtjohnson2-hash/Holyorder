@@ -37,6 +37,8 @@ public sealed class Battle
     public HashSet<long> EnemiesSeen { get; } = new();
     public int OurDeaths { get; set; }
     public int EnemyDeaths { get; set; }
+    /// <summary>Real seconds of the last enemy killed (0 = none yet).</summary>
+    public double LastEnemyDeathSeconds { get; set; }
     public HashSet<long> RotatedToRear { get; } = new();
     public HashSet<long> FlankGroup { get; } = new();
     /// <summary>Cavalry cycle per rider: waiting on the wing, charging, or rallying back to re-form.</summary>
@@ -181,7 +183,7 @@ public sealed partial class BattleCommander
                 if (Current.OurFighters.Contains(d.KnightId) || d.Pos.HorizontalDistanceTo(Current.Anchor) < 40 && d.KillerGroup == Current.EnemyGroup) Current.OurDeaths++;
             // The commander's death is seen as his death (bench0898: two commanders died and only "away from the fight" handovers were logged).
             if (Current.Command.CommanderId is long cmd && snap.Deaths.Any(d => d.KnightId == cmd)) Current.Command.CommanderDied = true;
-            foreach (var k in snap.Kills) if (Current.EnemiesSeen.Contains(k.VictimId)) Current.EnemyDeaths++;
+            foreach (var k in snap.Kills) if (Current.EnemiesSeen.Contains(k.VictimId)) { Current.EnemyDeaths++; Current.LastEnemyDeathSeconds = snap.RealSeconds; }
             Current.DamageTaken += snap.DamageTaken;
             Current.DamageDealt += snap.DamageDealt;
         }
@@ -281,7 +283,9 @@ public sealed partial class BattleCommander
         var b = Current;
         if (b.StartSeconds <= 0) b.StartSeconds = snap.RealSeconds;
         bool beastsOnly = hostiles.All(h => !h.IsPlayer && h.WeaponClass is not (WeaponClass.Ranged or WeaponClass.Firearm) && !h.GroupKey.Contains("orc") && !h.GroupKey.Contains("ork") && !h.GroupKey.Contains("goblin"));
-        if (!b.StoodDown && beastsOnly && b.EnemyDeaths == 0 && snap.RealSeconds - b.StartSeconds > BeastStalemateSeconds)
+        // Three minutes with no beast killed, counted from the start or the last kill (bench08134: one wolf of a pack
+        // killed early and the "none killed" rule never fired; 120+ in Fight for 20 minutes).
+        if (!b.StoodDown && beastsOnly && snap.RealSeconds - Math.Max(b.StartSeconds, b.LastEnemyDeathSeconds) > BeastStalemateSeconds)
         {
             b.StoodDown = true;
             doctrine.Note($"Three minutes and the {group} is neither killed nor gone. The men stand down and go back to work; whoever it goes for fights it off.");

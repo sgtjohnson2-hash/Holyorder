@@ -43,7 +43,8 @@ public sealed class EquipmentPolicy
     public Dictionary<GearSlot, List<string>> Preferences { get; set; } = new()
     {
         [GearSlot.Weapon] = ByMetal("game:blade-longsword-{m}", "game:blade-falx-{m}", "game:spear-generic-{m}", "game:blade-{m}-*")
-            .Concat(new[] { "game:spear-generic-*", "game:spear-*", "game:blade-*", "game:club-*" }).ToList(),
+            // A knapped flint spear: the weapon a young Order can make before it has a smithy (code a guess for 1.22.7).
+            .Concat(new[] { "game:spear-generic-flint", "game:spear-generic-*", "game:spear-*", "game:blade-*", "game:club-*" }).ToList(),
         // Metal axes are axe-felling-{metal}; the knapped stone ones are axe-{stone} (flint, chert, granite...) and
         // axe-bone-{stone} (1.22.7 recipes/grid/tool/axe.json).
         [GearSlot.Axe] = ByMetal("game:axe-felling-{m}").Concat(new[] { "game:axe-felling-*", "game:axe-flint", "game:axe-chert", "game:axe-obsidian", "game:axe-*" }).ToList(),

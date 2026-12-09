@@ -428,6 +428,10 @@ public sealed partial class GrandMaster
                         Combat = new CombatOrder { BattleId = battle.Id, Stance = CombatStance.Engage, TargetId = onHim.EntityId, Anchor = serf.Pos, Facing = battle.Facing } }, force: true);
                     continue;
                 }
+                // bench08134: 96-99 serfs "close up behind the line" for 20 minutes over four wolves, the camp stopped at
+                // 2/348. Against beasts only those within 10 of one close up; the rest keep working (it goes for the nearest).
+                void BackToWork0() { if (current.TryGetValue(serf.EntityId, out var co) && co.Kind == OrderKind.Fight) { current.Remove(serf.EntityId); result.Orders[serf.EntityId] = StandDown(); } else result.Orders.Remove(serf.EntityId); }
+                if (beasts && beastPos!.All(b => b.HorizontalDistanceTo(serf.Pos) > 10)) { BackToWork0(); continue; }
                 if (behindLine is V3 bl)
                 {
                     var spot = bl + new V3(rng.NextDouble() * 4 - 2, 0, rng.NextDouble() * 4 - 2);
@@ -439,7 +443,7 @@ public sealed partial class GrandMaster
                 // away stood in Fight for the whole battle and the camp stopped. A small beast not close to him is no reason
                 // to drop his work; and one whose flight keeps failing goes back to work for two minutes.
                 void BackToWork() { if (current.TryGetValue(serf.EntityId, out var co) && co.Kind == OrderKind.Fight) { current.Remove(serf.EntityId); result.Orders[serf.EntityId] = StandDown(); } else result.Orders.Remove(serf.EntityId); }
-                if (smallBeasts && beastPos!.All(b => b.HorizontalDistanceTo(serf.Pos) > 10)) { BackToWork(); continue; }
+                if (beasts && beastPos!.All(b => b.HorizontalDistanceTo(serf.Pos) > 10)) { BackToWork(); continue; }
                 string fleeReason = haveKeep ? "serfs to the keep" : "serfs flee the fight";
                 if (fleeBarred.TryGetValue(serf.EntityId, out var fb) && snap.TotalDays < fb.Until && fb.Fails >= 3) { BackToWork(); continue; }
                 if (current.TryGetValue(serf.EntityId, out var prevFlee) && prevFlee.Reason == fleeReason && serf.JobFinishedOrFailed
