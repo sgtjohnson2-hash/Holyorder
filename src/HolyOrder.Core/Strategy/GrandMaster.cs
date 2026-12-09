@@ -1215,6 +1215,11 @@ public sealed partial class GrandMaster
                 // Clergy don't bear arms; they work, craft and keep the hours.
                 if (cleric && (j.Label.StartsWith("Patrol") || j.Label.StartsWith("Crusade") || j.Label.StartsWith("Siege") || j.Label.StartsWith("Ride")
                                || j.Label.StartsWith("Guard") || j.Label == "Castle guard" || j.Label.StartsWith("Hunt") || j.Label.StartsWith("Scout"))) continue;
+                // Ladies keep to the camp (Bill 12-09): no arms, no ranging, no work more than 40 blocks out.
+                if (prof.IsLady && (j.Label.StartsWith("Patrol") || j.Label.StartsWith("Crusade") || j.Label.StartsWith("Siege") || j.Label.StartsWith("Ride")
+                                    || j.Label.StartsWith("Guard") || j.Label == "Castle guard" || j.Label.StartsWith("Hunt") || j.Label.StartsWith("Scout")
+                                    || j.Label.StartsWith("Answer the call") || j.Label.StartsWith("Night watch") || j.Label.StartsWith("Rangers")
+                                    || j.Where is V3 lw && HomeV is V3 lh && lw.HorizontalDistanceTo(lh) > 40)) continue;
                 // Each household works its own land; war and the Grand Master's summons reach everyone.
                 if (j.Fief != prof.Seat && !(j.Label.StartsWith("Crusade") || j.Label.StartsWith("Siege") || j.Label.StartsWith("Answer the call"))) continue;
                 // On strike: no bread, no work (they still forage and hunt for themselves).

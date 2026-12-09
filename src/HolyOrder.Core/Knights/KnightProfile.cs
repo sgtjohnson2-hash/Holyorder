@@ -87,7 +87,9 @@ public sealed class KnightProfile
     public int PracticeIn(string key) => Practice.TryGetValue(key, out int v) ? v : 0;
     public void AddPractice(string key, int n = 1) => Practice[key] = PracticeIn(key) + n;
 
-    public bool IsFighter => Estate is not (Estate.Serf or Estate.Burgher) && Adult && Clergy == ClergyRank.None;
+    public bool IsFighter => Estate is not (Estate.Serf or Estate.Burgher) && Adult && Clergy == ClergyRank.None && !IsLady;
+    /// <summary>A noblewoman (Bill 12-09: "Ladies should stay at camp, and not have armor"): no fights, musters or far work.</summary>
+    public bool IsLady => Female && Estate.IsLord();
 
     // ---------------- faith and standing (see Faith, Social)
     public ClergyRank Clergy { get; set; }

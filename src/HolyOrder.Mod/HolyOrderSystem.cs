@@ -2010,11 +2010,7 @@ public class HolyOrderSystem : ModSystem
             }
             else arms = Config.FoundingArms?.FirstOrDefault(a => a.Role == role);
             if (arms == null) continue;
-            var kitItems = arms.Items.AsEnumerable();
-            // A lady is a noble too (Bill: "the Nobles should start in good armor, plate"): she takes up a trade like any
-            // wife who is no fighter, but wears her house's armour (bench08130: Lady Edith and Lady Gisela died unarmoured).
-            if (role == "serf" && p.Female && p.Estate.IsLord())
-                kitItems = kitItems.Concat(Config.FoundingArms?.FirstOrDefault(a => a.Role == "lord")?.Items.Where(i => i.Patterns.Any(x => x.StartsWith("game:armor-"))) ?? Enumerable.Empty<ArmsItem>());
+            var kitItems = arms.Items.AsEnumerable(); // ladies: a trade, no armour (Bill 12-09)
             foreach (var it in kitItems)
             {
                 var item = Resolve(it.Patterns);
