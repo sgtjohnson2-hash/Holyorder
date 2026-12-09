@@ -158,10 +158,46 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         fallFromY = y;
     }
 
+    /// <summary>
+    /// Four times a second while he walks: a step ahead along the way he is moving, is there ground within 4 blocks below
+    /// his feet, and is it a column where a man has fallen before? If not he stops at the lip, the spot is remembered and
+    /// he takes it as "no way through" (a scout then goes straight, with the drop checks). bench08133: a scout on the
+    /// game's own path search walked into the same shaft 50 W of home that killed a serf in bench08130, after a man had
+    /// already fallen down it that run; the remembered drops were only looked at by straight walks.
+    /// </summary>
+    private void LipGuard()
+    {
+        if (!moving || Riding || InBoat || K.Swimming || !K.OnGround) return;
+        long now = entity.World.ElapsedMilliseconds;
+        if (now < lipCheckAt) return;
+        lipCheckAt = now + 250;
+        double mx = K.ServerPos.Motion.X, mz = K.ServerPos.Motion.Z, ml = Math.Sqrt(mx * mx + mz * mz);
+        if (ml < 0.005) return;
+        double ax = K.Pos.X + mx / ml * 1.0, az = K.Pos.Z + mz / ml * 1.0;
+        int bx = (int)Math.Floor(ax), bz = (int)Math.Floor(az), feet = (int)Math.Floor(K.Pos.Y);
+        if (bx == (int)Math.Floor(K.Pos.X) && bz == (int)Math.Floor(K.Pos.Z)) return;
+        if (entity.World.BlockAccessor.GetChunkAtBlockPos(new BlockPos(bx, feet, bz, 0)) == null) return;
+        int floor = Sys.Sense.FloorBelow(bx, feet + 1, bz, 8);
+        int drop = feet - 1 - floor;
+        bool known = Sys.KnownDrop(bx, bz);
+        if (drop <= 4 && !(known && drop > 2)) return;
+        StopMoving();
+        Sys.NoteDrop(bx, bz);
+        if (now - lipLoggedAt > 30_000)
+        {
+            lipLoggedAt = now;
+            entity.World.Logger.Notification("[HolyOrder] drop ahead: {0} ({1}) stopped at {2:0},{3:0},{4:0}; drop {5}{6}; order {7}",
+                K.GetName(), K.EntityId, K.Pos.X, K.Pos.Y, K.Pos.Z, drop, known ? " (known)" : "", Order == null ? "none" : Order.Kind + ":" + Order.Reason);
+        }
+        OnNoPath();
+    }
+    private long lipCheckAt, lipLoggedAt;
+
     public override void OnGameTick(float dt)
     {
         if (entity.World.Side != EnumAppSide.Server || !entity.Alive || Sys == null || path == null || released) return;
         WatchForFall();
+        LipGuard();
         // Load valve: on a struggling server, members far from players and not fighting act every Nth tick.
         int every = Sys.ThinkEvery(K, Finished ? null : Order);
         if (every > 1)
@@ -801,6 +837,10 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                             Order.Target is V3 tg2 ? K.Pos.XYZ.DistanceTo(WorldSense.Vd(tg2)) : -1, travelBlocked, st.Matched, st.Excluded, st.Unreachable, st.PitOnly, st.Cached,
                             firstStats.Matched, firstStats.Excluded, firstStats.Unreachable, firstStats.PitOnly, firstStats.Cached, gatherStraight);
                     }
+                    // Standing at the spot he was sent to and nothing of the kind within 20: it has been dug or cut out
+                    // (bench08133: clay "matched 0" two blocks from a bank by the shelter, the bank long since dug).
+                    // Said so, the spot is given up at once instead of after three more trips.
+                    if (Order.Target is V3 sent && Reached(sent, 8) && firstStats.Matched == 0 && !firstStats.Cached) { Fail("spot empty"); return; }
                     Fail("none found"); return;
                 }
                 EquipToolFor(kind);
@@ -998,11 +1038,31 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (huntChase > 90 && K.Pos.XYZ.DistanceTo(target.Pos.XYZ) > 6) { Tally("prey got away"); Fail("it got away"); return; }
         // A bowman stalks (at a walk, so as not to start it) to within a long bowshot and shoots from there, rather than
         // running it down: game is taken from ambush. Once it is hit and bolts, or comes at him, it is as any fight.
+        // bench08133: two kitted Rangers died hunting, to pigs and a bear, one with his flint knife in hand. A big beast
+        // (not the prey) that comes for him ends the hunt: the fight is the Grand Master's (Ranger skirmish, battle) to
+        // order, not a hunter's to stand in with a knife.
+        var myHp = K.GetBehavior<EntityBehaviorHealth>();
+        if (myHp != null && entity.World.GetEntitiesAround(K.Pos.XYZ, 8, 4, e => e != target && e.Alive && e is EntityAgent && e is not EntityKnight && e is not EntityPlayer
+                && !e.Code.Path.Contains("tamed") && !e.WatchedAttributes.HasAttribute("ownedby")
+                && new[] { "bear", "wolf", "hyena", "boar", "pig-wild-male", "warg", "lion", "tiger", "troll", "dragon", "drake" }.Any(w => e.Code.Path.Contains(w))
+                && e.GetBehavior<EntityBehaviorHealth>() is { } eh && eh.MaxHealth > myHp.MaxHealth * 1.5f).Length > 0)
+        { Tally("hunts broken off"); Fail("a beast came on him"); return; }
         if (BowFirst())
         {
             double hd = K.Pos.XYZ.DistanceTo(target.Pos.XYZ);
             if (hd > 16 || !Sys.Sense.CanSee(K, target)) { StepTo(target.Pos.XYZ, Cfg.WalkSpeed, 14); drawTimer = 0; return; }
             if (hd > CloseQuarters) { Shoot(target, dt, fromHere: true); return; }
+            // It has turned and is on him (a wounded pig charges): a bowman gives ground and shoots again rather than
+            // knife it, while he is sound; hurt, he lets it go.
+            if (myHp != null && myHp.Health < myHp.MaxHealth * 0.5f) { Tally("prey got away"); Fail("it turned on him: he lets it go"); return; }
+            var away = K.Pos.XYZ.SubCopy(target.Pos.XYZ); away.Y = 0;
+            if (away.Length() > 0.01 && entity.World.ElapsedMilliseconds - K.LastBittenMs > 1500)
+            {
+                away.Normalize();
+                StepTo(K.Pos.XYZ.AddCopy(away.X * 5, 0, away.Z * 5), Cfg.RunSpeed, 0.6f);
+                drawTimer = 0;
+                return;
+            }
         }
         Attack(target, dt, chase: true);
     }

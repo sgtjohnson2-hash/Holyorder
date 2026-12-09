@@ -1653,6 +1653,9 @@ public sealed partial class GrandMaster
             // "given up", removed here after gatherers failed at or near them).
             var mem = state.Resources.Where(r => r.Kind == o.ResourceKind && r.Pos.Center.HorizontalDistanceTo(t) < 16).OrderBy(r => r.Pos.Center.HorizontalDistanceTo(t)).FirstOrDefault();
             if (mem != null) mem.Failures++;
+            // Dug or cut out: every spot of that kind there is given up now (the man stood on it and saw none within 20).
+            if (k.LastJobFailure?.Contains("spot empty") == true)
+                foreach (var r in state.Resources.Where(r => r.Kind == o.ResourceKind && r.Pos.Center.HorizontalDistanceTo(t) < 16)) r.Failures = Math.Max(r.Failures, 3);
             if (o.ResourceKind is string rk && k.LastJobFailure is string why) lastGatherFailure[rk] = why;
         }
         current.Remove(k.EntityId);

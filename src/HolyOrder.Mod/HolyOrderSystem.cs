@@ -2062,7 +2062,7 @@ public class HolyOrderSystem : ModSystem
     /// home, the third fatal fall). Not saved: the next fall marks it again.
     /// </summary>
     private readonly HashSet<(int, int)> knownDrops = new();
-    public void NoteDrop(int x, int z) { if (knownDrops.Count < 2000) knownDrops.Add((x, z)); }
+    public void NoteDrop(int x, int z) { if (knownDrops.Count < 2000 && knownDrops.Add((x, z)) && knownDrops.Count % 25 == 1) sapi.Logger.Notification("[HolyOrder] known drop marked at {0},{1} ({2} marked)", x, z, knownDrops.Count); }
     public bool KnownDrop(int x, int z) => knownDrops.Count > 0 && knownDrops.Contains((x, z));
 
     private readonly Dictionary<string, long> searchLogged = new();
