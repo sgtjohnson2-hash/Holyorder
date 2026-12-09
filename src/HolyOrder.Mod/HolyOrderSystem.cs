@@ -984,11 +984,54 @@ public class HolyOrderSystem : ModSystem
     /// Let go of columns nobody of ours has stood in for 2 real minutes (a column a man only walked through), unless a
     /// player is close: otherwise every column a man ever crossed would stay loaded for good and the server would fill up.
     /// </summary>
+    private double lastTouch;
+    private System.Reflection.FieldInfo touchChunk, touchMap;
+    private bool touchLooked;
+
+    /// <summary>
+    /// The 1.22.7 server chunk has no keep-loaded flag (the full member dump, bench0894): ServerChunk has Int64
+    /// lastReadOrWrite and ServerMapChunk Byte UnloadGeneration, which look like what the unloader goes by. GUESS: every
+    /// 10 s each held column's chunks are marked read now and its map chunk's unload count set back to 0, as if a player
+    /// were using them. Reloading columns that do drop (0.8.85) stays as the safety net.
+    /// </summary>
+    private void TouchHeld(double now)
+    {
+        if (now - lastTouch < 10 || forcedColumns.Count == 0) return;
+        lastTouch = now;
+        int cs = GlobalConstants.ChunkSize, height = sapi.WorldManager.MapSizeY / cs;
+        long ms = sapi.World.ElapsedMilliseconds;
+        const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        foreach (long key in forcedColumns.Keys)
+        {
+            int cx = (int)(key >> 32), cz = (int)(uint)key;
+            var mc = sapi.WorldManager.GetMapChunk(cx, cz);
+            if (mc == null) continue;
+            if (!touchLooked)
+            {
+                touchLooked = true;
+                touchMap = mc.GetType().GetField("UnloadGeneration", all);
+                var c0 = Enumerable.Range(0, height).Select(cy => sapi.WorldManager.GetChunk(cx, cy, cz)).FirstOrDefault(c => c != null);
+                touchChunk = c0?.GetType().GetField("lastReadOrWrite", all);
+                sapi.Logger.Notification("[HolyOrder] held columns touched by: {0}, {1}", touchChunk?.Name ?? "no lastReadOrWrite", touchMap?.Name ?? "no UnloadGeneration");
+            }
+            try
+            {
+                if (touchMap != null && touchMap.FieldType == typeof(byte)) touchMap.SetValue(mc, (byte)0);
+                if (touchChunk != null && touchChunk.FieldType == typeof(long))
+                    for (int cy = 0; cy < height; cy++)
+                        // Never set back: if the field counts in another clock than the world's, this does nothing rather than harm.
+                        if (sapi.WorldManager.GetChunk(cx, cy, cz) is { } c && (long)touchChunk.GetValue(c) < ms) touchChunk.SetValue(c, ms);
+            }
+            catch { }
+        }
+    }
+
     private void ReleaseColumns()
     {
         double now = sapi.World.ElapsedMilliseconds / 1000.0;
         // Live view of our held columns, key (long)cx << 32 | (uint)cz, for wyrmbond to check before it releases one.
         if (!sapi.ObjectCache.ContainsKey("holyorder.heldColumns")) sapi.ObjectCache["holyorder.heldColumns"] = forcedColumns.Keys;
+        TouchHeld(now);
         if (now - lastRelease < 30) return;
         lastRelease = now;
         int cs = GlobalConstants.ChunkSize;
