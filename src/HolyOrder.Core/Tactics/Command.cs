@@ -242,7 +242,7 @@ public sealed partial class BattleCommander
         {
             bool own = tickProfiles.GetValueOrDefault(f.EntityId)?.ServesKnightId == lord.EntityId;
             bool lanceHeir = !own && tickProfiles.GetValueOrDefault(lord.EntityId)?.ServesKnightId is long ll && ll == tickProfiles.GetValueOrDefault(f.EntityId)?.ServesKnightId;
-            string whose = own ? "my lord's banner" : lanceHeir ? $"{tickProfiles.GetValueOrDefault(lord.EntityId)?.FirstName ?? "the senior man"}, who has taken up our fallen lord's banner" : $"the nearest officer, {tickProfiles.GetValueOrDefault(lord.EntityId)?.FirstName ?? "a brother"}";
+            string whose = own ? "my lord's banner" : lanceHeir ? $"{tickProfiles.GetValueOrDefault(lord.EntityId)?.FirstName ?? "the senior man"}, who {(tickProfiles.GetValueOrDefault(f.EntityId)?.ServesKnightId is long myLord && tickProfiles.ContainsKey(myLord) ? "carries our banner while our lord is off the field" : "has taken up our fallen lord's banner")}" : $"the nearest officer, {tickProfiles.GetValueOrDefault(lord.EntityId)?.FirstName ?? "a brother"}";
             return Make(b, CombatStance.FallBack, f, null, lord.Pos, V3.Zero, "out of touch: rallying on " + whose);
         }
         return Make(b, CombatStance.FallBack, f, null, commander.Pos, V3.Zero, "out of touch: rallying on the commander");

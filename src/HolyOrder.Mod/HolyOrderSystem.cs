@@ -1376,8 +1376,8 @@ public class HolyOrderSystem : ModSystem
             var ko = kk2.GetBehavior<EntityBehaviorKnightBrain>()?.Order;
             by = $" killer={kk2.GetName()} ({kk2.EntityId}) killer-role={(kp == null ? "?" : kp.Ranger ? "Ranger" : kp.Estate.ToString())} killer-weapon={kk2.RightHandItemSlot?.Itemstack?.Collectible?.Code?.ToString() ?? "none"} killer-order={(ko == null ? "none" : ko.Kind + ":" + ko.Reason)} killer-distance={kk2.Pos.DistanceTo(k.Pos):0.0}";
         }
-        sapi.Logger.Notification("[HolyOrder] death-state: {0} ({1}) role={2} weapon={3} hungry={4} satiety={5:0.00} health-before={6} order={7}{8}",
-            k.GetName(), k.EntityId, role, held, satD < 0.3 ? "yes" : "no", satD, before, ord, by);
+        sapi.Logger.Notification("[HolyOrder] death-state: {0} ({1}) role={2} weapon={3} hungry={4} satiety={5:0.00} health-before={6} order={7}{8} gear=[{9}]",
+            k.GetName(), k.EntityId, role, held, satD < 0.3 ? "yes" : "no", satD, before, ord, by, GearOf(k));
         lastHealth.Remove(k.EntityId);
     }
 
@@ -2039,9 +2039,31 @@ public class HolyOrderSystem : ModSystem
                 given += n - (left?.StackSize ?? 0);
             }
         }
+        // Bill 12-09: what each fighting man was given to wear and carry (the tester could not see it otherwise).
+        foreach (var id in state.Knights.Keys)
+            if (sapi.World.GetEntityById(id) is EntityKnight gk && state.Knights.TryGetValue(id, out var gp) && (gp.Ranger || gp.IsFighter))
+                sapi.Logger.Notification("[HolyOrder] founding gear: {0} ({1}) {2}: {3}", gk.GetName(), id, gp.Ranger ? "Ranger" : gp.Estate.ToString(), GearOf(gk));
         if (tradeCount.Count > 0)
             state.Doctrine.Note("The serfs come with the tools of their trades: " + string.Join(", ", tradeCount.Select(kv => $"{kv.Value} {kv.Key}{(kv.Value == 1 ? "" : "s")}")) + ".");
         return given;
+    }
+
+    /// <summary>An item's code, with the attributes that make its variant (round shields: metal, wood, deco).</summary>
+    private static string StackName(ItemStack st)
+    {
+        if (st == null) return "none";
+        string code = st.Collectible?.Code?.ToString() ?? "?";
+        var parts = new[] { "metal", "wood", "deco" }.Where(a => st.Attributes?.HasAttribute(a) == true).Select(a => $"{a}:{st.Attributes.GetString(a)}").ToList();
+        return parts.Count == 0 ? code : $"{code}{{{string.Join(",", parts)}}}";
+    }
+
+    /// <summary>Hand, offhand and worn gear, for logs and /holyorder gear.</summary>
+    public static string GearOf(EntityKnight k)
+    {
+        var inv = k.KnightInv?.Inventory;
+        if (inv == null) return "no inventory";
+        string S(int i) => inv[i].Empty ? "none" : StackName(inv[i].Itemstack);
+        return $"hand {S(KnightSlots.RightHand)}, offhand {S(KnightSlots.LeftHand)}, head {S(KnightSlots.Head)}, body {S(KnightSlots.Body)}, legs {S(KnightSlots.Legs)}";
     }
 
     private (int Rations, int Beasts) FoundingProvisions(Vec3d at)
@@ -2585,6 +2607,26 @@ public class HolyOrderSystem : ModSystem
                     lines.Add("Every 7th day: the Sabbath. Daily: Kindling at dawn, Zenith at noon, Embers at dusk, Vigil at night.");
                     foreach (var c in state.Ceremonies) lines.Add($"Coming: {c.Title} on day {c.DueDays:0.0}.");
                     return TextCommandResult.Success(string.Join("\n", lines));
+                })
+            .EndSubCommand()
+            .BeginSubCommand("gear")
+                .WithDescription("What a member has on: right hand, offhand, head, body, legs (with shield attributes). 'all' sums the Order.")
+                .WithArgs(p.Word("name"))
+                .HandleWith(args =>
+                {
+                    string q = (string)args[0];
+                    var bodies = state.Knights.Keys.Select(id => sapi.World.GetEntityById(id) as EntityKnight).Where(k => k != null).ToList();
+                    if (q == "all")
+                    {
+                        var tally = new Dictionary<string, int>();
+                        foreach (var k in bodies)
+                            foreach (var idx in new[] { KnightSlots.LeftHand, KnightSlots.Head, KnightSlots.Body, KnightSlots.Legs })
+                                if (!k.KnightInv.Inventory[idx].Empty) { string c = StackName(k.KnightInv.Inventory[idx].Itemstack); tally[c] = tally.GetValueOrDefault(c) + 1; }
+                        return TextCommandResult.Success(tally.Count == 0 ? "Nobody wears armour or carries a shield." : string.Join("\n", tally.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Value} x {kv.Key}")));
+                    }
+                    var hits = bodies.Where(k => (state.Knights.TryGetValue(k.EntityId, out var pr) ? pr.Name : k.GetName()).Contains(q, StringComparison.OrdinalIgnoreCase)).Take(6).ToList();
+                    if (hits.Count == 0) return TextCommandResult.Error("No loaded member of that name.");
+                    return TextCommandResult.Success(string.Join("\n", hits.Select(k => $"{k.GetName()} ({k.EntityId}): {GearOf(k)}")));
                 })
             .EndSubCommand()
             .BeginSubCommand("person")
