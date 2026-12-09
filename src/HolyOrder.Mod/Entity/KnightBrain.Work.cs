@@ -287,7 +287,7 @@ public partial class EntityBehaviorKnightBrain
                 return;
             default:
                 if (Pack.Any(s => !s.Empty && !Weapons.IsWeapon(s.Itemstack) && s.Itemstack.Collectible.Tool == null) && ChestInv != null)
-                    AtChest(() => { DepositAll(); Done(); });
+                    StoreAndDone();
                 else Done();
                 return;
         }
@@ -376,7 +376,7 @@ public partial class EntityBehaviorKnightBrain
             return;
         }
         if (ChestInv == null) { Done(); return; }
-        AtChest(() => { DepositAll(); Done(); });
+        StoreAndDone();
     }
 
     /// <summary>Empty the tithe chest into his pack (as far as it holds), then into the stores.</summary>
@@ -414,7 +414,7 @@ public partial class EntityBehaviorKnightBrain
             return;
         }
         if (ChestInv == null) { Done(); return; }
-        AtChest(() => { DepositAll(); Done(); });
+        StoreAndDone();
     }
 
     private BlockPos FindBlockNear(BlockPos around, int r, System.Func<Block, bool> match)
@@ -593,7 +593,7 @@ public partial class EntityBehaviorKnightBrain
             default:
                 K.AnimManager.StopAnimation("fishingpole-idle");
                 if (ChestInv == null) { Done(); return; }
-                AtChest(() => { DepositAll(); Done(); });
+                StoreAndDone();
                 return;
         }
     }

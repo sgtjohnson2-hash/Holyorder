@@ -217,7 +217,7 @@ public partial class EntityBehaviorKnightBrain
         if (eggBox >= boxes.Count)
         {
             if (ChestInv == null || !Pack.Any(s => !s.Empty && Items.Matches(s.Itemstack, eq.EggPattern))) { Done(); return; }
-            AtChest(() => { DepositAll(); Done(); });
+            StoreAndDone();
             return;
         }
         var pos = boxes[eggBox];

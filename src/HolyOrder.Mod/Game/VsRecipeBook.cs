@@ -416,6 +416,17 @@ public class VsMaterialCatalog : IMaterialCatalog
                 : "ashenregalia:orderbanner-sun-ground-north";
             if (BlockExists(code)) return (code, 1);
         }
+        // The cellar's stores: a storage vessel keeps food as a player keeps it down there; any other chest if the Order
+        // has one in hand and no vessel.
+        if (p.Material == Material.Chest && p.Tag == "cellar" && cfg.Materials.TryGetValue("Chest", out var chests)
+            && chests.FirstOrDefault(o => o.Item.Contains("storagevessel")) is { } vessel)
+        {
+            var have = Stock();
+            if (have.Keys.Any(k => Glob.Match(vessel.Item, k))) return (vessel.Item, vessel.Quantity);
+            var other = ItemFor(p.Material);
+            if (other is (string ok, _) && have.Keys.Any(k => Glob.Match(ok, k))) return other;
+            return (vessel.Item, vessel.Quantity);
+        }
         return ItemFor(p.Material);
     }
 

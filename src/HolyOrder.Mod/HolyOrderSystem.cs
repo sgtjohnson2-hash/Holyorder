@@ -965,8 +965,28 @@ public class HolyOrderSystem : ModSystem
         if (HomeChest != null && Items.ContainerAt(sapi.World, HomeChest) is IInventory chest)
             foreach (var s in Items.Slots(chest)) AddSlot(s, knights.FirstOrDefault());
         else HomeChest = null;
+        // The cellar's stores are the Order's too.
+        if (CellarOf(state) is BlockPos cel && Items.ContainerAt(sapi.World, cel) is IInventory cellarInv)
+            foreach (var s in Items.Slots(cellarInv)) AddSlot(s, knights.FirstOrDefault());
         stock[EquipmentPolicy.FoodKey] = (int)satiety;
         return stock;
+    }
+
+    /// <summary>The motherhouse's cellar stores (0.8.139: the hall stage's dug cellar, its chest spot tagged), once a container stands there.</summary>
+    public BlockPos CellarChestFor(EntityKnight k)
+    {
+        var state = FactionOf(k.EntityId).State;
+        if (state != null && state.Knights.TryGetValue(k.EntityId, out var p) && p.FiefName != null) return null; // a fief keeps its own
+        return CellarOf(state);
+    }
+
+    private BlockPos CellarOf(FactionState st)
+    {
+        if (st == null || !st.CellarChestPlanned || st.Layout.Count <= 3) return null;
+        var spot = st.Layout[3].Placements.FirstOrDefault(x => x.Tag == HolyOrder.Core.Building.CastlePlanner.CellarChestTag);
+        if (spot == null) return null;
+        var bp = new BlockPos(spot.Pos.X, spot.Pos.Y, spot.Pos.Z, 0);
+        return Items.ContainerAt(sapi.World, bp) != null ? bp : null;
     }
 
     /// <summary>The chest a member fetches from and stores into: his fief's own chest once it stands, else the motherhouse's.</summary>

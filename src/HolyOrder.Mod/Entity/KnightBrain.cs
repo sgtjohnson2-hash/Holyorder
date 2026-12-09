@@ -105,6 +105,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         mountTries = 0;
         goodsCheck = goodsWaited = 0;
         searchRing = 0;
+        cellarDone = storingCellar = false; cellarSince = 0;
         gatherStraight = false; gatherStraightTries = 0; badRetried = false;
         // Blocks he couldn't get at are forgotten after a while: the way may be open now, or he was somewhere else
         // (bench08132: searches matched up to 52 reeds and every one was on his "can't reach" list from earlier jobs).
@@ -335,7 +336,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             case OrderKind.Patrol: Patrol(); break;
             case OrderKind.Gather: Gather(dt); break;
             case OrderKind.Hunt: Hunt(dt); break;
-            case OrderKind.Deposit: AtChest(() => { DepositAll(); Done(); }); break;
+            case OrderKind.Deposit: StoreAndDone(); break;
             case OrderKind.Equip: AtChest(() => { EquipFromChest(); Done(); }); break;
             case OrderKind.Eat: Eat(); break;
             case OrderKind.Craft: Craft(dt); break;
@@ -680,6 +681,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     /// </summary>
     private void OnNoPath()
     {
+        if (storingCellar) { storingCellar = false; cellarDone = true; if (Order?.Kind == OrderKind.Eat) travelBlocked = true; Sys?.NoteFail("Store: no path to the cellar, to the chest instead"); return; }
         if (moveTarget != null) Sys?.NoteNoPathTo(K, moveTarget);
         // Whatever he was sent to do, a man below ground whose every route fails is trapped: start the dig-out clock
         // now (before, only some jobs reached it, and trapped men failed "Gather: no path" thousands of times).
@@ -833,7 +835,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (inv.FreeCarrySlots() == 0 || gathered >= Math.Max(1, Order.Quantity))
         {
             if (Sys.ChestFor(K) != null && phase != 9) { phase = 9; }
-            if (phase == 9) { AtChest(() => { DepositAll(); Done(); }); return; }
+            if (phase == 9) { StoreAndDone(); return; }
             Done();
             return;
         }
@@ -1636,6 +1638,39 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private IInventory ChestInv => Sys.ChestFor(K) is BlockPos c ? Items.ContainerAt(entity.World, c) : null;
 
     /// <summary>Everything into the chest except the tools and weapons this knight uses.</summary>
+    /// <summary>
+    /// Home with what he carries: food first down to the cellar's stores if they stand (Bill's early-game storage thread,
+    /// 0.8.139: the hall's dug cellar keeps food cool once its door is hung), then the rest into the chest as before.
+    /// No route to the cellar, or it is full: everything goes to the chest.
+    /// </summary>
+    private void StoreAndDone()
+    {
+        if (!cellarDone && Sys.CellarChestFor(K) is BlockPos cel && CarriesFood())
+        {
+            var c = cel.ToVec3d().Add(0.5, 0, 0.5);
+            if (cellarSince == 0) cellarSince = entity.World.ElapsedMilliseconds;
+            if (entity.World.ElapsedMilliseconds - cellarSince > 60_000) { cellarDone = true; }
+            else if (K.Pos.XYZ.SquareDistanceTo(c) > 3 * 3) { storingCellar = true; MoveTo(WorldSense.V(c), Cfg.WalkSpeed, 2); return; }
+            else
+            {
+                StopMoving(); Face(c);
+                if (Items.ContainerAt(entity.World, cel) is IInventory cellar)
+                    foreach (var s in Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry))
+                    {
+                        if (s.Empty || Items.Satiety(s.Itemstack, entity.World, entity) <= 0) continue;
+                        s.Itemstack = Items.Give(Items.Slots(cellar), s.Itemstack, entity.World);
+                        s.MarkDirty();
+                    }
+                cellarDone = true;
+            }
+        }
+        storingCellar = false;
+        AtChest(() => { DepositAll(); Done(); });
+    }
+    private bool cellarDone, storingCellar;
+    private long cellarSince;
+    private bool CarriesFood() => Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry).Any(s => !s.Empty && Items.Satiety(s.Itemstack, entity.World, entity) > 0);
+
     public void DepositAll()
     {
         var chest = ChestInv;
@@ -1750,6 +1785,17 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             eatCarrier = 0;
             if (Order.Target is V3 camp && !Reached(camp, 4) && !travelBlocked) { MoveTo(camp, Cfg.WalkSpeed, 3); return; }
             Fail("no food at hand"); return;
+        }
+        // The food may be down in the cellar (StoreAndDone puts it there first): he eats there if the chest has none.
+        if (Sys.CellarChestFor(K) is BlockPos cel && !(ChestInv is IInventory ci && Items.Slots(ci).Any(s => !s.Empty && Items.Satiety(s.Itemstack, entity.World, entity) > 0))
+            && !travelBlocked && Items.ContainerAt(entity.World, cel) is IInventory cellar)
+        {
+            var c = cel.ToVec3d().Add(0.5, 0, 0.5);
+            if (K.Pos.XYZ.SquareDistanceTo(c) > 3 * 3) { storingCellar = true; MoveTo(WorldSense.V(c), Cfg.WalkSpeed, 2); return; }
+            StopMoving(); Face(c); storingCellar = false;
+            while (Satiety < Cfg.MaxSatiety * 0.8f && TryEat(Items.Slots(cellar))) { }
+            Done();
+            return;
         }
         AtChest(() =>
         {
@@ -2219,7 +2265,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             phase = 2;
             return;
         }
-        AtChest(() => { DepositAll(); Done(); });
+        StoreAndDone();
     }
 
     /// <summary>Porter: take goods from one chest, carry them to another (a fief's), unload them there.</summary>
