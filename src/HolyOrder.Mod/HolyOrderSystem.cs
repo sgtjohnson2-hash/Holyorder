@@ -747,6 +747,9 @@ public class HolyOrderSystem : ModSystem
             Year = sapi.World.Calendar.Year,
             DayOfYear = sapi.World.Calendar.DayOfYear,
             DaysPerMonth = sapi.World.Calendar.DaysPerMonth,
+            Season = SeasonAtHome(),
+            StormInDays = StormInDays(out bool stormActive),
+            StormActive = stormActive,
             RealSeconds = sapi.World.ElapsedMilliseconds / 1000.0,
             HomeNoPathRecent = HomeNoPathRecent(),
             Vendettas = Vendettas(),
@@ -1254,6 +1257,24 @@ public class HolyOrderSystem : ModSystem
                 var pos = WorldSense.B(p.Pos);
                 if (sapi.World.BlockAccessor.GetBlockEntity(pos) is BlockEntityContainer) { HomeChest = pos; return; }
             }
+    }
+
+    /// <summary>The season at home (GetSeason: hemisphere and the server's calendar applied).</summary>
+    private int? SeasonAtHome()
+    {
+        try { return state?.Home is BlockPos3 h ? (int)sapi.World.Calendar.GetSeason(new BlockPos(h.X, h.Y, h.Z)) : null; }
+        catch { return null; }
+    }
+
+    /// <summary>Days to the next temporal storm, as the game's own warning knows it (everyone hears the warning in chat).</summary>
+    private double? StormInDays(out bool active)
+    {
+        active = false;
+        if (sapi.World.Config.GetString("temporalStorms", "sometimes") == "off") return null;
+        var data = sapi.ModLoader.GetModSystem<SystemTemporalStability>()?.StormData;
+        if (data == null) return null;
+        active = data.nowStormActive;
+        return data.nextStormTotalDays - sapi.World.Calendar.TotalDays;
     }
 
     public void OnChestPlaced(BlockPos pos)

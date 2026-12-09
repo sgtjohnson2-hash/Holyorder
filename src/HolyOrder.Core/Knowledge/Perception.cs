@@ -192,6 +192,12 @@ public sealed class WorldSnapshot
     /// <summary>Day of the year from 0, and days per month, from the server's calendar (for the holy days).</summary>
     public int DayOfYear { get; init; }
     public int DaysPerMonth { get; init; } = 9;
+    /// <summary>The season at home (the game's EnumSeason: 0 spring, 1 summer, 2 autumn, 3 winter, hemisphere applied).
+    /// Null when the mod didn't say (tests, old builds): no winter planning then.</summary>
+    public int? Season { get; init; }
+    /// <summary>Game days until the next temporal storm (negative or zero while one rages); null if storms are off or unknown.</summary>
+    public double? StormInDays { get; init; }
+    public bool StormActive { get; init; }
     /// <summary>Server uptime in real seconds, for short timeouts.</summary>
     public double RealSeconds { get; init; }
     /// <summary>Times in the last 3 real minutes that someone found no route to a spot within 10 blocks of home.</summary>

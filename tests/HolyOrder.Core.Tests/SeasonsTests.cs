@@ -1,0 +1,62 @@
+using HolyOrder.Core;
+using HolyOrder.Core.Building;
+using HolyOrder.Core.Knights;
+using HolyOrder.Core.Knowledge;
+using HolyOrder.Core.Strategy;
+using HolyOrder.Core.Tactics;
+
+namespace HolyOrder.Core.Tests;
+
+/// <summary>Research 12-09: winter prep (wiki Guide:Prepare for Winter) and temporal storms (wiki Temporal storm).</summary>
+public class SeasonsTests
+{
+    private static (GrandMaster gm, FactionState s) Order()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0 };
+        s.Layout = CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
+        s.CompletedStage = 3;
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(9));
+        for (int i = 1; i <= 8; i++) gm.RegisterKnight(i, 0, estate: i <= 2 ? Estate.Noble : Estate.ManAtArms);
+        s.Knights[8].Ranger = true;
+        return (gm, s);
+    }
+
+    private static ThinkResult Tick(GrandMaster gm, double day, Func<long, V3> at, int? season = null, double? storm = null, bool active = false, int food = 1_000_000) => gm.Think(new WorldSnapshot
+    {
+        TotalDays = day, DayOfYear = 40, HourOfDay = 10, HomeChestExists = true, Season = season, StormInDays = storm, StormActive = active,
+        Knights = Enumerable.Range(1, 8).Select(i => new KnightState { EntityId = i, Pos = at(i), Health = 15, MaxHealth = 15, Satiety = 1,
+            FreeSlots = 8, JobFinishedOrFailed = true, Weapon = WeaponProfile.Unarmed }).ToList(),
+        Stockpile = { [EquipmentPolicy.FoodKey] = food }
+    }, new FlatTerrain());
+
+    [Fact]
+    public void TheLarderIsFilledForWinterFromAutumn()
+    {
+        var (gm, _) = Order();
+        // Ten days' food for eight: plenty in summer, short in autumn (two seasons of 27 days still to come).
+        int tenDays = (int)(new EquipmentPolicy().SatietyPerKnightPerDay * 8 * 10);
+        Tick(gm, 1, i => new V3(i, 100, 0), season: 1, food: tenDays);
+        Assert.DoesNotContain(gm.LastJobs, j => j.Label.Contains("larder") || j.Label.StartsWith("Hunt"));
+        Tick(gm, 1.01, i => new V3(i, 100, 0), season: 2, food: tenDays);
+        Assert.Contains(gm.LastJobs, j => j.Label.Contains("larder") || j.Label.StartsWith("Hunt") || j.Label.StartsWith("Forage"));
+    }
+
+    [Fact]
+    public void OnTheStormWarningAllComeInAndFarRangersWaitItOut()
+    {
+        var (gm, s) = Order();
+        V3 At(long i) => i == 8 ? new V3(300, 100, 0) : i == 7 ? new V3(90, 100, 0) : new V3(i, 100, 0);
+        var r = Tick(gm, 1, At, storm: 0.3);
+        Assert.Equal("in from the storm", r.Orders[7].Reason);
+        Assert.Equal(OrderKind.MoveTo, r.Orders[7].Kind);
+        Assert.Equal("waits out the storm", r.Orders[8].Reason);
+        // No work far out while it lasts.
+        var far = gm.LastJobs.Where(j => j.Label.StartsWith("Scout") || j.Label.StartsWith("Rangers") || j.Label.StartsWith("Patrol")).ToList();
+        Assert.Empty(far);
+        Assert.Contains(s.Doctrine.Chronicle, c => c.Contains("storm"));
+        // Long before a storm, nothing of this.
+        var (gm2, _) = Order();
+        var r2 = Tick(gm2, 1, At, storm: 5);
+        Assert.DoesNotContain(r2.Orders.Values, o => o.Reason.Contains("storm"));
+    }
+}

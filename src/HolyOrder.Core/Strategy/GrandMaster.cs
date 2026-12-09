@@ -470,6 +470,7 @@ public sealed partial class GrandMaster
                     && (bt.StoodDown || !snap.Sightings.Any(x => x.GroupKey == bt.EnemyGroup && x.Pos.HorizontalDistanceTo(k.Pos) < 35) && k.Pos.HorizontalDistanceTo(bt.Anchor) > 70))
                 { current.Remove(k.EntityId); result.Orders[k.EntityId] = StandDown(); }
         using (Phase("DragonComing")) DragonComing(snap, alive, result);
+        using (Phase("TemporalStorm")) TemporalStorm(snap, alive, result);
         using (Phase("StandByOurOwn")) StandByOurOwn(snap, alive, result);
         using (Phase("NoteAttacks")) NoteAttacks(snap);
         var inCombat = new HashSet<long>(result.Orders.Where(o => o.Value.Kind == OrderKind.Fight).Select(o => o.Key));
@@ -693,11 +694,12 @@ public sealed partial class GrandMaster
         var needOrders = free.Where(k => !current.ContainsKey(k.EntityId) || k.JobFinishedOrFailed || current[k.EntityId].Kind is OrderKind.Idle or OrderKind.Rest).ToList();
         foreach (var k in free.Where(k => k.JobFinishedOrFailed && k.LastJobFailure != null)) { LearnFromJobFailure(k); LearnUnreachable(k); }
 
+        StormJobs(snap, jobs);
         LastJobs = jobs.Select(j => (j.Label, j.Priority, j.Make)).ToList();
         if (state.Rule != null) foreach (var j in jobs) j.Priority *= PolityPriority(j.Label);
         using (Phase("FireBeforeTheRot")) FireBeforeTheRot(snap, jobs);
         var fleeing = AvoidSporeClouds(snap, alive, result);
-        needOrders.RemoveAll(k => fleeing.Contains(k.EntityId));
+        needOrders.RemoveAll(k => fleeing.Contains(k.EntityId) || stormBound.Contains(k.EntityId));
         using (Phase("AssignJobs")) AssignJobs(result, needOrders, jobs);
         using (Phase("KeepTheSickOffTheRot")) KeepTheSickOffTheRot(alive, result);
         using (Phase("KeepRangerTeams")) KeepRangerTeams(snap, alive, result);
@@ -735,8 +737,9 @@ public sealed partial class GrandMaster
     private void PlanFood(WorldSnapshot snap, int n, double food, List<Job> jobs)
     {
         double days = food / Math.Max(1, equipment.SatietyPerKnightPerDay * n);
-        if (days > 6) return;
-        double pri = days < 1 ? 9 : days < 3 ? 6 : 3;
+        // From late summer the larder is filled to last until spring (players' winter prep); otherwise a few days' margin.
+        if (days > LarderTargetDays(snap)) return;
+        double pri = days < 1 ? 9 : days < 3 ? 6 : days <= 6 ? 3 : 2.2;
 
         bool alivePeopleHaveKnives = snap.Knights.Any(k => k.HasKnife && k.Weapon.Class != WeaponClass.None);
         var prey = snap.Sightings.Where(s => s.Stance == Stance.Prey).OrderBy(s => HomeV is V3 h ? s.Pos.HorizontalDistanceTo(h) : 0).FirstOrDefault();
