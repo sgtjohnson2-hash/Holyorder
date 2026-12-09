@@ -922,8 +922,30 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
 
     // ------------------------------------------------------------------ skirmish (Rangers)
 
-    private Vec3d kiteSpot;
-    private double kiteUntil;
+    private Vec3d kiteSpot, coverSpot;
+    private double kiteUntil, coverUntil;
+    private long coverFor;
+
+    /// <summary>A spot within 4 blocks, no nearer the foe, with cover beside it and a clear shot; null if where he stands is as good.</summary>
+    private Vec3d CoverSpot(Entity foe)
+    {
+        var me = K.Pos.XYZ;
+        int myGround = Sys.Sense.GroundY((int)Math.Floor(me.X), (int)Math.Floor(me.Z));
+        double here = CoverScore(me.X, myGround, me.Z, foe), foeDist = me.DistanceTo(foe.Pos.XYZ);
+        Vec3d best = null; double bestScore = here + 1;
+        for (int dx = -4; dx <= 4; dx++)
+            for (int dz = -4; dz <= 4; dz++)
+            {
+                if (dx * dx + dz * dz > 16 || dx == 0 && dz == 0) continue;
+                double x = Math.Floor(me.X) + dx + 0.5, z = Math.Floor(me.Z) + dz + 0.5;
+                if (Math.Sqrt((x - foe.Pos.X) * (x - foe.Pos.X) + (z - foe.Pos.Z) * (z - foe.Pos.Z)) < foeDist - 1) continue;
+                int g = Sys.Sense.GroundY((int)Math.Floor(x), (int)Math.Floor(z));
+                if (g < 0 || Math.Abs(g - myGround) > 2) continue;
+                double sc = CoverScore(x, g, z, foe) - Math.Sqrt(dx * dx + dz * dz) * 0.2;
+                if (sc > bestScore) { bestScore = sc; best = new Vec3d(x, g + 1, z); }
+            }
+        return best;
+    }
 
     /// <summary>
     /// Bill (12-09): Rangers are skirmishers. Keep range and shoot; when the foe closes, give ground to a better spot
@@ -957,6 +979,16 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         }
         kiteSpot = null;
         if (!bow) { if (falling) MoveTo(c.FallBackTo!.Value, Cfg.RunSpeed, 3); else StopMoving(); return; }
+        // Time in hand (it is well off): to cover within a few steps if there is some and he is not in it, then shoot.
+        if (!falling && d > 12)
+        {
+            if (coverFor != target.EntityId || now > coverUntil)
+            {
+                coverFor = target.EntityId; coverUntil = now + 6;
+                coverSpot = CoverSpot(target);
+            }
+            if (coverSpot != null && K.Pos.XYZ.HorizontalSquareDistanceTo(coverSpot.X, coverSpot.Z) > 0.8 * 0.8) { drawTimer = 0; StepTo(coverSpot, Cfg.RunSpeed, 0.4f); return; }
+        }
         Shoot(target, dt, fromHere: true);
     }
 
@@ -978,10 +1010,103 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             if (g < 0) continue;
             int dy = g - myGround;
             if (dy > 3 || dy < -3) continue; // a cliff he can't climb or a drop that would hurt him
-            double score = Math.Sqrt((x - foe.Pos.X) * (x - foe.Pos.X) + (z - foe.Pos.Z) * (z - foe.Pos.Z)) + dy * 1.5 - Math.Abs(a) * 0.02;
+            double score = Math.Sqrt((x - foe.Pos.X) * (x - foe.Pos.X) + (z - foe.Pos.Z) * (z - foe.Pos.Z)) + dy * 1.5 - Math.Abs(a) * 0.02
+                           + CoverScore(x, g, z, foe);
             if (score > bestScore) { bestScore = score; best = new Vec3d(x, me.Y + dy, z); }
         }
         return best ?? new Vec3d(me.X + ax * 6, me.Y, me.Z + az * 6);
+    }
+
+    /// <summary>
+    /// How good a spot is to shoot from (Bill: cover). A trunk or rock beside him at chest height, on the side toward the
+    /// foe or just off it, is cover he can lean out from: +4. A clear eye line to the foe is needed to shoot at all: -6
+    /// without one. Wading in water is bad footing: -5.
+    /// </summary>
+    private double CoverScore(double x, int ground, double z, Entity foe)
+    {
+        int bx = (int)Math.Floor(x), bz = (int)Math.Floor(z), y = ground + 1;
+        double fx = foe.Pos.X - x, fz = foe.Pos.Z - z, fl = Math.Max(0.01, Math.Sqrt(fx * fx + fz * fz));
+        fx /= fl; fz /= fl;
+        double score = 0;
+        // The blocks on the foe's side: straight at it, and half left/right of it.
+        foreach (var (ox, oz) in new[] { (fx, fz), (fx * 0.7 - fz * 0.7, fz * 0.7 + fx * 0.7), (fx * 0.7 + fz * 0.7, fz * 0.7 - fx * 0.7), (-fz, fx), (fz, -fx) })
+            if (Sys.Sense.Cover((int)Math.Floor(x + ox * 1.1), y, (int)Math.Floor(z + oz * 1.1))) { score += 4; break; }
+        var eye = new Vec3d(x, y + 0.6, z);
+        if (!Sys.Sense.LineClear(eye, foe.Pos.XYZ.Add(0, (foe.LocalEyePos?.Y ?? 1) * 0.8, 0))) score -= 6;
+        if (Sys.Sense.WaterAt(bx, bz)) score -= 5;
+        return score;
+    }
+
+    private Vec3d runSpot;
+    private double runUntil;
+    private bool runSwim;
+
+    /// <summary>
+    /// A Ranger running from something too strong for him (Bill: line of sight, water). Every few seconds he picks where
+    /// to make for, out of the way the Grand Master sent him:
+    /// - water within 25 the far side of which is land: he swims across (beasts that won't follow are left on the bank;
+    ///   which beasts swim is the game's, not his to know: a guess that it helps);
+    /// - else a spot 12-22 out with no eye line from the beast (behind a rise, rocks or trunks): out of sight, then away;
+    /// - else straight for the fall-back point.
+    /// </summary>
+    private void RangerRun(Entity foe, CombatOrder c)
+    {
+        double now = entity.World.ElapsedMilliseconds / 1000.0;
+        if (runSpot == null || now > runUntil || K.Pos.XYZ.HorizontalSquareDistanceTo(runSpot.X, runSpot.Z) < 2 * 2)
+        {
+            (runSpot, runSwim) = EscapeSpot(foe, c.FallBackTo is V3 fb ? WorldSense.Vd(fb) : null);
+            runUntil = now + (runSwim ? 12 : 3);
+        }
+        // Across water there is no road: he swims straight for the far bank.
+        if (runSwim) { moveTarget = runSpot; moving = true; path.WalkTowards(runSpot, Cfg.RunSpeed, 1.5f, () => moving = false, () => moving = false); }
+        else MoveTo(WorldSense.V(runSpot), Cfg.RunSpeed, 1.5f);
+    }
+
+    private (Vec3d spot, bool swim) EscapeSpot(Entity foe, Vec3d fallBack)
+    {
+        var me = K.Pos.XYZ;
+        double ax = me.X - foe.Pos.X, az = me.Z - foe.Pos.Z, al = Math.Max(0.01, Math.Sqrt(ax * ax + az * az));
+        ax /= al; az /= al;
+        // Lean toward the fall-back point if it is roughly away.
+        if (fallBack != null)
+        {
+            double bx = fallBack.X - me.X, bz = fallBack.Z - me.Z, bl = Math.Sqrt(bx * bx + bz * bz);
+            if (bl > 4 && (bx * ax + bz * az) / bl > 0) { ax = ax + bx / bl * 0.5; az = az + bz / bl * 0.5; double l = Math.Sqrt(ax * ax + az * az); ax /= l; az /= l; }
+        }
+        var foeEye = foe.Pos.XYZ.Add(0, (foe.LocalEyePos?.Y ?? 1) * 0.8, 0);
+        // 1. Water to swim across.
+        for (int a = -60; a <= 60; a += 20)
+        {
+            double r = a * Math.PI / 180, dx = ax * Math.Cos(r) - az * Math.Sin(r), dz = ax * Math.Sin(r) + az * Math.Cos(r);
+            int enter = -1;
+            for (int d = 2; d <= 25 && enter < 0; d++)
+                if (Sys.Sense.WaterAt((int)Math.Floor(me.X + dx * d), (int)Math.Floor(me.Z + dz * d))) enter = d;
+            if (enter < 0) continue;
+            for (int d = enter + 1; d <= enter + 40; d++)
+            {
+                int x = (int)Math.Floor(me.X + dx * d), z = (int)Math.Floor(me.Z + dz * d);
+                if (Sys.Sense.WaterAt(x, z)) continue;
+                int g = Sys.Sense.GroundY(x, z);
+                if (g < 0) break;
+                if (d - enter >= 3) return (new Vec3d(x + 0.5 + dx * 2, g + 1, z + 0.5 + dz * 2), true); // a real crossing, not a puddle
+                break;
+            }
+        }
+        // 2. Out of its sight.
+        Vec3d best = null; double bestScore = double.NegativeInfinity;
+        int myGround = Sys.Sense.GroundY((int)Math.Floor(me.X), (int)Math.Floor(me.Z));
+        foreach (int dist in new[] { 12, 17, 22 })
+            for (int a = -70; a <= 70; a += 14)
+            {
+                double r = a * Math.PI / 180, dx = ax * Math.Cos(r) - az * Math.Sin(r), dz = ax * Math.Sin(r) + az * Math.Cos(r);
+                double x = me.X + dx * dist, z = me.Z + dz * dist;
+                int g = Sys.Sense.GroundY((int)Math.Floor(x), (int)Math.Floor(z));
+                if (g < 0 || Math.Abs(g - myGround) > 6 || Sys.Sense.WaterAt((int)Math.Floor(x), (int)Math.Floor(z))) continue;
+                bool hidden = !Sys.Sense.LineClear(new Vec3d(x, g + 1.6, z), foeEye);
+                double score = (hidden ? 15 : 0) + Math.Sqrt((x - foe.Pos.X) * (x - foe.Pos.X) + (z - foe.Pos.Z) * (z - foe.Pos.Z)) - Math.Abs(a) * 0.05;
+                if (score > bestScore) { bestScore = score; best = new Vec3d(x, g + 1, z); }
+            }
+        return (best ?? fallBack ?? new Vec3d(me.X + ax * 20, me.Y, me.Z + az * 20), false);
     }
 
     /// <summary>The next bound toward where he falls back to, edged away from the foe and to his own side.</summary>
@@ -1053,6 +1178,9 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 if (Weapons.For(K.RightHandItemSlot?.Itemstack) is FirearmAdapter gun) gun.Reload(K, K.RightHandItemSlot);
                 break;
             }
+            case CombatStance.FallBack when c.BattleId == "ranger" && target != null && target.Alive:
+                RangerRun(target, c);
+                break;
             case CombatStance.FallBack:
                 if (c.FallBackTo is V3 fb)
                 {

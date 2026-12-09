@@ -129,7 +129,9 @@ public sealed partial class GrandMaster
                     var dir = new V3(away.X * Math.Cos(ang) - away.Z * Math.Sin(ang), 0, away.X * Math.Sin(ang) + away.Z * Math.Cos(ang));
                     var to = k.Pos + dir * 50;
                     o = new Order { Kind = OrderKind.Fight, Reason = hurt && mode != 2 ? $"hurt: he runs from the {what}" : $"runs from the {what}: too much for them",
-                        Combat = new CombatOrder { BattleId = "ranger", Stance = CombatStance.FallBack, FallBackTo = to, Anchor = to, Facing = dir * -1 } };
+                        // The beast he runs from goes with the order: the mod keeps out of its sight, or puts water between them.
+                        Combat = new CombatOrder { BattleId = "ranger", Stance = CombatStance.FallBack, FallBackTo = to, Anchor = to, Facing = dir * -1,
+                            TargetId = threats.OrderBy(x => x.Pos.HorizontalDistanceTo(k.Pos)).First().EntityId } };
                 }
                 else
                     o = new Order { Kind = OrderKind.Fight, TargetEntityId = focus.EntityId,

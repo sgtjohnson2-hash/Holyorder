@@ -827,6 +827,7 @@ public class RangerSkirmishTests
         var a = orders0[20].Combat!; var b = orders0[21].Combat!;
         Assert.Equal(CombatStance.FallBack, a.Stance); Assert.Equal(CombatStance.FallBack, b.Stance);
         Assert.StartsWith("runs from the bear", orders0[20].Reason);
+        Assert.Equal(902, a.TargetId); // the mod keeps out of its sight or puts water between them
         // Away from it, and not the same way.
         Assert.True(a.FallBackTo!.Value.X < 150 && b.FallBackTo!.Value.X < 160);
         Assert.True(a.FallBackTo.Value.HorizontalDistanceTo(b.FallBackTo.Value) > 20);

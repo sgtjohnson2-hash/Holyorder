@@ -51,6 +51,42 @@ public class WorldSense : ITerrain
         return true;
     }
 
+    /// <summary>Nothing opaque between the two points (an eye line).</summary>
+    public bool LineClear(Vec3d a, Vec3d b)
+    {
+        double dist = a.DistanceTo(b);
+        var ba = api.World.BlockAccessor;
+        var step = (b - a) / Math.Max(1, dist * 2);
+        var p = a.Clone();
+        var bp = new BlockPos(0);
+        for (int i = 1; i < dist * 2; i++)
+        {
+            p.Add(step);
+            bp.Set((int)Math.Floor(p.X), (int)Math.Floor(p.Y), (int)Math.Floor(p.Z));
+            var block = ba.GetBlock(bp);
+            if (block.Id != 0 && block.SideOpaque.All && block.CollisionBoxes != null) return false;
+        }
+        return true;
+    }
+
+    /// <summary>A block a man can hide behind at chest height: solid, opaque (a trunk, a rock, a wall).</summary>
+    public bool Cover(int x, int y, int z)
+    {
+        var b = api.World.BlockAccessor.GetBlock(new BlockPos(x, y, z));
+        return b.Id != 0 && b.SideOpaque.All && b.CollisionBoxes != null && !b.IsLiquid();
+    }
+
+    /// <summary>Water at the surface here (a man would swim).</summary>
+    public bool WaterAt(int x, int z)
+    {
+        int g = GroundY(x, z);
+        if (g < 0) return false;
+        var ba = api.World.BlockAccessor;
+        for (int y = g - 1; y <= g + 1; y++)
+            if (ba.GetBlock(new BlockPos(x, y, z), BlockLayersAccess.Fluid) is { } f && f.IsLiquid() && f.LiquidCode == "water") return true;
+        return false;
+    }
+
     /// <summary>Everything any knight currently perceives, deduplicated.</summary>
     public List<Sighting> Perceive(IEnumerable<EntityKnight> knights, HashSet<long> memberIds, Dictionary<long, (long knightId, double at)> lastAttackers, double now)
     {
