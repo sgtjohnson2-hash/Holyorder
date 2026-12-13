@@ -81,4 +81,40 @@ public sealed partial class GrandMaster
                 } });
         }
     }
+
+    /// <summary>
+    /// With a prospecting pick the Order reads the ground as a player does: three samples struck into the rock at a spot,
+    /// at least four blocks apart, give the ore density under it (1.22.7 ItemProspectingPick density mode), and where the
+    /// world allows a node search the ore blocks within a few blocks of the last sample. Spots are taken in rings round
+    /// home, nearest first, never twice (a "prospected" mark is left at each), away from danger. What is found goes on
+    /// the map as copper, tin or ore, at the depth it lies, and the miners cut a stair down to it.
+    /// </summary>
+    private void PlanPropick(WorldSnapshot snap, List<Job> jobs)
+    {
+        if (HomeV is not V3 home) return;
+        bool carried = snap.Knights.Any(k => k.Carried.Keys.Any(key => Glob.Match(equipment.PropickItem, key)));
+        if (!carried && CountMatching(snap.Stockpile, equipment.PropickItem) == 0) return;
+        var done = state.Resources.Where(r => r.Kind == ProspectedKind).Select(r => r.Pos.Center).ToList();
+        V3? spot = null;
+        foreach (double ring in new[] { 40.0, 80, 120, 160 })
+        {
+            for (int i = 0; i < 8 && spot == null; i++)
+            {
+                double a = i * Math.PI / 4 + ring / 97.0; // rings staggered so they don't line up
+                var p = home + new V3(Math.Cos(a) * ring, 0, Math.Sin(a) * ring);
+                if (done.Any(d => d.HorizontalDistanceTo(p) < 24) || InDanger(p, snap) || Unreachable(p)) continue;
+                spot = p;
+            }
+            if (spot != null) break;
+        }
+        if (spot is not V3 at) return;
+        bool oreKnown = state.Resources.Any(r => r.Kind is "copper" or "tin" or "ore" && r.Failures < 3);
+        jobs.Add(new Job { Label = "Prospect with the pick", Priority = oreKnown ? 1.6 : 3.0, Slots = 1, PracticeKey = "scout", Where = at,
+            Affinity = t => 0.4 + t.Curiosity * 0.8,
+            CanDo = k => k.Carried.Keys.Any(key => Glob.Match(equipment.PropickItem, key)) || snap.HomeChestExists,
+            Make = _ => new Order { Kind = OrderKind.Prospect, Target = at, ResourceKind = equipment.PropickItem, Reason = "read the ground for ore" } });
+    }
+
+    /// <summary>Marks a spot read with the prospecting pick (Resources kind, never gathered).</summary>
+    public const string ProspectedKind = "prospected";
 }

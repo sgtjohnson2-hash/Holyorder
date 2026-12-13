@@ -35,8 +35,11 @@ public sealed partial class GrandMaster
         int n = 0;
         foreach (var v in veins.Take(2))
         {
-            var head = StairHead(v.Pos.Center + new V3(3, 0, 0));
-            if (head is not V3 h || Trips(h) >= MineTripsPerStair) continue;
+            // A node found deep with the prospecting pick: the stair starts as far off as the ore lies deep, pointing at it.
+            int depth = lastTerrain is { } lt ? lt.GroundY(v.Pos.X, v.Pos.Z) - v.Pos.Y : 0;
+            var head = depth > 4 ? DeepStairHead(v.Pos, depth) : StairHead(v.Pos.Center + new V3(3, 0, 0));
+            int trips = Math.Max(MineTripsPerStair, (depth + 6) / Math.Max(1, MineStepsPerTrip) + 2);
+            if (head is not V3 h || Trips(h) >= trips) continue;
             string what = v.Kind == "tin" ? "tin" : v.Kind == "copper" ? "copper" : "ore";
             var vein = v;
             jobs.Add(new Job { Label = $"Mine (gather ore): follow the {what} down ({++n})", Priority = founding ? 5.8 : 4.8, Slots = 1, Where = h, PracticeKey = "gather:stones",
@@ -56,6 +59,25 @@ public sealed partial class GrandMaster
                     CanDo = k => k.HasPickaxe && k.FreeSlots >= 3 && !state.Knights[k.EntityId].Ranger,
                     Make = _ => { Tripped(h); return new Order { Kind = OrderKind.Mine, Target = h, Quantity = MineStepsPerTrip, ResourceKind = "ore", Reason = "cut a trial stair for ore" }; } });
         }
+    }
+
+    /// <summary>
+    /// Where to start a stair that reaches a block lying depth down: depth blocks off horizontally, in one of the four
+    /// directions, at a spot whose stair runs toward the ore (the mod picks a stair's heading from the spot, (31x + z) mod 4
+    /// over north, east, south, west), shifted sideways a block or two when needed (the stair takes ore in its walls).
+    /// </summary>
+    private V3? DeepStairHead(BlockPos3 ore, int depth)
+    {
+        var dirs = new (int dx, int dz)[] { (0, -1), (1, 0), (0, 1), (-1, 0) }; // N E S W, the mod's BlockFacing.HORIZONTALS
+        for (int d = 0; d < 4; d++)
+            foreach (int side in new[] { 0, 1, -1, 2, -2 })
+            {
+                var (dx, dz) = dirs[d];
+                int x = ore.X - dx * depth + dz * side, z = ore.Z - dz * depth - dx * side;
+                if ((int)((uint)(x * 31 + z) % 4) != d) continue;
+                if (StairHead(new V3(x + 0.5, ore.Y, z + 0.5)) is V3 h) return h;
+            }
+        return null;
     }
 
     /// <summary>The ground at a spot, if it can be read (never a column that isn't loaded, never inside the camp).</summary>

@@ -373,6 +373,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             case OrderKind.Haul: Haul(); break;
             case OrderKind.Trade: Trade(); break;
             case OrderKind.Mine: Mine(dt); break;
+            case OrderKind.Prospect: Prospect(dt); break;
             default: Done(); break;
         }
     }

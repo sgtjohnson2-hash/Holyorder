@@ -28,7 +28,8 @@ public enum OrderKind
     Burn,       // set Murmur blight alight with a lit torch at Target (ResourceKind: heart, pod or rot)
     Haul,       // carry goods (ResourceKind pattern, Quantity) from the chest at Waypoints[0] to the chest at Target
     Trade,      // TargetEntityId = trader; RecipeId "sell" or "buy"; ResourceKind = item code; Quantity
-    Mine        // cut a stairway down from Target (one forward, one down a step), Quantity steps, taking ore in its walls
+    Mine,       // cut a stairway down from Target (one forward, one down a step), Quantity steps, taking ore in its walls
+    Prospect    // three prospecting-pick samples around Target (4+ apart, as the game needs), read the ore, report the nodes
 }
 
 /// <summary>Skirmish (Rangers): shoot, give ground to a better spot (higher, sideways by SlotOffset.X), shoot again; blade only

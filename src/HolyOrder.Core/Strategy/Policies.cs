@@ -149,6 +149,7 @@ public sealed class EquipmentPolicy
     /// a meal or bread, so with a pot at home the hearth cooks meals first.
     /// </summary>
     public string PotItem { get; set; } = "game:claypot-*-fired";
+    public string PropickItem { get; set; } = "game:prospectingpick-*";
     /// <summary>
     /// Vessels a pot is served into. A crock holds 4 servings and, sealed with fat or beeswax, keeps a meal at a tenth
     /// of the spoil rate (1.22.7 BlockCrock): the winter larder. Bowls hold one and free the pot for the next meal.
@@ -191,6 +192,9 @@ public sealed class EquipmentPolicy
         new("game:saw-copper", "Tech: copper saw", 2.7) { After = "game:anvil-*" },
         new("game:pickaxe-tinbronze", "Tech: bronze pickaxe", 2.4) { After = "game:pickaxe-*" },
         new("game:bloomerybase-*", "Tech: bloomery", 2.2) { After = "game:pickaxe-tinbronze" },
+        // The prospecting pick (head smithed on the anvil): reads the ore under a spot from three rock samples, and on
+        // worlds with a node search radius (the "survive and build" preset: 6) finds the ore blocks themselves.
+        new("game:prospectingpick-*", "Tech: prospecting pick", 2.5) { After = "game:anvil-*" },
     };
 
     /// <summary>Food items count by satiety; the mod puts total satiety in the stockpile under this key.</summary>

@@ -687,6 +687,7 @@ public sealed partial class GrandMaster
         using (Phase("PlanMilitary")) PlanMilitary(snap, alive, jobs);
         using (Phase("PlanScouting")) PlanScouting(snap, jobs);
         using (Phase("PlanProspecting")) PlanProspecting(snap, jobs);
+        using (Phase("PlanPropick")) PlanPropick(snap, jobs);
         using (Phase("PlanParties")) PlanParties(snap, alive, jobs, result);
         // The Lord's day: no servile work. Guards still guard, the hungry still eat, the sick still get food.
         if (Society.IsSabbath(day) || today != null) jobs.RemoveAll(j => Society.IsLabour(j.Label) && !j.Label.Contains("Forage") && !j.Label.StartsWith("Hunt"));
@@ -1571,8 +1572,9 @@ public sealed partial class GrandMaster
         // (0 spots)" all run with Rangers bringing word home).
         if (state.Resources.Count > 400)
         {
-            var keep = state.Resources.Where(m => ProspectKinds.Contains(m.Kind) && m.Failures < 3).ToList();
-            var rest = state.Resources.Where(m => !(ProspectKinds.Contains(m.Kind) && m.Failures < 3))
+            // Spots read with the prospecting pick are kept too, or they would be read again.
+            var keep = state.Resources.Where(m => (ProspectKinds.Contains(m.Kind) || m.Kind == ProspectedKind) && m.Failures < 3).ToList();
+            var rest = state.Resources.Where(m => !((ProspectKinds.Contains(m.Kind) || m.Kind == ProspectedKind) && m.Failures < 3))
                 .OrderByDescending(m => m.SeenDays - m.Failures * 5).Take(Math.Max(100, 300 - keep.Count));
             state.Resources = keep.Concat(rest).ToList();
         }
