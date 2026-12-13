@@ -127,6 +127,8 @@ public class MealTests
         book.Recipes.Add(new RecipeOption("roast:game:redmeat-raw", "game:redmeat-cooked", 1, "roast",
             new() { new("game:redmeat-raw", 1), new("game:firewood", 2) }) { Station = StationKind.Firepit, MaxBatch = 6 });
         book.Recipes.Add(new RecipeOption("grid:pot", "game:claypot-blue-fired", 1, "grid", new() { new("game:clay-blue", 20) }));
+        book.Recipes.Add(new RecipeOption("grid:crock", "game:crock-blue-fired", 1, "grid", new() { new("game:clay-blue", 10) }));
+        book.Recipes.Add(new RecipeOption("grid:bowl", "game:bowl-blue-fired", 1, "grid", new() { new("game:clay-blue", 2) }));
         var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0 };
         s.Layout = CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
         s.CompletedStage = 3;
@@ -165,6 +167,18 @@ public class MealTests
         Assert.DoesNotContain(gm.LastJobs, j => j.Label.StartsWith("Cook a meal"));
         Assert.Contains(gm.LastJobs, j => j.Label.StartsWith("A cooking pot"));
         Assert.Contains(gm.LastJobs, j => j.Label.StartsWith("Cook:"));
+    }
+
+    [Fact]
+    public void WithAPotCrocksAndBowlsAreMadeMoreCrocksForWinter()
+    {
+        var (gm, T) = Setup();
+        T(1, new() { ["game:claypot-blue-fired"] = 1, ["game:clay-blue"] = 80, ["game:crock-blue-fired"] = 4, ["game:bowl-blue-fired"] = 6 });
+        Assert.DoesNotContain(gm.LastJobs, j => j.Label.StartsWith("Crocks for the larder")); // summer: 4 is enough
+        Assert.DoesNotContain(gm.LastJobs, j => j.Label.StartsWith("Bowls for the table"));
+        T(1.01, new() { ["game:claypot-blue-fired"] = 1, ["game:clay-blue"] = 80, ["game:bowl-blue-fired"] = 1 });
+        Assert.Contains(gm.LastJobs, j => j.Label.StartsWith("Crocks for the larder"));
+        Assert.Contains(gm.LastJobs, j => j.Label.StartsWith("Bowls for the table"));
     }
 
     [Fact]

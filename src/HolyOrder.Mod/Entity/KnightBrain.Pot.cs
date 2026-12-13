@@ -62,9 +62,16 @@ public partial class EntityBehaviorKnightBrain
                 hearthWait += dt;
                 if (!fp.outputSlot.Empty)
                 {
-                    // The cooked pot (it stacks to one: it goes into a slot of its own).
+                    // The cooked pot (it stacks to one: it goes into a slot of its own), served out into the crocks and
+                    // bowls he brought: sealed crocks keep for the winter, and the pot is free for the next meal.
                     GiveOrDrop(fp.outputSlot.TakeOutWhole());
                     fp.outputSlot.MarkDirty();
+                    var cooked = Pack.FirstOrDefault(s => !s.Empty && s.Itemstack.Collectible is BlockCookedContainer);
+                    if (cooked != null)
+                    {
+                        int n = Items.ServeOut(Pack, cooked, world);
+                        if (n > 0) Sys.Debug(K, $"Served the {w.Option.OutputKey.Replace("meal:", "")} into {n} vessels.");
+                    }
                     return true;
                 }
                 if (fp.inputSlot.Empty) return true; // someone else took it out

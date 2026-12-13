@@ -162,6 +162,8 @@ public partial class EntityBehaviorKnightBrain
                             if (left != null) { Items.Give(Items.Slots(ChestInv), left, entity.World); break; }
                         }
                     }
+                    // A cook also takes crocks, fat or beeswax to seal them, and bowls, to serve the pot into.
+                    if (o.Method == "meal") Items.TakeVessels(Items.Slots(ChestInv), Pack, workTimes, entity.World);
                     phase = 1;
                 });
                 return;

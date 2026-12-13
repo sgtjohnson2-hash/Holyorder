@@ -225,6 +225,17 @@ public sealed partial class GrandMaster
                 }
                 else if (CachedPlan(snap, equipment.PotItem, 1) is { } potPlan) AddPlanJobs(potPlan, foodDays < 2 ? 3.0 : 2.2, "A cooking pot", jobs);
             }
+            // With a pot at home: crocks to serve it into and seal for the winter, and bowls for the table.
+            if (CountMatching(snap.Stockpile, equipment.PotItem) + CountMatching(snap.Stockpile, "game:claypot-*-cooked") > 0)
+            {
+                int crocksWanted = equipment.CrocksWanted + (snap.Season is 2 or 3 ? equipment.WinterCrocks : 0);
+                int crocks = CountMatching(snap.Stockpile, equipment.CrockItem);
+                if (crocks < crocksWanted && CachedPlan(snap, equipment.CrockItem, Math.Min(4, crocksWanted - crocks)) is { } crockPlan)
+                    AddPlanJobs(crockPlan, snap.Season is 2 ? 2.6 : 1.8, "Crocks for the larder", jobs);
+                int bowls = CountMatching(snap.Stockpile, equipment.BowlItem);
+                if (bowls < equipment.BowlsWanted && CachedPlan(snap, equipment.BowlItem, Math.Min(4, equipment.BowlsWanted - bowls)) is { } bowlPlan)
+                    AddPlanJobs(bowlPlan, 1.4, "Bowls for the table", jobs);
+            }
         }
         // Cooking: raw meat rots and is not edible raw; the firepit turns it into food.
         if (!cookedMeal && stationsBuilt.Contains(StationKind.Firepit) && !StationBusy(StationKind.Firepit))

@@ -149,6 +149,16 @@ public sealed class EquipmentPolicy
     /// a meal or bread, so with a pot at home the hearth cooks meals first.
     /// </summary>
     public string PotItem { get; set; } = "game:claypot-*-fired";
+    /// <summary>
+    /// Vessels a pot is served into. A crock holds 4 servings and, sealed with fat or beeswax, keeps a meal at a tenth
+    /// of the spoil rate (1.22.7 BlockCrock): the winter larder. Bowls hold one and free the pot for the next meal.
+    /// </summary>
+    public string CrockItem { get; set; } = "game:crock-*-fired";
+    public string BowlItem { get; set; } = "game:bowl-*-fired";
+    public int CrocksWanted { get; set; } = 4;
+    /// <summary>Extra crocks laid in from autumn, for the winter.</summary>
+    public int WinterCrocks { get; set; } = 8;
+    public int BowlsWanted { get; set; } = 6;
     public List<string> RawFoodPatterns { get; set; } = new() { "game:redmeat-raw", "game:poultry-raw", "game:bushmeat-raw", "game:fish-raw*", "game:cattailroot", "game:papyrusroot", "game:dough-*" };
     public List<string> HidePatterns { get; set; } = new() { "game:hide-raw-*" };
     public string LeatherItem { get; set; } = "game:leather-normal-plain";
