@@ -379,6 +379,8 @@ public class HolyOrderSystem : ModSystem
         if (cfg.KeepLoadedSince < 5) cfg.KeepLoadedSince = 5; // also marks the 0.8.26 sticks, 0.8.33 reeds, 0.8.34 chest and 0.8.40 kinds migrations done
         if (cfg.PolicyMigrated < 6) cfg.PolicyMigrated = 6; // 0.8.148 prospecting pick milestone
         if (cfg.PolicyMigrated < 5) cfg.PolicyMigrated = 5; // 0.8.146 "meal" craft method
+        if (cfg.PolicyMigrated < 7 && cfg.CraftMethods != null && !cfg.CraftMethods.Contains("oven")) cfg.CraftMethods.Add("oven");
+        if (cfg.PolicyMigrated < 7) cfg.PolicyMigrated = 7; // 0.8.157 clay oven bread
         if (cfg.PolicyMigrated < 4) cfg.PolicyMigrated = 4; // 0.8.145 halite first among the resource kinds
         if (cfg.PolicyMigrated < 3) cfg.PolicyMigrated = 3; // 0.8.45 equipment lists, 0.8.48 food blocks, 0.8.73 founding animal codes (own counter, so it can't clash with KeepLoadedSince numbers in other branches)
         if (!cfg.CapsLifted)

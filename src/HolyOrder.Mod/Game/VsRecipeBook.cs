@@ -333,6 +333,7 @@ public class VsRecipeBook : IRecipeBook
         // game's firepit decides whether it matches and how many servings come out. In a meal raw meat counts 420
         // satiety a portion where roasted it is 280, and grain is no food at all outside a meal or bread (1.22.7 assets).
         AddMeals(all);
+        AddOven(all);
 
         // ---- Charcoal pit: firewood stacked, covered, burned. About 1 charcoal per firewood at good efficiency (game: firewood/4*efficiency per column-height, GUESS).
         var charcoal = world.GetItem(new AssetLocation("charcoal"));
@@ -366,6 +367,29 @@ public class VsRecipeBook : IRecipeBook
 
     /// <summary>Pot meal options by id: one entry per cooking slot to fill (item code, portions per serving).</summary>
     public readonly Dictionary<string, List<(string Code, int PerServing)>> MealSlots = new();
+
+    /// <summary>
+    /// Bread in the clay oven: every dough with bakingProperties, followed through its baking chain (dough -> part-baked ->
+    /// perfect) to the perfect loaf. Up to four loaves a firing, on six firewood (BlockEntityOven bakeableCapacity 4,
+    /// fuelitemCapacity 6).
+    /// </summary>
+    private void AddOven(List<CollectibleObject> all)
+    {
+        foreach (var d in all.OfType<Item>().Where(c => c.Code.Path.StartsWith("dough-") && c.Attributes?["bakingProperties"].Exists == true))
+        {
+            CollectibleObject cur = d;
+            for (int step = 0; step < 4 && cur != null && !cur.Code.Path.EndsWith("-perfect"); step++)
+            {
+                string next = cur.Attributes?["bakingProperties"]["resultCode"].AsString();
+                if (next == null) { cur = null; break; }
+                if (!next.Contains(':')) next = cur.Code.Domain + ":" + next;
+                cur = api.World.GetItem(new AssetLocation(next));
+            }
+            if (cur == null || !cur.Code.Path.EndsWith("-perfect")) continue;
+            var inputs = new List<Ingredient> { new(K(d), 1), new("game:firewood", 2), new("game:firestarter", 1, IsTool: true) };
+            AddWork(new RecipeOption("oven:" + K(d), K(cur), 1, "oven", inputs) { Station = StationKind.Oven, LabourSeconds = 20, MaxBatch = 4 }, new());
+        }
+    }
 
     private void AddMeals(List<CollectibleObject> all)
     {

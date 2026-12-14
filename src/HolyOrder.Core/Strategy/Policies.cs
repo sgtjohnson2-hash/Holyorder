@@ -149,6 +149,8 @@ public sealed class EquipmentPolicy
     /// a meal or bread, so with a pot at home the hearth cooks meals first.
     /// </summary>
     public string PotItem { get; set; } = "game:claypot-*-fired";
+    /// <summary>A loaf baked just right in the clay oven.</summary>
+    public string BreadItem { get; set; } = "game:bread-*-perfect";
     public string PropickItem { get; set; } = "game:prospectingpick-*";
     /// <summary>
     /// Vessels a pot is served into. A crock holds 4 servings and, sealed with fat or beeswax, keeps a meal at a tenth

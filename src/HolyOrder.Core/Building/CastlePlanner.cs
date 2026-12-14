@@ -309,6 +309,7 @@ public static class CastlePlanner
         Spot(Strategy.StationKind.Barrel3, inner - 1, -3);
         Spot(Strategy.StationKind.Quern, inner - 1, -1);
         Spot(Strategy.StationKind.Firepit2, inner - 2, 0);
+        Spot(Strategy.StationKind.Oven, inner - 2, 2); // the clay oven by the hearth
         // Outside the walls (fire risk): beyond the ditch on the right flank.
         Spot(Strategy.StationKind.Kiln, r + 6, 0);
         Spot(Strategy.StationKind.Charcoal, r + 6, 3);

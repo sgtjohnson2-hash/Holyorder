@@ -548,7 +548,7 @@ public class HolyOrderConfig
     /// from flax twine like any other player).
     /// </summary>
     public List<string> CraftTraits = new();
-    public List<string> CraftMethods = new() { "grid", "knap", "clayform", "kiln", "roast", "foundry", "bloomery", "smith", "barrel", "quern", "charcoal", "ship", "meal" };
+    public List<string> CraftMethods = new() { "grid", "knap", "clayform", "kiln", "roast", "foundry", "bloomery", "smith", "barrel", "quern", "charcoal", "ship", "meal", "oven" };
 
     /// <summary>Workshop blocks: the item consumed to set one up (null item = a dug spot), and the block that marks it built.</summary>
     public Dictionary<string, StationConfig> Stations = new()
@@ -558,6 +558,8 @@ public class HolyOrderConfig
         ["forge"] = new() { Item = "game:forge", Quantity = 1, Block = "game:forge" },
         ["barrel"] = new() { Item = "game:barrel", Quantity = 1, Block = "game:barrel" },
         ["quern"] = new() { Item = "game:quern-*", Quantity = 1, Block = "game:quern-*" },
+        // Clay oven (clayformed, no firing): bread baked perfect (1.22.7 BlockEntityOven).
+        ["oven"] = new() { Item = "game:clayoven-*", Quantity = 1, Block = "game:clayoven-*" },
         // 1.22.7: the bloomery is bloomerybase-{side} (7 fire bricks, recipes/grid/bloomerybase.json) with a
         // bloomerychimney (4 fire bricks) on top. "game:bloomery-*" matched nothing, so no bloomery was ever set up.
         ["bloomery"] = new() { Item = "game:bloomerybase-*", Quantity = 1, Block = "game:bloomerybase-*" },

@@ -189,3 +189,33 @@ public class MealTests
         Assert.DoesNotContain(gm.LastJobs, j => j.Label.StartsWith("Cook a meal"));
     }
 }
+
+public class BreadTests
+{
+    [Fact]
+    public void WithAnOvenGrainIsGroundKneadedAndBaked()
+    {
+        var book = new FakeRecipeBook();
+        book.Recipes.Add(new RecipeOption("oven:game:dough-spelt", "game:bread-spelt-perfect", 1, "oven",
+            new() { new("game:dough-spelt", 1), new("game:firewood", 2), new("game:firestarter", 1, IsTool: true) }) { Station = StationKind.Oven, MaxBatch = 4 });
+        // The bowl holds the water and is given back (a tool to the planner, 0.8.157).
+        book.Recipes.Add(new RecipeOption("grid:dough", "game:dough-spelt", 1, "grid", new() { new("game:flour-spelt", 1), new("game:bowl-*-fired", 1, IsTool: true) }));
+        book.Recipes.Add(new RecipeOption("quern:flour", "game:flour-spelt", 1, "quern", new() { new("game:grain-spelt", 1) }) { Station = StationKind.Quern });
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0 };
+        s.Layout = CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
+        s.CompletedStage = 3;
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), book, new[] { "grid", "quern", "oven" }, new FakeMaterials(), new Rng(9));
+        for (int i = 1; i <= 8; i++) gm.RegisterKnight(i, 0, estate: Estate.ManAtArms);
+        var snap = new WorldSnapshot
+        {
+            TotalDays = 1, DayOfYear = 40, HourOfDay = 10, HomeChestExists = true, Season = 1,
+            StationsBuilt = { StationKind.Firepit, StationKind.Oven, StationKind.Quern },
+            Knights = Enumerable.Range(1, 8).Select(i => new KnightState { EntityId = i, Pos = new V3(i, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1,
+                FreeSlots = 8, JobFinishedOrFailed = true, Weapon = WeaponProfile.Unarmed }).ToList(),
+        };
+        snap.Stockpile[EquipmentPolicy.FoodKey] = 10_000;
+        snap.Stockpile["game:grain-spelt"] = 12; snap.Stockpile["game:bowl-blue-fired"] = 1; snap.Stockpile["game:firewood"] = 20; snap.Stockpile["game:firestarter"] = 1;
+        gm.Think(snap, new FlatTerrain());
+        Assert.Contains(gm.LastJobs, j => j.Label.StartsWith("Bake bread"));
+    }
+}

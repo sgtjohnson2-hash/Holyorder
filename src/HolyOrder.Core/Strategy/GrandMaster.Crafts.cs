@@ -150,6 +150,13 @@ public sealed partial class GrandMaster
                 jobs.Add(new Job { Label = $"Set up the {fam}", Priority = 3.6, PracticeKey = "build", Where = spot.Center,
                     Make = _ => new Order { Kind = OrderKind.Build, Placements = new() { placement }, Target = spot.Center, Reason = $"set up the {fam}" } });
             }
+            else if (fam == StationKind.Oven && state.CompletedStage >= 0 && BreadMakings(snap) >= 8)
+            {
+                // A clay oven once there is grain to spare: bread feeds a quarter more than porridge from the same grain
+                // (1.22.7: a perfect loaf 300 satiety from one flour, porridge 240 a grain), and keeps.
+                var plan = CachedPlan(snap, key, qty);
+                if (plan != null) AddPlanJobs(plan, 1.8, "An oven for bread", jobs);
+            }
             else if (fam == StationKind.Firepit)
             {
                 // The hearth is the first workshop of any household: cooking, and later smelting. A player lays one on
@@ -175,6 +182,10 @@ public sealed partial class GrandMaster
     }
 
     /// <summary>Use perishable stock: cook raw food, tan hides. Brew with surplus. Keep charcoal for the smithy.</summary>
+    /// <summary>Grain, flour and dough in store: what could become bread.</summary>
+    private int BreadMakings(WorldSnapshot snap) => CountMatching(snap.Stockpile, "game:dough-*") + CountMatching(snap.Stockpile, "game:flour-*")
+        + CountMatching(snap.Stockpile, "game:grain-*");
+
     /// <summary>Why the hearth is or isn't cooking a pot meal (for /holyorder kitchen).</summary>
     public string KitchenStatus { get; private set; } = "not thought yet";
 
@@ -209,6 +220,13 @@ public sealed partial class GrandMaster
         // Meals: with a fired pot at home the hearth cooks a pot of porridge or stew from what is in store (most
         // servings first), before any roasting: a meal feeds more from the same food, and grain feeds no one otherwise.
         // No pot yet: one is made (shaped and fired) while the roasting goes on.
+        // Bread: with an oven standing and free, grain, flour or dough in store is baked, four loaves a firing (the dough
+        // is kneaded with water in a bowl or bucket, the flour ground at the quern; the planner works the chain back).
+        if (stationsBuilt.Contains(StationKind.Oven) && !StationBusy(StationKind.Oven) && BreadMakings(snap) >= 2)
+        {
+            int loaves = Math.Min(4, BreadMakings(snap));
+            if (CachedPlan(snap, equipment.BreadItem, loaves) is { } breadPlan) AddPlanJobs(breadPlan, foodDays < 2 ? 6.0 : 4.4, "Bake bread", jobs);
+        }
         bool cookedMeal = false;
         int potsHere = CountMatching(snap.Stockpile, equipment.PotItem);
         KitchenStatus = !stationsBuilt.Contains(StationKind.Firepit) ? $"no firepit built yet (pots {potsHere})"
