@@ -1764,6 +1764,8 @@ public sealed partial class GrandMaster
             // "given up", removed here after gatherers failed at or near them).
             var mem = state.Resources.Where(r => r.Kind == o.ResourceKind && r.Pos.Center.HorizontalDistanceTo(t) < 16).OrderBy(r => r.Pos.Center.HorizontalDistanceTo(t)).FirstOrDefault();
             if (mem != null) mem.Failures++;
+            // Sent on a guess, no spot known there: that place is crossed off for the kind (whatever the failure).
+            else if (o.ResourceKind is string gk) NoteGuessTried(gk, t);
             // No road there: the bed is marked so, and isn't tried again when the chest's spots are revived.
             // Every spot of the bed shares the road, so each counts the failure (bench08150: one bed, many spots).
             if (k.LastJobFailure?.Contains("no way to the spot") == true)

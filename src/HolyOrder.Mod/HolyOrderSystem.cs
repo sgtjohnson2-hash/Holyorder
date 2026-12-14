@@ -2057,7 +2057,8 @@ public class HolyOrderSystem : ModSystem
     /// </summary>
     private string GiveTestKit()
     {
-        if (state == null || state.FoundedDays < 0) return "No Order has been founded.";
+        if (state == null || state.Knights.Count == 0) return "No Order has been founded.";
+        if (state.Home == null) return "No home yet: the Order is still looking for its camp site. Run this again once /holyorder jobs shows a home.";
         var kit = new (string[] Codes, int N, string Type)[]
         {
             (new[] { "game:stationarybasket-east" }, 1, "reed"),

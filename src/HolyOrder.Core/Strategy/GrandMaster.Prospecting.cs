@@ -18,8 +18,12 @@ public sealed partial class GrandMaster
 
     private void NoteFruitlessSearch(KnightState k, double now)
     {
-        if (k.LastJobFailure == null || !k.LastJobFailure.Contains("none found")) return;
+        if (k.LastJobFailure == null) return;
         if (!current.TryGetValue(k.EntityId, out var o) || o.Kind != OrderKind.Gather || o.ResourceKind is not string kind) return;
+        // "spot empty" at a guessed place (no spot known there) is a search in vain too; at a known spot it is a bed dug out.
+        bool guessEmpty = k.LastJobFailure.Contains("spot empty") && o.Target is V3 gt
+                          && !state.Resources.Any(r => r.Kind == kind && r.Pos.Center.HorizontalDistanceTo(gt) < 16);
+        if (!k.LastJobFailure.Contains("none found") && !guessEmpty) return;
         if (notedSearch.TryGetValue(k.EntityId, out var seen) && seen == o.Id) return; // this failure is already counted
         notedSearch[k.EntityId] = o.Id;
         int n = fruitless.TryGetValue(kind, out var f) && now - f.Day < 2 ? f.Count + 1 : 1;

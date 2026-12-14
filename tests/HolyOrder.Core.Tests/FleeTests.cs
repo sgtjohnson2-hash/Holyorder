@@ -1036,3 +1036,21 @@ public class GivenUpSpotTests
         Assert.Contains(s.Resources, r => r.Kind == "reeds" && r.Pos.X == 60 && r.Failures == 0);
     }
 }
+
+public class GuessedSpotTests
+{
+    [Fact]
+    public void WaterTriedForReedsInVainIsNotSentToAgain()
+    {
+        // bench08150: five men sent to the same stretch of water for reeds in five minutes; no reed spot was known there.
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid" }, null, new Rng(5));
+        var snap = new WorldSnapshot { TotalDays = 1, HourOfDay = 10, Stockpile = new() };
+        snap.WaterSeen.Add(new V3(40, 95, 0));
+        snap.WaterSeen.Add(new V3(-90, 95, 0));
+        gm.Think(snap, new FlatTerrain());
+        Assert.Equal(new V3(40, 95, 0), gm.GatherTargetForTest("reeds"));
+        gm.GuessTriedForTest("reeds", new V3(40, 95, 0));
+        Assert.Equal(new V3(-90, 95, 0), gm.GatherTargetForTest("reeds"));
+    }
+}

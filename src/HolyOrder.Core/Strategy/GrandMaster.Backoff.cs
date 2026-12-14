@@ -112,7 +112,7 @@ public sealed partial class GrandMaster
         {
             V3 o = from;
             int tried = fruitless.TryGetValue(kind, out var fr) && currentDayExact - fr.Day < 3 ? fr.Count : 0;
-            var water = thinkSnap.WaterSeen.Where(w => w.HorizontalDistanceTo(o) < 250 && D.Danger.At(w, currentDayExact) <= 1.5)
+            var water = thinkSnap.WaterSeen.Where(w => w.HorizontalDistanceTo(o) < 250 && D.Danger.At(w, currentDayExact) <= 1.5 && !GuessTried(kind, w))
                 .OrderBy(w => w.HorizontalDistanceTo(o)).Skip(tried).FirstOrDefault();
             if (water != default) return water;
         }
@@ -123,8 +123,24 @@ public sealed partial class GrandMaster
         {
             double ang = rng.NextDouble() * Math.PI * 2;
             dest = from + new V3(Math.Cos(ang), 0, Math.Sin(ang)) * (reach * (0.7 + rng.NextDouble() * 0.3));
-            if (D.Danger.At(dest, currentDayExact) <= 1.5 && !Unreachable(dest)) break;
+            if (D.Danger.At(dest, currentDayExact) <= 1.5 && !Unreachable(dest) && !GuessTried(kind, dest)) break;
         }
         return dest;
+    }
+
+    /// <summary>
+    /// Places men were sent on a guess (no spot known: the nearest water for reeds, a bearing for the rest) and found
+    /// nothing, by kind, with the day. bench08150: the "reed spots" and "clay spot" that failed run after run were not
+    /// Ranger finds at all but these guesses (water over gravel, a gravel bank), and as no spot was remembered there
+    /// nothing was ever given up: five men went to the same stretch of water in five minutes.
+    /// </summary>
+    private readonly List<(string Kind, V3 At, double Day)> triedGuesses = new();
+    internal V3? GatherTargetForTest(string kind) => GatherTarget(kind);
+    internal void GuessTriedForTest(string kind, V3 at) => NoteGuessTried(kind, at);
+    private bool GuessTried(string kind, V3 at) => triedGuesses.Any(g => g.Kind == kind && currentDayExact - g.Day < 2 && g.At.HorizontalDistanceTo(at) < 24);
+    private void NoteGuessTried(string kind, V3 at)
+    {
+        triedGuesses.RemoveAll(g => currentDayExact - g.Day >= 2);
+        if (triedGuesses.Count < 500) triedGuesses.Add((kind, at, currentDayExact));
     }
 }
