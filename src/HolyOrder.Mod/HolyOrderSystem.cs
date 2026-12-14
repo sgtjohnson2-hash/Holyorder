@@ -2080,6 +2080,13 @@ public class HolyOrderSystem : ModSystem
             foreach (var code in codes) { c = (CollectibleObject)sapi.World.GetItem(new AssetLocation(code)) ?? sapi.World.GetBlock(new AssetLocation(code)); if (c != null) break; }
             if (c == null) { said.Add($"{codes[0]}: not on this server"); continue; }
             int left = n;
+            // The pick to a Ranger: prospecting is Ranger work.
+            if (c.Code.Path.StartsWith("prospectingpick")
+                && state.Knights.Keys.Select(id => sapi.World.GetEntityById(id) as EntityKnight).FirstOrDefault(x => x != null && x.Alive && IsRanger(x)) is EntityKnight rg)
+            {
+                var left0 = Items.Give(Items.Slots(rg.KnightInv.Inventory, KnightSlots.FirstCarry), new ItemStack(c, 1), sapi.World);
+                if (left0 == null || left0.StackSize == 0) { said.Add($"{c.Code} x1 (to Ranger {rg.GetName()})"); continue; }
+            }
             // Things that stack to 1 (crocks, bowls, the pot) one at a time, spread over the men.
             for (int tries = 0; left > 0 && tries < men.Count * n; tries++)
             {
@@ -2630,6 +2637,11 @@ public class HolyOrderSystem : ModSystem
             .BeginSubCommand("score")
                 .WithDescription("One-screen benchmark score: camp, chest, souls, deaths by cause, idle share, food, stuck orders.")
                 .HandleWith(_ => TextCommandResult.Success(Score()))
+            .EndSubCommand()
+            .BeginSubCommand("kitchen")
+                .WithDescription("Pot meals: firepit, pot, meal recipes and what in store would fill the pot, crocks and bowls.")
+                .HandleWith(_ => TextCommandResult.Success(Master == null ? "No Grand Master." : "Kitchen: " + Master.KitchenStatus
+                    + "\n" + string.Join("\n", Master.LastJobs.Where(j => j.Label.Contains("meal") || j.Label.Contains("pot") || j.Label.Contains("Crocks") || j.Label.Contains("Bowls") || j.Label.Contains("Serve")).Take(8).Select(j => $"{j.Label} pri {j.Priority:0.0}"))))
             .EndSubCommand()
             .BeginSubCommand("herd")
                 .WithDescription("Herd and herdsmen: why the herd planning stopped, paddocks, kept beasts, herdsmen, traps and what was done.")

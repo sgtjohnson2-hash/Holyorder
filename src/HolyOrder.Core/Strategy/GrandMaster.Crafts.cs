@@ -173,6 +173,9 @@ public sealed partial class GrandMaster
     }
 
     /// <summary>Use perishable stock: cook raw food, tan hides. Brew with surplus. Keep charcoal for the smithy.</summary>
+    /// <summary>Why the hearth is or isn't cooking a pot meal (for /holyorder kitchen).</summary>
+    public string KitchenStatus { get; private set; } = "not thought yet";
+
     private void PlanUseStock(WorldSnapshot snap, int population, double foodDays, List<Job> jobs)
     {
         if (state.Home == null) return;
@@ -205,6 +208,9 @@ public sealed partial class GrandMaster
         // servings first), before any roasting: a meal feeds more from the same food, and grain feeds no one otherwise.
         // No pot yet: one is made (shaped and fired) while the roasting goes on.
         bool cookedMeal = false;
+        int potsHere = CountMatching(snap.Stockpile, equipment.PotItem);
+        KitchenStatus = !stationsBuilt.Contains(StationKind.Firepit) ? $"no firepit built yet (pots {potsHere})"
+            : StationBusy(StationKind.Firepit) ? $"firepit busy (pots {potsHere})" : $"firepit free, pots {potsHere}";
         if (stationsBuilt.Contains(StationKind.Firepit) && !StationBusy(StationKind.Firepit))
         {
             mealRecipes ??= recipes.ByMethod("meal").ToList();
@@ -218,6 +224,7 @@ public sealed partial class GrandMaster
                 int servings = Math.Min(r.MaxBatch, food.Min(i => CountMatching(snap.Stockpile, i.MatchKey) / Math.Max(1, i.Quantity)));
                 if (servings > bestServings) { best = r; bestServings = servings; }
             }
+            KitchenStatus += $"; {mealRecipes.Count} meal recipes, best {(best == null ? "none in store" : $"{best.OutputKey} x{bestServings}")} (needs {(foodDays < 2 ? 1 : 2)})";
             if (best != null && bestServings >= (foodDays < 2 ? 1 : 2))
             {
                 if (CountMatching(snap.Stockpile, equipment.PotItem) > 0)
@@ -235,6 +242,7 @@ public sealed partial class GrandMaster
                 if (crocks < crocksWanted && CachedPlan(snap, equipment.CrockItem, Math.Min(4, crocksWanted - crocks)) is { } crockPlan)
                     AddPlanJobs(crockPlan, snap.Season is 2 ? 2.6 : 1.8, "Crocks for the larder", jobs);
                 int bowls = CountMatching(snap.Stockpile, equipment.BowlItem);
+                KitchenStatus += $"; crocks {crocks}/{crocksWanted}, bowls {bowls}/{equipment.BowlsWanted} (made only when short)";
                 if (bowls < equipment.BowlsWanted && CachedPlan(snap, equipment.BowlItem, Math.Min(4, equipment.BowlsWanted - bowls)) is { } bowlPlan)
                     AddPlanJobs(bowlPlan, 1.4, "Bowls for the table", jobs);
             }

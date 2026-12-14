@@ -39,14 +39,14 @@ public class PropickTests
     {
         var (gm, s, T) = Setup();
         T(1, false);
-        Assert.DoesNotContain(gm.LastJobs, j => j.Label == "Prospect with the pick");
+        Assert.DoesNotContain(gm.LastJobs, j => j.Label == "Ranger: prospect with the pick");
         T(1.01, true);
-        var job = Assert.Single(gm.LastJobs, j => j.Label == "Prospect with the pick");
+        var job = Assert.Single(gm.LastJobs, j => j.Label == "Ranger: prospect with the pick");
         var first = job.Make(K1).Target!.Value;
         Assert.InRange(first.HorizontalDistanceTo(new V3(0, 100, 0)), 35, 45);
         s.Resources.Add(new ResourceMemory { Kind = GrandMaster.ProspectedKind, Pos = new BlockPos3((int)first.X, 100, (int)first.Z) });
         T(1.02, true);
-        var next = Assert.Single(gm.LastJobs, j => j.Label == "Prospect with the pick").Make(K1).Target!.Value;
+        var next = Assert.Single(gm.LastJobs, j => j.Label == "Ranger: prospect with the pick").Make(K1).Target!.Value;
         Assert.True(next.HorizontalDistanceTo(first) >= 24);
     }
 
