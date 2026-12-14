@@ -229,6 +229,9 @@ public sealed partial class BattleCommander
             foreach (var k in fighters.OrderBy(k => k.Weapon.Class == WeaponClass.None ? 2 : Kitted(k) ? 0 : 1).ThenBy(k => hostiles.Min(s => s.Pos.HorizontalDistanceTo(k.Pos))))
             {
                 bool inContact = hostiles.Any(s => s.Pos.HorizontalDistanceTo(k.Pos) < 5 || s.TargetingEntityId == k.EntityId);
+                // The man with the prospecting pick is not called off to every fight (testkit08159: Osric answered ten
+                // bear alarms and never read the ground); he fights what comes on him.
+                if (!inContact && k.Carried.Keys.Any(x => x.Contains("prospectingpick"))) continue;
                 if (!inContact && have >= need && chosen.Count >= MinResponders) continue;
                 if (!inContact && !anyArmed) continue;
                 if (!inContact && anyKitted && !Kitted(k) && have >= need) continue;

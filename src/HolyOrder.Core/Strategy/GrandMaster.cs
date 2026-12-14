@@ -1250,6 +1250,9 @@ public sealed partial class GrandMaster
             {
                 case GatherStep g:
                     string kind = g.Kind;
+                    // Reeds or clay with no spot known, and home already searched without finding any: the Rangers look
+                    // farther out; gatherers aren't sent round home again (testkit08159: four reed searches at Home).
+                    if (kind is "reeds" or "clay" && !Known(kind) && HomeV is V3 hv1 && GuessTried(kind, hv1)) break;
                     // The camp's own materials are the one thing holding everything up: more hands on them (bench08102: 4 on fibre).
                     jobs.Add(new Job { Label = $"{label}: gather {kind}", Priority = pri, Slots = Math.Clamp(g.Quantity / 8, 1, state.CompletedStage < 0 && label.StartsWith("Materials for") ? 8 : 3),
                         PracticeKey = "gather:" + kind, Where = NearestKnown(kind),

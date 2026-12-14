@@ -115,7 +115,9 @@ public sealed partial class GrandMaster
         bool oreKnown = state.Resources.Any(r => r.Kind is "copper" or "tin" or "ore" && r.Failures < 3);
         // A Ranger's work (testkit08151: at 1.6 below everything else it was never taken, and Rangers, the men out on the
         // land anyway, may only take Ranger work). Surface bits seen are not a vein read: still worth the pick.
-        jobs.Add(new Job { Label = "Ranger: prospect with the pick", Priority = oreKnown ? 2.4 : 3.0, Slots = 1, PracticeKey = "scout", Where = at,
+        // testkit08159: at 3.0 the pick-holder (Osric) took patrols and the other Ranger work all run and never read
+        // the ground once; only one man can do this, and every other Ranger job has fifteen takers.
+        jobs.Add(new Job { Label = "Ranger: prospect with the pick", Priority = oreKnown ? 3.4 : 4.6, Slots = 1, PracticeKey = "scout", Where = at,
             Affinity = t => 0.4 + t.Curiosity * 0.8,
             // The man with the pick; anyone else only when nobody carries one (it is in the chest). Tester 0.8.154: seven
             // serfs and a squire took it and failed "no prospecting pick" while Ranger Roger had it in his pack.

@@ -122,6 +122,7 @@ public sealed partial class GrandMaster
     {
         stationsBuilt = new HashSet<string>(snap.StationsBuilt);
         firepitWhy = state.Home == null ? "no home yet" : "no firepit spot";
+        lastSnapStock = snap.Stockpile;
         planner.StationsAvailable = new HashSet<string>(snap.StationsBuilt.Select(StationKind.Family)
             .Concat(state.StationSpots.Keys.Where(k => recipes.StationItem(StationKind.Family(k)) == null).Select(StationKind.Family)));
         if (state.Home is not BlockPos3 home || lastTerrain == null) return;
@@ -142,7 +143,7 @@ public sealed partial class GrandMaster
             var missingExtra = materials.ExtrasForPlacement(placement).FirstOrDefault(e => !Has(e.MatchKey, e.Quantity));
             if (fam == StationKind.Firepit)
                 firepitWhy = have ? (missingExtra.MatchKey != null ? $"{Short(key)} in hand, missing {Short(missingExtra.MatchKey)} x{missingExtra.Quantity}{(CachedPlan(snap, missingExtra.MatchKey, missingExtra.Quantity) == null ? " (no plan)" : "")}" : $"{Short(key)} in hand, set-up job posted")
-                    : $"{Short(key)} {CountMatching(snap.Stockpile, key)}/{qty}{(CachedPlan(snap, key, qty) == null ? " (no plan to get it)" : ", being gathered")}";
+                    : $"{Short(key)} {CountMatching(snap.Stockpile, key)}/{qty}{(CachedPlan(snap, key, qty) is { } fp ? "; plan: " + string.Join(", ", fp.Select(StepText)) : " (no plan to get it)")}";
             if (have && missingExtra.MatchKey != null)
             {
                 var ep = CachedPlan(snap, missingExtra.MatchKey, missingExtra.Quantity);
@@ -194,6 +195,13 @@ public sealed partial class GrandMaster
     /// <summary>Why the hearth is or isn't cooking a pot meal (for /holyorder kitchen).</summary>
     public string KitchenStatus { get; private set; } = "not thought yet";
     private string firepitWhy = "no home or no firepit spot";
+    private string StepText(PlanStep st) => st switch
+    {
+        GatherStep g => $"gather {g.Kind} x{g.Quantity}",
+        CraftStep c => $"{c.Recipe.Method} {Short(c.Recipe.Id)} x{c.Times} ({string.Join(" ", c.Recipe.Inputs.Select(i => $"{Short(i.MatchKey)} {(lastSnapStock == null ? 0 : CountMatching(lastSnapStock, i.MatchKey))}/{(i.IsTool ? 1 : i.Quantity * c.Times)}"))}{(c.Recipe.Station != null && StationBusy(c.Recipe.Station) ? ", station busy" : "")})",
+        _ => st.GetType().Name
+    };
+    private Dictionary<string, int>? lastSnapStock;
 
     private void PlanUseStock(WorldSnapshot snap, int population, double foodDays, List<Job> jobs)
     {

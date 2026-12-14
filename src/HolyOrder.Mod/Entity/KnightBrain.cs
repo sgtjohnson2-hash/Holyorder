@@ -1208,12 +1208,14 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             if (hd > CloseQuarters) { Shoot(target, dt, fromHere: true); return; }
             // It has turned and is on him (a wounded pig charges): a bowman gives ground and shoots again rather than
             // knife it, while he is sound; hurt, he lets it go.
-            if (myHp != null && myHp.Health < myHp.MaxHealth * 0.5f) { Tally("prey got away"); Fail("it turned on him: he lets it go"); return; }
-            var away = K.Pos.XYZ.SubCopy(target.Pos.XYZ); away.Y = 0;
-            if (away.Length() > 0.01 && entity.World.ElapsedMilliseconds - K.LastBittenMs > 1500)
+            // testkit08159: Ranger Hermann killed hunting a bighorn ram (19 hp, butts hard once hurt). Game his size or
+            // bigger that has turned on him is never knifed: he gives ground by a way with no drop, and lets it go once
+            // it has cost him a quarter of his health.
+            bool stoutPrey = (target.GetBehavior<EntityBehaviorHealth>()?.MaxHealth ?? 0) >= 15;
+            if (myHp != null && myHp.Health < myHp.MaxHealth * (stoutPrey ? 0.75f : 0.5f)) { Tally("prey got away"); Fail("it turned on him: he lets it go"); return; }
+            if (stoutPrey || entity.World.ElapsedMilliseconds - K.LastBittenMs > 1500)
             {
-                away.Normalize();
-                StepTo(K.Pos.XYZ.AddCopy(away.X * 5, 0, away.Z * 5), Cfg.RunSpeed, 0.6f);
+                StepTo(KiteSpot(target, 0), Cfg.RunSpeed, 0.6f);
                 drawTimer = 0;
                 return;
             }
