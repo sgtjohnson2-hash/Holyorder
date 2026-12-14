@@ -481,6 +481,31 @@ public sealed partial class BattleCommander
                 continue;
             }
 
+            // Alone against a pack (two or more beasts on him, no armed brother within 6), or bare-handed against a beast:
+            // he fights his way to the nearest armed brother, or home, striking as they come on (bench08154/08157: Squire
+            // Aldric, spear and shield, and serfs Sibyl, Reynald, Ida, Gisela and Wynflaed killed by wolves one at a time).
+            // Wolves outrun a man, so he never just turns and runs: he gives ground between blows.
+            if (!k.Weapon.CanShoot && target != null && !target.IsPlayer && target.WeaponClass is not (WeaponClass.Ranged or WeaponClass.Firearm)
+                && target.MaxHealth <= Math.Max(1, k.MaxHealth) * 1.5)
+            {
+                var onHimNow = hostiles.Where(h => !h.IsPlayer && h.Pos.HorizontalDistanceTo(k.Pos) < 8).ToList();
+                bool helped = aliveKnights.Any(o => o.EntityId != k.EntityId && o.Weapon.Class != WeaponClass.None && o.Pos.HorizontalDistanceTo(k.Pos) < 6);
+                if (onHimNow.Count > 0 && !helped && (onHimNow.Count >= 2 || k.Weapon.Class == WeaponClass.None))
+                {
+                    var friend = aliveKnights.Where(o => o.EntityId != k.EntityId && o.Weapon.Class != WeaponClass.None
+                                                         && o.Pos.HorizontalDistanceTo(k.Pos) is >= 6 and < 40)
+                        .OrderBy(o => o.Pos.HorizontalDistanceTo(k.Pos)).FirstOrDefault();
+                    V3? to = friend?.Pos ?? (home is V3 hm && hm.HorizontalDistanceTo(k.Pos) is > 8 and < 60 ? hm : null);
+                    if (to is V3 dest)
+                    {
+                        var nearest = onHimNow.OrderBy(h => h.Pos.HorizontalDistanceTo(k.Pos)).First();
+                        orders[k.EntityId] = Make(b, CombatStance.Engage, k, nearest.EntityId, dest, V3.Zero,
+                            friend != null ? $"beset by the {nearest.GroupKey}: he fights his way to his brothers" : $"beset by the {nearest.GroupKey}: he fights his way home");
+                        continue;
+                    }
+                }
+            }
+
             if (!assignment.TryGetValue(k.EntityId, out var slot))
                 slot = new FormationSlot(-1, V3.Zero, false);
 
@@ -633,9 +658,15 @@ public sealed partial class BattleCommander
     private static Sighting? ChooseTarget(KnightState k, List<Sighting> hostiles, List<KnightState> fighters) =>
         hostiles.OrderBy(s =>
             k.Pos.HorizontalDistanceTo(s.Pos)
+            // A beast hurt below a third runs (1.22.7 wolves and most game: fleeondamage below 0.3): let it go rather than
+            // chase it out of the line and into the rest of the pack, unless it is still on a brother.
+            + (Fleeing(s) && s.TargetingEntityId == null && s.Pos.HorizontalDistanceTo(k.Pos) > 4 ? 30 : 0)
             - (s.TargetingEntityId is long t && fighters.Any(f => f.EntityId == t) ? 4 : 0)
             - 3 * (1 - s.Health / Math.Max(1, s.MaxHealth)))
         .FirstOrDefault();
+
+    private static bool Fleeing(Sighting s) => !s.IsPlayer && s.MaxHealth > 0 && s.Health / s.MaxHealth < 0.3f
+                                               && s.WeaponClass is not (WeaponClass.Ranged or WeaponClass.Firearm);
 
     private static double IsolationPenalty(Sighting s, List<Sighting> all) =>
         -0.1 * all.Count(o => o.EntityId != s.EntityId && o.Pos.HorizontalDistanceTo(s.Pos) > 6);

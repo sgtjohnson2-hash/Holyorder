@@ -305,6 +305,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
 
         if (asyncCancelled && path.Active && !moving) { path.Stop(); asyncCancelled = false; }
         if (diggingOut && DigOut(dt)) return;
+        if (Reflex(dt)) return;
         if (Order == null || Finished) { Animate(null); return; }
         Watchdog.Enter($"knight {entity.EntityId} executing {Order.Kind} ({Order.Reason})");
         long et0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -317,6 +318,31 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         }
         finally { Watchdog.Exit(); Sys.AddBodyPart(kind.ToString(), System.Diagnostics.Stopwatch.GetElapsedTime(et0).TotalMilliseconds); }
         Animate(Riding || InBoat ? null : moving ? (Order.Kind == OrderKind.Fight || Order.Kind == OrderKind.Hunt ? "run" : "walk") : null);
+    }
+
+    /// <summary>
+    /// Bitten at work: he turns on it at once, as a player does, until the Grand Master's fight order reaches him (a
+    /// second or two, longer far from players). bench08154/08157: serfs carrying loads and at work were killed by wolves
+    /// while still walking their errand; Ida went from full health to dead in a second. A wolf runs half again as fast
+    /// as a man (1.22.7: 0.045 against 0.032), so turning his back is no escape from one: he stands and strikes, with
+    /// whatever he holds. Against a beast much bigger than him with no real weapon, he gets clear by a way with no drop.
+    /// </summary>
+    private bool Reflex(float dt)
+    {
+        long now = entity.World.ElapsedMilliseconds;
+        if (K.LastBiterId == 0 || now - K.LastBittenMs > 3000) return false;
+        if (Order != null && !Finished && Order.Kind is OrderKind.Fight or OrderKind.Hunt) return false;
+        var biter = entity.World.GetEntityById(K.LastBiterId);
+        if (biter == null || !biter.Alive || biter is EntityPlayer || biter is EntityKnight || biter.Pos.DistanceTo(K.Pos) > 6) return false;
+        var mine = K.GetBehavior<EntityBehaviorHealth>();
+        var its = biter.GetBehavior<EntityBehaviorHealth>();
+        bool big = mine != null && its != null && its.MaxHealth > mine.MaxHealth * 1.5f;
+        var held = K.RightHandItemSlot?.Itemstack;
+        bool armed = held != null && Weapons.IsWeapon(held) && held.Collectible.Tool is EnumTool.Sword or EnumTool.Spear or EnumTool.Axe;
+        if (big && !armed || Sys.NoFighting(K.EntityId)) { StepTo(KiteSpot(biter, 0), Cfg.RunSpeed, 0.8f); Animate("run"); return true; }
+        Attack(biter, dt, chase: false);
+        Animate(moving ? "run" : null);
+        return true;
     }
 
     // ------------------------------------------------------------------ hunger and healing, like a player's
@@ -490,7 +516,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             onNoPath: () => { moving = false; OnNoPath(); },
             giveUpWhenNoPath: true);
         Sys.PathMs += System.Diagnostics.Stopwatch.GetElapsedTime(pt0).TotalMilliseconds; Sys.PathCount++;
-        if (!ok) { moving = false; path.WalkTowards(target, speed, targetDist, () => moving = false, () => moving = false); moving = true; }        if (Cfg.DebugChat) entity.World.Logger.Notification("[HolyOrder] knight {0} ({1}) at {2} navigate to {3} speed {4} dist {5}: NavigateTo={6} active={7}",
+        if (!ok) { moving = false; target = SafeLine(target); path.WalkTowards(target, speed, targetDist, () => moving = false, () => moving = false); moving = true; }        if (Cfg.DebugChat) entity.World.Logger.Notification("[HolyOrder] knight {0} ({1}) at {2} navigate to {3} speed {4} dist {5}: NavigateTo={6} active={7}",
             entity.EntityId, Order?.Kind, K.Pos.XYZ.ToString(), target, speed, targetDist, ok, path.Active);
     }
 
@@ -791,15 +817,30 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     {
         double dx = target.X - K.Pos.X, dz = target.Z - K.Pos.Z, len = Math.Sqrt(dx * dx + dz * dz);
         if (len < 2) return target;
-        // The floor is found by looking down from his own level (bench0894: two Rangers walked off ledges; the height
-        // map reads the top of a tree canopy or an overhang, not the ground he walks on, so the old check was off there).
-        int prev = (int)Math.Floor(K.Pos.Y) - 1;
-        // Half-block steps, and the width of his body either side of the line (bench0868: Rangers still fell into a
-        // one-block shaft the whole-block samples stepped over). He stops a block and a half short of the lip.
         double ux = dx / len, uz = dz / len;
         // Only the first 48 blocks are looked at, so he walks no farther than that on one look (bench08130: a scout's
         // straight walk past the checked stretch ended 29 blocks down a shaft). The caller re-issues the walk from there.
         if (len > 48) { target = new Vec3d(K.Pos.X + ux * 48, target.Y, K.Pos.Z + uz * 48); len = 48; }
+        double d = FirstDrop(ux, uz, len, out int prev);
+        if (d < 0) return target;
+        double back = Math.Max(0, d - 1.5);
+        if (back < 0.5) return K.Pos.XYZ.Clone(); // he stands at the lip: don't step off
+        return new Vec3d(K.Pos.X + ux * back, prev, K.Pos.Z + uz * back);
+    }
+
+    /// <summary>
+    /// How far along a straight line from where he stands the first drop of more than 3 blocks is (-1: none within len).
+    /// The floor is found by looking down from his own level (bench0894: the height map reads a tree canopy or an
+    /// overhang, not the ground he walks on). Half-block steps, and his body's width either side of the line (bench0868:
+    /// whole-block samples stepped over a one-block shaft). A drop is measured from the highest floor of the last block
+    /// and a half, not only the step before (bench08154: Ranger Osric ran off a ledge fleeing a warg; two 3-block steps
+    /// half a block apart passed as two small drops). Underground the heights mean the same, so it holds there too.
+    /// </summary>
+    private double FirstDrop(double ux, double uz, double len, out int floorBefore)
+    {
+        int prev = (int)Math.Floor(K.Pos.Y) - 1;
+        floorBefore = prev;
+        int h1 = prev, h2 = prev, h3 = prev; // the floors of the last three samples (1.5 blocks)
         int steps = (int)(len * 2);
         for (int i = 1; i <= steps; i++)
         {
@@ -807,15 +848,13 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             int h = int.MaxValue;
             foreach (var (ox, oz) in new[] { (0.0, 0.0), (-uz * 0.4, ux * 0.4), (uz * 0.4, -ux * 0.4) })
                 h = Math.Min(h, Sys.Sense.FloorBelow((int)Math.Floor(px + ox), prev + 2, (int)Math.Floor(pz + oz), 8));
-            if (prev - h > 3 || Sys.KnownDrop((int)Math.Floor(px), (int)Math.Floor(pz)))
-            {
-                double back = Math.Max(0, d - 1.5);
-                if (back < 0.5) return K.Pos.XYZ.Clone(); // he stands at the lip: don't step off
-                return new Vec3d(K.Pos.X + ux * back, prev, K.Pos.Z + uz * back);
-            }
+            int top = Math.Max(h1, Math.Max(h2, h3));
+            if (top - h > 3 || Sys.KnownDrop((int)Math.Floor(px), (int)Math.Floor(pz))) { floorBefore = prev; return d; }
+            h3 = h2; h2 = h1; h1 = h;
             prev = h;
         }
-        return target;
+        floorBefore = prev;
+        return -1;
     }
 
     private void StopMoving()
@@ -920,7 +959,10 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                     // Standing at the spot he was sent to and nothing of the kind within 20: it has been dug or cut out
                     // (bench08133: clay "matched 0" two blocks from a bank by the shelter, the bank long since dug).
                     // Said so, the spot is given up at once instead of after three more trips.
-                    if (Order.Target is V3 sent && Reached(sent, 8) && firstStats.Matched == 0 && !firstStats.Cached)
+                    // Sent to look about home (no spot known: 0.8.158) is a search, not a spot: nothing there is "none found"
+                    // (bench08158: 9 of 22 "spot empty" lines were Home's own block, air over forest floor).
+                    bool aboutHome = Order.Target is V3 ah && Sys.HomeCenterOf(K.EntityId) is Vec3d hc0 && Math.Abs(hc0.X - ah.X) < 3 && Math.Abs(hc0.Z - ah.Z) < 3;
+                    if (!aboutHome && Order.Target is V3 sent && Reached(sent, 8) && firstStats.Matched == 0 && !firstStats.Cached)
                     {
                         // What is at the reported block now (bench 0.8.150: Ranger reed/clay spots matched 0 from 4-6 away
                         // run after run; was it never there, cut/dug since, or a different code?).
@@ -937,7 +979,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                     // Never got there (no road, straight walk stopped short): that says nothing about the spot, so not
                     // "none found", which strikes the spot off at once and counts the kind as searched for in vain
                     // (bench 0.8.148: reed and clay spots the Rangers had found given up by men who never reached them).
-                    if (Order.Target is V3 notThere && !Reached(notThere, 12)) { Fail("no way to the spot"); return; }
+                    if (!aboutHome && Order.Target is V3 notThere && !Reached(notThere, 12)) { Fail("no way to the spot"); return; }
                     Fail("none found"); return;
                 }
                 EquipToolFor(kind);
@@ -1288,9 +1330,12 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             if (dy > 3 || dy < -3) continue; // a cliff he can't climb or a drop that would hurt him
             double score = Math.Sqrt((x - foe.Pos.X) * (x - foe.Pos.X) + (z - foe.Pos.Z) * (z - foe.Pos.Z)) + dy * 1.5 - Math.Abs(a) * 0.02
                            + CoverScore(x, g, z, foe);
-            if (score > bestScore) { bestScore = score; best = new Vec3d(x, me.Y + dy, z); }
+            // Nor a run with a drop on the way or just past the spot (bench08154: Osric, fleeing a warg, ran off a ledge
+            // the height map at the end of the run did not show). Checked only for a spot that would win.
+            if (score > bestScore && FirstDrop(dx, dz, 8.5, out _) < 0) { bestScore = score; best = new Vec3d(x, me.Y + dy, z); }
         }
-        return best ?? new Vec3d(me.X + ax * 6, me.Y, me.Z + az * 6);
+        // Nowhere clear to run: he holds where he is (and fights) rather than run at a drop.
+        return best ?? (FirstDrop(ax, az, 7, out _) >= 0 ? me.Clone() : new Vec3d(me.X + ax * 6, me.Y, me.Z + az * 6));
     }
 
     /// <summary>
@@ -1442,6 +1487,16 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 // blade, even a knife, only when it is on him (bench0887: six Rangers killed by raccoons and wargs, hitting
                 // them with their bows at arm's length).
                 if (BowFirst() && K.Pos.XYZ.DistanceTo(target.Pos.XYZ) > CloseQuarters + 1.5) { Shoot(target, dt, fromHere: true); break; }
+                // Fighting his way to his brothers (beset by a pack): a blow when it is in reach and his arm is ready,
+                // else a few steps toward them. It follows, and meets the next man's spear.
+                if (c.FallBackTo is V3 toward && !Reached(toward, 3))
+                {
+                    var wp = Weapons.Profile(K, K.RightHandItemSlot);
+                    bool canHit = attackCooldown <= 0 && K.Pos.XYZ.DistanceTo(target.Pos.XYZ) < wp.Reach + target.SelectionBox.XSize / 2;
+                    if (!canHit) { FightMoveTo(toward, Cfg.RunSpeed, 2); break; }
+                    Attack(target, dt, chase: false);
+                    break;
+                }
                 Attack(target, dt, chase: true);
                 break;
             case CombatStance.Shoot:
@@ -1613,9 +1668,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             // the flint knife against a bear and died). He backs off, out of its reach, then shoots again.
             if (Sys.IsRanger(K.EntityId) && BigBeast(target) && !HasSidearm())
             {
-                var away = K.Pos.XYZ.SubCopy(target.Pos.XYZ); away.Y = 0;
-                double len = Math.Max(0.1, away.Length());
-                StepTo(K.Pos.XYZ.AddCopy(away.X / len * 8, 0, away.Z / len * 8), Cfg.RunSpeed, 1);
+                // Not straight back: the way with no drop on it (bench08158: Ranger Benedikt died running from a bear).
+                StepTo(KiteSpot(target, (K.EntityId & 1) == 0 ? 0.5 : -0.5), Cfg.RunSpeed, 1);
                 return;
             }
             Attack(target, dt, chase: false);

@@ -86,6 +86,8 @@ public class HolyOrderSystem : ModSystem
     public Vec3d HomeCenter => state.Home is BlockPos3 h ? new Vec3d(h.X + 0.5, Sense.GroundY(h.X, h.Z), h.Z + 0.5) : null;
     public GrandMaster MasterOf(long id) => FactionOf(id).Master;
     public BlockPos HomeChestOf(long id) => FactionOf(id).HomeChest;
+    /// <summary>A lady or a child: does not fight (Bill 12-09), only gets clear.</summary>
+    public bool NoFighting(long id) => FactionOf(id).State?.Knights.TryGetValue(id, out var p) == true && (p.IsLady || !p.Adult);
     public bool IsRanger(long id) => FactionOf(id).State?.Knights.TryGetValue(id, out var p) == true && p.Ranger;
 
     /// <summary>Is this spot within r blocks of his faction's shelter (the cave or ruin the founders took)?</summary>
@@ -1978,6 +1980,8 @@ public class HolyOrderSystem : ModSystem
     public int ThinkEvery(EntityKnight k, Order? o)
     {
         if (!Config.ThrottleWhenSlow) return 1;
+        // Hurt in the last few seconds: he acts every tick, whatever he was doing (bench08157: serfs killed by wolves at work).
+        if (k.LastBittenMs > 0 && k.World.ElapsedMilliseconds - k.LastBittenMs < 6000) return 1;
         // Fighting men act every tick while there is headroom; at none, every other (local 0.8.8: a standing line at headroom 0).
         if (o != null && o.Kind is OrderKind.Fight or OrderKind.Hunt or OrderKind.Sail or OrderKind.Burn) return Gov.Factor >= 0.3 ? 1 : 2;
         double d = PlayerDistance(k), f = Gov.Factor;

@@ -1094,3 +1094,69 @@ public class ChestMoveTests
         Assert.Equal(new BlockPos3(0, 100, 0), s2.Home);
     }
 }
+
+public class KitChestTests
+{
+    private sealed class ChestMaterials : IMaterialCatalog
+    {
+        public (string MatchKey, int Quantity)? ItemFor(Material m) => m == Material.Chest ? ("game:stationarybasket-*", 1) : null;
+        public IReadOnlyList<(string MatchKey, int Quantity)> OptionsFor(Material m) => m == Material.Chest
+            ? new List<(string, int)> { ("game:stationarybasket-*", 1), ("game:storagevessel-*", 1) } : new();
+    }
+
+    [Fact]
+    public void AChestInHandIsTheChestWhateverWasBeingWorkedToward()
+    {
+        // testkit08158: the kit's reed basket sat in a pack while the camp waited on the vessel it had settled on.
+        var book = new FakeRecipeBook();
+        book.Recipes.Add(new("grid-reedchest", "game:stationarybasket-east", 1, "grid", new() { new("game:stick", 24) }));
+        book.Recipes.Add(new("grid-vessel", "game:storagevessel-east", 1, "grid", new() { new("game:flint", 8) }));
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), book, new[] { "grid", "knap" }, new ChestMaterials(), new Rng(5));
+        var chest = new Placement(new BlockPos3(0, 100, 0), Material.Chest, -1);
+        gm.SetDayForTest(1.0);
+        gm.FruitlessForTest("sticks", 5);
+        Assert.Equal("game:storagevessel-*", gm.ItemForTest(chest, new WorldSnapshot { TotalDays = 1, Stockpile = new() })?.MatchKey);
+        var withBasket = new WorldSnapshot { TotalDays = 1, Stockpile = new() { ["game:stationarybasket-east"] = 1 } };
+        Assert.Equal("game:stationarybasket-*", gm.ItemForTest(chest, withBasket)?.MatchKey);
+    }
+}
+
+public class PackTests
+{
+    private static Sighting Wolf(long id, double x, double z, long? on = null, float hp = 15) => new()
+    {
+        EntityId = id, Code = "game:wolf-eurasian-adult-male", Pos = new V3(x, 100, z), Health = hp, MaxHealth = 15,
+        WeaponClass = WeaponClass.Melee, WeaponDamage = 8, GroupKey = "wolf", TargetingEntityId = on, Stance = Stance.Unclean
+    };
+
+    [Fact]
+    public void AManAloneAmongWolvesFightsHisWayToHisBrothers()
+    {
+        // bench08154: Squire Aldric, spear and shield, killed by wolves alone 20 blocks from the others.
+        var bc = new BattleCommander(new Rng(3));
+        var snap = new WorldSnapshot
+        {
+            Knights = { Make.Knight(1, 0, 0), Make.Knight(2, 20, 0), Make.Knight(3, 21, 0) },
+            Sightings = { Wolf(100, -1.5, 0, on: 1), Wolf(101, 0, -2, on: 1) }
+        };
+        var orders = bc.Tick(snap, new Dictionary<long, KnightProfile>(), new HolyOrder.Core.Learning.Doctrine(), null, false, null, _ => { });
+        var o = orders[1].Combat!;
+        Assert.Equal(CombatStance.Engage, o.Stance);
+        Assert.NotNull(o.FallBackTo);
+        Assert.True(o.FallBackTo!.Value.X > 15);
+    }
+
+    [Fact]
+    public void AWolfRunningHurtIsLetGo()
+    {
+        var bc = new BattleCommander(new Rng(3));
+        var snap = new WorldSnapshot
+        {
+            Knights = { Make.Knight(1, 0, 0), Make.Knight(2, 1.5, 0) },
+            Sightings = { Wolf(100, -6, 0, hp: 3), Wolf(101, 8, 0, on: 2) }
+        };
+        var orders = bc.Tick(snap, new Dictionary<long, KnightProfile>(), new HolyOrder.Core.Learning.Doctrine(), null, false, null, _ => { });
+        Assert.DoesNotContain(orders.Values, x => x.Combat!.TargetId == 100);
+    }
+}

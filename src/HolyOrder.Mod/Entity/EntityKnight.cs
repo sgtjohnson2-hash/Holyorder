@@ -81,6 +81,8 @@ public class EntityKnight : EntityDressedHumanoid
 
     /// <summary>World ms when he last took real damage (0 = never). Rangers use it: a small beast that has not bitten him is kited, not fought.</summary>
     public long LastBittenMs;
+    /// <summary>Who hurt him last (entity id; 0 = nobody).</summary>
+    public long LastBiterId;
 
     public override bool ReceiveDamage(DamageSource damageSource, float damage)
     {
@@ -97,6 +99,7 @@ public class EntityKnight : EntityDressedHumanoid
         if (hurt && World.Side == EnumAppSide.Server && damage > 0)
         {
             LastBittenMs = World.ElapsedMilliseconds;
+            if ((damageSource.SourceEntity ?? damageSource.CauseEntity) is { } biter && biter != this) LastBiterId = biter.EntityId;
             // Struck while working with a tool in hand: weapon out at once (tester 0.8.153: Sergeant Geoffrey and
             // Leofric died to wolves with no weapon in hand; the fight order comes a think later).
             if (Alive && damageSource.SourceEntity is { } src && src != this) GetBehavior<EntityBehaviorKnightBrain>()?.WeaponOutWhenHurt();

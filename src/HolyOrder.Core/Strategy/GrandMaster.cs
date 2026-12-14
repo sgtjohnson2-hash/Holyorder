@@ -752,7 +752,9 @@ public sealed partial class GrandMaster
                 // Big game (a buck, a boar: twice a man's health or more) fights back: a spear, bow or real blade, not a
                 // knife (bench08154: two serfs hunting whitetail bucks with only knives were killed).
                 CanDo = k => k.Weapon.Class != WeaponClass.None && (k.HasKnife || !alivePeopleHaveKnives)
-                             && (prey.MaxHealth < 20 || k.Weapon.Class is not WeaponClass.Melee || k.Weapon.Damage >= 3),
+                             // Wild pigs too (bench08158: two serfs with knives killed by pigs; 15 hp, but they charge when hurt):
+                             // only small game (a hare, a hen, a piglet: under 8 hp) is taken with a knife.
+                             && (prey.MaxHealth < 8 || k.Weapon.Class is not WeaponClass.Melee || k.Weapon.Damage >= 3),
                 Make = _ => new Order { Kind = OrderKind.Hunt, TargetEntityId = prey.EntityId, Target = prey.Pos, Reason = "we need meat" } });
         else if (state.Resources.Where(r => r.Kind == "game" && snap.TotalDays - r.SeenDays < 1 && r.Failures < 3 && !InDanger(r.Pos.Center, snap))
                      .OrderBy(r => HomeV is V3 h ? r.Pos.Center.HorizontalDistanceTo(h) : 0).FirstOrDefault() is { } game)
@@ -923,6 +925,8 @@ public sealed partial class GrandMaster
         if (state.Home is not BlockPos3 home || state.CompletedStage >= 0 || snap.HomeChestExists || state.ChestMoves >= MaxChestMoves) return;
         if (state.HomeSinceDays < 0) { state.HomeSinceDays = snap.TotalDays; return; } // older save: start the clock now
         if (snap.TotalDays - state.HomeSinceDays < ChestMoveDays) return;
+        // A chest in hand needs no reeds or clay: it only wants setting down (testkit08158: the camp moved with the kit basket in a pack).
+        if (snap.Stockpile != null && materials?.OptionsFor(Material.Chest)?.Any(o => Have(snap.Stockpile, new List<string> { o.MatchKey }) >= o.Quantity) == true) return;
         bool Usable(ResourceMemory r) => (r.Kind == "reeds" || r.Kind == "clay") && r.Failures < 3 && r.Note != NoWayNote;
         if (state.Resources.Any(r => Usable(r) && r.Pos.Center.HorizontalDistanceTo(home.Center) < ChestMaterialReach)) return;
         var to = state.Resources.Where(r => Usable(r) && r.Pos.Center.HorizontalDistanceTo(home.Center) < 500
@@ -1501,6 +1505,15 @@ public sealed partial class GrandMaster
             // hay beds were "waited too long" for within half an hour, and the chain ran dry).
             if (p.Material == Material.Chest && opts.All(o => IsStale(o.MatchKey)))
                 foreach (var o in opts) staleUntil.Remove(o.MatchKey); // every option given up: start the round again
+            // A chest already in hand (made, found, or the test kit's basket) is the chest, whatever was being worked
+            // toward (testkit08158: the kit basket sat in a pack while the camp kept waiting on the vessel it had chosen).
+            if (thinkSnap != null && opts.Count > 1 && p.Material == Material.Chest
+                && opts.FirstOrDefault(o => Have(thinkSnap.Stockpile, new List<string> { o.MatchKey }) >= o.Quantity) is { MatchKey: not null } inHand)
+            {
+                stickyChoice[key] = inHand; pursuedSince.Remove(inHand.MatchKey); staleUntil.Remove(inHand.MatchKey);
+                itemFor[key] = inHand;
+                return inHand;
+            }
             if (v is (string k0, int q0) && thinkSnap != null && opts.Count > 1 && p.Material == Material.Chest)
             {
                 // Once chosen, an option sticks until it is given up (live 0.8.50: the camp chest flipped between reeds

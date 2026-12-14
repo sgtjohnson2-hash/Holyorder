@@ -121,6 +121,7 @@ public sealed partial class GrandMaster
     private void PlanWorkshops(WorldSnapshot snap, List<Job> jobs)
     {
         stationsBuilt = new HashSet<string>(snap.StationsBuilt);
+        firepitWhy = state.Home == null ? "no home yet" : "no firepit spot";
         planner.StationsAvailable = new HashSet<string>(snap.StationsBuilt.Select(StationKind.Family)
             .Concat(state.StationSpots.Keys.Where(k => recipes.StationItem(StationKind.Family(k)) == null).Select(StationKind.Family)));
         if (state.Home is not BlockPos3 home || lastTerrain == null) return;
@@ -139,6 +140,9 @@ public sealed partial class GrandMaster
             bool Has(string k, int q) => CountMatching(snap.ChestStock, k) >= q || CountMatching(snap.Stockpile, k) >= q;
             bool have = Has(key, qty);
             var missingExtra = materials.ExtrasForPlacement(placement).FirstOrDefault(e => !Has(e.MatchKey, e.Quantity));
+            if (fam == StationKind.Firepit)
+                firepitWhy = have ? (missingExtra.MatchKey != null ? $"{Short(key)} in hand, missing {Short(missingExtra.MatchKey)} x{missingExtra.Quantity}{(CachedPlan(snap, missingExtra.MatchKey, missingExtra.Quantity) == null ? " (no plan)" : "")}" : $"{Short(key)} in hand, set-up job posted")
+                    : $"{Short(key)} {CountMatching(snap.Stockpile, key)}/{qty}{(CachedPlan(snap, key, qty) == null ? " (no plan to get it)" : ", being gathered")}";
             if (have && missingExtra.MatchKey != null)
             {
                 var ep = CachedPlan(snap, missingExtra.MatchKey, missingExtra.Quantity);
@@ -163,7 +167,8 @@ public sealed partial class GrandMaster
                 // day one from a few sticks and firewood; it doesn't wait for the camp's stage (tester 0.8.154: a pot in
                 // the stores and "no firepit built yet" for the whole run, as the camp never finished).
                 var plan = CachedPlan(snap, key, qty);
-                if (plan != null) AddPlanJobs(plan, state.CompletedStage >= 0 ? 3.0 : 2.6, "Hearth", jobs);
+                // Above the camp's own building work (2.6 lost to it all run in testkit08158: "no firepit built yet" x8).
+                if (plan != null) AddPlanJobs(plan, 3.3, "Hearth", jobs);
             }
         }
     }
@@ -188,6 +193,7 @@ public sealed partial class GrandMaster
 
     /// <summary>Why the hearth is or isn't cooking a pot meal (for /holyorder kitchen).</summary>
     public string KitchenStatus { get; private set; } = "not thought yet";
+    private string firepitWhy = "no home or no firepit spot";
 
     private void PlanUseStock(WorldSnapshot snap, int population, double foodDays, List<Job> jobs)
     {
@@ -229,7 +235,7 @@ public sealed partial class GrandMaster
         }
         bool cookedMeal = false;
         int potsHere = CountMatching(snap.Stockpile, equipment.PotItem);
-        KitchenStatus = !stationsBuilt.Contains(StationKind.Firepit) ? $"no firepit built yet (pots {potsHere})"
+        KitchenStatus = !stationsBuilt.Contains(StationKind.Firepit) ? $"no firepit built yet (pots {potsHere}; {firepitWhy})"
             : StationBusy(StationKind.Firepit) ? $"firepit busy (pots {potsHere})" : $"firepit free, pots {potsHere}";
         if (stationsBuilt.Contains(StationKind.Firepit) && !StationBusy(StationKind.Firepit))
         {
