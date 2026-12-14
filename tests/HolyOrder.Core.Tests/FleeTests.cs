@@ -1054,3 +1054,44 @@ public class GuessedSpotTests
         Assert.Equal(new V3(-90, 95, 0), gm.GatherTargetForTest("reeds"));
     }
 }
+
+public class ChestMoveTests
+{
+    private static (GrandMaster gm, FactionState s) Camp(int reedX)
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1, HomeSinceDays = 0 };
+        s.Resources.Add(new ResourceMemory { Kind = "reeds", Pos = new BlockPos3(reedX, 98, 0), SeenDays = 0.2 });
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid" }, null, new Rng(5));
+        for (int k = 1; k <= 4; k++) gm.RegisterKnight(k, 0, estate: Estate.ManAtArms);
+        return (gm, s);
+    }
+
+    private static WorldSnapshot Snap(FactionState s, double days) => new()
+    {
+        TotalDays = days, DayOfYear = 20, HourOfDay = 10, RealSeconds = 500,
+        Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = new V3(id, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8 }).ToList(),
+        Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }
+    };
+
+    [Fact]
+    public void ACampWithNoReedsOrClayInReachMovesToAKnownBed()
+    {
+        // bench08148-08153: no reachable reeds or clay at the site, so no chest, ever.
+        var (gm, s) = Camp(220);
+        gm.Think(Snap(s, 0.7), new FlatTerrain());
+        Assert.Contains(s.AbandonedSites, a => a.X == 0 && a.Z == 0);
+        Assert.Equal(new BlockPos3(220, 98, 0), s.Shelter);
+        Assert.Equal(1, s.ChestMoves);
+    }
+
+    [Fact]
+    public void ACampWithABedInReachOrTooYoungStays()
+    {
+        var (gm, s) = Camp(40);
+        gm.Think(Snap(s, 0.7), new FlatTerrain());
+        Assert.Equal(new BlockPos3(0, 100, 0), s.Home);
+        var (gm2, s2) = Camp(220);
+        gm2.Think(Snap(s2, 0.3), new FlatTerrain());
+        Assert.Equal(new BlockPos3(0, 100, 0), s2.Home);
+    }
+}

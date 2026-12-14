@@ -53,6 +53,10 @@ public sealed class FactionState
     public double LastTavernNightDays { get; set; } = -1;
     /// <summary>The opening: the cave or ruin the founders took shelter in ("open" if none was found), where the band is, when they arrived.</summary>
     public BlockPos3? Shelter { get; set; }
+    /// <summary>When the present home was chosen (game days); -1 for saves from before 0.8.155.</summary>
+    public double HomeSinceDays { get; set; } = -1;
+    /// <summary>Times the camp moved to be near reeds or clay for its chest (see GrandMaster.MoveForChest).</summary>
+    public int ChestMoves { get; set; }
     /// <summary>Camp sites given up because nobody could reach them on foot. Never chosen again.</summary>
     public List<BlockPos3> AbandonedSites { get; set; } = new();
     /// <summary>The hall's cellar is dug and its chest spot has been handed back for the chest (see GrandMaster.PlanCellar).</summary>

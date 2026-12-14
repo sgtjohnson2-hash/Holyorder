@@ -578,6 +578,7 @@ public sealed partial class GrandMaster
             emptySurveys = 0;
             D.Note($"No road leads into the camp at {oldHome}: {snap.HomeNoPathRecent} times men could not find their way in. We give the site up and choose another.");
         }
+        MoveForChest(snap);
         if (state.AbandonedSites.Count > 0)
             snap.SiteCandidates.RemoveAll(c => state.AbandonedSites.Any(a => a.Center.HorizontalDistanceTo(c.Center.Center) < 16));
         // Never settle within LairKeepAway of a known lair (Bill).
@@ -900,6 +901,42 @@ public sealed partial class GrandMaster
     }
 
     /// <summary>Remembered spots of a kind that haven't failed us much (for siting the camp by its makings).</summary>
+    /// <summary>Game days a camp may wait with no chest and no reed or clay spot within reach before it moves.</summary>
+    public double ChestMoveDays { get; set; } = 0.6;
+    /// <summary>A known spot counts as within reach of the camp inside this many blocks.</summary>
+    public double ChestMaterialReach { get; set; } = 64;
+    /// <summary>How many times a young camp may move for its chest's makings.</summary>
+    public int MaxChestMoves { get; set; } = 3;
+
+    /// <summary>
+    /// The camp's chest needs reeds (a basket) or clay (a fired vessel), and a new Order has no other way to a chest. If
+    /// none of either is known within reach of the camp after ChestMoveDays, but a spot is known further off (a Ranger
+    /// found it), the camp moves there: the site is given up and the band shelters by the spot and founds beside it, as
+    /// a player whose spawn has no reeds or clay walks to where there are (bench08148-08153: the site had none the men
+    /// could reach, Rangers reported the only clay on a rise nobody could climb to, and no bench ever got a chest).
+    /// </summary>
+    private void MoveForChest(WorldSnapshot snap)
+    {
+        if (state.Home is not BlockPos3 home || state.CompletedStage >= 0 || snap.HomeChestExists || state.ChestMoves >= MaxChestMoves) return;
+        if (state.HomeSinceDays < 0) { state.HomeSinceDays = snap.TotalDays; return; } // older save: start the clock now
+        if (snap.TotalDays - state.HomeSinceDays < ChestMoveDays) return;
+        bool Usable(ResourceMemory r) => (r.Kind == "reeds" || r.Kind == "clay") && r.Failures < 3 && r.Note != NoWayNote;
+        if (state.Resources.Any(r => Usable(r) && r.Pos.Center.HorizontalDistanceTo(home.Center) < ChestMaterialReach)) return;
+        var to = state.Resources.Where(r => Usable(r) && r.Pos.Center.HorizontalDistanceTo(home.Center) < 500
+                                            && !InDanger(r.Pos.Center, snap)
+                                            && !state.Lairs.Any(l => l.HorizontalDistanceTo(r.Pos.Center) < LairKeepAway)
+                                            && !state.AbandonedSites.Any(a => a.Center.HorizontalDistanceTo(r.Pos.Center) < 32))
+            .OrderBy(r => r.Pos.Center.HorizontalDistanceTo(home.Center) * (r.Kind == "reeds" ? 1 : 1.3)) // reeds: a basket by hand, no kiln
+            .FirstOrDefault();
+        if (to == null) return;
+        state.AbandonedSites.Add(home);
+        state.Home = null; state.Layout = new(); state.Fields = new();
+        state.Shelter = to.Pos; state.ShelterKind = "open"; state.BandAt = to.Pos.Center;
+        state.ChestMoves++;
+        finishedLists.Clear(); emptySurveys = 0; staleUntil.Clear(); pursuedSince.Clear(); itemFor.Clear(); planEpoch++;
+        D.Note($"No {(to.Kind == "reeds" ? "reeds" : "clay")} for a chest within reach of the camp at {home}. We move to the {(to.Kind == "reeds" ? "reed bed" : "clay bank")} at {to.Pos} and make camp beside it.");
+    }
+
     private List<V3> KnownSpots(string kind) => state.Resources.Where(r => KindIs(r.Kind, kind) && r.Failures < 3).Select(r => r.Pos.Center).ToList();
 
     private Placement? storesFor;
@@ -1854,6 +1891,7 @@ public sealed partial class GrandMaster
             return;
         }
         state.Home = site.Center;
+        state.HomeSinceDays = nowDays;
         // Gate faces away from where we have died most, else towards water/default south.
         V3 gate = new(0, 0, 1);
         double worst = 0;
