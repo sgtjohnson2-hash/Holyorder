@@ -29,6 +29,8 @@ public class VsRecipeBook : IRecipeBook
     public readonly Dictionary<string, WorkRecipe> WorkById = new();
     /// <summary>Codes of liquids (anything stored in a barrel/bucket rather than a chest slot).</summary>
     public readonly HashSet<string> Liquids = new();
+    /// <summary>Grid recipes whose container must hold this many litres of water when crafting (dough).</summary>
+    public readonly Dictionary<string, float> GridWater = new();
 
     public VsRecipeBook(ICoreAPI api, HolyOrderConfig cfg)
     {
@@ -50,11 +52,17 @@ public class VsRecipeBook : IRecipeBook
             string id = "grid:" + (r.Name?.ToString() ?? r.Output.ResolvedItemStack.Collectible.Code.ToString()) + "#" + GridById.Count;
             var keyed = r.ResolvedIngredients.Where(i => i != null).Select(i => (ing: i, key: KeyOf(i))).ToList();
             if (keyed.Any(x => x.key == null)) { tagSkipped++; continue; }
+            // A container that must hold a liquid (dough: a bucket or bowl with 1 L of water) is not used up: it is a
+            // tool to the planner, and the crafter fills it at the water (requiresContent; vanilla returns the container).
+            float litres = 0;
+            foreach (var x in keyed)
+                if (x.ing.RecipeAttributes?["requiresContent"]?.Exists == true) litres = Math.Max(litres, x.ing.RecipeAttributes["requiresLitres"].AsFloat(1));
             var inputs = keyed
-                .GroupBy(x => (x.key, tool: x.ing.IsTool))
+                .GroupBy(x => (x.key, tool: x.ing.IsTool || x.ing.RecipeAttributes?["requiresContent"]?.Exists == true))
                 .Select(g => new Ingredient(g.Key.key, g.Sum(x => x.ing.Quantity), g.Key.tool))
                 .ToList();
             GridById[id] = r;
+            if (litres > 0) GridWater[id] = litres;
             options.Add(new RecipeOption(id, r.Output.ResolvedItemStack.Collectible.Code.ToString(), r.Output.ResolvedItemStack.StackSize, "grid", inputs));
         }
 

@@ -1944,6 +1944,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 phase = 5;
                 return;
             }
+            // Water in the bucket or bowl first, for a recipe that wants it (dough): he fills it at the nearest water.
+            if (Sys.Recipes.GridWater.TryGetValue(Order.RecipeId ?? "", out float wantL) && !FillForGrid(wantL)) return;
             if (Sys.Recipes.GridById.TryGetValue(Order.RecipeId ?? "", out var grid)) output = CraftGrid(grid, sources);
             if (output == null)
             {
@@ -1992,8 +1994,12 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         foreach (var ing in r.ResolvedIngredients)
         {
             if (ing == null) continue;
+            bool holds = ing.RecipeAttributes?["requiresContent"]?.Exists == true;
+            float litres = holds ? ing.RecipeAttributes["requiresLitres"].AsFloat(1) : 0;
             var slot = sources.FirstOrDefault(s => !s.Empty && ing.SatisfiesAsIngredient(s.Itemstack, false)
-                && s.StackSize - (reserved.TryGetValue(s, out int rsv) ? rsv : 0) >= (ing.IsTool ? 1 : ing.Quantity));
+                && (!holds || s.Itemstack.Collectible is BlockLiquidContainerBase lq && lq.GetCurrentLitres(s.Itemstack) + 0.01 >= litres
+                              && Items.Matches(lq.GetContent(s.Itemstack), "game:" + ing.RecipeAttributes["requiresContent"]["code"].AsString("waterportion") + "*"))
+                && s.StackSize - (reserved.TryGetValue(s, out int rsv) ? rsv : 0) >= (ing.IsTool || holds ? 1 : ing.Quantity));
             if (slot == null) return null;
             if (!ing.IsTool) reserved[slot] = (reserved.TryGetValue(slot, out int v) ? v : 0) + ing.Quantity;
             plan.Add((slot, ing));
@@ -2001,6 +2007,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         foreach (var (slot, ing) in plan)
         {
             if (ing.IsTool) slot.Itemstack.Collectible.DamageItem(entity.World, K, slot, ing.ToolDurabilityCost);
+            else if (ing.RecipeAttributes?["requiresContent"]?.Exists == true && slot.Itemstack.Collectible is BlockLiquidContainerBase lq)
+                lq.TryTakeLiquid(slot.Itemstack, ing.RecipeAttributes["requiresLitres"].AsFloat(1)); // the water goes in, the container stays
             else
             {
                 if (ing.ReturnedStack?.ResolvedItemstack != null) GiveOrDrop(ing.ReturnedStack.ResolvedItemstack.Clone());

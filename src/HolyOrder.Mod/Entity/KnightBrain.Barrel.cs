@@ -26,6 +26,37 @@ public partial class EntityBehaviorKnightBrain
     private ItemSlot Bucket() => Pack.FirstOrDefault(s => !s.Empty && s.Itemstack.Collectible is BlockLiquidContainerBase lc && lc.CapacityLitres >= 1 && Items.Matches(s.Itemstack, "game:woodbucket*"))
         ?? Pack.FirstOrDefault(s => !s.Empty && s.Itemstack.Collectible is BlockLiquidContainerBase lc && lc.CapacityLitres >= 1 && !(lc is BlockBarrel));
 
+    /// <summary>
+    /// A grid recipe that wants water in its container (dough): a bucket in his pack (from the chest if need be) holding
+    /// the litres, filled at the nearest water within 32. True when it holds enough; false while he fetches (or failed).
+    /// </summary>
+    private bool FillForGrid(float litres)
+    {
+        var bucket = Bucket();
+        if (bucket == null && ChestInv is IInventory chest)
+        {
+            var inChest = Items.Slots(chest).FirstOrDefault(s => !s.Empty && s.Itemstack.Collectible is BlockLiquidContainerBase lc0 && !(lc0 is BlockBarrel) && lc0.CapacityLitres >= litres);
+            if (inChest != null) { var st = inChest.TakeOut(1); inChest.MarkDirty(); var left = Items.Give(Pack, st, entity.World); if (left != null) { inChest.Itemstack = left; inChest.MarkDirty(); } }
+            bucket = Bucket();
+        }
+        if (bucket == null) return true; // a bowl of water, or nothing: CraftGrid says what is missing
+        var lc = (BlockLiquidContainerBase)bucket.Itemstack.Collectible;
+        if (lc.GetCurrentLitres(bucket.Itemstack) + 0.01 >= litres && Items.Matches(lc.GetContent(bucket.Itemstack), "game:waterportion*")) return true;
+        if (lc.GetCurrentLitres(bucket.Itemstack) > 0 && !Items.Matches(lc.GetContent(bucket.Itemstack), "game:waterportion*")) return true; // holds something else
+        fetchPos ??= FindBlockNear(K.Pos.AsBlockPos, 32, b => b.IsLiquid() && b.LiquidCode == "water");
+        if (fetchPos == null) { Fail("no water for the dough"); return false; }
+        var at = WorldSense.V(fetchPos.ToVec3d().Add(0.5, 0.5, 0.5));
+        if (!Reached(at, 2.5)) { MoveTo(at, Cfg.WalkSpeed, 2); return false; }
+        StopMoving();
+        Face(fetchPos.ToVec3d().Add(0.5, 0.5, 0.5));
+        if (!lc.TryFillFromBlock(bucket, K, fetchPos)) { Fail("can't fill the bucket"); return false; }
+        bucket.MarkDirty();
+        fetchPos = null;
+        // Back to the chest (or camp) to craft: start the craft over from the walk there.
+        phase = 0;
+        return false;
+    }
+
     private bool Barrel(WorkRecipe w, float dt)
     {
         var world = entity.World; var ba = world.BlockAccessor;
