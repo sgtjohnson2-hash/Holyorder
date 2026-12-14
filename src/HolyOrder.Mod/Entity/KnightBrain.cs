@@ -920,7 +920,20 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                     // Standing at the spot he was sent to and nothing of the kind within 20: it has been dug or cut out
                     // (bench08133: clay "matched 0" two blocks from a bank by the shelter, the bank long since dug).
                     // Said so, the spot is given up at once instead of after three more trips.
-                    if (Order.Target is V3 sent && Reached(sent, 8) && firstStats.Matched == 0 && !firstStats.Cached) { Fail("spot empty"); return; }
+                    if (Order.Target is V3 sent && Reached(sent, 8) && firstStats.Matched == 0 && !firstStats.Cached)
+                    {
+                        // What is at the reported block now (bench 0.8.150: Ranger reed/clay spots matched 0 from 4-6 away
+                        // run after run; was it never there, cut/dug since, or a different code?).
+                        if (kind is "reeds" or "clay" && Sys.ShouldLogSearch(kind + "-spot"))
+                        {
+                            var ba = entity.World.BlockAccessor;
+                            var sp = new BlockPos((int)Math.Floor(sent.X), (int)Math.Floor(sent.Y), (int)Math.Floor(sent.Z), 0);
+                            string At(int dy) { var q = sp.AddCopy(0, dy, 0); var b = ba.GetBlock(q); var f = ba.GetBlock(q, BlockLayersAccess.Fluid); return $"{b.Code}{(f.Id != 0 ? "+" + f.Code : "")} ({Sys.Sense.KindOf(b) ?? "-"})"; }
+                            entity.World.Logger.Notification("[HolyOrder] spot empty: {0} at {1},{2},{3}; he stands at {4:0.0},{5:0.0},{6:0.0}; block there now: y+1 {7}; y {8}; y-1 {9}",
+                                kind, sp.X, sp.Y, sp.Z, K.Pos.X, K.Pos.Y, K.Pos.Z, At(1), At(0), At(-1));
+                        }
+                        Fail("spot empty"); return;
+                    }
                     // Never got there (no road, straight walk stopped short): that says nothing about the spot, so not
                     // "none found", which strikes the spot off at once and counts the kind as searched for in vain
                     // (bench 0.8.148: reed and clay spots the Rangers had found given up by men who never reached them).
