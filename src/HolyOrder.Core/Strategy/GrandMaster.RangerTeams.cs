@@ -262,7 +262,11 @@ public sealed partial class GrandMaster
                 }
                 if (followedOrder.TryGetValue(id, out var was) && was == lead.Id && !fresh && !k.JobFinishedOrFailed) continue;
                 Order copy;
-                if (lead.Kind == OrderKind.Prospect)
+                // A hunt is taken up only by a man who can shoot (bench08161: two Rangers of a hunt team killed by pigs
+                // 80 s apart, one with his flint knife in hand: the team copied the leader's hunt, arrows or none).
+                if (lead.Kind == OrderKind.Hunt && !k.Weapon.CanShoot)
+                    copy = new Order { Kind = OrderKind.MoveTo, Target = lk.Pos + Offset(id) * 3, Reason = "stays back from the hunt (with his team)" };
+                else if (lead.Kind == OrderKind.Prospect)
                     // Only the pick-holder reads the ground; the rest stand guard by him, bows ready.
                     copy = new Order { Kind = OrderKind.MoveTo, Target = (lead.Target ?? lk.Pos) + Offset(id) * 2, Reason = "guards the prospector (with his team)" };
                 else if (followedOrder.GetValueOrDefault(id) == lead.Id)

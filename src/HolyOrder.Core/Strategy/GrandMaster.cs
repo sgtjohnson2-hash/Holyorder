@@ -754,7 +754,7 @@ public sealed partial class GrandMaster
                 CanDo = k => k.Weapon.Class != WeaponClass.None && (k.HasKnife || !alivePeopleHaveKnives)
                              // Wild pigs too (bench08158: two serfs with knives killed by pigs; 15 hp, but they charge when hurt):
                              // only small game (a hare, a hen, a piglet: under 8 hp) is taken with a knife.
-                             && (prey.MaxHealth < 8 || k.Weapon.Class is not WeaponClass.Melee || k.Weapon.Damage >= 3),
+                             && (prey.MaxHealth < 8 || k.Weapon.CanShoot || k.Weapon.Class == WeaponClass.Polearm || k.Weapon.Class == WeaponClass.Melee && k.Weapon.Damage >= 3),
                 Make = _ => new Order { Kind = OrderKind.Hunt, TargetEntityId = prey.EntityId, Target = prey.Pos, Reason = "we need meat" } });
         else if (state.Resources.Where(r => r.Kind == "game" && snap.TotalDays - r.SeenDays < 1 && r.Failures < 3 && !InDanger(r.Pos.Center, snap))
                      .OrderBy(r => HomeV is V3 h ? r.Pos.Center.HorizontalDistanceTo(h) : 0).FirstOrDefault() is { } game)
