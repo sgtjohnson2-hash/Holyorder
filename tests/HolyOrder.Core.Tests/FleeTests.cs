@@ -1018,3 +1018,21 @@ public class RangerSkirmishTests
         Assert.Equal(CombatStance.Skirmish, orders1[21].Combat!.Stance);
     }
 }
+
+public class GivenUpSpotTests
+{
+    [Fact]
+    public void ARangersReReportBesideAGivenUpBedDoesNotReviveIt()
+    {
+        // bench08150: Rangers re-reported blocks of one unreachable bed, each a fresh spot, so none was ever given up.
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        s.Resources.Add(new ResourceMemory { Kind = "reeds", Pos = new BlockPos3(30, 100, 0), SeenDays = 0.5, Failures = 3, Note = GrandMaster.NoWayNote });
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid" }, null, new Rng(5));
+        var snap = new WorldSnapshot { TotalDays = 1, HourOfDay = 10, Stockpile = new() };
+        snap.NewResources.Add(new ResourceSighting("reeds", new BlockPos3(34, 100, 3), 1, null));
+        snap.NewResources.Add(new ResourceSighting("reeds", new BlockPos3(60, 100, 0), 1, null));
+        gm.Think(snap, new FlatTerrain());
+        Assert.DoesNotContain(s.Resources, r => r.Kind == "reeds" && r.Pos.X == 34);
+        Assert.Contains(s.Resources, r => r.Kind == "reeds" && r.Pos.X == 60 && r.Failures == 0);
+    }
+}

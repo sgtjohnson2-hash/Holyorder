@@ -37,7 +37,7 @@ public sealed partial class GrandMaster
         foreach (var kind in new[] { "reeds", "clay" })
         {
             if (Known(kind)) continue;
-            var dead = state.Resources.Where(r => KindIs(r.Kind, kind) && r.Failures >= 3).OrderBy(r => r.Pos.Center.HorizontalDistanceTo(home)).Take(3).ToList();
+            var dead = state.Resources.Where(r => KindIs(r.Kind, kind) && r.Failures >= 3 && r.Note != NoWayNote).OrderBy(r => r.Pos.Center.HorizontalDistanceTo(home)).Take(3).ToList();
             foreach (var r in dead) { r.Failures = 2; any = true; }
             if (dead.Count > 0) D.Note($"The {kind} beds were given up, but the chest waits on them: we try the nearest {dead.Count} again.");
         }
@@ -54,18 +54,14 @@ public sealed partial class GrandMaster
             if (!where.TryGetValue(id, out var at) || at.HorizontalDistanceTo(home) > 40) continue;
             var finds = state.UntoldFinds[id];
             state.UntoldFinds.Remove(id);
-            foreach (var f in finds)
-            {
-                var existing = state.Resources.FirstOrDefault(m => m.Kind == f.Kind && m.Pos.Equals(f.Pos));
-                if (existing != null) existing.SeenDays = Math.Max(existing.SeenDays, f.SeenDays);
-                else state.Resources.Add(f);
-            }
+            var added = new HashSet<string>();
+            foreach (var f in finds) if (AddFind(f)) added.Add(f.Kind);
             var told = finds.GroupBy(f => f.Kind).ToList(); // Bill (12-09): every resource is reported
             foreach (var g in told) toldKinds[g.Key] = (toldKinds.TryGetValue(g.Key, out var tk) ? tk : 0) + g.Count();
             if (told.Count == 0) continue;
             FindsReported += told.Count;
             // Reeds or clay found: a chest given up for want of them is worth trying again at once.
-            if (told.Any(g => g.Key is "reeds" or "clay") && staleUntil.Count > 0) { staleUntil.Clear(); pursuedSince.Clear(); itemFor.Clear(); planEpoch++; }
+            if ((added.Contains("reeds") || added.Contains("clay")) && staleUntil.Count > 0) { staleUntil.Clear(); pursuedSince.Clear(); itemFor.Clear(); planEpoch++; }
             string Where(ResourceMemory m) => $"{m.Pos.X - home.X:+0;-0} {m.Pos.Z - home.Z:+0;-0}";
             D.Note($"{state.Knights[id].Styled} comes home and reports " + string.Join(", ", told.Select(g => g.Key switch
             {

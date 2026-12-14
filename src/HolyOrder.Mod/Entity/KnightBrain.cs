@@ -961,7 +961,9 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 var standAt = WorldSense.V(stand.ToVec3d().Add(0.5, 0, 0.5));
                 if (gatherStraight && K.Pos.XYZ.SquareDistanceTo(c) > 10 * 10)
                 {
-                    if (gatherStraightTries > 6) { badBlocks.Add($"{workPos.X},{workPos.Y},{workPos.Z}"); gatherStraightTries = 0; phase = 0; break; }
+                    // Neither road nor straight walk gets him there: the place is out of reach, not this one block
+                    // (bench08150: 109 clay blocks struck off one by one on a rise he couldn't climb).
+                    if (gatherStraightTries > 6) { if (Order.Target is V3) { Fail("no way to the spot"); return; } badBlocks.Add($"{workPos.X},{workPos.Y},{workPos.Z}"); gatherStraightTries = 0; phase = 0; break; }
                     GatherWalk(standAt);
                 }
                 else MoveTo(standAt, Cfg.WalkSpeed, 2f);

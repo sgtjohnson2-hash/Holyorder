@@ -1007,7 +1007,7 @@ public sealed partial class GrandMaster
         // the timber of a dormitory for twenty (live 0.8.x: twenty minutes of gathering for everything, no chest).
         // (If no way to the chest is known yet, everything the stage needs is gathered as before.)
         if (todo.FirstOrDefault(p => p.Material == Material.Chest) is Placement firstChest && !snap.HomeChestExists && ItemFor(firstChest) is (string ck, int cq)
-            && (CountMatching(have, ck) >= cq || CachedPlan(snap, ck, cq, have) != null))
+            && (CountMatching(have, ck) >= cq || !IsStale(ck) && CachedPlan(snap, ck, cq, have) != null))
         {
             // The chest goes first, but the rest is not left waiting on it (bench08109: camp stuck at 36/327 for 40 min,
             // 4 men on the chest's materials and the rest on patrol "nothing better to do"): its materials rank lower.
@@ -1500,7 +1500,12 @@ public sealed partial class GrandMaster
                     // Still nothing: something that can be made at all, given up on or not, rather than the catalog's
                     // first choice with no way to make it (bench 0.8.148 lived-in world: "chest-* 0/2 NO PLAN" for good).
                     if (pick.MatchKey == null && CachedPlan(thinkSnap, k0, q0) == null)
-                        pick = ranked.FirstOrDefault(o => CachedPlan(thinkSnap, o.MatchKey, o.Quantity) != null);
+                    {
+                        // The one already being worked toward first, so the camp doesn't flip between two set-aside
+                        // chests (bench08150: basket <-> vessel 4 times in an hour, neither gathered).
+                        if (stickyChoice.TryGetValue(key, out var was) && CachedPlan(thinkSnap, was.MatchKey, was.Quantity) != null) pick = was;
+                        else pick = ranked.FirstOrDefault(o => CachedPlan(thinkSnap, o.MatchKey, o.Quantity) != null);
+                    }
                     if (pick.MatchKey != null) { v = pick; stickyChoice[key] = pick; pursuedSince.TryAdd(pick.MatchKey, currentDayExact); }
                 }
             }
@@ -1509,6 +1514,24 @@ public sealed partial class GrandMaster
         return v;
     }
     private readonly Dictionary<(Material, string?), (string MatchKey, int Quantity)> stickyChoice = new();
+
+    /// <summary>Note on a resource spot that men were sent to and found no road to.</summary>
+    public const string NoWayNote = "no way";
+
+    /// <summary>
+    /// A find told: refreshed if already known; not added again beside a spot of that kind already given up (bench08150:
+    /// Rangers re-reported blocks of the same unreachable bed every few minutes, each a new spot with no failures, so
+    /// "no way to the spot" x40 and not one spot ever given up).
+    /// </summary>
+    private bool AddFind(ResourceMemory f)
+    {
+        var existing = state.Resources.FirstOrDefault(m => m.Kind == f.Kind && m.Pos.Equals(f.Pos));
+        if (existing != null) { existing.SeenDays = Math.Max(existing.SeenDays, f.SeenDays); return false; }
+        if (state.Resources.FirstOrDefault(m => m.Kind == f.Kind && m.Failures >= 3 && m.Pos.Center.HorizontalDistanceTo(f.Pos.Center) < 12) is ResourceMemory dead)
+        { dead.SeenDays = Math.Max(dead.SeenDays, f.SeenDays); return false; }
+        state.Resources.Add(f);
+        return true;
+    }
 
     /// <summary>
     /// In store, or a plan exists whose gathering isn't hopeless. A kind searched for in vain 4+ times in two days
@@ -1566,9 +1589,7 @@ public sealed partial class GrandMaster
                 if (!list.Any(m => m.Kind == r.Kind && m.Pos.Center.HorizontalDistanceTo(r.Pos.Center) < 6)) list.Add(new ResourceMemory { Kind = r.Kind, Pos = r.Pos, SeenDays = r.SeenAtDays });
                 continue;
             }
-            var existing = state.Resources.FirstOrDefault(m => m.Kind == r.Kind && m.Pos.Equals(r.Pos));
-            if (existing != null) existing.SeenDays = r.SeenAtDays;
-            else state.Resources.Add(new ResourceMemory { Kind = r.Kind, Pos = r.Pos, SeenDays = r.SeenAtDays });
+            AddFind(new ResourceMemory { Kind = r.Kind, Pos = r.Pos, SeenDays = r.SeenAtDays });
         }
         RangersReadGame(snap);
         TellFinds(snap, where);
@@ -1743,6 +1764,14 @@ public sealed partial class GrandMaster
             // "given up", removed here after gatherers failed at or near them).
             var mem = state.Resources.Where(r => r.Kind == o.ResourceKind && r.Pos.Center.HorizontalDistanceTo(t) < 16).OrderBy(r => r.Pos.Center.HorizontalDistanceTo(t)).FirstOrDefault();
             if (mem != null) mem.Failures++;
+            // No road there: the bed is marked so, and isn't tried again when the chest's spots are revived.
+            // Every spot of the bed shares the road, so each counts the failure (bench08150: one bed, many spots).
+            if (k.LastJobFailure?.Contains("no way to the spot") == true)
+                foreach (var r in state.Resources.Where(r => r.Kind == o.ResourceKind && r.Pos.Center.HorizontalDistanceTo(t) < 12))
+                {
+                    if (r != mem) r.Failures++;
+                    r.Note = NoWayNote;
+                }
             // Dug or cut out: every spot of that kind there is given up now (the man stood on it and saw none within 20).
             if (k.LastJobFailure?.Contains("spot empty") == true)
                 foreach (var r in state.Resources.Where(r => r.Kind == o.ResourceKind && r.Pos.Center.HorizontalDistanceTo(t) < 16)) r.Failures = Math.Max(r.Failures, 3);
