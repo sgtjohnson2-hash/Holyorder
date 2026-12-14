@@ -187,6 +187,32 @@ public class StaleMaterialTests
     }
 }
 
+public class ChestNoPlanTests
+{
+    private sealed class ChestMaterials : IMaterialCatalog
+    {
+        public (string MatchKey, int Quantity)? ItemFor(Material m) => m == Material.Chest ? ("game:chest-*", 2) : null;
+        public IReadOnlyList<(string MatchKey, int Quantity)> OptionsFor(Material m) => m == Material.Chest
+            ? new List<(string, int)> { ("game:chest-*", 2), ("game:stationarybasket-*", 2), ("game:storagevessel-*", 2) } : new();
+    }
+
+    [Fact]
+    public void WhenTheOnlyMakeableChestIsSetAsideItIsStillTakenOverOneThatCannotBeMade()
+    {
+        // bench 0.8.148, lived-in world: "chest-* 0/2 NO PLAN" for good once the basket had been waited on too long.
+        var book = new FakeRecipeBook();
+        book.Recipes.Add(new("grid-reedchest", "game:stationarybasket-east", 1, "grid", new() { new("game:stick", 24) }));
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), book, new[] { "grid", "knap" }, new ChestMaterials(), new Rng(5));
+        var snap = new WorldSnapshot { TotalDays = 1, HourOfDay = 10, Stockpile = new() };
+        var chest = new Placement(new BlockPos3(0, 100, 0), Material.Chest, -1);
+        gm.SetDayForTest(1.0);
+        Assert.Equal("game:stationarybasket-*", gm.ItemForTest(chest, snap)?.MatchKey);
+        gm.SetDayForTest(1.4); // waited too long: set aside, and neither other chest has any way to be made
+        Assert.Equal("game:stationarybasket-*", gm.ItemForTest(chest, snap)?.MatchKey);
+    }
+}
+
 public class SiteWithWorkTests
 {
     [Fact]

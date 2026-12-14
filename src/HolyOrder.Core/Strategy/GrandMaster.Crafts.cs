@@ -25,6 +25,8 @@ public sealed partial class GrandMaster
     private readonly Dictionary<string, (double At, long Stamp, long Know, List<PlanStep>? Plan)> planCache = new();
     /// <summary>Bumped when what the Order knows changes the planner's answers (a search failed).</summary>
     private long planEpoch;
+    /// <summary>Stock changed from outside (the tester's kit): plans and material choices are worked out afresh.</summary>
+    public void PlanChanged() { planEpoch++; itemFor.Clear(); staleUntil.Clear(); pursuedSince.Clear(); }
     private long KnowledgeStamp() => planEpoch * 1_000_003L + state.Resources.Count * 7919L + planner.StationsAvailable.Count * 104_729L
                                      + state.Resources.Count(r => r.Failures >= 3) * 15_485_863L;
     private const double FailedPlanSeconds = 20, StalePlanSeconds = 5;

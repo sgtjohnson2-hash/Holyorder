@@ -464,8 +464,26 @@ public class WorldSense : ITerrain
         int higher = 0;
         foreach (var (ox, oz) in new[] { (8, 0), (-8, 0), (0, 8), (0, -8) })
             if (GroundY(p.X + ox, p.Z + oz) - g > 6) higher++;
-        return higher >= 3;
+        if (higher < 3) return false;
+        // Low ground he can walk out of is not a pit: a lake shore or clay bank at the foot of a valley side rises
+        // more than 6 in 8 blocks too, one step at a time (bench 0.8.148: every reed of a bed by the shelter was
+        // "down a pit" to MoveTo and struck off, and the clay was "all in pits"). A way out = a line in any of 8
+        // directions where no column is more than one block above the last, for 8 blocks.
+        foreach (var (ox, oz) in Escapes)
+        {
+            int last = g, i = 1;
+            for (; i <= 8; i++)
+            {
+                int h = GroundY(p.X + ox * i, p.Z + oz * i);
+                if (h < 0) break; // not loaded: no way known
+                if (h - last > 1) break;
+                last = h;
+            }
+            if (i > 8) return false;
+        }
+        return true;
     }
+    private static readonly (int, int)[] Escapes = { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1) };
 
     /// <summary>
     /// Looks for a cave or deep overhang near a man: a space two high under solid rock, with at least

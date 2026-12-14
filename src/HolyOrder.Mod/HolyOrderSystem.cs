@@ -2050,6 +2050,52 @@ public class HolyOrderSystem : ModSystem
     /// Returns how many food items and animals were given.
     /// </summary>
     /// <summary>The founders' arms, once, when Config.FoundingWeapons is on (Bill). Returns the number of items given.</summary>
+    /// <summary>
+    /// /holyorder testkit: the tester's shortcut past the camp chest to the features behind it (coordinator 12-14: no
+    /// bench got past the chest, so 0.8.146-0.8.149 never ran). Free items, so never part of a fair run: logged loudly.
+    /// The goods go into the packs of members nearest home, the reed chest first, and the Order places it the normal way.
+    /// </summary>
+    private string GiveTestKit()
+    {
+        if (state == null || state.FoundedDays < 0) return "No Order has been founded.";
+        var kit = new (string[] Codes, int N, string Type)[]
+        {
+            (new[] { "game:stationarybasket-east" }, 1, "reed"),
+            (new[] { "game:prospectingpick-copper" }, 1, null),
+            (new[] { "game:claypot-blue-fired", "game:claypot-red-fired", "game:claypot-fire-fired" }, 1, null),
+            (new[] { "game:crock-blue-fired", "game:crock-red-fired", "game:crock-fire-fired" }, 4, null),
+            (new[] { "game:bowl-blue-fired", "game:bowl-red-fired", "game:bowl-fire-fired" }, 6, null),
+            (new[] { "game:fat" }, 4, null),
+        };
+        V3? home = state.Home is BlockPos3 h ? h.Center : null;
+        var men = state.Knights.Keys.Select(id => sapi.World.GetEntityById(id) as EntityKnight).Where(k => k != null && k.Alive)
+            .OrderBy(k => home is V3 hv ? k.Pos.XYZ.SquareDistanceTo(hv.X, hv.Y, hv.Z) : 0.0).Take(12).ToList();
+        if (men.Count == 0) return "No member is loaded; stand near the Order and try again.";
+        var said = new List<string>();
+        int m = 0;
+        foreach (var (codes, n, type) in kit)
+        {
+            CollectibleObject c = null;
+            foreach (var code in codes) { c = (CollectibleObject)sapi.World.GetItem(new AssetLocation(code)) ?? sapi.World.GetBlock(new AssetLocation(code)); if (c != null) break; }
+            if (c == null) { said.Add($"{codes[0]}: not on this server"); continue; }
+            int left = n;
+            // Things that stack to 1 (crocks, bowls, the pot) one at a time, spread over the men.
+            for (int tries = 0; left > 0 && tries < men.Count * n; tries++)
+            {
+                var k = men[m++ % men.Count];
+                var st = new ItemStack(c, Math.Min(left, Math.Max(1, c.MaxStackSize)));
+                if (type != null) st.Attributes.SetString("type", type);
+                int want = st.StackSize;
+                var rest = Items.Give(Items.Slots(k.KnightInv.Inventory, KnightSlots.FirstCarry), st, sapi.World);
+                left -= want - (rest?.StackSize ?? 0);
+            }
+            said.Add($"{c.Code} x{n - left}{(left > 0 ? $" ({left} no room)" : "")}");
+        }
+        sapi.Logger.Warning("[HolyOrder] TEST KIT given (free items, not a fair run): {0}", string.Join(", ", said));
+        Master.PlanChanged();
+        return "Test kit given to the men nearest home (not a fair run from here): " + string.Join(", ", said);
+    }
+
     private int FoundingArms()
     {
         int given = 0;
@@ -2519,6 +2565,10 @@ public class HolyOrderSystem : ModSystem
                     var lines = state.Knights.Values.GroupBy(k => k.Estate).Select(g => $"{g.Key}: mood {g.Average(k => Master.MindOf(k).Mood):+0.00;-0.00} ({g.Count()}); most want {string.Join(", ", g.GroupBy(k => k.Mind?.Ambition ?? "-").OrderByDescending(x => x.Count()).Take(3).Select(x => $"{x.Key} {x.Count()}"))}");
                     return TextCommandResult.Success(string.Join("\n", lines));
                 })
+            .EndSubCommand()
+            .BeginSubCommand("testkit")
+                .WithDescription("TESTING ONLY, breaks the no-free-items rule: hands the founders a reed chest, a copper prospecting pick, a cooking pot, 4 crocks, 6 bowls and 4 fat, so later features (pot meals, serving, sealing, prospecting) can be tested without waiting on the chest. Logged as a test kit.")
+                .HandleWith(_ => TextCommandResult.Success(GiveTestKit()))
             .EndSubCommand()
             .BeginSubCommand("cullfounding")
                 .WithDescription("Admin cleanup for worlds founded before 0.8.10: removes the founding animals beyond one herd (the config bug spawned a herd per restart). Loaded animals only; run again near the others.")

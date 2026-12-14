@@ -1497,6 +1497,10 @@ public sealed partial class GrandMaster
                     if (pick.MatchKey == null && Obtainable(k0, q0)) pick = (k0, q0);
                     if (pick.MatchKey == null)
                         pick = opts.FirstOrDefault(o => !IsStale(o.MatchKey) && CachedPlan(thinkSnap, o.MatchKey, o.Quantity) != null);
+                    // Still nothing: something that can be made at all, given up on or not, rather than the catalog's
+                    // first choice with no way to make it (bench 0.8.148 lived-in world: "chest-* 0/2 NO PLAN" for good).
+                    if (pick.MatchKey == null && CachedPlan(thinkSnap, k0, q0) == null)
+                        pick = ranked.FirstOrDefault(o => CachedPlan(thinkSnap, o.MatchKey, o.Quantity) != null);
                     if (pick.MatchKey != null) { v = pick; stickyChoice[key] = pick; pursuedSince.TryAdd(pick.MatchKey, currentDayExact); }
                 }
             }

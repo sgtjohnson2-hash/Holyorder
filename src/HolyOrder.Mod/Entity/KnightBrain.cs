@@ -148,6 +148,19 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             var at = K.Pos.AsBlockPos;
             // The hole he went down: his column and the ones round it (he fell from somewhere along his line in).
             if (!K.Swimming) for (int ox = -1; ox <= 1; ox++) for (int oz = -1; oz <= 1; oz++) Sys?.NoteDrop(at.X + ox, at.Z + oz);
+            // The whole mouth of it, not only where he landed: every column within 6 whose ground lies more than 4 below
+            // the ground he fell from (bench 0.8.148: men kept walking into the same two
+            // holes, the marks being only at the bottom, 1-2 columns off the lip they stepped over).
+            if (!K.Swimming && Sys != null)
+            {
+                int lip = (int)Math.Floor(fallFromY);
+                for (int ox = -6; ox <= 6; ox++)
+                    for (int oz = -6; oz <= 6; oz++)
+                    {
+                        int h = Sys.Sense.GroundY(at.X + ox, at.Z + oz);
+                        if (h > 1 && lip - h > 4) Sys.NoteDrop(at.X + ox, at.Z + oz);
+                    }
+            }
             var under = at.DownCopy();
             string below = "";
             for (int i = 0; i < 4 && under.Y > 0; i++, under.Y--) below += (ba.GetChunkAtBlockPos(under) == null ? "unloaded" : ba.GetBlock(under).Code?.ToString() ?? "?") + (i < 3 ? ", " : "");
@@ -730,6 +743,15 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private bool SkipUnreachableWork()
     {
         if (Order?.Kind != OrderKind.Gather || phase != 1 || workPos == null) return false;
+        // Still far from the block: it is the road that failed, not the block (bench 0.8.148: a reed bed 31 strong,
+        // every reed struck off one after another from 60+ blocks away as each long route came back "no path").
+        // Walk straight for it once before the block is given up.
+        if (!gatherStraight && K.Pos.XYZ.SquareDistanceTo(workPos.ToVec3d()) > 16 * 16)
+        {
+            gatherStraight = true; gatherStraightTries = 0; StopMoving();
+            Sys?.NoteFail("Gather: no road to the block, walking straight");
+            return true;
+        }
         badBlocks.Add($"{workPos.X},{workPos.Y},{workPos.Z}");
         phase = 0;
         return true;
@@ -899,6 +921,10 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                     // (bench08133: clay "matched 0" two blocks from a bank by the shelter, the bank long since dug).
                     // Said so, the spot is given up at once instead of after three more trips.
                     if (Order.Target is V3 sent && Reached(sent, 8) && firstStats.Matched == 0 && !firstStats.Cached) { Fail("spot empty"); return; }
+                    // Never got there (no road, straight walk stopped short): that says nothing about the spot, so not
+                    // "none found", which strikes the spot off at once and counts the kind as searched for in vain
+                    // (bench 0.8.148: reed and clay spots the Rangers had found given up by men who never reached them).
+                    if (Order.Target is V3 notThere && !Reached(notThere, 12)) { Fail("no way to the spot"); return; }
                     Fail("none found"); return;
                 }
                 EquipToolFor(kind);
@@ -919,7 +945,13 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 }
                 double reach = workPos.Y > stand.Y || wet ? 3.8 : 2.8;
                 if (K.Pos.XYZ.SquareDistanceTo(c) < reach * reach) { StopMoving(); ToolUpFor(entity.World.BlockAccessor.GetBlock(workPos), workPos); phase = 2; timer = BreakSeconds(workPos); Face(c); break; }
-                MoveTo(WorldSense.V(stand.ToVec3d().Add(0.5, 0, 0.5)), Cfg.WalkSpeed, 2f);
+                var standAt = WorldSense.V(stand.ToVec3d().Add(0.5, 0, 0.5));
+                if (gatherStraight && K.Pos.XYZ.SquareDistanceTo(c) > 10 * 10)
+                {
+                    if (gatherStraightTries > 6) { badBlocks.Add($"{workPos.X},{workPos.Y},{workPos.Z}"); gatherStraightTries = 0; phase = 0; break; }
+                    GatherWalk(standAt);
+                }
+                else MoveTo(standAt, Cfg.WalkSpeed, 2f);
                 if (Failure != null) { badBlocks.Add($"{workPos.X},{workPos.Y},{workPos.Z}"); Finished = false; Failure = null; phase = 0; }
                 break;
             }
@@ -1443,6 +1475,20 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     /// <summary>Anything he can cut or stab with: a weapon that is not a bow or gun, or at worst his knife.</summary>
     private static bool Blade(ItemStack st) => st != null && (Weapons.IsWeapon(st) && st.Collectible is not ItemBow && !Weapons.IsFirearm(st) || st.Collectible.Tool == EnumTool.Knife);
 
+    /// <summary>Much bigger than him: half again his health (a bear, a moose), not a man or player.</summary>
+    private bool BigBeast(Entity target)
+    {
+        if (target is EntityPlayer || target is EntityKnight) return false;
+        var itsHp = target.GetBehavior<EntityBehaviorHealth>();
+        var myHp = K.GetBehavior<EntityBehaviorHealth>();
+        return itsHp != null && myHp != null && itsHp.MaxHealth > myHp.MaxHealth * 1.5f;
+    }
+
+    /// <summary>A real melee weapon (sword, spear, any non-tool weapon) on him, not only a knife.</summary>
+    private bool HasSidearm() =>
+        Items.Slots(K.KnightInv.Inventory, KnightSlots.FirstCarry).Concat(new[] { K.RightHandItemSlot })
+            .Any(sl => sl != null && !sl.Empty && Blade(sl.Itemstack) && sl.Itemstack.Collectible.Tool is not (EnumTool.Knife or EnumTool.Axe or EnumTool.Shovel or EnumTool.Pickaxe or EnumTool.Hoe));
+
     /// <summary>He fights with the bow first: a bow and arrows, and no sword or spear.</summary>
     private bool BowFirst()
     {
@@ -1547,6 +1593,16 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (K.Pos.XYZ.DistanceTo(target.Pos.XYZ) < CloseQuarters)
         {
             drawTimer = 0;
+            // A bear or anything else much bigger than him, and nothing better than a knife: a Ranger gets clear and
+            // keeps his bow rather than stab at it (bench08133 Reynald, bench 0.8.148 Anselm: both swapped the bow for
+            // the flint knife against a bear and died). He backs off, out of its reach, then shoots again.
+            if (Sys.IsRanger(K.EntityId) && BigBeast(target) && !HasSidearm())
+            {
+                var away = K.Pos.XYZ.SubCopy(target.Pos.XYZ); away.Y = 0;
+                double len = Math.Max(0.1, away.Length());
+                StepTo(K.Pos.XYZ.AddCopy(away.X / len * 8, 0, away.Z / len * 8), Cfg.RunSpeed, 1);
+                return;
+            }
             Attack(target, dt, chase: false);
             return;
         }
