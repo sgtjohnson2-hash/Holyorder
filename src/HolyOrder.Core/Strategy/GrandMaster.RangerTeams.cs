@@ -47,10 +47,13 @@ public sealed partial class GrandMaster
     private void FormRangerTeams(WorldSnapshot snap)
     {
         bool wary = snap.TotalDays - rangerLostDays < 2;
-        // The man with the prospecting pick works alone, reading the ground (testkit08161: Matthias spent the run on
-        // team moves and team fights, "falls back shooting" at bears and raccoons, and never prospected once).
+        // The man with the prospecting pick leads his team (Bill 12-08: Rangers never range alone), so the team goes
+        // where he reads the ground instead of him following their rounds (testkit08161: Matthias spent the run on team
+        // moves and team fights and never prospected once).
         var pickMen = snap.Knights.Where(k => k.Carried.Keys.Any(x => Glob.Match(equipment.PropickItem, x))).Select(k => k.EntityId).ToHashSet();
-        var rangers = state.Knights.Values.Where(p => p.Ranger && p.Adult && !pickMen.Contains(p.EntityId)).Select(p => p.EntityId).ToHashSet();
+        foreach (var t in rangerTeams)
+            if (t.FirstOrDefault(pickMen.Contains) is long pm && pm != 0 && t[0] != pm) { t.Remove(pm); t.Insert(0, pm); }
+        var rangers = state.Knights.Values.Where(p => p.Ranger && p.Adult).Select(p => p.EntityId).ToHashSet();
         foreach (var t in rangerTeams) t.RemoveAll(id => !rangers.Contains(id));
         rangerTeams.RemoveAll(t => t.Count == 0);
         bool someoneLeftOut = rangers.Any(id => !rangerTeams.Any(t => t.Contains(id)));
@@ -66,7 +69,7 @@ public sealed partial class GrandMaster
             long seed = pool[0];
             var team = pool.OrderBy(id => id == seed ? -1 : Where(id).HorizontalDistanceTo(Where(seed))).Take(size).ToList();
             // The leader is the most practised at ranging.
-            team = team.OrderByDescending(id => state.Knights[id].PracticeIn("scout") + state.Knights[id].PracticeIn("hunt")).ThenBy(id => id).ToList();
+            team = team.OrderByDescending(id => pickMen.Contains(id)).ThenByDescending(id => state.Knights[id].PracticeIn("scout") + state.Knights[id].PracticeIn("hunt")).ThenBy(id => id).ToList();
             pool.RemoveAll(team.Contains);
             rangerTeams.Add(team);
         }
@@ -259,7 +262,10 @@ public sealed partial class GrandMaster
                 }
                 if (followedOrder.TryGetValue(id, out var was) && was == lead.Id && !fresh && !k.JobFinishedOrFailed) continue;
                 Order copy;
-                if (followedOrder.GetValueOrDefault(id) == lead.Id)
+                if (lead.Kind == OrderKind.Prospect)
+                    // Only the pick-holder reads the ground; the rest stand guard by him, bows ready.
+                    copy = new Order { Kind = OrderKind.MoveTo, Target = (lead.Target ?? lk.Pos) + Offset(id) * 2, Reason = "guards the prospector (with his team)" };
+                else if (followedOrder.GetValueOrDefault(id) == lead.Id)
                     // He has done his share of the leader's errand: he stays by him until the leader takes the next one.
                     copy = new Order { Kind = OrderKind.MoveTo, Target = lk.Pos + Offset(id), Reason = "stays by his team (with his team)" };
                 else
