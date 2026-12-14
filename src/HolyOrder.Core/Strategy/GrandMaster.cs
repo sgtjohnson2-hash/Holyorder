@@ -1264,7 +1264,8 @@ public sealed partial class GrandMaster
                     var recipe = c.Recipe;
                     // A process waiting on its station (a kiln firing, a sealed barrel) can't take a second batch.
                     if (c.Recipe.Station != null && StationBusy(c.Recipe.Station)) break;
-                    jobs.Add(new Job { Label = $"{label}: {CraftVerb(c.Recipe.Method)}", Priority = pri + 0.2, Slots = 1, PracticeKey = "craft:" + c.Recipe.Method,
+                    // The thing made in the label (testkit08161: "Hearth: craft" was on the board all run and nobody could tell it was the firewood).
+                    jobs.Add(new Job { Label = $"{label}: {CraftVerb(c.Recipe.Method)} {Short(c.Recipe.OutputKey)}", Priority = pri + 0.2, Slots = 1, PracticeKey = "craft:" + c.Recipe.Method,
                         Affinity = t => 0.5 + t.Diligence * 0.5,
                         // Without a chest the crafter must carry the ingredients himself.
                         // Or, before the first chest, the men gathered at the camp hand him what he lacks (the 0.6.1 live

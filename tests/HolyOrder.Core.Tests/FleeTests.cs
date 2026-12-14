@@ -1160,3 +1160,42 @@ public class PackTests
         Assert.DoesNotContain(orders.Values, x => x.Combat!.TargetId == 100);
     }
 }
+
+public class HearthTests
+{
+    private sealed class Book : IRecipeBook
+    {
+        public readonly List<RecipeOption> Recipes = new()
+        {
+            new("grid-firewood", "game:firewood", 4, "grid", new() { new("game:log-*", 1), new("game:axe-*", 1, IsTool: true) }),
+        };
+        public IEnumerable<RecipeOption> WaysToMake(string matchKey) => Recipes.Where(r => Glob.Match(matchKey, r.OutputKey));
+        public string? GatherKindFor(string matchKey) => matchKey switch { "game:log-*" => "wood", "game:drygrass" => "fiber", _ => null };
+        public bool Matches(string matchKey, string itemKey) => Glob.Match(matchKey, itemKey);
+        public string? StationItem(string station) => station == "firepit" ? "game:firewood" : null;
+    }
+    private sealed class Mats : IMaterialCatalog
+    {
+        public (string MatchKey, int Quantity)? ItemFor(Material m) => m == Material.Chest ? ("game:stationarybasket-*", 1) : m == Material.WoodWall ? ("game:log-*", 1) : null;
+        public (string MatchKey, int Quantity)? ItemForPlacement(Placement p) => p.Material == Material.Station && p.StationKind == "firepit" ? ("game:firewood", 4) : ItemFor(p.Material);
+        public IReadOnlyList<(string MatchKey, int Quantity)> ExtrasForPlacement(Placement p) => p.Material == Material.Station && p.StationKind == "firepit" ? new[] { ("game:drygrass", 1) } : System.Array.Empty<(string, int)>();
+    }
+
+    [Fact]
+    public void WithLogsAndAnAxeInStoreTheHearthFirewoodIsCrafted()
+    {
+        // testkit08161: "firewood 0/4; plan: grid firewood x1 (axe 9/1 log 2/1)" all run, and no hearth job on the board.
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new Book(), new[] { "grid" }, new Mats(), new Rng(5));
+        for (int i = 1; i <= 6; i++) gm.RegisterKnight(i, 0, estate: Estate.Serf);
+        gm.Think(new WorldSnapshot
+        {
+            TotalDays = 1, DayOfYear = 20, HourOfDay = 10, RealSeconds = 900, HomeChestExists = true,
+            Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = new V3(id, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8, JobFinishedOrFailed = true }).ToList(),
+            Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000, ["game:log-placed-oak-ud"] = 20, ["game:axe-flint"] = 2, ["game:drygrass"] = 3 },
+            ChestStock = new() { ["game:log-placed-oak-ud"] = 20, ["game:axe-flint"] = 2, ["game:drygrass"] = 3 }
+        }, new FlatTerrain());
+        Assert.Contains("firewood", gm.KitchenStatus);
+        Assert.Contains(gm.LastJobs, j => j.Label.StartsWith("Hearth"));
+    }
+}

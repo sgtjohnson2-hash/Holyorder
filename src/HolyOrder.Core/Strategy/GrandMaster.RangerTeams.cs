@@ -47,7 +47,10 @@ public sealed partial class GrandMaster
     private void FormRangerTeams(WorldSnapshot snap)
     {
         bool wary = snap.TotalDays - rangerLostDays < 2;
-        var rangers = state.Knights.Values.Where(p => p.Ranger && p.Adult).Select(p => p.EntityId).ToHashSet();
+        // The man with the prospecting pick works alone, reading the ground (testkit08161: Matthias spent the run on
+        // team moves and team fights, "falls back shooting" at bears and raccoons, and never prospected once).
+        var pickMen = snap.Knights.Where(k => k.Carried.Keys.Any(x => Glob.Match(equipment.PropickItem, x))).Select(k => k.EntityId).ToHashSet();
+        var rangers = state.Knights.Values.Where(p => p.Ranger && p.Adult && !pickMen.Contains(p.EntityId)).Select(p => p.EntityId).ToHashSet();
         foreach (var t in rangerTeams) t.RemoveAll(id => !rangers.Contains(id));
         rangerTeams.RemoveAll(t => t.Count == 0);
         bool someoneLeftOut = rangers.Any(id => !rangerTeams.Any(t => t.Contains(id)));

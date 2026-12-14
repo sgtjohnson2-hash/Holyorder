@@ -147,12 +147,12 @@ public sealed partial class GrandMaster
             if (have && missingExtra.MatchKey != null)
             {
                 var ep = CachedPlan(snap, missingExtra.MatchKey, missingExtra.Quantity);
-                if (ep != null) AddPlanJobs(ep, 3.0, "Hearth", jobs);
+                if (ep != null) AddPlanJobs(ep, fam == StationKind.Firepit ? 7.0 : 3.0, "Hearth", jobs);
                 continue;
             }
             if (have)
             {
-                jobs.Add(new Job { Label = $"Set up the {fam}", Priority = 3.6, PracticeKey = "build", Where = spot.Center,
+                jobs.Add(new Job { Label = $"Set up the {fam}", Priority = fam == StationKind.Firepit ? 7.2 : 3.6, PracticeKey = "build", Where = spot.Center,
                     Make = _ => new Order { Kind = OrderKind.Build, Placements = new() { placement }, Target = spot.Center, Reason = $"set up the {fam}" } });
             }
             else if (fam == StationKind.Oven && state.CompletedStage >= 0 && BreadMakings(snap) >= 8)
@@ -169,7 +169,9 @@ public sealed partial class GrandMaster
                 // the stores and "no firepit built yet" for the whole run, as the camp never finished).
                 var plan = CachedPlan(snap, key, qty);
                 // Above the camp's own building work (2.6 lost to it all run in testkit08158: "no firepit built yet" x8).
-                if (plan != null) AddPlanJobs(plan, 3.3, "Hearth", jobs);
+                // testkit08161: at 3.3 it sat on the board all run under "Build Camp" 12.0, which the gangs take at 1.8x.
+                // No fire at all is worse than a slow wall: one man, one log, one axe, first.
+                if (plan != null) AddPlanJobs(plan, 7.0, "Hearth", jobs);
             }
         }
     }
