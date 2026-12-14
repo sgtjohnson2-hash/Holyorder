@@ -815,6 +815,38 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     }
     private long farLoggedAt;
 
+    /// <summary>
+    /// "[HolyOrder] no way:" with where he stands, where he was sent, how far, and what stops a straight line there: the
+    /// first drop of more than 3 (and what lies at its foot), water, or the 48-block look ending first. Asked for by the
+    /// tester (bench08161: reed and clay gathers failed "no way to the spot" 27 times in 5 minutes, no coordinates).
+    /// Once a minute per kind.
+    /// </summary>
+    private void LogNoWay(string kind, V3 to)
+    {
+        if (!Sys.ShouldLogSearch(kind + "-noway")) return;
+        var t = WorldSense.Vd(to);
+        double dx = t.X - K.Pos.X, dz = t.Z - K.Pos.Z, len = Math.Sqrt(dx * dx + dz * dz);
+        string block = "none within 48";
+        if (len > 0.5)
+        {
+            double ux = dx / len, uz = dz / len;
+            double d = FirstDrop(ux, uz, Math.Min(48, len), out int floor);
+            if (d >= 0)
+            {
+                int bx = (int)Math.Floor(K.Pos.X + ux * d), bz = (int)Math.Floor(K.Pos.Z + uz * d);
+                int foot = Sys.Sense.FloorBelow(bx, floor + 2, bz, 40);
+                block = $"drop at {d:0.0} ({bx},{bz}: floor {floor} -> {foot}{(Sys.Sense.WaterAt(bx, bz) ? ", water" : "")}{(Sys.KnownDrop(bx, bz) ? ", known drop" : "")})";
+            }
+            else
+            {
+                for (double s2 = 1; s2 <= Math.Min(48, len); s2 += 1)
+                    if (Sys.Sense.WaterAt((int)Math.Floor(K.Pos.X + ux * s2), (int)Math.Floor(K.Pos.Z + uz * s2))) { block = $"water at {s2:0}"; break; }
+            }
+        }
+        entity.World.Logger.Notification("[HolyOrder] no way: {0} by {1} ({2}) at {3:0},{4:0},{5:0}; sent to {6:0},{7:0},{8:0}, {9:0} away; route blocked {10}, straight walk tried {11}; straight line: {12}",
+            kind, K.GetName(), K.EntityId, K.Pos.X, K.Pos.Y, K.Pos.Z, to.X, to.Y, to.Z, len, travelBlocked, gatherStraight, block);
+    }
+
     /// <summary>Short-range direct movement for combat footwork.</summary>
     private void StepTo(Vec3d target, float speed, float dist)
     {
@@ -999,7 +1031,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                     // Never got there (no road, straight walk stopped short): that says nothing about the spot, so not
                     // "none found", which strikes the spot off at once and counts the kind as searched for in vain
                     // (bench 0.8.148: reed and clay spots the Rangers had found given up by men who never reached them).
-                    if (!aboutHome && Order.Target is V3 notThere && !Reached(notThere, 12)) { Fail("no way to the spot"); return; }
+                    if (!aboutHome && Order.Target is V3 notThere && !Reached(notThere, 12)) { LogNoWay(kind, notThere); Fail("no way to the spot"); return; }
                     Fail("none found"); return;
                 }
                 EquipToolFor(kind);
