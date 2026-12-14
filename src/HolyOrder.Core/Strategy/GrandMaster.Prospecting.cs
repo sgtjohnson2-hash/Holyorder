@@ -117,7 +117,9 @@ public sealed partial class GrandMaster
         // land anyway, may only take Ranger work). Surface bits seen are not a vein read: still worth the pick.
         jobs.Add(new Job { Label = "Ranger: prospect with the pick", Priority = oreKnown ? 2.4 : 3.0, Slots = 1, PracticeKey = "scout", Where = at,
             Affinity = t => 0.4 + t.Curiosity * 0.8,
-            CanDo = k => k.Carried.Keys.Any(key => Glob.Match(equipment.PropickItem, key)) || snap.HomeChestExists,
+            // The man with the pick; anyone else only when nobody carries one (it is in the chest). Tester 0.8.154: seven
+            // serfs and a squire took it and failed "no prospecting pick" while Ranger Roger had it in his pack.
+            CanDo = k => k.Carried.Keys.Any(key => Glob.Match(equipment.PropickItem, key)) || !carried && snap.HomeChestExists,
             Make = _ => new Order { Kind = OrderKind.Prospect, Target = at, ResourceKind = equipment.PropickItem, Reason = "read the ground for ore" } });
     }
 

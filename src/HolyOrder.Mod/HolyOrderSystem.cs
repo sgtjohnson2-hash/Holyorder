@@ -2085,7 +2085,7 @@ public class HolyOrderSystem : ModSystem
                 && state.Knights.Keys.Select(id => sapi.World.GetEntityById(id) as EntityKnight).FirstOrDefault(x => x != null && x.Alive && IsRanger(x)) is EntityKnight rg)
             {
                 var left0 = Items.Give(Items.Slots(rg.KnightInv.Inventory, KnightSlots.FirstCarry), new ItemStack(c, 1), sapi.World);
-                if (left0 == null || left0.StackSize == 0) { said.Add($"{c.Code} x1 (to Ranger {rg.GetName()})"); continue; }
+                if (left0 == null || left0.StackSize == 0) { said.Add($"{c.Code} x1 (to {rg.GetName()})"); continue; }
             }
             // Things that stack to 1 (crocks, bowls, the pot) one at a time, spread over the men.
             for (int tries = 0; left > 0 && tries < men.Count * n; tries++)

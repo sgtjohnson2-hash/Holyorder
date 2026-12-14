@@ -117,6 +117,14 @@ public partial class EntityBehaviorKnightBrain
         else if (t is EnumTool.Axe) Wield(EnumTool.Pickaxe);
     }
 
+    /// <summary>Hurt by something: whatever tool is in hand goes back in the pack for his weapon, if he carries one.</summary>
+    public void WeaponOutWhenHurt()
+    {
+        var inHand = K.RightHandItemSlot?.Itemstack;
+        if (inHand != null && Weapons.IsWeapon(inHand) && inHand.Collectible.Tool is not (EnumTool.Axe or EnumTool.Shovel or EnumTool.Pickaxe or EnumTool.Hoe or EnumTool.Knife)) return;
+        try { WieldWeapon(); } catch { }
+    }
+
     /// <summary>For a fight, patrol or watch: his weapon in hand (a loaded bow for a Ranger, else a blade or spear).</summary>
     private void WieldWeapon()
     {

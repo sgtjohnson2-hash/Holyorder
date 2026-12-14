@@ -150,11 +150,13 @@ public sealed partial class GrandMaster
                 jobs.Add(new Job { Label = $"Set up the {fam}", Priority = 3.6, PracticeKey = "build", Where = spot.Center,
                     Make = _ => new Order { Kind = OrderKind.Build, Placements = new() { placement }, Target = spot.Center, Reason = $"set up the {fam}" } });
             }
-            else if (fam == StationKind.Firepit && state.CompletedStage >= 0)
+            else if (fam == StationKind.Firepit)
             {
-                // The hearth is the first workshop of any household: cooking, and later smelting.
+                // The hearth is the first workshop of any household: cooking, and later smelting. A player lays one on
+                // day one from a few sticks and firewood; it doesn't wait for the camp's stage (tester 0.8.154: a pot in
+                // the stores and "no firepit built yet" for the whole run, as the camp never finished).
                 var plan = CachedPlan(snap, key, qty);
-                if (plan != null) AddPlanJobs(plan, 3.0, "Hearth", jobs);
+                if (plan != null) AddPlanJobs(plan, state.CompletedStage >= 0 ? 3.0 : 2.6, "Hearth", jobs);
             }
         }
     }

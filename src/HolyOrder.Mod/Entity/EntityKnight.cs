@@ -94,7 +94,13 @@ public class EntityKnight : EntityDressedHumanoid
         if (World.Side == EnumAppSide.Server && Alive)
             damage = Armor.Apply(this, damage, damageSource, GetBehavior<EntityBehaviorKnightBrain>()?.ShieldUp ?? false);
         bool hurt = base.ReceiveDamage(damageSource, damage);
-        if (hurt && World.Side == EnumAppSide.Server && damage > 0) LastBittenMs = World.ElapsedMilliseconds;
+        if (hurt && World.Side == EnumAppSide.Server && damage > 0)
+        {
+            LastBittenMs = World.ElapsedMilliseconds;
+            // Struck while working with a tool in hand: weapon out at once (tester 0.8.153: Sergeant Geoffrey and
+            // Leofric died to wolves with no weapon in hand; the fight order comes a think later).
+            if (Alive && damageSource.SourceEntity is { } src && src != this) GetBehavior<EntityBehaviorKnightBrain>()?.WeaponOutWhenHurt();
+        }
         if (World.Side == EnumAppSide.Server && HolyOrderSystem.Instance?.Config?.DebugChat == true)
         {
             var by = damageSource.SourceEntity ?? damageSource.CauseEntity;
