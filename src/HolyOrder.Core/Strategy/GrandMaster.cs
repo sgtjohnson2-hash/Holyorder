@@ -749,7 +749,10 @@ public sealed partial class GrandMaster
             jobs.Add(new Job { Label = "Hunt", Priority = pri, Slots = 2, Where = prey.Pos, PracticeKey = "hunt",
                 Affinity = t => 0.6 + t.Courage * 0.6,
                 // A kill is only meat if someone can butcher it: a knife is needed (the carcass gives nothing to bare hands).
-                CanDo = k => k.Weapon.Class != WeaponClass.None && (k.HasKnife || !alivePeopleHaveKnives),
+                // Big game (a buck, a boar: twice a man's health or more) fights back: a spear, bow or real blade, not a
+                // knife (bench08154: two serfs hunting whitetail bucks with only knives were killed).
+                CanDo = k => k.Weapon.Class != WeaponClass.None && (k.HasKnife || !alivePeopleHaveKnives)
+                             && (prey.MaxHealth < 20 || k.Weapon.Class is not WeaponClass.Melee || k.Weapon.Damage >= 3),
                 Make = _ => new Order { Kind = OrderKind.Hunt, TargetEntityId = prey.EntityId, Target = prey.Pos, Reason = "we need meat" } });
         else if (state.Resources.Where(r => r.Kind == "game" && snap.TotalDays - r.SeenDays < 1 && r.Failures < 3 && !InDanger(r.Pos.Center, snap))
                      .OrderBy(r => HomeV is V3 h ? r.Pos.Center.HorizontalDistanceTo(h) : 0).FirstOrDefault() is { } game)
@@ -1320,6 +1323,9 @@ public sealed partial class GrandMaster
                 row[ji] = double.NaN;
                 if (j.CanDo != null && !j.CanDo(k)) continue;
                 if (light && !Knights.Family.ChildWork(j.Label)) continue;
+                // Children and women near their time keep within call of home (bench08154: two children gathering at a
+                // reed pond out of sight of the camp were killed by goblins).
+                if (light && j.Where is V3 cw && HomeV is V3 ch && cw.HorizontalDistanceTo(ch) > 40) continue;
                 // Clergy don't bear arms; they work, craft and keep the hours.
                 if (cleric && (j.Label.StartsWith("Patrol") || j.Label.StartsWith("Crusade") || j.Label.StartsWith("Siege") || j.Label.StartsWith("Ride")
                                || j.Label.StartsWith("Guard") || j.Label == "Castle guard" || j.Label.StartsWith("Hunt") || j.Label.StartsWith("Scout"))) continue;

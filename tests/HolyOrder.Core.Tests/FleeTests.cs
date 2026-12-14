@@ -1040,18 +1040,17 @@ public class GivenUpSpotTests
 public class GuessedSpotTests
 {
     [Fact]
-    public void WaterTriedForReedsInVainIsNotSentToAgain()
+    public void WithNoBedKnownReedsAreLookedForAboutHomeNotAtOpenWater()
     {
-        // bench08150: five men sent to the same stretch of water for reeds in five minutes; no reed spot was known there.
+        // bench08150-08154: every failed "reed spot" was a guess (open water, rock, air), never a Ranger's find.
         var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
         var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid" }, null, new Rng(5));
         var snap = new WorldSnapshot { TotalDays = 1, HourOfDay = 10, Stockpile = new() };
         snap.WaterSeen.Add(new V3(40, 95, 0));
-        snap.WaterSeen.Add(new V3(-90, 95, 0));
         gm.Think(snap, new FlatTerrain());
-        Assert.Equal(new V3(40, 95, 0), gm.GatherTargetForTest("reeds"));
-        gm.GuessTriedForTest("reeds", new V3(40, 95, 0));
-        Assert.Equal(new V3(-90, 95, 0), gm.GatherTargetForTest("reeds"));
+        Assert.Equal(new V3(0.5, 100, 0.5), gm.GatherTargetForTest("reeds"));
+        s.Resources.Add(new ResourceMemory { Kind = "reeds", Pos = new BlockPos3(60, 98, 0), SeenDays = 1 });
+        Assert.Equal(new V3(60.5, 98, 0.5), gm.GatherTargetForTest("reeds"));
     }
 }
 

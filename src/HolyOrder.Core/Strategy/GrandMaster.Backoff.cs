@@ -106,7 +106,11 @@ public sealed partial class GrandMaster
             .OrderBy(r => r.Pos.Center.HorizontalDistanceTo(from) + D.Danger.At(r.Pos.Center, r.SeenDays) * 30)
             .Select(r => (V3?)r.Pos.Center).FirstOrDefault();
         if (known != null) return known;
-        if (gatherOrigin == null && HomeV == null) return null; // no home yet: he looks about him where he stands
+        if (gatherOrigin == null && HomeV == null) return null;
+        // The chest's makings are found by the Rangers, not guessed at: with no reed bed or clay bank known, gatherers
+        // look about home (rings of 32-64), and nobody is sent to open water or a bearing at home height (bench08150-08154:
+        // every "reed spot" and "clay spot" that failed was such a guess: rock, air, open water; none a Ranger's find).
+        if (kind is "reeds" or "clay") return from; // no home yet: he looks about him where he stands
         // Reeds grow at the water's edge: with none known, go to the nearest water anyone has seen, not a random bearing.
         if (kind == "reeds" && thinkSnap != null)
         {
