@@ -442,6 +442,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         if (target.HorizontalSquareDistanceTo(K.Pos.X, K.Pos.Z) > 6 * 6
             && entity.World.BlockAccessor.GetChunkAtBlockPos(target.AsBlockPos) != null)
             target = new Vec3d(target.X, Sys.Sense.GroundY((int)Math.Floor(target.X), (int)Math.Floor(target.Z)), target.Z);
+        NoteFarTarget(target, "route");
         if (Riding) { RideTo(target, Math.Max(1.5f, targetDist)); return; }
         if (InBoat) return;
         if (PenDetour(target) is Vec3d gate) { target = gate; targetDist = 1.5f; }
@@ -796,12 +797,31 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     }
     private long fleeDirectUntil;
 
+    /// <summary>
+    /// A man who isn't a Ranger heading more than 100 blocks from home: say why, once a minute (bench08159: Serf
+    /// Gunther went from gathering beside Home to dead at a dragon's lair 195 blocks out in 5 minutes, on "Build:
+    /// raise the Camp", with nothing in the log to say how).
+    /// </summary>
+    private void NoteFarTarget(Vec3d target, string how)
+    {
+        long now = entity.World.ElapsedMilliseconds;
+        if (now < farLoggedAt) return;
+        if (Sys.HomeCenterOf(K.EntityId) is not Vec3d home || target.HorizontalSquareDistanceTo(home.X, home.Z) < 100 * 100 || Sys.IsRanger(K.EntityId)) return;
+        farLoggedAt = now + 60_000;
+        entity.World.Logger.Notification("[HolyOrder] far target: {0} ({1}) at {2:0},{3:0},{4:0} heads {5} to {6:0},{7:0},{8:0}, {9:0} from home; order {10}:{11} phase {12}; fight {13}{14}",
+            K.GetName(), K.EntityId, K.Pos.X, K.Pos.Y, K.Pos.Z, how, target.X, target.Y, target.Z,
+            Math.Sqrt(target.HorizontalSquareDistanceTo(home.X, home.Z)), Order?.Kind.ToString() ?? "none", Order?.Reason ?? "", phase,
+            Order?.Combat?.Stance.ToString() ?? "-", fleeDirect ? " (straight after no path)" : gatherStraight ? " (gather straight)" : "");
+    }
+    private long farLoggedAt;
+
     /// <summary>Short-range direct movement for combat footwork.</summary>
     private void StepTo(Vec3d target, float speed, float dist)
     {
         if (Riding) { RideTo(target, Math.Max(1.2f, dist)); return; }
         if (InBoat) return;
         target = SafeLine(target);
+        NoteFarTarget(target, "straight");
         moveTarget = target;
         moving = true;
         path.WalkTowards(target, speed, dist, () => moving = false, () => moving = false);
@@ -2118,12 +2138,18 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         var carrier = buildCarrier != 0 ? entity.World.GetEntityById(buildCarrier) as EntityKnight : null;
         if (carrier == null || !carrier.Alive || Items.Count(Items.Slots(carrier.KnightInv.Inventory, KnightSlots.FirstCarry), missing) == 0)
         {
+            // Only men at the camp (within 48 of home): a builder who followed a carrier out on his own errand walked
+            // 195 blocks to a dragon's lair in 5 minutes (bench08159, Serf Gunther, "Build: raise the Camp").
+            var campAt = Sys.HomeCenterOf(K.EntityId);
             carrier = Sys.MembersNear(K, 96).Where(o => o != K && !(noWayTo.TryGetValue(o.EntityId, out var until) && until > nowMs)
+                    && (campAt == null || o.Pos.XYZ.HorizontalSquareDistanceTo(campAt.X, campAt.Z) < 48 * 48)
                     && !Sys.Sense.InPit(o.Pos.AsBlockPos) && Items.Count(Items.Slots(o.KnightInv.Inventory, KnightSlots.FirstCarry), missing) > 0)
                 .OrderBy(o => o.Pos.SquareDistanceTo(K.Pos.XYZ)).FirstOrDefault();
             buildCarrier = carrier?.EntityId ?? 0;
         }
         if (carrier == null) { buildFetchUntil = 0; return true; } // nobody near has it: he places what he can
+        // The carrier has since walked off from the camp: let him go.
+        if (Sys.HomeCenterOf(K.EntityId) is Vec3d hc && carrier.Pos.XYZ.HorizontalSquareDistanceTo(hc.X, hc.Z) > 48 * 48) { buildCarrier = 0; buildFetchUntil = 0; return true; }
         MoveTo(WorldSense.V(carrier.Pos), Cfg.WalkSpeed, 3f);
         return false;
     }
