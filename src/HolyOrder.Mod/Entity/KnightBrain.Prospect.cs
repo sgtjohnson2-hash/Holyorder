@@ -169,7 +169,8 @@ public partial class EntityBehaviorKnightBrain
                 }
                 MarkProspected(t, readout.Length > 0 ? readout.Trim() : "nothing");
                 if (finds.Count > 0) Sys.NoteResources(finds);
-                Sys.Debug(K, $"Prospected at {first.X},{first.Z}:{(readout.Length > 0 ? readout : " nothing worth digging")}");
+                // Always logged (rare: one line per reading). Was Sys.Debug, so with DebugChat off no reading ever showed.
+                world.Logger.Notification("[HolyOrder] {0} ({1}): Prospected at {2},{3}:{4}", K.GetName(), K.EntityId, first.X, first.Z, readout.Length > 0 ? readout : " nothing worth digging");
                 Done();
                 return;
             }
