@@ -195,6 +195,11 @@ public sealed class WorldSnapshot
     /// <summary>The season at home (the game's EnumSeason: 0 spring, 1 summer, 2 autumn, 3 winter, hemisphere applied).
     /// Null when the mod didn't say (tests, old builds): no winter planning then.</summary>
     public int? Season { get; init; }
+    /// <summary>
+    /// Seed in store that would live to ripen if sown at home now (no frost or heat death before harvest, warm enough to
+    /// grow: 1.22.7 farmland rules). Null when the mod didn't say: sow whenever there is seed, as before.
+    /// </summary>
+    public int? SowableSeeds { get; init; }
     /// <summary>Game days until the next temporal storm (negative or zero while one rages); null if storms are off or unknown.</summary>
     public double? StormInDays { get; init; }
     public bool StormActive { get; init; }

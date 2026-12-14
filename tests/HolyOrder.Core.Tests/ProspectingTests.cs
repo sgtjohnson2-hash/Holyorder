@@ -67,3 +67,34 @@ public class PropickTests
         Assert.True(Math.Abs(ex - ore.X) + Math.Abs(ez - ore.Z) <= 2, $"head {x},{z} ends at {ex},{ez}");
     }
 }
+
+/// <summary>Research 12-14: 1.22.7 crops die after 48 h below ColdDamageBelow and stop growing towards 0 °C.</summary>
+public class SowingTests
+{
+    [Fact]
+    public void SeedIsNotSownOutOfSowingWeather()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0 };
+        s.Layout = CastlePlanner.Layout(new BlockPos3(0, 100, 0), (_, _) => 100, new V3(0, 0, 1), 8);
+        s.CompletedStage = 3;
+        s.Fields.Add(new FieldPlot { Name = "north field", Cells = Enumerable.Range(0, 8).Select(i => new BlockPos3(30 + i, 100, 30)).ToList() });
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(9));
+        for (int i = 1; i <= 8; i++) gm.RegisterKnight(i, 0, estate: Estate.Serf);
+        void T(double day, int? sowable)
+        {
+            var snap = new WorldSnapshot
+            {
+                TotalDays = day, DayOfYear = 40, HourOfDay = 10, HomeChestExists = true, Season = 3, SowableSeeds = sowable, FieldsEmpty = 8,
+                Knights = Enumerable.Range(1, 8).Select(i => new KnightState { EntityId = i, Pos = new V3(i, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1,
+                    FreeSlots = 8, JobFinishedOrFailed = true, Weapon = WeaponProfile.Unarmed }).ToList(),
+            };
+            snap.Stockpile[EquipmentPolicy.FoodKey] = 100_000;
+            snap.Stockpile["game:seeds-spelt"] = 20;
+            gm.Think(snap, new FlatTerrain());
+        }
+        T(1, 0);
+        Assert.DoesNotContain(gm.LastJobs, j => j.Label.StartsWith("Farm:"));
+        T(1.01, 20);
+        Assert.Contains(gm.LastJobs, j => j.Label.StartsWith("Farm:"));
+    }
+}

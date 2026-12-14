@@ -2495,7 +2495,10 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             }
             case "sow":
             {
-                var seed = ba.GetBlockEntity(pos) is BlockEntityFarmland flr ? SeedFor(flr) ?? SeedSlot() : SeedSlot();
+                // Only seed whose crop will live to ripen in the weather to come (SeedFor checks it); none: the cell waits.
+                SeedSlot();
+                var seed = ba.GetBlockEntity(pos) is BlockEntityFarmland flr ? SeedFor(flr) : null;
+                if (seed == null) break;
                 string type = seed.Itemstack.Collectible.Variant["type"];
                 var cropBlock = entity.World.GetBlock(seed.Itemstack.Collectible.CodeWithPath("crop-" + type + "-1"));
                 if (cropBlock != null && ba.GetBlockEntity(pos) is BlockEntityFarmland fl && fl.TryPlant(cropBlock, seed, K, new BlockSelection { Position = pos.Copy(), Face = BlockFacing.UP }))

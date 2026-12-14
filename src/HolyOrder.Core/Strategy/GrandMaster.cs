@@ -1059,7 +1059,8 @@ public sealed partial class GrandMaster
         if (state.Fields.Count == 0 || state.Home == null) return;
         int seeds = Have(snap.Stockpile, new List<string> { EquipmentPolicy.SeedPattern });
         bool canTill = alive.Any(k => k.HasHoe) && snap.FieldsUntilled > 0;
-        bool canSow = seeds > 0 && snap.FieldsEmpty > 0;
+        // Only in sowing weather: seed sown into the frost, or too late to ripen before it, dies (and is lost).
+        bool canSow = seeds > 0 && snap.FieldsEmpty > 0 && (snap.SowableSeeds ?? seeds) > 0;
         bool canFeed = snap.FieldsHungry > 0 && Have(snap.Stockpile, equipment.FertilizerPatterns) > 0;
         bool canReap = snap.FieldsRipe > 0;
         // Fields wear out: every crop eats one nutrient (N, P or K) and fallow only slowly gives it back. Keep a little

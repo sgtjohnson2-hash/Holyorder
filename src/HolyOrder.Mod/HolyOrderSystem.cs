@@ -765,6 +765,7 @@ public class HolyOrderSystem : ModSystem
             DayOfYear = sapi.World.Calendar.DayOfYear,
             DaysPerMonth = sapi.World.Calendar.DaysPerMonth,
             Season = SeasonAtHome(),
+            SowableSeeds = SowableAtHome(stock),
             StormInDays = StormInDays(out bool stormActive),
             StormActive = stormActive,
             RealSeconds = sapi.World.ElapsedMilliseconds / 1000.0,
@@ -1281,6 +1282,29 @@ public class HolyOrderSystem : ModSystem
     {
         try { return state?.Home is BlockPos3 h ? (int)sapi.World.Calendar.GetSeason(new BlockPos(h.X, h.Y, h.Z)) : null; }
         catch { return null; }
+    }
+
+    private (double Day, int? N) sowableCache;
+    /// <summary>
+    /// How many of the seed in store would ripen if sown at home now (SowingWeather: no frost or heat death before
+    /// harvest, warm enough to grow). Read twice a game day. Null when there is no home.
+    /// </summary>
+    private int? SowableAtHome(Dictionary<string, int> stock)
+    {
+        if (state?.Home is not BlockPos3 h) return null;
+        double now = sapi.World.Calendar.TotalDays;
+        if (now - sowableCache.Day < 0.5 && sowableCache.N != null) return sowableCache.N;
+        var pos = new BlockPos(h.X, h.Y, h.Z);
+        int n = 0;
+        foreach (var (key, count) in stock)
+        {
+            if (count <= 0 || !key.StartsWith("game:seeds-")) continue;
+            var item = sapi.World.GetItem(new AssetLocation(key));
+            var crop = item != null ? SowingWeather.CropOf(new ItemStack(item), sapi.World) : null;
+            if (crop != null && SowingWeather.Fits(crop, pos, sapi.World)) n += count;
+        }
+        sowableCache = (now, n);
+        return n;
     }
 
     /// <summary>Days to the next temporal storm, as the game's own warning knows it (everyone hears the warning in chat).</summary>

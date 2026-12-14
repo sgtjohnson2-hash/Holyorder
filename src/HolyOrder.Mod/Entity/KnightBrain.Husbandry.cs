@@ -522,9 +522,41 @@ public partial class EntityBehaviorKnightBrain
             if (s.Empty || !Items.Matches(s.Itemstack, "game:seeds-*")) continue;
             var crop = entity.World.GetBlock(s.Itemstack.Collectible.CodeWithPath("crop-" + s.Itemstack.Collectible.Variant["type"] + "-1")) as BlockCrop;
             if (crop?.CropProps == null) continue;
+            if (!SowingWeather.Fits(crop, fl.Pos, entity.World)) continue; // it would die of frost or heat before it ripens
             float have = fl.Nutrients[(int)crop.CropProps.RequiredNutrient];
             if (have > bestN) { bestN = have; best = s; }
         }
         return best;
     }
+}
+
+public static class SowingWeather
+{
+    /// <summary>
+    /// Whether a crop sown at pos now will live to ripen, by the game's own rules (1.22.7 BlockEntityFarmland): an unripe
+    /// crop dies after 48 hours below its ColdDamageBelow or above its HeatDamageAbove, and growth stalls more and more
+    /// below 10 °C (none at 0). The temperature the climate gives for now, half way and at harvest (its growing months)
+    /// must stay 2 °C clear of both limits, and average 8 °C or more. A greenhouse (roomed farmland) is 5 °C warmer.
+    /// </summary>
+    public static bool Fits(BlockCrop crop, BlockPos pos, IWorldAccessor world)
+    {
+        if (crop?.CropProps == null) return false;
+        try
+        {
+            double now = world.Calendar.TotalDays;
+            double grow = crop.CropProps.TotalGrowthMonths * world.Calendar.DaysPerMonth;
+            float bonus = world.BlockAccessor.GetBlockEntity(pos) is BlockEntityFarmland fl && fl.Roomness > 0 ? 5 : 0;
+            float min = float.MaxValue, max = float.MinValue, sum = 0;
+            foreach (double d in new[] { 0, grow / 2, grow })
+            {
+                float t = world.BlockAccessor.GetClimateAt(pos, EnumGetClimateMode.ForSuppliedDate_TemperatureOnly, now + d).Temperature + bonus;
+                min = Math.Min(min, t); max = Math.Max(max, t); sum += t;
+            }
+            return min >= crop.CropProps.ColdDamageBelow + 2 && max <= crop.CropProps.HeatDamageAbove - 2 && sum / 3 >= 8;
+        }
+        catch { return true; } // climate unreadable: sow as before
+    }
+
+    public static BlockCrop CropOf(ItemStack seed, IWorldAccessor world) =>
+        seed?.Collectible.Variant?["type"] is string type ? world.GetBlock(seed.Collectible.CodeWithPath("crop-" + type + "-1")) as BlockCrop : null;
 }
