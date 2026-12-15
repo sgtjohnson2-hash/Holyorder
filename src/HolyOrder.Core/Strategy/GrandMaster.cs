@@ -259,6 +259,9 @@ public sealed partial class GrandMaster
         currentYear = snap.Year;
         lastTerrain = terrain;
         var result = new ThinkResult();
+        // The Order's own beasts (the founding herd, adopted, bred) are never game or foes (testkit08171: a Ranger on "meat
+        // while we search" shot the founding bighorn ewes 40 s after they were set down; the ewe killed him at the chest).
+        if (state.Herd.Count > 0) snap.Sightings.RemoveAll(s => state.Herd.ContainsKey(s.EntityId));
         foreach (var k in snap.Knights) lastWeapon[k.EntityId] = k.Weapon.Class;
         using (Phase("Remember")) Remember(snap);
         using (Phase("CountTrappedDoves")) CountTrappedDoves(snap);
@@ -1435,9 +1438,30 @@ public sealed partial class GrandMaster
     /// <summary>Told to leave the fight; any job given out later this think replaces it.</summary>
     private static Order StandDown() => new Order { Kind = OrderKind.Idle, Reason = "stands down from the fight" };
 
+    /// <summary>How near a known lair work is never sent (a dragon at rest burned a man 13 from it).</summary>
+    private const double LairWorkKeepAway = 80;
+
+    internal Order? AssignForTest(long id, Order o) { var r = new ThinkResult(); Assign(r, id, o, force: true); return r.Orders.TryGetValue(id, out var x) ? x : null; }
+
     private void Assign(ThinkResult r, long id, Order o, bool force = false)
     {
         if (fleeingDragon.Contains(id) && o.Reason != "flee the dragon") return; // nothing else matters until he is clear
+        // Work out in the country is never sent at a known dragon's lair: the spot is moved out to 90 from it
+        // (testkit08171: Squire Reynald on "Scout: look for fiber" sent 30 from the red dragon's lair, walked straight
+        // after no path, burned from 15 hp in one second, 13 from the idle dragon).
+        if (o.Kind is OrderKind.Gather or OrderKind.Scout or OrderKind.Explore && o.Target is V3 lt && state.Lairs.Count > 0
+            && state.Lairs.Where(l => l.HorizontalDistanceTo(lt) < LairWorkKeepAway).OrderBy(l => l.HorizontalDistanceTo(lt)).Cast<V3?>().FirstOrDefault() is V3 lair)
+        {
+            var from = HomeV ?? (posOf.TryGetValue(id, out var me) ? me : lt);
+            var dir = (lt - lair).HorizontalNormalized();
+            if (double.IsNaN(dir.X) || dir.HorizontalLength < 0.5) dir = (from - lair).HorizontalNormalized();
+            if (double.IsNaN(dir.X) || dir.HorizontalLength < 0.5) dir = new V3(1, 0, 0);
+            var moved = lair + dir * (LairWorkKeepAway + 10);
+            // Still nearer another lair, or the way there runs past it: the work is dropped for a patrol round home.
+            if (state.Lairs.Any(l => l.HorizontalDistanceTo(moved) < LairWorkKeepAway)) return;
+            o = new Order { Kind = o.Kind, Target = new V3(moved.X, lt.Y, moved.Z), ResourceKind = o.ResourceKind, Quantity = o.Quantity, RecipeId = o.RecipeId,
+                            TargetEntityId = o.TargetEntityId, Reason = o.Reason + " (away from the lair)", Priority = o.Priority, Waypoints = o.Waypoints };
+        }
         // He has failed this over and over: he does something useful where he stands instead of standing about.
         // A man who can't get to his bed lies down where he is: rest is never "stuck" (bench08102: Rest (night) stuck x41,
         // each turned into foraging in the dark).

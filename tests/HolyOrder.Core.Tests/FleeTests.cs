@@ -1232,3 +1232,21 @@ public class FarFoodTests
         Assert.Equal(new V3(70.5, 100, 0.5), gm.GatherTargetForTest("food"));
     }
 }
+
+public class LairWorkTests
+{
+    [Fact]
+    public void GatherersAreNotSentAtAKnownLair()
+    {
+        // testkit08171: a squire sent to look for fibre 30 from the red dragon's lair was burned.
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        s.Lairs.Add(new V3(60, 100, 0));
+        s.Resources.Add(new ResourceMemory { Kind = "food", Pos = new BlockPos3(55, 100, 0), SeenDays = 1 });
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid" }, null, new Rng(5));
+        var o = gm.AssignForTest(1, new Order { Kind = OrderKind.Scout, Target = new V3(60, 100, 30), Reason = "look for fiber" });
+        Assert.NotNull(o);
+        Assert.True(o!.Target!.Value.HorizontalDistanceTo(new V3(60, 100, 0)) >= 80, $"{o} at {o.Target}");
+        var far = gm.AssignForTest(2, new Order { Kind = OrderKind.Gather, ResourceKind = "food", Target = new V3(-50, 100, 0), Reason = "food" });
+        Assert.Equal(new V3(-50, 100, 0), far!.Target);
+    }
+}
