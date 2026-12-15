@@ -1199,3 +1199,22 @@ public class HearthTests
         Assert.Contains(gm.LastJobs, j => j.Label.StartsWith("Hearth"));
     }
 }
+
+public class FarFoodTests
+{
+    [Fact]
+    public void AKnownFoodPatchFarFromHomeIsNotWhereGatherersAreSent()
+    {
+        // testkit08166: food/roots gathers sent up to 168 out, past the 96 cap on guesses, to old far finds.
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid" }, null, new Rng(5));
+        var snap = new WorldSnapshot { TotalDays = 1, HourOfDay = 10, Stockpile = new() };
+        gm.Think(snap, new FlatTerrain());
+        s.Resources.Add(new ResourceMemory { Kind = "food", Pos = new BlockPos3(168, 100, 0), SeenDays = 1 });
+        var t = gm.GatherTargetForTest("food");
+        Assert.NotNull(t);
+        Assert.True(t!.Value.HorizontalDistanceTo(new V3(0, 100, 0)) <= 100);
+        s.Resources.Add(new ResourceMemory { Kind = "food", Pos = new BlockPos3(70, 100, 0), SeenDays = 1 });
+        Assert.Equal(new V3(70.5, 100, 0.5), gm.GatherTargetForTest("food"));
+    }
+}

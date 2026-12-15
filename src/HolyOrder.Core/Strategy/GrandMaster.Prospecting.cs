@@ -117,7 +117,9 @@ public sealed partial class GrandMaster
         // land anyway, may only take Ranger work). Surface bits seen are not a vein read: still worth the pick.
         // testkit08159: at 3.0 the pick-holder (Osric) took patrols and the other Ranger work all run and never read
         // the ground once; only one man can do this, and every other Ranger job has fifteen takers.
-        jobs.Add(new Job { Label = "Ranger: prospect with the pick", Priority = 4.6, Slots = 1, PracticeKey = "scout", Where = at,
+        // testkit08166: at 4.6 Ranger Edmund, pick in pack, still went on Hunt x4 and Gather flint x3 and never read once.
+        // CanDo already limits it to the one man with the pick, so it can sit above the food and gathering boards.
+        jobs.Add(new Job { Label = "Ranger: prospect with the pick", Priority = 8.5, Slots = 1, PracticeKey = "scout", Where = at,
             Affinity = t => 0.4 + t.Curiosity * 0.8,
             // The man with the pick; anyone else only when nobody carries one (it is in the chest). Tester 0.8.154: seven
             // serfs and a squire took it and failed "no prospecting pick" while Ranger Roger had it in his pack.

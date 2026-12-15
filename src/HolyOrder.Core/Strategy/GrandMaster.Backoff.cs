@@ -102,7 +102,9 @@ public sealed partial class GrandMaster
     private V3? GatherTarget(string kind)
     {
         V3 from = gatherOrigin ?? HomeV ?? V3.Zero;
-        var known = state.Resources.Where(r => KindIs(r.Kind, kind) && r.Failures < 3)
+        // Food and roots: not a known patch 150+ out either (testkit08166: food/roots targets up to 168 away past the 96 cap).
+        double knownReach = kind is "food" or "roots" ? 120 : double.MaxValue;
+        var known = state.Resources.Where(r => KindIs(r.Kind, kind) && r.Failures < 3 && r.Pos.Center.HorizontalDistanceTo(from) <= knownReach)
             .OrderBy(r => r.Pos.Center.HorizontalDistanceTo(from) + D.Danger.At(r.Pos.Center, r.SeenDays) * 30)
             .Select(r => (V3?)r.Pos.Center).FirstOrDefault();
         if (known != null) return known;

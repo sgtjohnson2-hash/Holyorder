@@ -178,7 +178,7 @@ public partial class EntityBehaviorKnightBrain
                 stationPos = null;
                 if (station != null && Cfg.Stations.TryGetValue(StationKind.Family(station), out var sc) && sc.Block != null)
                 {
-                    stationPos = FindBlockNear(K.Pos.AsBlockPos, 4, b => Glob.Match(sc.Block, b.Code.ToString()) && !(b is BlockFirepit fpc && fpc.Stage < 5));
+                    stationPos = FindBlockNear(K.Pos.AsBlockPos, 6, b => Glob.Match(sc.Block, b.Code.ToString()) && !(b is BlockFirepit fpc && fpc.Stage < 5));
                     if (stationPos == null) { Fail("no " + station); return; }
                 }
                 if (o.Method == "ship")

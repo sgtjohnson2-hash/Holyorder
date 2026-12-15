@@ -103,7 +103,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         placementIndex = 0;
         workPos = null;
         mountTries = 0;
-        goodsCheck = goodsWaited = 0; toolBorrowTries = 0;
+        goodsCheck = goodsWaited = 0; toolBorrowTries = 0; stuckNear = null;
         searchRing = 0;
         cellarDone = storingCellar = false; cellarSince = 0;
         gatherStraight = false; gatherStraightTries = 0; badRetried = false;
@@ -147,7 +147,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             var ba = entity.World.BlockAccessor;
             var at = K.Pos.AsBlockPos;
             // The hole he went down: his column and the ones round it (he fell from somewhere along his line in).
-            if (!K.Swimming) for (int ox = -1; ox <= 1; ox++) for (int oz = -1; oz <= 1; oz++) Sys?.NoteDrop(at.X + ox, at.Z + oz);
+            // (Only the low ground below the lip is marked, by the look below: the landing 3x3 was marked whatever it was,
+            // flat ground by the chest included - testkit08166.)
             // The whole mouth of it, not only where he landed: every column within 6 whose ground lies more than 4 below
             // the ground he fell from (bench 0.8.148: men kept walking into the same two
             // holes, the marks being only at the bottom, 1-2 columns off the lip they stepped over).
@@ -419,7 +420,13 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
 
     // ------------------------------------------------------------------ movement
 
-    private bool Reached(V3 t, double within) => K.Pos.XYZ.HorizontalSquareDistanceTo(t.X, t.Z) < within * within && Math.Abs(K.Pos.Y - t.Y) < 4;
+    /// <summary>
+    /// Over the spot, whatever the height: a gathering ground is a place on the map, and its height is often a guess
+    /// (testkit08166: 28 roots gathers "no way to the spot" standing 0 blocks from it, 7-9 above the y it was given).
+    /// </summary>
+    private bool ReachedXZ(V3 t, double within) => K.Pos.XYZ.HorizontalSquareDistanceTo(t.X, t.Z) < within * within;
+    private bool Reached(V3 t, double within) => ReachedStrict(t, within) || (within >= 2.5 && NearEnough(WorldSense.Vd(t)));
+    private bool ReachedStrict(V3 t, double within) => K.Pos.XYZ.HorizontalSquareDistanceTo(t.X, t.Z) < within * within && Math.Abs(K.Pos.Y - t.Y) < 4;
 
     private double lastPathAt = -1e9;
     private bool asyncPending, asyncCancelled;
@@ -505,7 +512,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             asyncPending = true; asyncCancelled = false;
             path.NavigateTo_Async(target, speed, targetDist,
                 () => { asyncPending = false; moving = false; trappedSince = -1; },
-                () => { asyncPending = false; moving = false; stuckCount++; if (stuckCount > 4) { stuckCount = 0; NoteNoPath(); if (!SkipUnreachableWork()) Fail("stuck"); } },
+                () => { asyncPending = false; OnStuck(); },
                 () => { asyncPending = false; moving = false; OnNoPath(); },
                 ranger ? 5000 : 999, 0, null);
             Sys.PathMs += System.Diagnostics.Stopwatch.GetElapsedTime(pt0).TotalMilliseconds; Sys.PathCount++;
@@ -513,7 +520,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         }
         bool ok = path.NavigateTo(target, speed, targetDist,
             () => { moving = false; trappedSince = -1; },
-            () => { moving = false; stuckCount++; if (stuckCount > 4) { stuckCount = 0; NoteNoPath(); if (!SkipUnreachableWork()) Fail("stuck"); } },
+            () => OnStuck(),
             onNoPath: () => { moving = false; OnNoPath(); },
             giveUpWhenNoPath: true);
         Sys.PathMs += System.Diagnostics.Stopwatch.GetElapsedTime(pt0).TotalMilliseconds; Sys.PathCount++;
@@ -536,6 +543,43 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     /// After TrappedDigOutAfterSeconds he digs a stair to the surface with his own pick or shovel, block by block at
     /// the real breaking speed. Without a tool that can break what's in the way, he stays there.
     /// </summary>
+    /// <summary>Where the walk last stuck within 5 of its mark: that mark counts as reached (see NearEnough).</summary>
+    private Vec3d stuckNear;
+    private long stuckLoggedAt;
+
+    /// <summary>
+    /// The game's walker gave up: he stopped moving toward the next step. Within 5 of the mark (a crowd round the
+    /// hearth, a step at the firepit's edge) he works from where he stands, as a player reaches over; further off it
+    /// counts toward "stuck". testkit08166: "Build (set up the firepit): stuck" x63 and "Craft (Cook): stuck" x28 per
+    /// 5 min, the firepit built at last and never cooked at. Logged with what is in front of him, once a minute.
+    /// </summary>
+    private void OnStuck()
+    {
+        moving = false;
+        var t = moveTarget;
+        bool near = t != null && t.HorizontalSquareDistanceTo(K.Pos.X, K.Pos.Z) < 5 * 5 && Math.Abs(t.Y - K.Pos.Y) < 3;
+        long now = entity.World.ElapsedMilliseconds;
+        if (now - stuckLoggedAt > 60_000)
+        {
+            stuckLoggedAt = now;
+            var ba = entity.World.BlockAccessor;
+            double yaw = K.Pos.Yaw;
+            int fx = (int)Math.Floor(K.Pos.X + Math.Sin(yaw)), fz = (int)Math.Floor(K.Pos.Z + Math.Cos(yaw)), fy = (int)Math.Floor(K.Pos.Y);
+            string At(int dy) => ba.GetBlock(new BlockPos(fx, fy + dy, fz, 0)).Code?.Path ?? "?";
+            int crowd = entity.World.GetEntitiesAround(K.Pos.XYZ, 1.5f, 2, e => e != K && e is EntityKnight).Length;
+            entity.World.Logger.Notification("[HolyOrder] stuck: {0} ({1}) at {2:0.0},{3:0.0},{4:0.0}; mark {5}; {6}; ahead feet {7}, head {8}, below {9}; brothers within 1.5: {10}; order {11}",
+                K.GetName(), K.EntityId, K.Pos.X, K.Pos.Y, K.Pos.Z, t == null ? "none" : $"{t.X:0.0},{t.Y:0.0},{t.Z:0.0} ({Math.Sqrt(t.HorizontalSquareDistanceTo(K.Pos.X, K.Pos.Z)):0.0} away, dy {t.Y - K.Pos.Y:0.0})",
+                near ? "works from here" : $"try {stuckCount + 1}", At(0), At(1), At(-1), crowd, Order == null ? "none" : Order.Kind + ":" + Order.Reason);
+        }
+        if (near) { stuckNear = t.Clone(); return; }
+        stuckCount++;
+        if (stuckCount > 4) { stuckCount = 0; NoteNoPath(); if (!SkipUnreachableWork()) Fail("stuck"); }
+    }
+
+    /// <summary>His walk to this mark stuck within 5 of it: close enough to work.</summary>
+    private bool NearEnough(Vec3d c) => stuckNear != null && stuckNear.HorizontalSquareDistanceTo(c.X, c.Z) < 2.5 * 2.5
+        && c.HorizontalSquareDistanceTo(K.Pos.X, K.Pos.Z) < 5.5 * 5.5 && Math.Abs(c.Y - K.Pos.Y) < 3.5;
+
     private void NoteNoPath()
     {
         if (Riding || InBoat || diggingOut) return;
@@ -901,7 +945,9 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             foreach (var (ox, oz) in new[] { (0.0, 0.0), (-uz * 0.4, ux * 0.4), (uz * 0.4, -ux * 0.4) })
                 h = Math.Min(h, Sys.Sense.FloorBelow((int)Math.Floor(px + ox), prev + 2, (int)Math.Floor(pz + oz), 8));
             int top = Math.Max(h1, Math.Max(h2, h3));
-            if (top - h > 3 || Sys.KnownDrop((int)Math.Floor(px), (int)Math.Floor(pz))) { floorBefore = prev; return d; }
+            // A marked column only counts where the ground there steps down (testkit08166: flat ground by the chest, "floor
+            // 113 -> 113, known drop", had been marked round a fall's landing and blocked every straight walk across it).
+            if (top - h > 3 || (top - h > 1 && Sys.KnownDrop((int)Math.Floor(px), (int)Math.Floor(pz)))) { floorBefore = prev; return d; }
             h3 = h2; h2 = h1; h1 = h;
             prev = h;
         }
@@ -981,7 +1027,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             {
                 // On the way to where he was sent, look about him only every few seconds, not every tick.
                 var goal = travelBlocked ? null : Order.Target;
-                if (goal is V3 far && !Reached(far, 6) && (scanWait -= dt) > 0) { GatherWalk(far); return; }
+                if (goal is V3 far && !ReachedXZ(far, 6) && (scanWait -= dt) > 0) { GatherWalk(far); return; }
                 // The searches of all the men share a budget each second; if it is spent he waits a moment.
                 if (!Sys.Sense.TakeScan()) { scanWait = 0.3f + (float)entity.World.Rand.NextDouble() * 0.7f; return; }
                 scanWait = 4;
@@ -993,7 +1039,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 workPos ??= Sys.Sense.FindNearest(kind, K.Pos.XYZ, searchRing switch { 0 => 32, 1 => 48, _ => 64 }, badBlocks);
                 if (workPos == null)
                 {
-                    if (goal is V3 tt && !Reached(tt, 6)) { GatherWalk(tt); return; }
+                    if (goal is V3 tt && !ReachedXZ(tt, 6)) { GatherWalk(tt); return; }
                     // Every block he found is one he failed at before: forget those once and look again.
                     if (!badRetried && badBlocks.Count > 0 && (firstStats.Excluded > 0 || Sys.Sense.LastSearch.Excluded > 0)) { badRetried = true; badBlocks.Clear(); scanWait = 0; return; }
                     // Look further before giving up, as a player would (local 0.8.25: "none found" for sticks, fibre
@@ -1014,7 +1060,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                     // Sent to look about home (no spot known: 0.8.158) is a search, not a spot: nothing there is "none found"
                     // (bench08158: 9 of 22 "spot empty" lines were Home's own block, air over forest floor).
                     bool aboutHome = Order.Target is V3 ah && Sys.HomeCenterOf(K.EntityId) is Vec3d hc0 && Math.Abs(hc0.X - ah.X) < 3 && Math.Abs(hc0.Z - ah.Z) < 3;
-                    if (!aboutHome && Order.Target is V3 sent && Reached(sent, 8) && firstStats.Matched == 0 && !firstStats.Cached)
+                    if (!aboutHome && Order.Target is V3 sent && ReachedXZ(sent, 8) && firstStats.Matched == 0 && !firstStats.Cached)
                     {
                         // What is at the reported block now (bench 0.8.150: Ranger reed/clay spots matched 0 from 4-6 away
                         // run after run; was it never there, cut/dug since, or a different code?).
@@ -1031,7 +1077,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                     // Never got there (no road, straight walk stopped short): that says nothing about the spot, so not
                     // "none found", which strikes the spot off at once and counts the kind as searched for in vain
                     // (bench 0.8.148: reed and clay spots the Rangers had found given up by men who never reached them).
-                    if (!aboutHome && Order.Target is V3 notThere && !Reached(notThere, 12)) { LogNoWay(kind, notThere); Fail("no way to the spot"); return; }
+                    if (!aboutHome && Order.Target is V3 notThere && !ReachedXZ(notThere, 12)) { LogNoWay(kind, notThere); Fail("no way to the spot"); return; }
                     Fail("none found"); return;
                 }
                 EquipToolFor(kind);
@@ -2270,7 +2316,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             return;
         }
         var c = pos.ToVec3d().Add(0.5, 0, 0.5);
-        if (K.Pos.XYZ.HorizontalSquareDistanceTo(c.X, c.Z) > 4 * 4 || Math.Abs(K.Pos.Y - c.Y) > 4) { MoveTo(WorldSense.V(c), Cfg.WalkSpeed, 3); return; }
+        if ((K.Pos.XYZ.HorizontalSquareDistanceTo(c.X, c.Z) > 4 * 4 || Math.Abs(K.Pos.Y - c.Y) > 4) && !NearEnough(c)) { MoveTo(WorldSense.V(c), Cfg.WalkSpeed, 3); return; }
         StopMoving();
         if (EntityInTheWay(pos)) return; // wait until it moves
         timer -= dt;
