@@ -505,12 +505,31 @@ public sealed partial class BattleCommander
             {
                 var onHimNow = hostiles.Where(h => !h.IsPlayer && h.Pos.HorizontalDistanceTo(k.Pos) < 8).ToList();
                 bool helped = aliveKnights.Any(o => o.EntityId != k.EntityId && o.Weapon.Class != WeaponClass.None && o.Pos.HorizontalDistanceTo(k.Pos) < 6);
+                // Bare hands with armed brothers close by: he gets behind them instead of standing in the line
+                // (bench08171: three men with weapon=none killed fighting wolves and bears; 11 weapons broke that run).
+                if (onHimNow.Count > 0 && helped && k.Weapon.Class == WeaponClass.None)
+                {
+                    var guard = aliveKnights.Where(o => o.EntityId != k.EntityId && o.Weapon.Class != WeaponClass.None && o.Pos.HorizontalDistanceTo(k.Pos) < 6)
+                        .OrderBy(o => o.Pos.HorizontalDistanceTo(k.Pos)).First();
+                    var beast = onHimNow.OrderBy(h => h.Pos.HorizontalDistanceTo(k.Pos)).First();
+                    var back = (guard.Pos - beast.Pos).HorizontalNormalized();
+                    if (double.IsNaN(back.X)) back = b.Facing * -1;
+                    orders[k.EntityId] = Make(b, CombatStance.Engage, k, beast.EntityId, guard.Pos + back * 4, V3.Zero,
+                        $"bare-handed: he gets behind the armed, away from the {beast.GroupKey}");
+                    continue;
+                }
                 if (onHimNow.Count > 0 && !helped && (onHimNow.Count >= 2 || k.Weapon.Class == WeaponClass.None))
                 {
                     var friend = aliveKnights.Where(o => o.EntityId != k.EntityId && o.Weapon.Class != WeaponClass.None
                                                          && o.Pos.HorizontalDistanceTo(k.Pos) is >= 6 and < 40)
                         .OrderBy(o => o.Pos.HorizontalDistanceTo(k.Pos)).FirstOrDefault();
                     V3? to = friend?.Pos ?? (home is V3 hm && hm.HorizontalDistanceTo(k.Pos) is > 8 and < 60 ? hm : null);
+                    // Bare-handed, nobody armed near and home far: he still gives ground, 30 away from it, never stands.
+                    if (to == null && k.Weapon.Class == WeaponClass.None)
+                    {
+                        var aw = (k.Pos - onHimNow.OrderBy(h => h.Pos.HorizontalDistanceTo(k.Pos)).First().Pos).HorizontalNormalized();
+                        if (!double.IsNaN(aw.X)) to = k.Pos + aw * 30;
+                    }
                     if (to is V3 dest)
                     {
                         var nearest = onHimNow.OrderBy(h => h.Pos.HorizontalDistanceTo(k.Pos)).First();

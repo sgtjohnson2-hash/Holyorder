@@ -890,6 +890,16 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         farOutAt = now + 10_000;
         if (Sys.IsRanger(K.EntityId) || Sys.HomeCenterOf(K.EntityId) is not Vec3d home) return;
         double d = Math.Sqrt(home.HorizontalSquareDistanceTo(K.Pos.X, K.Pos.Z));
+        // A child or a lady out past 60 on work (not fleeing): the work is dropped and the next order brings them home
+        // (overnight 0.8.170/171: children 260-331 out on "Gather: roots to roast"; Bill: ladies and children stay at camp).
+        if (d > 60 && Sys.NoFighting(K.EntityId) && Order != null && !Finished && Order.Kind is OrderKind.Gather or OrderKind.Scout or OrderKind.Hunt or OrderKind.Fish
+            && Order.Target is V3 ot && Math.Sqrt(home.HorizontalSquareDistanceTo(ot.X, ot.Z)) > 45)
+        {
+            entity.World.Logger.Notification("[HolyOrder] too far for a child or lady: {0} ({1}) {2:0} from home on {3}:{4}, sent to {5:0},{6:0}; dropped",
+                K.GetName(), K.EntityId, d, Order.Kind, Order.Reason, ot.X, ot.Z);
+            Fail("too far from home");
+            return;
+        }
         if (d < 100) return;
         farOutAt = now + 120_000;
         entity.World.Logger.Notification("[HolyOrder] far out: {0} ({1}) at {2:0},{3:0},{4:0}, {5:0} from home; ground map y {6}; order {7}:{8} phase {9}; before: {10}",
@@ -2146,7 +2156,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             {
                 // What is missing? A tool (the axe for firewood) is borrowed from the nearest brother within 48 who
                 // carries one: he walks over and takes it into his own pack, as men lend tools.
-                var missing = grid.ResolvedIngredients.FirstOrDefault(i => i != null && !sources.Any(s2 => !s2.Empty && i.SatisfiesAsIngredient(s2.Itemstack, false)));
+                var missing = grid.ResolvedIngredients.FirstOrDefault(i => i != null
+                    && sources.Where(s2 => !s2.Empty && i.SatisfiesAsIngredient(s2.Itemstack, false)).Sum(s2 => s2.StackSize) < (i.IsTool ? 1 : i.Quantity));
                 if (missing != null && missing.IsTool)
                 {
                     var lender = Sys.MembersNear(K, 48).Where(o => o != K && Items.Slots(o.KnightInv.Inventory, KnightSlots.FirstCarry).Concat(new[] { o.RightHandItemSlot })
@@ -2165,10 +2176,8 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                         return;
                     }
                 }
-                if (missing != null && Sys.ShouldLogSearch("craft-missing-" + Order.RecipeId))
-                    entity.World.Logger.Notification("[HolyOrder] craft missing: {0} ({1}) for {2} lacks {3} {4}{5} (sources {6} slots, chest {7})",
-                        K.GetName(), K.EntityId, Order.RecipeId, missing.Code, missing.IsTool ? "(tool)" : "x" + missing.Quantity,
-                        missing.Tags.IsEmpty ? "" : " tags " + missing.Tags, sources.Count, chest != null);
+                if (Sys.ShouldLogSearch("craft-missing-" + Order.RecipeId))
+                    entity.World.Logger.Notification("[HolyOrder] craft missing: {0} ({1}) for {2} ({3}): {4}", K.GetName(), K.EntityId, Order.RecipeId, Order.Reason, GridShortfall(grid, sources));
             }
             if (output == null)
             {
@@ -2210,38 +2219,67 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private float goodsCheck, goodsWaited;
 
     /// <summary>Consumes ingredients for a grid recipe exactly as the crafting grid would (tools lose durability).</summary>
+    /// <summary>
+    /// The grid craft, as a player lays it: each ingredient from whichever slots hold it, several slots together when no
+    /// one stack is big enough (testkit/bench 0.8.171: "Craft (Cook): missing ingredients" with no "craft missing" line:
+    /// the firestarter's sticks were in the stores one or two to a slot, and each ingredient had to come from a single
+    /// slot holding the whole amount).
+    /// </summary>
     private ItemStack CraftGrid(GridRecipe r, List<ItemSlot> sources)
     {
-        var plan = new List<(ItemSlot slot, CraftingRecipeIngredient ing)>();
+        var plan = new List<(ItemSlot slot, CraftingRecipeIngredient ing, int qty)>();
         var reserved = new Dictionary<ItemSlot, int>();
+        int Free(ItemSlot s) => s.StackSize - (reserved.TryGetValue(s, out int rsv) ? rsv : 0);
         foreach (var ing in r.ResolvedIngredients)
         {
             if (ing == null) continue;
             bool holds = ing.RecipeAttributes?["requiresContent"]?.Exists == true;
             float litres = holds ? ing.RecipeAttributes["requiresLitres"].AsFloat(1) : 0;
-            var slot = sources.FirstOrDefault(s => !s.Empty && ing.SatisfiesAsIngredient(s.Itemstack, false)
+            bool Fits(ItemSlot s) => !s.Empty && ing.SatisfiesAsIngredient(s.Itemstack, false)
                 && (!holds || s.Itemstack.Collectible is BlockLiquidContainerBase lq && lq.GetCurrentLitres(s.Itemstack) + 0.01 >= litres
-                              && Items.Matches(lq.GetContent(s.Itemstack), "game:" + ing.RecipeAttributes["requiresContent"]["code"].AsString("waterportion") + "*"))
-                && s.StackSize - (reserved.TryGetValue(s, out int rsv) ? rsv : 0) >= (ing.IsTool || holds ? 1 : ing.Quantity));
-            if (slot == null) return null;
-            if (!ing.IsTool) reserved[slot] = (reserved.TryGetValue(slot, out int v) ? v : 0) + ing.Quantity;
-            plan.Add((slot, ing));
+                              && Items.Matches(lq.GetContent(s.Itemstack), "game:" + ing.RecipeAttributes["requiresContent"]["code"].AsString("waterportion") + "*"));
+            if (ing.IsTool || holds)
+            {
+                var slot = sources.FirstOrDefault(s => Fits(s) && Free(s) >= 1);
+                if (slot == null) return null;
+                if (!ing.IsTool) reserved[slot] = (reserved.TryGetValue(slot, out int v) ? v : 0) + 1;
+                plan.Add((slot, ing, 1));
+                continue;
+            }
+            int left = ing.Quantity;
+            var parts = new List<(ItemSlot, int)>();
+            foreach (var s in sources)
+            {
+                if (left <= 0) break;
+                if (!Fits(s)) continue;
+                int take = Math.Min(left, Free(s));
+                if (take <= 0) continue;
+                parts.Add((s, take)); left -= take;
+                reserved[s] = (reserved.TryGetValue(s, out int v2) ? v2 : 0) + take;
+            }
+            if (left > 0) return null;
+            foreach (var (s, q) in parts) plan.Add((s, ing, q));
         }
-        foreach (var (slot, ing) in plan)
+        var returned = new HashSet<CraftingRecipeIngredient>();
+        foreach (var (slot, ing, qty) in plan)
         {
             if (ing.IsTool) slot.Itemstack.Collectible.DamageItem(entity.World, K, slot, ing.ToolDurabilityCost);
             else if (ing.RecipeAttributes?["requiresContent"]?.Exists == true && slot.Itemstack.Collectible is BlockLiquidContainerBase lq)
                 lq.TryTakeLiquid(slot.Itemstack, ing.RecipeAttributes["requiresLitres"].AsFloat(1)); // the water goes in, the container stays
             else
             {
-                if (ing.ReturnedStack?.ResolvedItemstack != null) GiveOrDrop(ing.ReturnedStack.ResolvedItemstack.Clone());
-                slot.TakeOut(ing.Quantity);
+                if (ing.ReturnedStack?.ResolvedItemstack != null && returned.Add(ing)) GiveOrDrop(ing.ReturnedStack.ResolvedItemstack.Clone());
+                slot.TakeOut(qty);
             }
             slot.MarkDirty();
         }
         return r.Output.ResolvedItemStack.Clone();
     }
 
+    /// <summary>For the craft-missing line: each ingredient, how many the sources hold of it against what is wanted.</summary>
+    private static string GridShortfall(GridRecipe r, List<ItemSlot> sources) =>
+        string.Join(", ", r.ResolvedIngredients.Where(i => i != null).Select(i =>
+            $"{i.Code}{(i.IsTool ? "(tool)" : "")} {sources.Where(s => !s.Empty && i.SatisfiesAsIngredient(s.Itemstack, false)).Sum(s => s.StackSize)}/{(i.IsTool ? 1 : i.Quantity)}"));
 
     // ------------------------------------------------------------------ building
 

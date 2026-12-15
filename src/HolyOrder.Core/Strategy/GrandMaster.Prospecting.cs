@@ -119,7 +119,8 @@ public sealed partial class GrandMaster
         // the ground once; only one man can do this, and every other Ranger job has fifteen takers.
         // testkit08166: at 4.6 Ranger Edmund, pick in pack, still went on Hunt x4 and Gather flint x3 and never read once.
         // CanDo already limits it to the one man with the pick, so it can sit above the food and gathering boards.
-        jobs.Add(new Job { Label = "Ranger: prospect with the pick", Priority = 8.5, Slots = 1, PracticeKey = "scout", Where = at,
+        jobs.Add(new Job { Label = "Ranger: prospect with the pick", Priority = 9.0, // over "find reeds/clay" 8.5: only he can do this, any of 15 can do that
+            Slots = 1, PracticeKey = "scout", Where = at,
             Affinity = t => 0.4 + t.Curiosity * 0.8,
             // The man with the pick; anyone else only when nobody carries one (it is in the chest). Tester 0.8.154: seven
             // serfs and a squire took it and failed "no prospecting pick" while Ranger Roger had it in his pack.

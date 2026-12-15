@@ -118,6 +118,8 @@ public sealed partial class GrandMaster
     }
 
     /// <summary>Assign workshop spots, place station items that are ready, keep a firepit going.</summary>
+    private int firepitMoves;
+
     private void PlanWorkshops(WorldSnapshot snap, List<Job> jobs)
     {
         stationsBuilt = new HashSet<string>(snap.StationsBuilt);
@@ -128,11 +130,31 @@ public sealed partial class GrandMaster
         if (state.Home is not BlockPos3 home || lastTerrain == null) return;
         // Home moved (re-sited, routed and refounded): the old workshop spots stay behind with the old camp
         // (bench08166: the firepit job sent serfs 157 back to the abandoned site for 25 minutes after the move).
-        if (state.StationSpots.Count > 0 && state.StationSpots.Values.Any(sp => sp.Center.HorizontalDistanceTo(home.Center) > 48))
+        if (state.StationSpots.Count > 0 && state.StationSpots.Values.Any(sp => sp.Center.HorizontalDistanceTo(home.Center) > 28)) // spots lie within ~20
             state.StationSpots = new();
         if (state.StationSpots.Count == 0)
             state.StationSpots = CastlePlanner.Workshop(home, lastTerrain.GroundY, state.GateDirection, Math.Max(state.Knights.Count, 6));
 
+        // The firepit's spot can't be reached or built on (a hole, a ledge, inside the dig): after 4 failed set-ups in a
+        // quarter day it is moved round home, 4-6 out, to a spot nobody has failed to reach (bench08170: after the move the
+        // set-up job stayed stuck all run; overnight "Build: no path" x24-33).
+        string fpLabel = $"Set up the {StationKind.Firepit}";
+        if (!stationsBuilt.Contains(StationKind.Firepit) && labelFailures.TryGetValue(fpLabel, out var fpf) && currentDayExact - fpf.Since < 0.25 && fpf.Count >= 4
+            && state.StationSpots.TryGetValue(StationKind.Firepit, out var oldFp))
+        {
+            firepitMoves++;
+            for (int i = 0; i < 8; i++)
+            {
+                double ang = (firepitMoves * 3 + i) * Math.PI / 4;
+                double rad = 4 + (firepitMoves + i) % 3;
+                int x = home.X + (int)Math.Round(Math.Cos(ang) * rad), z = home.Z + (int)Math.Round(Math.Sin(ang) * rad);
+                var cand = new BlockPos3(x, lastTerrain.GroundY(x, z), z);
+                if (Unreachable(cand.Center) || Math.Abs(cand.Y - home.Y) > 2 || cand.Center.HorizontalDistanceTo(oldFp.Center) < 2) continue;
+                state.StationSpots[StationKind.Firepit] = cand;
+                break;
+            }
+            labelFailures.Remove(fpLabel);
+        }
         foreach (var (kind, spot) in state.StationSpots)
         {
             if (stationsBuilt.Contains(kind)) continue;

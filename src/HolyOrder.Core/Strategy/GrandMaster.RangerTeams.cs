@@ -224,11 +224,15 @@ public sealed partial class GrandMaster
             // leader too, instead of the stragglers chasing a leader who keeps walking on (bench0898: "keeps up with his
             // team" failed 302 times). One who cannot get there after three tries leaves the team; the teams re-form.
             var far = here.Where(id => id != leader && !TeamFighting(id, result) && at[id].Pos.HorizontalDistanceTo(lk.Pos) > 40).ToList();
+            // The leader reading the ground with the pick is not called back to a meeting: the team comes to him
+            // (overnight 0.8.171: Osric held on "the team meets up" x22 and never prospected).
+            bool leaderProspects = (result.Orders.TryGetValue(leader, out var lo) ? lo : lead).Kind == OrderKind.Prospect;
             if (far.Count > 0 && !TeamFighting(leader, result))
             {
-                var meet = new V3(here.Average(id => at[id].Pos.X), lk.Pos.Y, here.Average(id => at[id].Pos.Z));
+                var meet = leaderProspects ? lk.Pos : new V3(here.Average(id => at[id].Pos.X), lk.Pos.Y, here.Average(id => at[id].Pos.Z));
                 foreach (long id in here)
                 {
+                    if (leaderProspects && id == leader) continue;
                     var k = at[id];
                     if (TeamFighting(id, result)) continue;
                     if (k.JobFinishedOrFailed && k.LastJobFailure != null && current.TryGetValue(id, out var was0) && was0.Reason == "the team meets up")
