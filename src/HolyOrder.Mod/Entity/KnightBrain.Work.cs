@@ -149,6 +149,29 @@ public partial class EntityBehaviorKnightBrain
                 work = w;
                 workTimes = Math.Max(1, Math.Min(Order.Quantity, o.MaxBatch));
                 if (ChestInv == null) { phase = 1; return; }
+                // Food kept in the cellar chest (the stores go there first since 0.8.140): the cook goes down for it before
+                // the main chest (testkit08168: "Craft (Cook): nothing to cook" x7, the raw meat in the cellar).
+                if (!cellarDone && Sys.CellarChestFor(K) is BlockPos cel && Items.ContainerAt(entity.World, cel) is IInventory cellarInv
+                    && o.Inputs.Any(i => !i.IsTool && !IsLiquid(i.MatchKey) && Items.Count(Pack, i.MatchKey) < i.Quantity * workTimes && Items.Count(Items.Slots(cellarInv), i.MatchKey) > 0))
+                {
+                    var cc = cel.ToVec3d().Add(0.5, 0, 0.5);
+                    if (cellarSince == 0) cellarSince = entity.World.ElapsedMilliseconds;
+                    if (entity.World.ElapsedMilliseconds - cellarSince > 60_000) { cellarDone = true; return; }
+                    if (K.Pos.XYZ.SquareDistanceTo(cc) > 4.5 * 4.5 && !NearEnough(cc)) { MoveTo(WorldSense.V(cc), Cfg.WalkSpeed, 3.5f); return; }
+                    StopMoving(); Face(cc);
+                    foreach (var ing in o.Inputs.Where(i => !i.IsTool && !IsLiquid(i.MatchKey)))
+                    {
+                        int need = ing.Quantity * workTimes - Items.Count(Pack, ing.MatchKey);
+                        if (need <= 0) continue;
+                        foreach (var st in Items.Take(Items.Slots(cellarInv), ing.MatchKey, need))
+                        {
+                            var left = Items.Give(Pack, st, entity.World);
+                            if (left != null) { Items.Give(Items.Slots(cellarInv), left, entity.World); break; }
+                        }
+                    }
+                    cellarDone = true;
+                    return;
+                }
                 AtChest(() =>
                 {
                     // Take the inputs (and tools) to the workshop.

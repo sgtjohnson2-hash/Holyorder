@@ -237,7 +237,8 @@ public sealed partial class BattleCommander
                 if (!inContact && anyKitted && !Kitted(k) && have >= need) continue;
                 chosen.Add(k); have += KnightStrength(k);
             }
-            if (chosen.Count == 0) chosen.Add(fighters.OrderBy(k => hostiles.Min(s => s.Pos.HorizontalDistanceTo(k.Pos))).First()); // someone keeps an eye on it
+            if (chosen.Count == 0) chosen.Add(fighters.OrderBy(k => k.Carried.Keys.Any(x => x.Contains("prospectingpick")) ? 1 : 0) // not the pick-holder (testkit08168: Fight x20, never read)
+                .ThenBy(k => hostiles.Min(s => s.Pos.HorizontalDistanceTo(k.Pos))).First()); // someone keeps an eye on it
             fighters = chosen;
         }
 

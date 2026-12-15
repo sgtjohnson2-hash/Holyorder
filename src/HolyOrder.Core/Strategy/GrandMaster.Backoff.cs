@@ -123,7 +123,7 @@ public sealed partial class GrandMaster
             if (water != default) return water;
         }
         int tries = fruitless.TryGetValue(kind, out var f) && currentDayExact - f.Day < 3 ? f.Count : 0;
-        double reach = Math.Min(kind == "food" ? 96 : 200, 28 + 30 * tries); // food: not 180 out alone (testkit08161 far targets: 655 of 1125 were food gathers)
+        double reach = Math.Min(kind is "food" or "roots" ? 96 : 200, 28 + 30 * tries); // roots too (testkit08168: 1,087 far targets were roots, 228 out) // food: not 180 out alone (testkit08161 far targets: 655 of 1125 were food gathers)
         V3 dest = from;
         for (int i = 0; i < 6; i++)
         {

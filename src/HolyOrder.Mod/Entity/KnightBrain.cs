@@ -111,7 +111,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         // Blocks he couldn't get at are forgotten after a while: the way may be open now, or he was somewhere else
         // (bench08132: searches matched up to 52 reeds and every one was on his "can't reach" list from earlier jobs).
         if (entity.World.ElapsedMilliseconds > badBlocksClearAt) { badBlocks.Clear(); badBlocksClearAt = entity.World.ElapsedMilliseconds + 300_000; }
-        if (!sameRest) travelBlocked = false; // the same rest order again: he still can't get home
+        if (!sameRest) { travelBlocked = false; restStraight = false; } // the same rest order again: he still can't get home
         fetchedA = fetchedB = false;
         ropeAttached = false;
         consumed.Clear();
@@ -388,6 +388,13 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 break;
             case OrderKind.Rest:
                 if (Order.Target is V3 h && !Reached(h, 5) && !travelBlocked) { MoveTo(h, Cfg.WalkSpeed, 3); Wake(); }
+                // Far from home with no road: walk straight home (checked for drops, 48 at a time, up to 5 looks) rather
+                // than sleep out there (testkit08168: a child on "Rest: a child at home" rested 159 out; adults 104-118 out).
+                else if (Order.Target is V3 h2 && restStraight && !Reached(h2, 5))
+                {
+                    Wake();
+                    if (!moving) { if (restStraightTries++ > 4) restStraight = false; else StepTo(WorldSense.Vd(h2), Cfg.WalkSpeed, 3); }
+                }
                 else
                 {
                     StopMoving();
@@ -434,6 +441,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private bool asyncPending, asyncCancelled;
     /// <summary>In this fight, the route search failed: move in a straight line instead (reset with a new non-fight order).</summary>
     private bool fleeDirect;
+    private bool restStraight; private int restStraightTries;
     /// <summary>This gathering trip: no route to the place he was sent; he searches where he is.</summary>
     private bool travelBlocked;
     private long eatCarrier;
@@ -795,7 +803,12 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         // now (before, only some jobs reached it, and trapped men failed "Gather: no path" thousands of times).
         if (Order?.Kind != OrderKind.Fight) NoteNoPath();
         // No way home to rest: rest where he is (local 0.8.24: "Rest (a child at home): no path" x1264 in 5 min).
-        if (Order?.Kind == OrderKind.Rest) { travelBlocked = true; StopMoving(); Sys?.NoteFail("Rest: no path home, resting here"); return; }
+        if (Order?.Kind == OrderKind.Rest)
+        {
+            travelBlocked = true; StopMoving();
+            if (Order.Target is V3 rt && !ReachedXZ(rt, 40)) { restStraight = true; restStraightTries = 0; Sys?.NoteFail("Rest: no path home from far out, walking straight"); return; }
+            Sys?.NoteFail("Rest: no path home, resting here"); return;
+        }
         // No way to the brother with the food: try another (each one he can't reach is skipped for two minutes).
         if (Order?.Kind == OrderKind.Eat && eatCarrier != 0) { noWayTo[eatCarrier] = entity.World.ElapsedMilliseconds + 120_000; eatCarrier = 0; StopMoving(); Sys?.NoteFail("Eat: no path to a brother with food, trying another"); return; }
         if (Order?.Kind == OrderKind.Eat && !travelBlocked) { travelBlocked = true; Sys?.NoteFail("Eat: no path to the camp"); return; }
@@ -1899,7 +1912,9 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         var chest = Sys.ChestFor(K);
         if (chest == null) { Fail("no chest"); return; }
         var c = chest.ToVec3d().Add(0.5, 0, 0.5);
-        if (K.Pos.XYZ.SquareDistanceTo(c) > 3 * 3) { MoveTo(WorldSense.V(c), Cfg.WalkSpeed, 2); return; }
+        // Within arm's reach of a player (about 4.5), not 3 (testkit08168: 14-37 brothers within 1.5 of men stuck at
+        // the chest; 976 "stuck" lines, most there).
+        if (K.Pos.XYZ.SquareDistanceTo(c) > 4.5 * 4.5 && !NearEnough(c)) { MoveTo(WorldSense.V(c), Cfg.WalkSpeed, 3.5f); return; }
         StopMoving();
         Face(c);
         whenThere();

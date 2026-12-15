@@ -784,7 +784,7 @@ public sealed partial class GrandMaster
             if (roots < n * 4)
                 jobs.Add(new Job { Label = "Forage: dig reed roots", Priority = pri - 0.3, Slots = Math.Max(1, n / 4), PracticeKey = "gather:food",
                     Affinity = t => 0.6 + t.Diligence * 0.6,
-                    Make = _ => new Order { Kind = OrderKind.Gather, ResourceKind = "roots", Quantity = 12, Target = GatherTarget("roots") ?? GatherTarget("reeds"), Reason = "roots to roast" } });
+                    Make = _ => new Order { Kind = OrderKind.Gather, ResourceKind = "roots", Quantity = 12, Target = GatherTarget("roots"), Reason = "roots to roast" } });
         }
     }
 
@@ -1399,7 +1399,15 @@ public sealed partial class GrandMaster
             bool beatsRest = !heap.TryPeek(out _, out var nextNeg) || score >= -nextNeg - 1e-9;
             int n = tries.GetValueOrDefault(e);
             if (!beatsRest && n < 3) { tries[e] = n + 1; heap.Enqueue(e, -score); continue; }
-            Assign(result, k.EntityId, j.Make(k));
+            var made = j.Make(k);
+            // A job with no fixed place (roots to roast, the larder) gets its spot when made: a child or a woman near her
+            // time is not sent past 40 from home by it (testkit08168: children on "roots to roast" 115-159 out; one of
+            // them, back on "Rest: a child at home", rested where she stood, 159 out).
+            if ((!prof.Adult || Knights.Family.Confined(prof, currentDayExact, Families)) && made.Target is V3 mt && HomeV is V3 mh
+                && j.Where == null && made.Kind is OrderKind.Gather or OrderKind.Scout or OrderKind.MoveTo && mt.HorizontalDistanceTo(mh) > 40)
+                made = new Order { Kind = made.Kind, Target = mh + (mt - mh).HorizontalNormalized() * 30, ResourceKind = made.ResourceKind, Quantity = made.Quantity,
+                                   RecipeId = made.RecipeId, TargetEntityId = made.TargetEntityId, Reason = made.Reason, Priority = made.Priority };
+            Assign(result, k.EntityId, made);
             jobOf[k.EntityId] = j.Label;
             if (j.PracticeKey.Length > 0) lastWorkKey[k.EntityId] = Minds.Key(j.PracticeKey);
             if (!assignedTo.TryGetValue(j, out var cr)) assignedTo[j] = cr = new List<long>();
