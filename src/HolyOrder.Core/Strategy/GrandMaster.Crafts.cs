@@ -126,6 +126,10 @@ public sealed partial class GrandMaster
         planner.StationsAvailable = new HashSet<string>(snap.StationsBuilt.Select(StationKind.Family)
             .Concat(state.StationSpots.Keys.Where(k => recipes.StationItem(StationKind.Family(k)) == null).Select(StationKind.Family)));
         if (state.Home is not BlockPos3 home || lastTerrain == null) return;
+        // Home moved (re-sited, routed and refounded): the old workshop spots stay behind with the old camp
+        // (bench08166: the firepit job sent serfs 157 back to the abandoned site for 25 minutes after the move).
+        if (state.StationSpots.Count > 0 && state.StationSpots.Values.Any(sp => sp.Center.HorizontalDistanceTo(home.Center) > 48))
+            state.StationSpots = new();
         if (state.StationSpots.Count == 0)
             state.StationSpots = CastlePlanner.Workshop(home, lastTerrain.GroundY, state.GateDirection, Math.Max(state.Knights.Count, 6));
 

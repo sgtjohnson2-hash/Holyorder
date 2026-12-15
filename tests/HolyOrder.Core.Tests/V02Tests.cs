@@ -105,6 +105,21 @@ public class WorkshopTests
     }
 
     [Fact]
+    public void WorkshopSpotsFollowAMovedHome()
+    {
+        // bench08166: home moved 150 and the firepit job kept sending serfs back to the old site.
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), CompletedStage = 0 };
+        s.StationSpots["firepit"] = new BlockPos3(-150, 100, 0);
+        var gm = Gm(s);
+        for (int i = 1; i <= 6; i++) gm.RegisterKnight(i, 0);
+        gm.Think(new WorldSnapshot { TotalDays = 1, HourOfDay = 10, HomeChestExists = true,
+            Knights = Enumerable.Range(1, 6).Select(i => Make.Knight(i, axe: true, knife: true)).ToList(),
+            Stockpile = { [EquipmentPolicy.FoodKey] = 100000 } }, new FlatTerrain());
+        Assert.NotEmpty(gm.State.StationSpots);
+        Assert.All(gm.State.StationSpots.Values, sp => Assert.True(sp.Center.HorizontalDistanceTo(new V3(0, 100, 0)) <= 48));
+    }
+
+    [Fact]
     public void RawMeatGetsCooked()
     {
         var s = new FactionState { Home = new BlockPos3(0, 100, 0), CompletedStage = 3 };
