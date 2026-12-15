@@ -390,6 +390,14 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 if (Order.Target is V3 h && !Reached(h, 5) && !travelBlocked) { MoveTo(h, Cfg.WalkSpeed, 3); Wake(); }
                 // Far from home with no road: walk straight home (checked for drops, 48 at a time, up to 5 looks) rather
                 // than sleep out there (testkit08168: a child on "Rest: a child at home" rested 159 out; adults 104-118 out).
+                // Far out, the road home failed and the straight walk ran out: look for a road again every minute (the
+                // ground between may be loaded now, or he has drifted). bench08173: children left at the old camp after the
+                // move rested there all run, 189 out, "Rest: a child at home" seen ~15 times each.
+                else if (Order.Target is V3 h3 && travelBlocked && !restStraight && !ReachedXZ(h3, 40) && entity.World.ElapsedMilliseconds > restRetryAt)
+                {
+                    restRetryAt = entity.World.ElapsedMilliseconds + 60_000;
+                    travelBlocked = false;
+                }
                 else if (Order.Target is V3 h2 && restStraight && !Reached(h2, 5))
                 {
                     Wake();
@@ -441,7 +449,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private bool asyncPending, asyncCancelled;
     /// <summary>In this fight, the route search failed: move in a straight line instead (reset with a new non-fight order).</summary>
     private bool fleeDirect;
-    private bool restStraight; private int restStraightTries;
+    private bool restStraight; private int restStraightTries; private long restRetryAt;
     /// <summary>This gathering trip: no route to the place he was sent; he searches where he is.</summary>
     private bool travelBlocked;
     private long eatCarrier;
@@ -582,6 +590,9 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 near ? "works from here" : $"try {stuckCount + 1}", At(0), At(1), At(-1), crowd, Order == null ? "none" : Order.Kind + ":" + Order.Reason);
         }
         if (near) { stuckNear = t.Clone(); return; }
+        // A watch or patrol point he can't get up to (on a cliff top, in the rock: bench08173 night watch marks 11-16 above
+        // him): the next point, as on no path.
+        if (Order?.Kind == OrderKind.Patrol) { waypointIndex++; if (Order.Waypoints == null || waypointIndex >= Order.Waypoints.Count) Done(); return; }
         stuckCount++;
         if (stuckCount > 4) { stuckCount = 0; NoteNoPath(); if (!SkipUnreachableWork()) Fail("stuck"); }
     }
@@ -836,6 +847,11 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         {
             gatherStraight = true; gatherStraightTries = 0; StopMoving();
             Sys?.NoteFail("Gather: no road to the block, walking straight");
+            if (Sys != null && Sys.ShouldLogSearch("noroad-" + Order.ResourceKind))
+                entity.World.Logger.Notification("[HolyOrder] no road to block: {0} by {1} ({2}) at {3:0},{4:0},{5:0}; block {6} at {7},{8},{9}, {10:0} away, dy {11:0}; order target {12}",
+                    Order.ResourceKind, K.GetName(), K.EntityId, K.Pos.X, K.Pos.Y, K.Pos.Z, entity.World.BlockAccessor.GetBlock(workPos).Code?.Path ?? "?",
+                    workPos.X, workPos.Y, workPos.Z, Math.Sqrt(K.Pos.XYZ.SquareDistanceTo(workPos.ToVec3d())), workPos.Y - K.Pos.Y,
+                    Order.Target is V3 gt ? $"{gt.X:0},{gt.Y:0},{gt.Z:0}" : "none");
             return true;
         }
         badBlocks.Add($"{workPos.X},{workPos.Y},{workPos.Z}");
@@ -893,7 +909,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         // A child or a lady out past 60 on work (not fleeing): the work is dropped and the next order brings them home
         // (overnight 0.8.170/171: children 260-331 out on "Gather: roots to roast"; Bill: ladies and children stay at camp).
         if (d > 60 && Sys.NoFighting(K.EntityId) && Order != null && !Finished && Order.Kind is OrderKind.Gather or OrderKind.Scout or OrderKind.Hunt or OrderKind.Fish
-            && Order.Target is V3 ot && Math.Sqrt(home.HorizontalSquareDistanceTo(ot.X, ot.Z)) > 45)
+            && Order.Target is V3 ot && (Math.Sqrt(home.HorizontalSquareDistanceTo(ot.X, ot.Z)) > 45 || travelBlocked || gatherStraight))
         {
             entity.World.Logger.Notification("[HolyOrder] too far for a child or lady: {0} ({1}) {2:0} from home on {3}:{4}, sent to {5:0},{6:0}; dropped",
                 K.GetName(), K.EntityId, d, Order.Kind, Order.Reason, ot.X, ot.Z);
