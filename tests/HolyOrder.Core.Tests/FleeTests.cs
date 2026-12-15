@@ -1148,6 +1148,20 @@ public class PackTests
     }
 
     [Fact]
+    public void AWoundedArmedManWithABearOnHimAndNobodyNearTurnsAndFights()
+    {
+        // bench08166: a spearman ("gets behind the spears", the spears 20+ away) killed from behind by a bear.
+        var bc = new BattleCommander(new Rng(3));
+        var k1 = Make.Knight(1, 0, 0, hp: 4);
+        var bear = new Sighting { EntityId = 100, Code = "game:bear-brown-adult-male", Pos = new V3(-1.5, 100, 0), Health = 60, MaxHealth = 60,
+            WeaponClass = WeaponClass.Melee, WeaponDamage = 10, GroupKey = "bear", TargetingEntityId = 1, Stance = Stance.Unclean };
+        var snap = new WorldSnapshot { Knights = { k1, Make.Knight(2, 20, 0), Make.Knight(3, 21, 0) }, Sightings = { bear } };
+        var orders = bc.Tick(snap, new Dictionary<long, KnightProfile>(), new HolyOrder.Core.Learning.Doctrine(), null, false, null, _ => { });
+        Assert.Equal(CombatStance.Engage, orders[1].Combat!.Stance);
+        Assert.Equal(100, orders[1].Combat!.TargetId);
+    }
+
+    [Fact]
     public void AWolfRunningHurtIsLetGo()
     {
         var bc = new BattleCommander(new Rng(3));

@@ -446,6 +446,17 @@ public sealed partial class BattleCommander
                 // past the beast, he gets behind them and they take it on the spears; else he runs clear as before.
                 var sound = fighters.Where(o => o.EntityId != k.EntityId && o.Weapon.Class != WeaponClass.None && o.HealthFraction >= 0.6
                                                 && o.Pos.HorizontalDistanceTo(k.Pos) < 30).ToList();
+                // Already in its jaws, armed, and no sound man within 6 to take it off him: a bear runs faster than a man
+                // (bench08166: a spearman on "gets behind the spears" and a lord with a falx "running from it" both
+                // killed from behind by the same bear). He turns and fights; running only gives it his back.
+                if (after.Pos.HorizontalDistanceTo(k.Pos) < 3 && k.Weapon.Class != WeaponClass.None
+                    && !sound.Any(o => o.Pos.HorizontalDistanceTo(k.Pos) < 6))
+                {
+                    orders[k.EntityId] = Make(b, CombatStance.Engage, k, after.EntityId, null, V3.Zero, $"wounded, the {after.GroupKey} on him and no outrunning it: he turns and fights");
+                    continue;
+                }
+                // The spears must be near enough to reach before it does: 12, not 30.
+                sound = sound.Where(o => o.Pos.HorizontalDistanceTo(k.Pos) < 12).ToList();
                 if (sound.Count >= 2)
                 {
                     var c0 = Centroid(sound.Select(o => o.Pos));

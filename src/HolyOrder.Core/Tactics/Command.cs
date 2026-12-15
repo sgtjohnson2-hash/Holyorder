@@ -225,6 +225,10 @@ public sealed partial class BattleCommander
         // bench08109: 3 lords killed by bears on "hurt, he runs from it" at ~3 hp: at 0.4 it was too late. Now 0.65.
         // bench0894: the Grand Master, hurt and holding a pickaxe, went "engaging the nearest" bear. Nobody without a weapon
         // walks up to a big beast; anyone badly hurt gets away from one.
+        // Armed and the big beast already on him (within 3, after him): running gives it his back (bench08166: a lord with
+        // a falx killed "running from it" by a bear). He fights for his life.
+        if (nearest != null && big && d < 3 && f.Weapon.Class != WeaponClass.None && nearest.TargetingEntityId == f.EntityId)
+            return Make(b, CombatStance.Engage, f, nearest.EntityId, null, V3.Zero, "no orders: it is on him, no outrunning it: fighting for his life");
         if (nearest != null && d < 15 && (b.Avoiding || big && (f.HealthFraction < 0.65 || f.Weapon.Class == WeaponClass.None)))
         {
             var away = (f.Pos - nearest.Pos).HorizontalNormalized();
