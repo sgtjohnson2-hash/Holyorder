@@ -149,7 +149,9 @@ public sealed partial class GrandMaster
                 V3 to = water ?? home + new V3(Math.Cos(ang), 0, Math.Sin(ang)) * far;
                 string k2 = kind;
                 jobs.Add(new Job { Label = $"Rangers: find {kind} for the chest", Priority = 8.5, Slots = 1,
-                    CanDo = k => state.Knights[k.EntityId].Ranger, PracticeKey = "scout", Affinity = t => 0.5 + t.Curiosity * 0.5,
+                    // Not the man with the prospecting pick: any other Ranger can look for reeds and clay (testkit08172:
+                    // Arnulf, pick in pack, on "find clay for the chest" x5 and never read the ground).
+                    CanDo = k => state.Knights[k.EntityId].Ranger && !k.Carried.Keys.Any(x => Glob.Match(equipment.PropickItem, x)), PracticeKey = "scout", Affinity = t => 0.5 + t.Curiosity * 0.5,
                     Make = _ => new Order { Kind = OrderKind.Patrol, Waypoints = Ring(to, 30, 6), Target = to, Reason = $"find {k2} for the chest" } });
             }
         }

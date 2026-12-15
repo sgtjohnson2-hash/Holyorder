@@ -121,7 +121,7 @@ public sealed partial class GrandMaster
         // CanDo already limits it to the one man with the pick, so it can sit above the food and gathering boards.
         jobs.Add(new Job { Label = "Ranger: prospect with the pick", Priority = 9.0, // over "find reeds/clay" 8.5: only he can do this, any of 15 can do that
             Slots = 1, PracticeKey = "scout", Where = at,
-            Affinity = t => 0.4 + t.Curiosity * 0.8,
+            Affinity = _ => 1.2, // his job whatever his temper (a low-curiosity man scored it under "find clay")
             // The man with the pick; anyone else only when nobody carries one (it is in the chest). Tester 0.8.154: seven
             // serfs and a squire took it and failed "no prospecting pick" while Ranger Roger had it in his pack.
             CanDo = k => k.Carried.Keys.Any(key => Glob.Match(equipment.PropickItem, key)) || !carried && snap.HomeChestExists,

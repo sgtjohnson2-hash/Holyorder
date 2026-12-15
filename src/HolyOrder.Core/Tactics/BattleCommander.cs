@@ -477,6 +477,13 @@ public sealed partial class BattleCommander
             {
                 b.RotatedToRear.Add(k.EntityId);
                 V3 rear = b.Anchor - b.Facing * (FormationGeometry.Spacing * 5);
+                // Toward home when home is near enough to matter, never further out (testkit08172: "rotating to the rear"
+                // walked a wounded squire from 102 to 148 out, straight after no path, alone).
+                if (home is V3 hr && hr.HorizontalDistanceTo(k.Pos) is > 12 and < 200 && hr.HorizontalDistanceTo(rear) > hr.HorizontalDistanceTo(k.Pos))
+                {
+                    var toHome = (hr - k.Pos).HorizontalNormalized();
+                    if (!double.IsNaN(toHome.X)) rear = k.Pos + toHome * 12;
+                }
                 orders[k.EntityId] = Make(b, CombatStance.FallBack, k, null, rear, V3.Zero, "wounded, rotating to the rear");
                 continue;
             }

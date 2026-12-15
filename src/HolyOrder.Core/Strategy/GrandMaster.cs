@@ -1276,7 +1276,13 @@ public sealed partial class GrandMaster
                         // What he carries and what the men at the camp hold count together (stall0865: the top job on the
                         // board, "Materials for Camp: craft", went to nobody for 20 minutes: the tool was in one man's pack
                         // and the stuff at the camp, and neither half alone passed).
-                        CanDo = k => chestExists || recipe.Inputs.All(i =>
+                        // With a chest: a tool the recipe needs must be in his own pack or in the chest (testkit08172:
+                        // firewood "craft missing: *:*(tool) 0/1" x7, 30 minutes for the firepit, the 9 axes all out with
+                        // the woodcutters; the crafter had none and no brother within 48 had one).
+                        CanDo = k => chestExists ? recipe.Inputs.Where(i => i.IsTool).All(i =>
+                                k.Carried.Any(kv => kv.Value > 0 && recipes.Matches(i.MatchKey, kv.Key))
+                                || thinkSnap != null && thinkSnap.ChestStock.Any(kv => kv.Value > 0 && recipes.Matches(i.MatchKey, kv.Key)))
+                            : recipe.Inputs.All(i =>
                         {
                             int own = k.Carried.Where(kv => recipes.Matches(i.MatchKey, kv.Key)).Sum(kv => kv.Value);
                             int pool = campPool.Where(kv => recipes.Matches(i.MatchKey, kv.Key)).Sum(kv => kv.Value);
@@ -1406,7 +1412,7 @@ public sealed partial class GrandMaster
             // A job with no fixed place (roots to roast, the larder) gets its spot when made: a child or a woman near her
             // time is not sent past 40 from home by it (testkit08168: children on "roots to roast" 115-159 out; one of
             // them, back on "Rest: a child at home", rested where she stood, 159 out).
-            if ((!prof.Adult || Knights.Family.Confined(prof, currentDayExact, Families)) && made.Target is V3 mt && HomeV is V3 mh
+            if ((!prof.Adult || prof.IsLady || Knights.Family.Confined(prof, currentDayExact, Families)) && made.Target is V3 mt && HomeV is V3 mh
                 && j.Where == null && made.Kind is OrderKind.Gather or OrderKind.Scout or OrderKind.MoveTo && mt.HorizontalDistanceTo(mh) > 40)
                 made = new Order { Kind = made.Kind, Target = mh + (mt - mh).HorizontalNormalized() * 30, ResourceKind = made.ResourceKind, Quantity = made.Quantity,
                                    RecipeId = made.RecipeId, TargetEntityId = made.TargetEntityId, Reason = made.Reason, Priority = made.Priority };

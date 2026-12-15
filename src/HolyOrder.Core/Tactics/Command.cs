@@ -238,6 +238,21 @@ public sealed partial class BattleCommander
         }
         if (nearest != null && d < 4)
             return Make(b, f.Weapon.CanShoot && d > 2 ? CombatStance.Shoot : CombatStance.Engage, f, nearest.EntityId, null, V3.Zero, "no orders: fighting for my life");
+        // Badly hurt or bare-handed, a beast within 15: not back into the line on his last orders (testkit08172: Squire
+        // Raymond, bare-handed at 0.9 hp, put back on "hold the line" and killed by a wolf). He gives ground toward his
+        // commander, striking as it comes on (a wolf outruns a man), or 30 away from it if he is the commander.
+        if (nearest != null && d < 15 && (f.HealthFraction < 0.35 || f.Weapon.Class == WeaponClass.None))
+        {
+            V3 to;
+            if (commander.EntityId != f.EntityId && commander.Pos.HorizontalDistanceTo(f.Pos) > 4) to = commander.Pos;
+            else
+            {
+                var aw = (f.Pos - nearest.Pos).HorizontalNormalized();
+                if (double.IsNaN(aw.X) || aw.HorizontalLength < 0.5) aw = b.Facing * -1;
+                to = f.Pos + aw * 30;
+            }
+            return Make(b, CombatStance.Engage, f, nearest.EntityId, to, V3.Zero, f.Weapon.Class == WeaponClass.None ? "no orders, bare-handed: he gives ground to his commander" : "no orders, badly hurt: he gives ground to his commander");
+        }
         if (c.LastHeard.TryGetValue(f.EntityId, out var last) && now - c.LastHeardAt.GetValueOrDefault(f.EntityId) < LastOrdersSeconds)
             return last;
         if (nearest != null && d < 10)

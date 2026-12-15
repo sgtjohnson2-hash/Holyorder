@@ -191,7 +191,14 @@ public partial class EntityBehaviorKnightBrain
                 });
                 return;
             case 1:
-                if (Order.Target is V3 t && !Reached(t, 3)) { MoveTo(t, Cfg.WalkSpeed, 2); return; }
+                // To a free cell with a floor beside the station, not into the station's own block (testkit08172: the cook
+                // "Craft (Cook): no path" x6, sent at the firepit block itself; the game's route search won't end in it).
+                if (Order.Target is V3 t && !Reached(t, 3.5))
+                {
+                    if (standFor == null || !standFor.Equals(t)) { standFor = t; standAt = Sys.Sense.DryStandNear(new BlockPos((int)Math.Floor(t.X), (int)Math.Floor(t.Y), (int)Math.Floor(t.Z), 0)); }
+                    MoveTo(standAt != null ? WorldSense.V(standAt.ToVec3d().Add(0.5, 0, 0.5)) : t, Cfg.WalkSpeed, 2);
+                    return;
+                }
                 StopMoving();
                 phase = 2;
                 return;
@@ -319,6 +326,7 @@ public partial class EntityBehaviorKnightBrain
     }
 
     private int clayMade;
+    private V3? standFor; private BlockPos standAt;
 
     private void Finish(WorkRecipe w)
     {
