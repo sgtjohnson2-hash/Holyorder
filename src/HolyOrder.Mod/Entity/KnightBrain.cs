@@ -89,6 +89,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         // Combat orders are refreshed every second; keep footwork and timers flowing instead of restarting.
         if (Order?.Kind == OrderKind.Fight && o.Kind == OrderKind.Fight && !Finished) { Order = o; return; }
         bool sameRest = Order?.Kind == OrderKind.Rest && o.Kind == OrderKind.Rest && Equals(Order.Target, o.Target);
+        if (Order != null && !(Order.Kind == o.Kind && Order.Reason == o.Reason)) { orderTrail.Enqueue($"{Order.Kind}:{Order.Reason}"); while (orderTrail.Count > 4) orderTrail.Dequeue(); }
         Order = o;
         if (o.Kind is OrderKind.Fight or OrderKind.Patrol or OrderKind.Warn || o.Kind == OrderKind.MoveTo && o.Reason?.Contains("flee") == true) try { WieldWeapon(); } catch { }
         if (o.Kind != OrderKind.Fight) fleeDirect = false;
@@ -265,6 +266,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     {
         if (entity.World.Side != EnumAppSide.Server || !entity.Alive || Sys == null || path == null || released) return;
         WatchForFall();
+        WatchFarOut();
         LipGuard();
         // Load valve: on a struggling server, members far from players and not fighting act every Nth tick.
         int every = Sys.ThinkEvery(K, Finished ? null : Order);
@@ -858,6 +860,29 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             Order?.Combat?.Stance.ToString() ?? "-", fleeDirect ? " (straight after no path)" : gatherStraight ? " (gather straight)" : "");
     }
     private long farLoggedAt;
+
+    /// <summary>His last few orders, for the far-out line.</summary>
+    private readonly Queue<string> orderTrail = new();
+    private long farOutAt;
+
+    /// <summary>
+    /// "[HolyOrder] far out:" when a man who is no Ranger is himself 100+ from home (once every 2 min each), with his
+    /// order and the orders before it. testkit08166: Young Raymond (a child, on "Rest: a child at home") fell down a
+    /// shaft 210 from home; his target was home, so the far-target line never fired and nothing showed how he got out there.
+    /// </summary>
+    private void WatchFarOut()
+    {
+        long now = entity.World.ElapsedMilliseconds;
+        if (now < farOutAt) return;
+        farOutAt = now + 10_000;
+        if (Sys.IsRanger(K.EntityId) || Sys.HomeCenterOf(K.EntityId) is not Vec3d home) return;
+        double d = Math.Sqrt(home.HorizontalSquareDistanceTo(K.Pos.X, K.Pos.Z));
+        if (d < 100) return;
+        farOutAt = now + 120_000;
+        entity.World.Logger.Notification("[HolyOrder] far out: {0} ({1}) at {2:0},{3:0},{4:0}, {5:0} from home; ground map y {6}; order {7}:{8} phase {9}; before: {10}",
+            K.GetName(), K.EntityId, K.Pos.X, K.Pos.Y, K.Pos.Z, d, entity.World.BlockAccessor.GetTerrainMapheightAt(K.Pos.AsBlockPos),
+            Order?.Kind.ToString() ?? "none", Order?.Reason ?? "", phase, orderTrail.Count == 0 ? "-" : string.Join(" <- ", orderTrail.Reverse()));
+    }
 
     /// <summary>
     /// "[HolyOrder] no way:" with where he stands, where he was sent, how far, and what stops a straight line there: the
