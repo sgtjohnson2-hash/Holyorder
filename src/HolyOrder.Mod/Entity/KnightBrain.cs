@@ -104,7 +104,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
         placementIndex = 0;
         workPos = null;
         mountTries = 0;
-        goodsCheck = goodsWaited = 0; toolBorrowTries = 0; stuckNear = null;
+        goodsCheck = goodsWaited = 0; toolBorrowTries = 0; borrowWalk = 0; stuckNear = null;
         searchRing = 0;
         cellarDone = storingCellar = false; cellarSince = 0;
         gatherStraight = false; gatherStraightTries = 0; badRetried = false;
@@ -2183,20 +2183,31 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
                 var missing = grid.ResolvedIngredients.Where(i => i != null).GroupBy(i => $"{i.Code}|{i.Tags}|{i.IsTool}")
                     .FirstOrDefault(g => sources.Where(s2 => !s2.Empty && g.First().SatisfiesAsIngredient(s2.Itemstack, false)).Sum(s2 => s2.StackSize)
                                          < (g.First().IsTool ? 1 : g.Sum(x => x.Quantity)))?.First();
-                if (missing != null && missing.IsTool)
+                // What is missing (the axe, or the logs: bench08176 "log-* 0/1" with the axe in hand) is fetched from the
+                // nearest brother within 48 who carries it: he walks over and takes it into his own pack, as men hand
+                // each other things. A tool one; makings up to what the recipe still lacks.
+                if (missing != null)
                 {
-                    var lender = Sys.MembersNear(K, 48).Where(o => o != K && Items.Slots(o.KnightInv.Inventory, KnightSlots.FirstCarry).Concat(new[] { o.RightHandItemSlot })
-                            .Any(s2 => s2 != null && !s2.Empty && missing.SatisfiesAsIngredient(s2.Itemstack, false)))
+                    bool Fits(ItemSlot s2) => s2 != null && !s2.Empty && missing.SatisfiesAsIngredient(s2.Itemstack, false);
+                    string mk = $"{missing.Code}|{missing.Tags}|{missing.IsTool}";
+                    int want = missing.IsTool ? 1 : grid.ResolvedIngredients.Where(i => i != null && $"{i.Code}|{i.Tags}|{i.IsTool}" == mk).Sum(i => i.Quantity)
+                                                    - sources.Where(Fits).Sum(s2 => s2.StackSize);
+                    var lender = Sys.MembersNear(K, 48).Where(o => o != K && Items.Slots(o.KnightInv.Inventory, KnightSlots.FirstCarry).Concat(new[] { o.RightHandItemSlot }).Any(Fits))
                         .OrderBy(o => o.Pos.SquareDistanceTo(K.Pos.XYZ)).FirstOrDefault();
-                    if (lender != null && toolBorrowTries++ < 3)
+                    if (want > 0 && lender != null && toolBorrowTries++ < 4)
                     {
-                        if (lender.Pos.DistanceTo(K.Pos) > 3) { MoveTo(WorldSense.V(lender.Pos), Cfg.WalkSpeed, 2); goodsCheck = 2; return; }
-                        var from = Items.Slots(lender.KnightInv.Inventory, KnightSlots.FirstCarry).Concat(new[] { lender.RightHandItemSlot })
-                            .First(s2 => s2 != null && !s2.Empty && missing.SatisfiesAsIngredient(s2.Itemstack, false));
-                        var tool = from.TakeOut(1); from.MarkDirty();
-                        var left = Items.Give(own, tool, entity.World);
-                        if (left != null) Items.Give(Items.Slots(lender.KnightInv.Inventory, KnightSlots.FirstCarry), left, entity.World);
-                        Sys.NoteFail($"Craft: borrowed {tool.Collectible.Code.Path} from a brother");
+                        if (lender.Pos.DistanceTo(K.Pos) > 3) { MoveTo(WorldSense.V(lender.Pos), Cfg.WalkSpeed, 2); goodsCheck = 2; toolBorrowTries--; borrowWalk++; if (borrowWalk > 40) { borrowWalk = 0; toolBorrowTries += 2; } return; }
+                        borrowWalk = 0;
+                        string got = null;
+                        foreach (var from in Items.Slots(lender.KnightInv.Inventory, KnightSlots.FirstCarry).Concat(new[] { lender.RightHandItemSlot }).Where(Fits).ToList())
+                        {
+                            if (want <= 0) break;
+                            var st = from.TakeOut(Math.Min(want, from.StackSize)); from.MarkDirty();
+                            want -= st.StackSize; got ??= st.Collectible.Code.Path;
+                            var left = Items.Give(own, st, entity.World);
+                            if (left != null) { Items.Give(Items.Slots(lender.KnightInv.Inventory, KnightSlots.FirstCarry), left, entity.World); break; }
+                        }
+                        Sys.NoteFail($"Craft: {(missing.IsTool ? "borrowed" : "fetched")} {got} from a brother");
                         phase = 0; // back to the chest with it
                         return;
                     }
@@ -2318,7 +2329,7 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     // ------------------------------------------------------------------ building
 
     private long buildCarrier, buildFetchUntil;
-    private int toolBorrowTries;
+    private int toolBorrowTries, borrowWalk;
 
     /// <summary>True when he has what he can get (or gives up looking); false while he walks to a brother who has it.</summary>
     private bool FetchFromBrothers(List<Placement> list, IEnumerable<ItemSlot> pack)

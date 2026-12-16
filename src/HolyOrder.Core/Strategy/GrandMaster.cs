@@ -1286,10 +1286,19 @@ public sealed partial class GrandMaster
                         // ...or carried by a brother within 40 of where the work is done: the crafter borrows it (the mod
                         // lends within 48). Bench 0.8.175: with only own-pack-or-chest, the firewood job stood on the board 44
                         // times for 37 minutes, nobody passing it, while the axes were in packs at the camp.
+                        // And the makings themselves (bench08176: firewood took 30 minutes, the crafters "log-* 0/1" with the
+                        // axe in hand, the logs in woodcutters' packs out in the woods): in the chest, his pack, or a pack
+                        // within 40 of the work (the mod has him fetch from that brother).
                         CanDo = k => chestExists ? recipe.Inputs.Where(i => i.IsTool).All(i =>
                                 k.Carried.Any(kv => kv.Value > 0 && recipes.Matches(i.MatchKey, kv.Key))
                                 || thinkSnap != null && thinkSnap.ChestStock.Any(kv => kv.Value > 0 && recipes.Matches(i.MatchKey, kv.Key))
                                 || toolLenders.Contains(i.MatchKey))
+                              && recipe.Inputs.Where(i => !i.IsTool).All(i => thinkSnap == null ||
+                                k.Carried.Where(kv => recipes.Matches(i.MatchKey, kv.Key)).Sum(kv => kv.Value)
+                                + thinkSnap.ChestStock.Where(kv => recipes.Matches(i.MatchKey, kv.Key)).Sum(kv => kv.Value)
+                                + (craftAt is V3 ca2 ? thinkSnap.Knights.Where(o => o.EntityId != k.EntityId && o.Pos.HorizontalDistanceTo(ca2) < 40)
+                                    .Sum(o => o.Carried.Where(kv => recipes.Matches(i.MatchKey, kv.Key)).Sum(kv => kv.Value)) : 0)
+                                >= i.Quantity)
                             : recipe.Inputs.All(i =>
                         {
                             int own = k.Carried.Where(kv => recipes.Matches(i.MatchKey, kv.Key)).Sum(kv => kv.Value);

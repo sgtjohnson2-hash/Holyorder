@@ -324,6 +324,10 @@ public sealed partial class GrandMaster
                 int have = CountMatching(snap.Stockpile, input.MatchKey);
                 if (have < input.Quantity) continue;
                 var plan = CachedPlan(snap, r.OutputKey, Math.Min(have / Math.Max(1, input.Quantity), r.MaxBatch) * r.OutputQuantity);
+                // What the roast is and how it would be done (bench08176: "6.2 Cook: cook bushmeat-charred" on the board 18
+                // times and nothing cooked; with Expanded Foods the firepit chars raw meat, and the plan wasn't visible).
+                KitchenStatus += $"; roast {Short(input.MatchKey)} {have} -> {Short(r.OutputKey)}: {(plan == null ? "no plan" : string.Join(", ", plan.Select(StepText)))}"
+                    + $"; firestarter {CountMatching(snap.Stockpile, "game:firestarter")} (chest {CountMatching(snap.ChestStock, "game:firestarter")})";
                 if (plan != null) AddPlanJobs(plan, foodDays < 2 ? 6 : 4, "Cook", jobs);
                 break; // one dish at a time per hearth
             }
