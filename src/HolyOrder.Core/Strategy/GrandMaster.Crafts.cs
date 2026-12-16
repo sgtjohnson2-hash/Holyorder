@@ -359,17 +359,25 @@ public sealed partial class GrandMaster
         if (fighters.Count == 0) return;
         // Before the ringwork: only a fighting man with no real weapon (his spear broke: bench08134, four copper spears in
         // 30 min, Osric died empty-handed) gets one, from the chest if there is one, else the cheapest that can be made.
-        if (state.CompletedStage < 1)
+        // At every stage, not only before the ringwork (bench08176: twelve weapons broke, four men died to one wolf with
+        // weapon=none and a shield on the arm; the ladder below handed out one weapon at a time at priority ~3).
+        var bareMen = fighters.Where(k => !k.RealWeapon && !(state.Knights.TryGetValue(k.EntityId, out var bp) && (bp.Ranger || bp.Female))).ToList();
+        if (bareMen.Count > 0 || state.CompletedStage < 1)
         {
-            var bare = fighters.Where(k => !k.RealWeapon && !(state.Knights.TryGetValue(k.EntityId, out var bp) && (bp.Ranger || bp.Female))).ToList();
+            var bare = bareMen;
             if (bare.Count == 0) return;
             var wl = equipment.Preferences[GearSlot.Weapon];
-            if (wl.Any(p => CountMatching(snap.ChestStock, p) > 0))
+            int inChest = wl.Where(p => !(p.EndsWith("-*") && p.Count(c => c == '-') <= 1)).Sum(p => CountMatching(snap.ChestStock, p));
+            if (inChest > 0)
             {
-                long id = bare[0].EntityId;
-                jobs.Add(new Job { Label = "Arm (Weapon)", Priority = 7, CanDo = k => k.EntityId == id,
-                    Make = _ => new Order { Kind = OrderKind.Equip, Target = HomeV, Reason = "a weapon from the armoury: his broke" } });
-                return;
+                // As many as the chest holds, each his own job, above camp work: an unarmed soldier is a dead one.
+                foreach (var bk in bare.Take(inChest))
+                {
+                    long id = bk.EntityId;
+                    jobs.Add(new Job { Label = $"Arm (Weapon) {id}", Priority = 18.6 + threat, CanDo = k => k.EntityId == id,
+                        Make = _ => new Order { Kind = OrderKind.Equip, Target = HomeV, Reason = "a weapon from the armoury: his broke" } });
+                }
+                if (bare.Count <= inChest) { if (state.CompletedStage >= 1) goto climb; return; }
             }
             const string key = "early-weapon";
             if (!ladderCache.TryGetValue(key, out var ew) || snap.RealSeconds - ew.At > 30)
@@ -383,9 +391,11 @@ public sealed partial class GrandMaster
                 }
                 ladderCache[key] = ew;
             }
-            if (ew.Plan != null) AddPlanJobs(ew.Plan, 6 + threat * 0.5, "Make Weapon (a broken one)", jobs);
-            return;
+            // Above the camp's own work (Build Camp 12-18): men whose spears broke were left bare for the whole run.
+            if (ew.Plan != null) AddPlanJobs(ew.Plan, 12.5 + threat, "Make Weapon (a broken one)", jobs);
+            if (state.CompletedStage < 1) return;
         }
+        climb:
 
         void Climb(GearSlot slot, double pri, bool everyone)
         {
