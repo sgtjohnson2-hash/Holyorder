@@ -2180,8 +2180,9 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
             {
                 // What is missing? A tool (the axe for firewood) is borrowed from the nearest brother within 48 who
                 // carries one: he walks over and takes it into his own pack, as men lend tools.
-                var missing = grid.ResolvedIngredients.FirstOrDefault(i => i != null
-                    && sources.Where(s2 => !s2.Empty && i.SatisfiesAsIngredient(s2.Itemstack, false)).Sum(s2 => s2.StackSize) < (i.IsTool ? 1 : i.Quantity));
+                var missing = grid.ResolvedIngredients.Where(i => i != null).GroupBy(i => $"{i.Code}|{i.Tags}|{i.IsTool}")
+                    .FirstOrDefault(g => sources.Where(s2 => !s2.Empty && g.First().SatisfiesAsIngredient(s2.Itemstack, false)).Sum(s2 => s2.StackSize)
+                                         < (g.First().IsTool ? 1 : g.Sum(x => x.Quantity)))?.First();
                 if (missing != null && missing.IsTool)
                 {
                     var lender = Sys.MembersNear(K, 48).Where(o => o != K && Items.Slots(o.KnightInv.Inventory, KnightSlots.FirstCarry).Concat(new[] { o.RightHandItemSlot })
@@ -2302,8 +2303,17 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
 
     /// <summary>For the craft-missing line: each ingredient, how many the sources hold of it against what is wanted.</summary>
     private static string GridShortfall(GridRecipe r, List<ItemSlot> sources) =>
-        string.Join(", ", r.ResolvedIngredients.Where(i => i != null).Select(i =>
-            $"{i.Code}{(i.IsTool ? "(tool)" : "")} {sources.Where(s => !s.Empty && i.SatisfiesAsIngredient(s.Itemstack, false)).Sum(s => s.StackSize)}/{(i.IsTool ? 1 : i.Quantity)}"));
+        // One entry per kind of ingredient, the grid cells added up (testkit08175: "rope 2/1" printed thrice for the
+        // fishing pole's three rope cells: it needs 3, there were 2; the per-cell lines read as a false shortfall).
+        string.Join(", ", r.ResolvedIngredients.Where(i => i != null)
+            .GroupBy(i => $"{i.Code}|{i.Tags}|{i.IsTool}")
+            .Select(g =>
+            {
+                var i = g.First();
+                int need = i.IsTool ? 1 : g.Sum(x => x.Quantity);
+                int have = sources.Where(s => !s.Empty && i.SatisfiesAsIngredient(s.Itemstack, false)).Sum(s => s.StackSize);
+                return $"{i.Code}{(i.IsTool ? "(tool)" : "")} {have}/{need}{(have < need ? " SHORT" : "")}";
+            }));
 
     // ------------------------------------------------------------------ building
 
