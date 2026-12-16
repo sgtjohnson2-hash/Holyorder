@@ -296,6 +296,7 @@ public sealed partial class BattleCommander
         }
         if (b.StoodDown)
         {
+            var pool = fighters;
             fighters = fighters.Where(k => hostiles.Any(s => s.TargetingEntityId == k.EntityId || s.Pos.HorizontalDistanceTo(k.Pos) < 4)).ToList();
             b.LastContactSeconds = snap.RealSeconds;
             foreach (var k in fighters)
@@ -303,6 +304,15 @@ public sealed partial class BattleCommander
                 var foe = hostiles.Where(s => s.TargetingEntityId == k.EntityId || s.Pos.HorizontalDistanceTo(k.Pos) < 4).OrderBy(s => s.Pos.HorizontalDistanceTo(k.Pos)).First();
                 orders[k.EntityId] = Make(b, k.Weapon.CanShoot && foe.Pos.HorizontalDistanceTo(k.Pos) > 4 ? CombatStance.Shoot : CombatStance.Engage, k, foe.EntityId, null, V3.Zero,
                     k.Weapon.Class == WeaponClass.None ? "the line stood down: it went for him, he fights it off" : "the line stood down: it went for him, he fights it");
+                // A big beast on one man: the three nearest sound, armed brothers within 20 go in with him, so it is
+                // never one spear alone (testkit08175: one she-bear killed Wystan, Hermann and Reynald one at a time
+                // near Home over 10 minutes, each alone "fighting for his life", and was never killed).
+                if (foe.MaxHealth > 22 && !foe.IsPlayer)
+                    foreach (var h in pool.Where(o => !orders.ContainsKey(o.EntityId) && o.RealWeapon && o.MaxHealth > 0 && o.Health / o.MaxHealth >= 0.6
+                                                      && o.Pos.HorizontalDistanceTo(k.Pos) < 20)
+                                          .OrderBy(o => o.Pos.HorizontalDistanceTo(k.Pos)).Take(3).ToList())
+                        orders[h.EntityId] = Make(b, h.Weapon.CanShoot ? CombatStance.Shoot : CombatStance.Engage, h, foe.EntityId, null, V3.Zero,
+                            "the line stood down, but it is on a brother: he goes in with him");
             }
             return orders;
         }
