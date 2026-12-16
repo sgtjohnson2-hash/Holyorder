@@ -375,17 +375,20 @@ public class VsRecipeBook : IRecipeBook
     /// </summary>
     private void AddOven(List<CollectibleObject> all)
     {
-        foreach (var d in all.OfType<Item>().Where(c => c.Code.Path.StartsWith("dough-") && c.Attributes?["bakingProperties"].Exists == true))
+        // Expanded Foods gives raw meat a baking chain too (raw -> partbaked -> cooked), and makes the firepit char it
+        // (redmeat-raw smelts into redmeat-charred), so with EF the oven is where meat is properly cooked.
+        static bool Done(CollectibleObject c) => c.Code.Path.EndsWith("-perfect") || c.Code.Path.EndsWith("-cooked");
+        foreach (var d in all.OfType<Item>().Where(c => (c.Code.Path.StartsWith("dough-") || c.Code.Path.EndsWith("-raw")) && c.Attributes?["bakingProperties"].Exists == true))
         {
             CollectibleObject cur = d;
-            for (int step = 0; step < 4 && cur != null && !cur.Code.Path.EndsWith("-perfect"); step++)
+            for (int step = 0; step < 4 && cur != null && !Done(cur); step++)
             {
                 string next = cur.Attributes?["bakingProperties"]["resultCode"].AsString();
                 if (next == null) { cur = null; break; }
                 if (!next.Contains(':')) next = cur.Code.Domain + ":" + next;
                 cur = api.World.GetItem(new AssetLocation(next));
             }
-            if (cur == null || !cur.Code.Path.EndsWith("-perfect")) continue;
+            if (cur == null || !Done(cur) || cur == d) continue;
             var inputs = new List<Ingredient> { new(K(d), 1), new("game:firewood", 2), new("game:firestarter", 1, IsTool: true) };
             AddWork(new RecipeOption("oven:" + K(d), K(cur), 1, "oven", inputs) { Station = StationKind.Oven, LabourSeconds = 20, MaxBatch = 4 }, new());
         }
@@ -403,7 +406,9 @@ public class VsRecipeBook : IRecipeBook
             .Where(c => !(c.NutritionProps?.Health < 0) && !(c.Attributes?["nutritionPropsWhenInMeal"]["health"].AsFloat(0) < 0)).ToList();
         foreach (var r in recipes)
         {
-            if (!r.Enabled || !r.IsFood || r.CooksInto != null || r.Ingredients == null || r.Code == null) continue;
+            // IsFood only means something for recipes that cook into an item (glue, dye...); meals have no CooksInto and
+            // IsFood false, so testing it threw every meal away ("0 meal recipes" in every 1.22.7 run).
+            if (!r.Enabled || r.CooksInto != null || r.Ingredients == null || r.Code == null) continue;
             var req = r.Ingredients.Where(i => i.MinQuantity > 0).ToList();
             if (req.Count == 0 || req.Sum(i => i.MinQuantity) > potSlots) continue;
             // The game's own matcher decides what fits each ingredient; liquids (soup's water, jam's honey) are left out.
