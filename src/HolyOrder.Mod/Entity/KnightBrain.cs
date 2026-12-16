@@ -575,7 +575,10 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     {
         moving = false;
         var t = moveTarget;
-        bool near = t != null && t.HorizontalSquareDistanceTo(K.Pos.X, K.Pos.Z) < 5 * 5 && Math.Abs(t.Y - K.Pos.Y) < 3;
+        // At a workshop (the cook at the hearth, a crafter at the chest) a little further: he works across the crowd round
+        // the fire as a player reaches over it (testkit08180: "Craft (Cook): stuck" x50 in 30 min, the meal never cooked).
+        double nearR = Order?.Kind == OrderKind.Craft ? 7 : 5;
+        bool near = t != null && t.HorizontalSquareDistanceTo(K.Pos.X, K.Pos.Z) < nearR * nearR && Math.Abs(t.Y - K.Pos.Y) < 3;
         long now = entity.World.ElapsedMilliseconds;
         if (now - stuckLoggedAt > 60_000)
         {
@@ -598,8 +601,12 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     }
 
     /// <summary>His walk to this mark stuck within 5 of it: close enough to work.</summary>
-    private bool NearEnough(Vec3d c) => stuckNear != null && stuckNear.HorizontalSquareDistanceTo(c.X, c.Z) < 2.5 * 2.5
-        && c.HorizontalSquareDistanceTo(K.Pos.X, K.Pos.Z) < 5.5 * 5.5 && Math.Abs(c.Y - K.Pos.Y) < 3.5;
+    private bool NearEnough(Vec3d c)
+    {
+        if (stuckNear == null || stuckNear.HorizontalSquareDistanceTo(c.X, c.Z) >= 2.5 * 2.5 || Math.Abs(c.Y - K.Pos.Y) >= 3.5) return false;
+        double r = Order?.Kind == OrderKind.Craft ? 7.5 : 5.5;
+        return c.HorizontalSquareDistanceTo(K.Pos.X, K.Pos.Z) < r * r;
+    }
 
     private void NoteNoPath()
     {

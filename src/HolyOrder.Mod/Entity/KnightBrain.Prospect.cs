@@ -76,19 +76,27 @@ public partial class EntityBehaviorKnightBrain
                 StopMoving();
                 if (propickRock == null)
                 {
-                    // The first rock under the column (or beside it), no deeper than four below the surface.
-                    foreach (var (dx, dz) in new[] { (0, 0), (1, 0), (0, 1), (-1, 0), (0, -1) })
+                    // The first rock under the column (or beside it), the shallowest within six below the surface (no deeper: a narrow shaft is a fall for the next man): a player digs
+                    // down through the soil to strike rock (testkit08180: 28 spots marked read, not one reading; four was too
+                    // shallow where the soil lies deep).
+                    int bestDepth = int.MaxValue;
+                    foreach (var (dx, dz) in new[] { (0, 0), (1, 0), (0, 1), (-1, 0), (0, -1), (2, 0), (0, 2), (-2, 0), (0, -2) })
                     {
                         var c = new BlockPos(col.X + dx, 0, col.Z + dz);
                         int top = ba.GetTerrainMapheightAt(c);
-                        for (int y = top; y >= top - 4 && propickRock == null; y--)
+                        for (int y = top; y >= top - 6 && top - y < bestDepth; y--)
                         {
                             var b = ba.GetBlock(new BlockPos(c.X, y, c.Z));
-                            if (b.Attributes?["propickable"].AsBool(false) == true) propickRock = new BlockPos(c.X, y, c.Z);
+                            if (b.Attributes?["propickable"].AsBool(false) == true) { propickRock = new BlockPos(c.X, y, c.Z); bestDepth = top - y; break; }
                         }
-                        if (propickRock != null) break;
+                        if (bestDepth <= 1) break;
                     }
-                    if (propickRock == null) { MarkProspected(t, "no rock near the surface"); Fail("no rock near the surface here"); return; }
+                    if (propickRock == null)
+                    {
+                        var top0 = ba.GetBlock(new BlockPos(col.X, ba.GetTerrainMapheightAt(col), col.Z)).Code?.Path ?? "?";
+                        world.Logger.Notification("[HolyOrder] {0} ({1}): no rock within 6 to prospect at {2},{3} (top {4})", K.GetName(), K.EntityId, col.X, col.Z, top0);
+                        MarkProspected(t, "no rock near the surface"); Fail("no rock near the surface here"); return;
+                    }
                     propickTimer = 1.5f;
                 }
                 // Soil over the rock comes off first (kept, as any digging).

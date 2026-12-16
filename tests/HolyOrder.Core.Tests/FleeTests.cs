@@ -1250,3 +1250,30 @@ public class LairWorkTests
         Assert.Equal(new V3(-50, 100, 0), far!.Target);
     }
 }
+
+public class HarmlessCreatureTests
+{
+    [Fact]
+    public void ADoveIsNoFoeUnlessItBites()
+    {
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), FoundedDays = 0, CompletedStage = -1 };
+        var gm = new GrandMaster(s, new Relations(), new EquipmentPolicy(), new FakeRecipeBook(), new[] { "grid", "knap" }, new FakeMaterials(), new Rng(5));
+        for (int i = 1; i <= 4; i++) gm.RegisterKnight(i, 0, estate: Estate.Serf);
+        s.GrandMasterId = 1;
+        Sighting Dove(long? t) => new() { EntityId = 500, Code = "game:dove-wild", Pos = new V3(3, 100, 0), Health = 3, MaxHealth = 3, TargetingEntityId = t };
+        Sighting Wolf() => new() { EntityId = 501, Code = "game:wolf-male", Pos = new V3(30, 100, 0), Health = 15, MaxHealth = 15 };
+        WorldSnapshot Snap(params Sighting[] seen) => new()
+        {
+            TotalDays = 1, DayOfYear = 20, HourOfDay = 10, RealSeconds = 100,
+            Knights = s.Knights.Keys.Select(id => new KnightState { EntityId = id, Pos = new V3(id, 100, 0), Health = 15, MaxHealth = 15, Satiety = 1, FreeSlots = 8 }).ToList(),
+            Stockpile = new() { [EquipmentPolicy.FoodKey] = 1_000_000 }, Sightings = seen.ToList()
+        };
+        var quiet = Snap(Dove(null), Wolf());
+        gm.Think(quiet, new FlatTerrain());
+        Assert.Equal(Stance.Tolerated, quiet.Sightings[0].Stance);
+        Assert.Equal(Stance.Unclean, quiet.Sightings[1].Stance);
+        var biting = Snap(Dove(2));
+        gm.Think(biting, new FlatTerrain());
+        Assert.Equal(Stance.Unclean, biting.Sightings[0].Stance);
+    }
+}

@@ -288,6 +288,12 @@ public sealed partial class GrandMaster
         foreach (var s in snap.Sightings.Where(s => s.Faction != null && s.Faction != state.Name)) { s.GroupKey = s.Faction!; s.Stance = Stance.Unclean; }
         // A tamed or bonded beast (a player's dragon) is left alone unless it has gone for one of ours.
         foreach (var s in snap.Sightings.Where(s => s.Tamed && s.TargetingEntityId == null && s.Stance != Stance.Tolerated)) s.Stance = Stance.Tolerated;
+        // Small wild things that go for nobody (a dove, a songbird, a crow, a frog) are no foe: nobody runs or musters
+        // for them (testkit08180: the Ranger Benedikt fell from y112 to 78 running from a dove). One that bites is a foe.
+        foreach (var s in snap.Sightings.Where(s => s.Stance == Stance.Unclean && !s.IsPlayer && s.Faction == null && !s.Tamed
+                     && (s.TargetingEntityId == null || !state.Knights.ContainsKey(s.TargetingEntityId.Value))
+                     && (s.MaxHealth > 0 && s.MaxHealth <= HarmlessMaxHealth || Glob.AnyMatch(HarmlessCodes, s.Code))))
+            s.Stance = Stance.Tolerated;
         using (Phase("NoteLairs")) NoteLairs(snap);
         using (Phase("MarkOutlaws")) MarkOutlaws(snap);
         using (Phase("ReportSightings")) ReportSightings(snap); // after the stances are known (before, the mod's sightings were never classified in time)
@@ -736,6 +742,10 @@ public sealed partial class GrandMaster
         /// <summary>The fief whose people do this job; null = the motherhouse's people.</summary>
         public string? Fief;
     }
+
+    /// <summary>Wild creatures this frail (or of these kinds) that attack nobody of ours are let be (see Think).</summary>
+    public const float HarmlessMaxHealth = 5;
+    public static readonly string[] HarmlessCodes = { "*dove*", "*pigeon*", "*sparrow*", "*songbird*", "*crow*", "*raven*", "*gull*", "*finch*", "*robin*", "*bird-*", "*frog*", "*toad*", "*butterfly*", "*moth*", "*dragonfly*" };
 
     private bool InDanger(V3 p, WorldSnapshot snap) => D.Danger.At(p, snap.TotalDays) > 1.5;
 
