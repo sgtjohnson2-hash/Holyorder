@@ -1265,6 +1265,10 @@ public sealed partial class GrandMaster
                     break;
                 case CraftStep c when !plan.OfType<GatherStep>().Any() && c == plan.OfType<CraftStep>().First():
                     var recipe = c.Recipe;
+                    V3? craftAt = c.Recipe.Station != null && state.StationSpots.TryGetValue(c.Recipe.Station, out var sp0) ? sp0.Center : HomeV;
+                    var toolLenders = thinkSnap == null || craftAt is not V3 ca ? new HashSet<string>()
+                        : recipe.Inputs.Where(i => i.IsTool && thinkSnap.Knights.Any(o => o.Pos.HorizontalDistanceTo(ca) < 40
+                              && o.Carried.Any(kv => kv.Value > 0 && recipes.Matches(i.MatchKey, kv.Key)))).Select(i => i.MatchKey).ToHashSet();
                     // A process waiting on its station (a kiln firing, a sealed barrel) can't take a second batch.
                     if (c.Recipe.Station != null && StationBusy(c.Recipe.Station)) break;
                     // The thing made in the label (testkit08161: "Hearth: craft" was on the board all run and nobody could tell it was the firewood).
@@ -1279,9 +1283,13 @@ public sealed partial class GrandMaster
                         // With a chest: a tool the recipe needs must be in his own pack or in the chest (testkit08172:
                         // firewood "craft missing: *:*(tool) 0/1" x7, 30 minutes for the firepit, the 9 axes all out with
                         // the woodcutters; the crafter had none and no brother within 48 had one).
+                        // ...or carried by a brother within 40 of where the work is done: the crafter borrows it (the mod
+                        // lends within 48). Bench 0.8.175: with only own-pack-or-chest, the firewood job stood on the board 44
+                        // times for 37 minutes, nobody passing it, while the axes were in packs at the camp.
                         CanDo = k => chestExists ? recipe.Inputs.Where(i => i.IsTool).All(i =>
                                 k.Carried.Any(kv => kv.Value > 0 && recipes.Matches(i.MatchKey, kv.Key))
-                                || thinkSnap != null && thinkSnap.ChestStock.Any(kv => kv.Value > 0 && recipes.Matches(i.MatchKey, kv.Key)))
+                                || thinkSnap != null && thinkSnap.ChestStock.Any(kv => kv.Value > 0 && recipes.Matches(i.MatchKey, kv.Key))
+                                || toolLenders.Contains(i.MatchKey))
                             : recipe.Inputs.All(i =>
                         {
                             int own = k.Carried.Where(kv => recipes.Matches(i.MatchKey, kv.Key)).Sum(kv => kv.Value);

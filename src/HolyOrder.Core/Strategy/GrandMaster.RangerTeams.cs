@@ -99,12 +99,16 @@ public sealed partial class GrandMaster
         {
             var men = team.Where(at.ContainsKey).Select(id => at[id]).ToList();
             if (men.Count == 0) continue;
+            // The team with the prospecting pick is out to read the ground, not to hunt (bench 0.8.175: Ranger Hugh,
+            // the only pick, skirmished a warboar and a bear all 37 minutes and never prospected). It leaves a beast
+            // alone unless it is on them or within 10, and from anything big it gets clear instead of standing.
+            bool pickTeam = men.Any(m => m.Carried.Any(kv => kv.Value > 0 && Glob.Match(equipment.PropickItem, kv.Key)));
             var threats = snap.Sightings.Where(x => x.Stance == Stance.Unclean && !x.Tamed
                     && (x.TargetingEntityId is long t && team.Contains(t)
                         // bench08109: raccoons killed 7 Rangers who went to skirmish them. A small beast that is not going
                         // for one of them is left alone; only one on them is fought.
                         // (A pack is another matter: as many as the team, close, it is dealt with before it chooses.)
-                        || (x.MaxHealth > 15 * 1.5 || PackNear(men)) && men.Any(m => m.Pos.HorizontalDistanceTo(x.Pos) < 30))).ToList();
+                        || (x.MaxHealth > 15 * 1.5 || PackNear(men)) && men.Any(m => m.Pos.HorizontalDistanceTo(x.Pos) < (pickTeam ? 10 : 30)))).ToList();
             if (threats.Count == 0) continue;
             bool PackNear(List<KnightState> ms) => snap.Sightings.Count(y => y.Stance == Stance.Unclean && !y.Tamed && y.MaxHealth <= 15 * 1.5
                                                    && ms.Any(m => m.Pos.HorizontalDistanceTo(y.Pos) < 30)) >= Math.Max(2, ms.Count);
@@ -130,7 +134,7 @@ public sealed partial class GrandMaster
             bool pack = allSmall && threats.Count >= Math.Max(2, men.Count);
             bool smallOnly = allSmall && !pack;
             int mode = smallOnly ? 0 : pack ? 1
-                     : great || !arrows && odds > 0.8 || odds > 3 * caution ? 2      // run
+                     : great || pickTeam || !arrows && odds > 0.8 || odds > 3 * caution ? 2      // run (the pick team never stands to a big beast)
                      : odds > 1.2 * caution || hatedRaid ? 1                          // fall back shooting
                      : 0;                                                             // skirmish
             // The foe to shoot: whatever is on one of them, the weakest of those; else the weakest near.

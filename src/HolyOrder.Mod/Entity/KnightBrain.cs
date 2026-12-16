@@ -840,6 +840,14 @@ public partial class EntityBehaviorKnightBrain : EntityBehavior
     private bool SkipUnreachableWork()
     {
         if (Order?.Kind != OrderKind.Gather || phase != 1 || workPos == null) return false;
+        // The block is gone (another man took the loose stones; bench 0.8.175: Baldwin walking straight for an air
+        // block): strike it off and take the next, no straight walk for nothing.
+        if (entity.World.BlockAccessor.GetBlock(workPos)?.Id is null or 0)
+        {
+            badBlocks.Add($"{workPos.X},{workPos.Y},{workPos.Z}");
+            phase = 0;
+            return true;
+        }
         // Still far from the block: it is the road that failed, not the block (bench 0.8.148: a reed bed 31 strong,
         // every reed struck off one after another from 60+ blocks away as each long route came back "no path").
         // Walk straight for it once before the block is given up.
