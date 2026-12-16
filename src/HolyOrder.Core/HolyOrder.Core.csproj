@@ -10,4 +10,7 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>HolyOrder.Core</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="HolyOrder.Core.Tests" />
+  </ItemGroup>
 </Project>

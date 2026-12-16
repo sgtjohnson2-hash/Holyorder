@@ -105,6 +105,21 @@ public class WorkshopTests
     }
 
     [Fact]
+    public void WorkshopSpotsFollowAMovedHome()
+    {
+        // bench08166: home moved 150 and the firepit job kept sending serfs back to the old site.
+        var s = new FactionState { Home = new BlockPos3(0, 100, 0), CompletedStage = 0 };
+        s.StationSpots["firepit"] = new BlockPos3(-150, 100, 0);
+        var gm = Gm(s);
+        for (int i = 1; i <= 6; i++) gm.RegisterKnight(i, 0);
+        gm.Think(new WorldSnapshot { TotalDays = 1, HourOfDay = 10, HomeChestExists = true,
+            Knights = Enumerable.Range(1, 6).Select(i => Make.Knight(i, axe: true, knife: true)).ToList(),
+            Stockpile = { [EquipmentPolicy.FoodKey] = 100000 } }, new FlatTerrain());
+        Assert.NotEmpty(gm.State.StationSpots);
+        Assert.All(gm.State.StationSpots.Values, sp => Assert.True(sp.Center.HorizontalDistanceTo(new V3(0, 100, 0)) <= 48));
+    }
+
+    [Fact]
     public void RawMeatGetsCooked()
     {
         var s = new FactionState { Home = new BlockPos3(0, 100, 0), CompletedStage = 3 };
@@ -146,7 +161,8 @@ public class HerdAndSeaTests
         for (int t = 0; t < 3; t++)
         {
             var r = gm.Think(Snap(), new FlatTerrain());
-            if (r.Orders.Values.Any(o => o.Kind == OrderKind.Tend && o.Animal == AnimalTask.Lead && o.TargetEntityId == 500)) return;
+            // (The order may have been given on the first day already: what counts is that someone is on it.)
+            if (r.Orders.Values.Concat(gm.CurrentOrders.Values).Any(o => o.Kind == OrderKind.Tend && o.Animal == AnimalTask.Lead && o.TargetEntityId == 500)) return;
         }
         Assert.Fail("nobody went to lead the elk in");
     }
@@ -205,7 +221,7 @@ public class CombinedArmsTests
     [Fact]
     public void MixedHostGetsCombinedArmsAndCavalryWaitsThenCharges()
     {
-        var bc = new BattleCommander(new Rng(1));
+        var bc = new BattleCommander(new Rng(1)) { ResponseOvermatch = double.PositiveInfinity };
         var d = new Doctrine();
         var knights = new List<KnightState> { Make.Knight(1, 0), Make.Knight(2, 1), Make.Knight(3, 2), Archer(4, 0), Archer(5, 1), Horse(6, -3), Horse(7, -4) };
         var orcs = Enumerable.Range(0, 4).Select(i => Make.Orc(100 + i, 30 + i, 0)).ToList();
@@ -239,7 +255,7 @@ public class CombinedArmsTests
         // Run many seeds until pike-and-shot is chosen, then check the volley rotation.
         for (int seed = 0; seed < 40; seed++)
         {
-            var bc = new BattleCommander(new Rng(seed));
+            var bc = new BattleCommander(new Rng(seed)) { ResponseOvermatch = double.PositiveInfinity };
             var d = new Doctrine();
             var enemies = Enumerable.Range(0, 5).Select(i => Make.Orc(200 + i, 25, i)).ToList();
             foreach (var e in enemies) e.Stance = Stance.Unclean;

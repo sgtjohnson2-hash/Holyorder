@@ -39,6 +39,7 @@ public class NewsTests
     public void TheGrandMasterOnlyKnowsWhatAScoutBringsHome()
     {
         var (gm, s) = Order();
+        gm.NewsSettings.GarbleChance = 0; // this is about who knows, not how well it is told
         var far = new Dictionary<long, V3> { [5] = new V3(400, 100, 0) };
         Tick(gm, 5, far, Make.Orc(100, 430, 0), Make.Orc(101, 432, 2), Make.Orc(102, 431, 1));
         Assert.False(s.Intel.ContainsKey("orc"));          // seen, but nobody at home knows

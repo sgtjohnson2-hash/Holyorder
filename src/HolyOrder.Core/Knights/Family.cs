@@ -68,7 +68,7 @@ public static class Family
     public static List<BirthDue> Update(Dictionary<long, KnightProfile> members, ISet<long> alive, long? grandMasterId,
         double now, double elapsedDays, double foodDays, int dwellingsCommon, int dwellingsLordly, FamilyRules r, Rng rng,
         Doctrine chronicle, ref double lastWeddingDays, Dictionary<long, PersonRecord> people,
-        Func<KnightProfile, KnightProfile, int>? houseTie = null)
+        Func<KnightProfile, KnightProfile, int>? houseTie = null, Func<KnightProfile, KnightProfile, bool>? mayWed = null)
     {
         var births = new List<BirthDue>();
 
@@ -94,15 +94,17 @@ public static class Family
             {
                 if (Math.Abs(man.Estate.Rank() - woman.Estate.Rank()) > 1) continue; // nobility marries nobility
                 if (Kin(man, woman)) continue;
+                if (mayWed != null && !mayWed(man, woman)) continue; // lords wed whom their houses have promised them
                 bool lordly = Lordly(man) || Lordly(woman);
                 if (lordly ? lordlyHouseholds >= dwellingsLordly : commonHouseholds >= dwellingsCommon) continue;
-                double score = 2 + (man.BondWith(woman.EntityId) + (houseTie?.Invoke(man, woman) ?? 0)) / 50.0 - Math.Abs(man.Traits.Piety - woman.Traits.Piety) - Math.Abs(man.Traits.Diligence - woman.Traits.Diligence) * 0.5 + rng.NextDouble() * 0.5;
+                double score = 2 + (man.BondWith(woman.EntityId) + (houseTie?.Invoke(man, woman) ?? 0)) / 50.0 - Math.Abs(man.Traits.Piety - woman.Traits.Piety) - Math.Abs(man.Traits.Diligence - woman.Traits.Diligence) * 0.5 + rng.NextDouble() * 0.5 + (mayWed != null && (man.Estate.IsLord() || woman.Estate.IsLord()) ? 10 : 0); // a betrothed pair first
                 if (best == null || score > best.Value.Score) best = (man, woman, score);
             }
             if (best is var (m1, w1, _))
             {
                 m1.SpouseId = w1.EntityId;
                 w1.SpouseId = m1.EntityId;
+                w1.MaidenSurname ??= w1.Surname;
                 w1.Surname = m1.Surname;
                 w1.Name = $"{w1.FirstName} {m1.Surname}";
                 lastWeddingDays = now;

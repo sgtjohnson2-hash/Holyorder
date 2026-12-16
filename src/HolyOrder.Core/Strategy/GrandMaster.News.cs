@@ -151,6 +151,8 @@ public sealed partial class GrandMaster
         var known = KnownAt(seat);
         if (known.TryGetValue(n.Id, out var old) && old.Seen >= h.Seen && old.Hops <= h.Hops && old.Count >= h.Count) return;
         known[n.Id] = h.Copy(now);
+        if (old == null) NoteCall(seat, n);
+        if (seat == Motherhouse && n.Kind == "deed" && old == null) { OnDeedNewsArrived(n); return; }
         if (seat != Motherhouse || n.Kind != "enemy") return;
         if (!state.Intel.TryGetValue(n.Group, out var intel)) state.Intel[n.Group] = intel = new EnemyIntel { Group = n.Group };
         if (n.SeenDays >= intel.LastSeenDays - 0.01)
@@ -178,13 +180,16 @@ public sealed partial class GrandMaster
     /// Each think: people who meet share what they know (and garble some of it); anyone at a seat tells it there;
     /// seats write letters to the seats that need to know and give them to a rider, or send a bird when they hold one.
     /// </summary>
+    private double lastWordOfMouth = -1e9, lastWordOfMouthDay = -1e9;
+
     private void SpreadNews(WorldSnapshot snap, List<KnightState> alive, List<KnightState> free, ThinkResult result)
     {
         var nr = NewsSettings;
         if (!nr.Enabled) return;
         double now = snap.TotalDays;
         // The dead carry nothing further; old news is forgotten.
-        foreach (var id in state.Carrying.Keys.Where(id => !alive.Any(k => k.EntityId == id)).ToList()) state.Carrying.Remove(id);
+        var aliveIds = alive.Select(k => k.EntityId).ToHashSet();
+        foreach (var id in state.Carrying.Keys.Where(id => !aliveIds.Contains(id)).ToList()) state.Carrying.Remove(id);
         foreach (var c in state.Carrying.Values)
             foreach (var id in c.Keys.Where(id => !state.NewsItems.TryGetValue(id, out var n) || now - n.SeenDays > nr.StaleDays).ToList()) c.Remove(id);
         foreach (var n in state.NewsItems.Values.Where(n => now - n.SeenDays > nr.StaleDays * 3).ToList())
@@ -193,14 +198,40 @@ public sealed partial class GrandMaster
             foreach (var s in state.SeatNews.Values) s.Remove(n.Id);
         }
 
-        // Word of mouth.
-        var withNews = alive.Where(k => state.Carrying.TryGetValue(k.EntityId, out var c) && c.Count > 0).ToList();
-        foreach (var a in withNews)
-            foreach (var b in alive)
+        // Who is at a seat (one lookup per think, not per man).
+        var seats = Seats().ToList();
+        var seatOf = new Dictionary<long, string>();
+        foreach (var k in alive)
+            foreach (var st in seats)
+                if (st.Center.HorizontalDistanceTo(k.Pos) < nr.SeatRadius) { seatOf[k.EntityId] = st.Seat; break; }
+
+        // Word of mouth: every few seconds, between neighbours (a grid, not everyone against everyone)
+        // (local 0.8.19, 346 souls: 50-62 ms a think).
+        if (snap.RealSeconds - lastWordOfMouth >= 3 || snap.RealSeconds < lastWordOfMouth || snap.TotalDays - lastWordOfMouthDay >= 0.001)
+        {
+            lastWordOfMouth = snap.RealSeconds; lastWordOfMouthDay = snap.TotalDays;
+            double cell = Math.Max(4, nr.TalkRange);
+            var grid = new Dictionary<(int, int), List<KnightState>>();
+            foreach (var k in alive)
             {
+                var key = ((int)Math.Floor(k.Pos.X / cell), (int)Math.Floor(k.Pos.Z / cell));
+                if (!grid.TryGetValue(key, out var l)) grid[key] = l = new List<KnightState>();
+                l.Add(k);
+            }
+            var withNews = alive.Where(k => state.Carrying.TryGetValue(k.EntityId, out var c) && c.Count > 0).ToList();
+            foreach (var a in withNews)
+            {
+                int gx = (int)Math.Floor(a.Pos.X / cell), gz = (int)Math.Floor(a.Pos.Z / cell);
+                var tellList = CarriedBy(a.EntityId).Values.ToList();
+                for (int dx = -1; dx <= 1; dx++)
+                    for (int dz = -1; dz <= 1; dz++)
+                    {
+                        if (!grid.TryGetValue((gx + dx, gz + dz), out var near)) continue;
+                        foreach (var b in near)
+                        {
                 if (a.EntityId == b.EntityId || a.Pos.HorizontalDistanceTo(b.Pos) > nr.TalkRange) continue;
-                var tell = CarriedBy(a.EntityId); var hear = CarriedBy(b.EntityId);
-                foreach (var h in tell.Values.ToList())
+                var hear = CarriedBy(b.EntityId);
+                foreach (var h in tellList)
                 {
                     if (h.Hops >= nr.MaxHops || (hear.TryGetValue(h.Id, out var had) && had.Seen >= h.Seen && had.Hops <= h.Hops + 1)) continue;
                     var told = h.Copy(now); told.Hops++;
@@ -211,13 +242,15 @@ public sealed partial class GrandMaster
                     }
                     hear[h.Id] = told;
                 }
+                        }
+                    }
             }
+        }
 
         // At a seat, what one knows the seat knows; and the seat's news is told to those who live there.
         foreach (var k in alive)
         {
-            var seat = Seats().Where(s => s.Center.HorizontalDistanceTo(k.Pos) < nr.SeatRadius).Select(s => s.Seat).FirstOrDefault();
-            if (seat == null) continue;
+            if (!seatOf.TryGetValue(k.EntityId, out var seat)) continue;
             var c = CarriedBy(k.EntityId);
             foreach (var h in c.Values.ToList())
                 if (state.NewsItems.TryGetValue(h.Id, out var n)) ApplyAtSeat(seat, n, h, now);
@@ -271,7 +304,7 @@ public sealed partial class GrandMaster
         }
     }
 
-    private bool IsUrgent(Letter l) => l.Items.Any(id => state.NewsItems.TryGetValue(id, out var n) && n.Kind is "attack" or "muster");
+    private bool IsUrgent(Letter l) => l.Items.Any(id => state.NewsItems.TryGetValue(id, out var n) && n.Kind is "attack" or "muster" or "summons");
 
     private Order SendRider(Letter letter, KnightState k, V3 dest, double now)
     {
@@ -309,6 +342,7 @@ public sealed partial class GrandMaster
         {
             "attack" => true,
             "muster" => to != Motherhouse,
+            "summons" => to == n.Place,
             _ => n.Count >= 3 || n.Pos.HorizontalDistanceTo(toCenter) < 120 || (to == Motherhouse && D.IsHated(n.Group))
         };
     }
@@ -320,6 +354,7 @@ public sealed partial class GrandMaster
         {
             "attack" => $"{SeatName(n.Place)} is attacked by the {n.Group}",
             "muster" => $"the host is called to {SeatName(n.Place)}",
+            "summons" => $"{SeatName(n.Place)} is asked for men against {h.Count} of the {n.Group}",
             _ => $"{h.Count} of the {n.Group} near {Where(h.Pos)}"
         };
     }

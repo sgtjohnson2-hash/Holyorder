@@ -78,8 +78,16 @@ public sealed class Doctrine
     /// Sworn enemies. The Order will accept slightly worse odds against them and seeks them out for crusade first.
     /// Hatred moves the threshold a little; it does not make the Order stupid.
     /// </summary>
-    public List<string> HatedGroups { get; set; } = new() { "orc*", "*orc", "ork*", "uruk*", "*goblin*", "thrall", "crawler" };
-    public bool IsHated(string group) => HatedGroups.Any(h => Glob.Match(h, group));
+    public List<string> HatedGroups { get; set; } = new() { "orc*", "*orc", "ork*", "uruk*", "*goblin*", "thrall", "crawler", "warg", "warboar" };
+    public bool IsHated(string group) => HatedGroups.Any(h => Glob.Match(h, group)) || IsAbomination(group);
+
+    /// <summary>
+    /// The walking dead of the server's other mods (Fantasy Creatures skeletons, Primitive Survival's living dead,
+    /// Runelore's risen). A holy order holds them unclean whatever its saved doctrine lists, so old saves get them too.
+    /// "risen serfs" (a rising) is not "risen": globs match the whole group key.
+    /// </summary>
+    public static readonly string[] Abominations = { "skeleton*", "surface_skeleton", "livingdead", "skullofthedead", "risen" };
+    public static bool IsAbomination(string group) => Abominations.Any(h => Glob.Match(h, group));
     public double EngageRatioVs(string group) => EngageRatio - (IsHated(group) ? 0.15 : 0);
 
     public double ThreatOf(string group) => ThreatFactor.TryGetValue(group, out var v) ? v : 1.0;

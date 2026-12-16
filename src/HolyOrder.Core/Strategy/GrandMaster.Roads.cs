@@ -13,7 +13,8 @@ public sealed class RoadRules
 {
     /// <summary>A waystation every this many blocks of road (none on shorter roads).</summary>
     public int WaystationEvery = 40;
-    public int MaxWaystationsPerRoad = 2;
+    /// <summary>Below 0 = no limit (one every WaystationEvery blocks).</summary>
+    public int MaxWaystationsPerRoad = -1;
     /// <summary>Days a man holds a waystation before he is relieved.</summary>
     public double PostDays = 3;
     /// <summary>Days of food a fief's chest should hold for its people before carts... before porters carry more.</summary>
@@ -66,7 +67,8 @@ public sealed partial class GrandMaster
                     road.Done = true;
                     D.Note($"The road to {road.To} is finished.");
                     // Waystations along it.
-                    int n = Math.Min(rr.MaxWaystationsPerRoad, road.Cells.Count / Math.Max(10, rr.WaystationEvery));
+                    int n = road.Cells.Count / Math.Max(10, rr.WaystationEvery);
+                    if (rr.MaxWaystationsPerRoad >= 0) n = Math.Min(rr.MaxWaystationsPerRoad, n);
                     for (int i = 1; i <= n; i++)
                     {
                         var c = road.Cells[road.Cells.Count * i / (n + 1)].Pos;
@@ -127,7 +129,7 @@ public sealed partial class GrandMaster
             double homeFood = snap.Stockpile.TryGetValue(EquipmentPolicy.FoodKey, out int hf) ? hf : 0;
             double want = equipment.SatietyPerKnightPerDay * people * rr.FiefFoodDays;
             if (fiefFood < want && homeFood > want * 2)
-                jobs.Add(new Job { Label = $"Carry food to {f.Name}", Priority = fiefFood < want / 3 ? 4.5 : 3, Slots = 1, Where = homeChest.Center,
+                jobs.Add(new Job { Label = $"Carry food to {f.Name}", Priority = fiefFood < want / 3 ? 4.5 : 3, Slots = 1, PracticeKey = "trade", Where = homeChest.Center,
                     CanDo = k => k.FreeSlots >= 4,
                     Make = _ => new Order { Kind = OrderKind.Haul, ResourceKind = "food", Quantity = 32, Waypoints = new() { homeChest.Center }, Target = fc.Center, Reason = $"carry food to {f.Name}" } });
             // Goods for the fief's current works that the motherhouse has and the fief doesn't.
@@ -135,14 +137,14 @@ public sealed partial class GrandMaster
             if (next >= f.Layout.Count) continue;
             var need = new Dictionary<string, int>();
             foreach (var p in f.Layout[next].Placements.Where(p => !MaterialRules.IsDig(p.Material) && !state.Placed.Contains(FactionState.Key(p.Pos))))
-                if (materials.ItemForPlacement(p) is (string key, int q)) need[key] = need.GetValueOrDefault(key) + q;
+                if (ItemFor(p) is (string key, int q)) need[key] = need.GetValueOrDefault(key) + q;
             foreach (var (key, q) in need)
             {
                 int short_ = q - CountMatching(stock, key);
                 int spare = CountMatching(snap.ChestStock, key);
                 if (short_ <= 0 || spare < 8) continue;
                 var k2 = key;
-                jobs.Add(new Job { Label = $"Carry {key.Split(':').Last().TrimEnd('*', '-')} to {f.Name}", Priority = 2.8, Slots = 1, Where = homeChest.Center,
+                jobs.Add(new Job { Label = $"Carry {key.Split(':').Last().TrimEnd('*', '-')} to {f.Name}", Priority = 2.8, Slots = 1, PracticeKey = "trade", Where = homeChest.Center,
                     CanDo = k => k.FreeSlots >= 4,
                     Make = _ => new Order { Kind = OrderKind.Haul, ResourceKind = k2, Quantity = Math.Min(64, Math.Min(short_, spare)), Waypoints = new() { homeChest.Center }, Target = fc.Center, Reason = $"carry goods to {f.Name}" } });
                 break; // one load at a time per fief

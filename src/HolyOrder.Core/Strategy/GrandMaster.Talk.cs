@@ -129,6 +129,9 @@ public sealed partial class GrandMaster
             string greet = subject ? $"Well met, {player}." : stance == Stance.Tolerated ? $"Hail, {player}." : "State your business, stranger.";
             return lastRealSeconds - lastAsked.GetValueOrDefault(player, -1e9) > TalkSettings.AskEverySeconds / 4 && !pending.ContainsKey(player) ? greet + " " + Ask(player, me, subject ? "seen" : "tithe", playerPos) : greet;
         }
+        // About themselves: they answer from their own mind (what they want, what weighs on them), more freely to friends of the Order.
+        if (MindsEnabled && Regex.IsMatch(t, @"\b(how are you|how do you fare|how goes it|how fare you|what do you (want|wish|desire|dream|hope)|what troubles|are you (happy|well|content|sad)|tell me about yourself|who are you|what ails)\b"))
+            return stance == Stance.Suspect && me.Traits.Discipline > 0.6 ? "That's my own business, stranger." : $"I am {me.Name}. " + SpeakMind(me);
         if (question) return me.Traits.Zeal > 0.7 ? "That is not for me to say." : "I can't say.";
         return "";
     }

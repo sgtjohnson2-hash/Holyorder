@@ -14,21 +14,26 @@ public sealed class FakeRecipeBook : IRecipeBook
     {
         new("knap-knifeblade", "game:knifeblade-flint", 1, "knap", new() { new("game:flint", 1) }),
         new("grid-knife", "game:knife-generic-flint", 1, "grid", new() { new("game:knifeblade-flint", 1), new("game:stick", 1) }),
+        new("knap-knifeblade-basalt", "game:knifeblade-basalt", 1, "knap", new() { new("game:stone-basalt", 1) }),
+        new("grid-knife-basalt", "game:knife-generic-basalt", 1, "grid", new() { new("game:knifeblade-basalt", 1), new("game:stick", 1) }),
         new("knap-axehead", "game:axehead-flint", 1, "knap", new() { new("game:flint", 1) }),
         new("grid-axe", "game:axe-felling-flint", 1, "grid", new() { new("game:axehead-flint", 1), new("game:stick", 1) }),
         new("knap-spearhead", "game:spearhead-flint", 1, "knap", new() { new("game:flint", 1) }),
         new("grid-spear", "game:spear-generic-flint", 1, "grid", new() { new("game:spearhead-flint", 1), new("game:stick", 2) }),
         new("grid-planks", "game:plank-oak", 4, "grid", new() { new("game:log-*", 1), new("game:axe-*", 1, IsTool: true) }),
         new("smith-sword", "game:blade-longsword-copper", 1, "smith", new() { new("game:ingot-copper", 2) }),
+        new("grid-coin", "game:metalbit-silver", 20, "grid", new() { new("game:ingot-silver", 1), new("game:chisel-*", 1, IsTool: true) }),
     };
 
     public IEnumerable<RecipeOption> WaysToMake(string matchKey) => Recipes.Where(r => Glob.Match(matchKey, r.OutputKey));
+    public IEnumerable<RecipeOption> ByMethod(string method) => Recipes.Where(r => r.Method == method);
 
     public string? GatherKindFor(string matchKey) => matchKey switch
     {
         "game:flint" => "flint",
         "game:stick" => "sticks",
         "game:log-*" => "wood",
+        "game:stone-basalt" => "knapstone",
         "game:stone-*" => "stones",
         _ => null
     };
