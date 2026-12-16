@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HolyOrder.Core.Knights;
 using HolyOrder.Core.Knowledge;
+using HolyOrder.Core.Learning;
 using HolyOrder.Core.Tactics;
 
 namespace HolyOrder.Core.Strategy;
@@ -84,6 +85,10 @@ public sealed partial class GrandMaster
         // mount but answered like any big beast (bench08111: one wild warboar held 17 men on a call and 55 in Fight for 20 min).
         if (g.Contains("orc") || g.Contains("ork") || g.Contains("goblin")) return "orcs";
         if (g.Contains("warg") || g.Contains("warboar")) return "creatures";
+        // Fantasy Creatures / Primitive Survival / Runelore undead: hated, fought like the blight's thralls.
+        if (Doctrine.IsAbomination(g)) return "undead";
+        // Fantasy Creatures treants and ent shepherds: walking trees with a giant's health.
+        if (g.StartsWith("treant") || g == "ent") return "beast";
         if (g.Contains("dragon") || g.Contains("wyvern") || g.Contains("drake") || g.Contains("wyrm") || g.Contains("troll") || g.Contains("giant")) return "beast";
         if (g.Contains("mage") || g.Contains("wizard") || g.Contains("sorcer") || g.Contains("necro") || g.Contains("warlock") || g.Contains("witch") || g.Contains("cultist")) return "mages";
         if (g.Contains("brigand") || g.Contains("outlaw") || g.Contains("bandit") || g.Contains("highwaymen") || g.Contains("wolfshead") || g.Contains("exile") || g.Contains("follower")) return "outlaws";
@@ -95,7 +100,7 @@ public sealed partial class GrandMaster
     /// <summary>The enemy's strength by our reckoning: heads seen, how dangerous we have learned they are, and what they are.</summary>
     private double ThreatStrength(string group, int count)
     {
-        double kind = ThreatKind(group) switch { "beast" => 8, "mages" => 2.5, "orcs" => 1.3, "blight" => 1.2, _ => 1 };
+        double kind = ThreatKind(group) switch { "beast" => 8, "mages" => 2.5, "orcs" => 1.3, "blight" => 1.2, "undead" => 1.2, _ => 1 };
         return Math.Max(1, count) * 30 * D.ThreatOf(group) * kind;
     }
 

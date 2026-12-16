@@ -394,6 +394,7 @@ public class HolyOrderSystem : ModSystem
             if (cfg.Cults != null && cfg.Cults.MaxCults > 0) cfg.Cults.MaxCults = -1;
             cfg.CapsLifted = true;
         }
+        ModCompat.ApplyToConfig(cfg);
         api.StoreModConfig(cfg, "holyorder.json");
         return cfg;
     }
